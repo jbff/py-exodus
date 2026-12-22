@@ -111,7 +111,7 @@ def test_closed_lost_the_dungeon_ways():
 def test_the_closed_ways_are_never_chosen():
     t = opened(tree.load())
     planner_tree = tree.load()
-    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED or w.near == -1} | {"ask_lord_british"}
+    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED or w.near == -1}
     assert {i for i, w in t.ways.items() if w.near == -1} == shut
     assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if i not in shut)
 
@@ -226,11 +226,13 @@ def test_a_discovery_game_saved_and_loaded_is_the_same(assets):
     sm, _ = opening(assets, 0)
     player = Player.new(assets, discovery=True)
     first = play(sm, player, 200)
+    while player.hands._command is not None:  # saved between two commands, as the game saves
+        first += play(sm, player, 1)
     saved = json.loads(json.dumps(player.to_dict()))
     loaded = Player.from_dict(saved, assets)
     assert json.loads(json.dumps(loaded.to_dict())) == saved  # Book, Chart and Levels
     assert None in saved["chart"][str(SOSARIA)]  # not the full one
-    assert first + play(sm, loaded, 300) == whole
+    assert first + play(sm, loaded, 500 - len(first)) == whole
 
 
 def test_a_save_from_before_the_chart_was_kept_loads_with_the_full_one(assets):

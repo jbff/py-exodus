@@ -16,6 +16,8 @@ from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 from py_exodus.special_commands import BRIBE
 
+GUARD = "guard"  # a guard's tile
+
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
     """``order.need`` from the shop at ``order.spot``."""
@@ -96,7 +98,7 @@ def _buy_better(order: Order, sight: Sight, chart: Chart) -> Next:
         return better
     smith, rank, sold = SMITHS[order.shop], (BEST[order.shop] + "a").index, prices(order.shop)
     members = {i: (smith.allowed(m), best_of(order.shop, m)) for i, m in sight.living.items()}
-    pick = to_buy(rank, sold, members, _gold(sight) - _kept(sight))
+    pick = to_buy(rank, sold, members, spendable(sight))
     if pick is None:
         return Done()
     who, piece = pick
@@ -227,13 +229,16 @@ def _share_out(order: Order, sight: Sight, eaters: dict[int, Member]) -> Do | Fa
 
 def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
     """The guard in the way to ``order.spot`` is gone from his square, beside
-    the party. If the spot is on another map, the way is out of the town."""
-    guards = [(f.x, f.y) for f in sight.figures if f.name == "guard"]
+    the party. If the spot is on another map, or there is none (the party is
+    shut in), the way is out of the town."""
+    guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD]
     if "guard" not in order.memory:
         beside = [(x, y) for x, y in guards if (x - sight.x, y - sight.y) in KEYS]
         if not beside:
             return Failed("not there")
-        chosen = _in_our_way(beside, order, sight, chart)
+        spot = order.spot
+        goals = [(spot.x, spot.y)] if spot and spot.map_id == sight.map_id else chart.ways_out(sight.map_id)
+        chosen = in_our_way(beside, goals, sight, chart)
         if not chosen:
             return Failed("no way")
         order.memory["guard"] = list(chosen)
@@ -243,6 +248,12 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if (x, y) not in guards:
         return Done()
+    return pay_off(order, sight, direction)
+
+
+def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
+    """The bribe for the guard in ``direction``, beside the party, from a
+    member who has it, the others' gold joined to them if need be."""
     living = sight.living
     speaker = next((i for i, m in living.items() if m.gold >= BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
@@ -254,12 +265,10 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
     return join_gold(order, sight, speaker, BRIBE) or bribing
 
 
-def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) -> Square | None:
-    """The guard from whose square the way on is shortest, past everyone else
-    in sight; or if there is none, with nobody else there. A way back through
-    the party is none."""
-    spot = order.spot
-    goals = [(spot.x, spot.y)] if spot.map_id == sight.map_id else chart.ways_out(sight.map_id)
+def in_our_way(guards: list[Square], goals: list[Square], sight: Sight, chart: Chart) -> Square | None:
+    """Of the ``guards``, the one from whose square the way on to ``goals``
+    is shortest, past everyone else in sight; or if there is none, with
+    nobody else there. A way back through the party is none."""
     party, people = {(sight.x, sight.y)}, {(f.x, f.y) for f in sight.figures}
     keys = sum(m.keys for m in sight.members)
     for blocked in (party | people, party):
@@ -273,6 +282,11 @@ def _in_our_way(guards: list[Square], order: Order, sight: Sight, chart: Chart) 
 def _gold(sight: Sight) -> int:
     """All the party has, the dead included."""
     return sum(m.gold for m in sight.members)
+
+
+def spendable(sight: Sight) -> int:
+    """The gold the party may spend: all it has, but what is kept for the dead."""
+    return _gold(sight) - _kept(sight)
 
 
 def _kept(sight: Sight) -> int:

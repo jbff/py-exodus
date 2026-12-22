@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Collection
 
 from py_exodus.constants import MOON_FACES
+from py_exodus.quest import clues
 from py_exodus.quest.view import EXOTIC_KINDS, Spot
 from py_exodus.special_commands import DIGS
 
@@ -66,6 +67,9 @@ SPOT_KINDS = (
 #: Exotic, once "dig on isles" is heard; ``unstepped`` a moongate's site whose
 #: gates lead to a number whose site is not known.
 OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
+#: What each of the four who stand round the Circle of Light says: the clue
+#: table's line that tells of the circle and nothing else.
+CIRCLE_SAID = next(frag for frag, facts in clues.CLUES if facts == ("circle",))
 
 
 
@@ -73,6 +77,7 @@ class Book:
     #: The kinds of the parts of Sosaria not looked over yet, here too for the
     #: hands, which import nothing of the quest but Spot and Book.
     UNSEEN, UNSEEN_SEA = UNSEEN, UNSEEN_SEA
+    CIRCLE_SAID = CIRCLE_SAID
 
     def __init__(self) -> None:
         self.facts: set[str] = set()
