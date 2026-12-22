@@ -95,6 +95,40 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
     return seen | unseen_reach(chart, sight.map_id) if chart else seen
 
 
+def chasers(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
+    """Where the shooters in sight stand that have the party in reach and can
+    walk up to it over the ground in sight. Each steps toward it at every
+    turn, so it follows the party wherever it goes, and fires: it is prey on
+    any walk (the user, 2026-12-21)."""
+    here = (sight.x, sight.y)
+    if sight.place != "surface":
+        return frozenset()
+    shooters = (f for f in sight.figures if f.name in SHOOTERS and f.hostile)
+    return frozenset(
+        (f.x, f.y) for f in shooters
+        if (at := _stepped(sight, f, here, chart)) and _hits(sight, at, here, chart) and _walks_up(sight, f, here)
+    )  # fmt: skip
+
+
+def _walks_up(sight: Sight, shooter: Figure, party: Square) -> bool:
+    """Whether ``shooter`` has a way, over ground in sight it may enter, to a
+    square beside the party: whoever stands in it now moves too."""
+
+    def around(x: int, y: int) -> set[Square]:
+        return {((x + dx) % SIZE, (y + dy) % SIZE) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+    beside, todo = around(*party), [(shooter.x, shooter.y)]
+    been = set(todo)
+    while todo:
+        at = todo.pop()
+        if at in beside:
+            return True
+        ahead = {n for n in around(*at) - been if terrain_ok(shooter.name, sight.seen.get(n))}
+        been |= ahead
+        todo.extend(ahead)
+    return False
+
+
 def unseen_reach(chart: Chart, map_id: int) -> frozenset[Square]:
     """Where a pirate the party can't see may hit it on the map ``map_id``,
     by the map alone: it stays the same, whoever is about."""

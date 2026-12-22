@@ -1,5 +1,6 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach, and opening a chest."""
+hunting, stepping out of a shot's reach, and opening a chest; and the turn
+on a shooter that follows the party, on any walk."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -13,7 +14,7 @@ from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -216,6 +217,27 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         order.memory["prey_seen"] = sorted(map(list, prey))
         return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
     return leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
+
+
+def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
+    """Instead of ``walk``, on any walk but one up to prey: the shooters
+    that follow the party, firing (fire.chasers), are prey it turns on. It
+    attacks one beside it; else walks up to them as the hunt does, if the
+    shots on that way are worth what theirs would cost the walk it is on,
+    every step of it in their reach as they follow (entities/risk.py). With
+    no way of its own by land to weigh, it turns on them. None: it walks on."""
+    prey = frozenset() if walk.prey or walk.map_id != sight.map_id else chasers(sight, chart)
+    if not prey:
+        return None
+    if attacked := _attack(sight, chart, set(prey)):
+        return attacked
+    goals = _beside(sight, chart, set(prey)) - walk.off
+    route = _way(sight, chart, goals, walk.off, walk.wary, prey)
+    own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
+    followed = risk.shots([m.hp for m in sight.living.values()], len(own.squares)) if own else None
+    if route and (followed is None or risk.worth(toll(sight, route.squares, chart), followed)):
+        return Walk(sight.map_id, tuple(sorted(goals)), off=walk.off, wary=walk.wary, prey=prey, trip="chaser")
+    return None
 
 
 def _wait(order: Order, sight: Sight, chart: Chart) -> Walk | Do:
