@@ -46,7 +46,7 @@
 | A spell's magic, and who may cast it with what magic | `constants.Spell` (cost, castable_with) | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), quest/from_game (can_heal and the like), quest/sim, scripts/costs_figures (cast_heal); the hands through hands/field_jobs `Prayer` (castable_by: the letters a member's class may cast, which hands/eyes reads from Spell.can_cast) |
 | What the healing prayers heal, least and most | `combat/magic.SANCTU_HEAL`, `SANCTU_MANI_HEAL` | the spells; by spell in `PRAYER_HEALS`: quest/view (heal_magic), quest/sim, scripts/costs_figures (cast_heal: `_cast_heal`) |
 | Which healing prayer is cast for how much is gone: the big one for who lacks more than the small one can give, else the small one | `combat/magic.healing_spells` | hands/field_jobs (SPELLS), quest/view (heal_magic), quest/sim (`_cast`), scripts/costs_figures (`_cast_heal`) |
-| A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bars bribe, two_bribes), autoplay/discovery |
+| A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/tree (bars bribe, two_bribes, six_bribes), autoplay/discovery |
 | How often a party can count on stopping time: its powders, and the spell once | `entities/upkeep.time_stops` | quest/view (time_stops), hands/eyes (`Sight.time_stops`), and through it hands/town_jobs (the powders bought) |
 | The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar top_level), autoplay/planner |
 | The level past which Lord British raises nobody without the Mark of Kings | `constants.MARK_LEVEL` | entities/character, quest/tree (bar mark_level: the eight gates at level 5), scripts/watch_ap2 (`--level`) |

@@ -118,7 +118,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
         ("talk", ((), (), ())),
-        ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", BRIBE), Ask("keys", 2)))),
+        ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys")))),
         ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
@@ -278,9 +278,8 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
     assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raise"]  # by name, not a copy of the number
     assert t.needs["healers_mp"].test.at_least == 2 * Spell.SANCTU.cost
-    bribes = {t.needs["purse"].test.at_least, *(next(a.at_least for a in t.ways[w].pack if a.need == "gold")
-                                                  for w in ("bribe", "talk_locked"))}
-    assert bribes == {BRIBE}
+    bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
+    assert t.needs["purse"].test.at_least == bribe == BRIBE
 
 
 def test_who_raises_the_dead_has_food_for_them(t):

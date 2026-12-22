@@ -62,7 +62,7 @@ from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
 from py_exodus.screens.overworld import AMBROSIA_LANDING
-from py_exodus.special_commands import BRIBE, do_dig, do_search
+from py_exodus.special_commands import do_dig, do_search
 from py_exodus.world.dungeon import ENTRY_SQUARE
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap
@@ -636,7 +636,8 @@ class Game:
 
     def _packs(self, e: Errand, need: str) -> int:
         """What the errand's way packs of ``need``."""
-        return next(a.at_least for a in self.planner.tree.ways[e.way].pack if a.need == need)
+        ask = next(a for a in self.planner.tree.ways[e.way].pack if a.need == need)
+        return self.planner.tree.needs[need].test.at_least if ask.at_least is None else ask.at_least
 
     def _fails(self, what: str) -> bool:
         return self._chance(self.paper["fails"][what])
@@ -1068,15 +1069,15 @@ class Game:
     # --- finding out ---
     def _talk(self, e: Errand) -> Iterator[int]:
         """Those the party gets to speak. Who is behind a locked door waits for
-        a trip of its own, which takes a key to get in and one to get out and
-        may take a bribe."""
+        a trip of its own, which is taken to use up all the keys and the gold
+        for bribes that it packs."""
         gate = self.at
         mid = self._go_in()
         yield from self._work("talk")
         behind = self.planner.tree.ways[e.way].spot == "locked"
         if behind:
             self.party.keys -= min(self._packs(e, "keys"), self.party.keys)
-            self.party.gold -= min(BRIBE, self.party.gold)
+            self.party.gold -= min(self._packs(e, "gold"), self.party.gold)
             self._through.add(mid)
             self._enter(mid)
         for person in [p for p in self._unheard[mid] if p.locked == behind]:

@@ -21,14 +21,14 @@ from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import BaseVendorDialog
-from py_exodus.special_commands import PRAY_SQUARE, VISION
+from py_exodus.special_commands import BRIBE, PRAY_SQUARE, VISION
 from py_exodus.ui.text_log import shared_history
 from tests.play_driver import PlaySession
 from tests.test_hands_bribe import shut_in
 from tests.test_hands_lord_british import SPOT, new_game, run, speakers
 from tests.quest_helpers import shop
 
-BRITAIN, YEW, MONTOR_W = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W"))
+BRITAIN, YEW, MONTOR_W, GULCH = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W", "DEATH"))
 PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
 
 
@@ -139,25 +139,27 @@ def test_the_streets_visit_spends_no_key(britain):
     assert sum(m.keys for m in play.party.members) == 2
 
 
-def prisoners_visit(assets, seed, keys):
-    """Montor West's locked doors, with ``keys``, from its square on Sosaria."""
+def locked_visit(assets, town, seed=0, keys=8):
+    """Behind the town's locked doors, from its square on Sosaria."""
     play = new_game(assets, seed=seed)
-    party(play, gold=1000, keys=keys)
-    gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == MONTOR_W)
+    party(play, gold=1000, keys=keys, level=12)
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 1200
+    gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == town)
     play.party.x, play.party.y = gate.x, gate.y
     order = Order("talk", "learn", Spot(SOSARIA, gate.x, gate.y), shop="locked")
     end, talks, pressed = talked(play, order)
-    assert play.screen.map_id == SOSARIA and "a" not in pressed
-    return play, order, end, [n.start_x for n in talks if n.movement == "FOLLOW_AVATAR"], pressed
+    assert "a" not in pressed and all(m.hp > 0 for m in play.party.members)
+    return play, order, end, [n.start_x for n in talks if n and n.movement == "FOLLOW_AVATAR"], pressed
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_prisoners_with_something_to_say_are_let_out_one_a_visit(assets, seed):
-    """Heard, the party is out of the town at once, and goes in again for the
-    other with the same order; no key goes on an empty cell. Then it is done,
-    outside."""
-    play, order, end, prisoners, pressed = prisoners_visit(assets, seed, keys=2)
-    assert end == Done() and order.memory["no_more"]
+def test_prisoners_are_let_out_one_a_visit(assets, seed):
+    """Montor West's two: heard, the party is out of the town at once, and
+    goes in again with the same order. No key goes on the empty cells first:
+    with two it is done, outside."""
+    play, order, end, prisoners, pressed = locked_visit(assets, MONTOR_W, seed, keys=2)
+    assert end == Done() and order.memory["no_more"] and play.screen.map_id == SOSARIA
     assert len(prisoners) == len(set(prisoners)) == 2 and pressed.count("u") == 2
     heard = " ".join(shared_history(play.party).since(0))
     assert {"search", "shrines"} <= {f for _, facts in clues.read(heard) for f in facts}
@@ -165,8 +167,18 @@ def test_prisoners_with_something_to_say_are_let_out_one_a_visit(assets, seed):
 
 def test_with_no_key_left_for_the_other_it_fails(assets):
     """So the town's locked doors are not crossed off."""
-    _, order, end, prisoners, _ = prisoners_visit(assets, seed=0, keys=1)
+    _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W, keys=1)
     assert end == Failed("no way") and "no_more" not in order.memory and len(prisoners) == 1
+
+
+def test_each_guard_in_the_way_is_bribed_and_the_lava_is_not_walked_to_see_more(assets):
+    """Death Gulch: a ring of guards behind a locked door, and beyond it a
+    lake of lava the length of the town. Two bribes that worked do not make
+    the third a refusal."""
+    play, order, end, _, _ = locked_visit(assets, GULCH)
+    assert end == Done() and order.memory["no_more"]
+    assert 1000 - sum(m.gold for m in play.party.members) > 2 * BRIBE
+    assert all(m.hp > 600 for m in play.party.members)
 
 
 def test_the_circle_is_the_middle_of_the_four(assets):

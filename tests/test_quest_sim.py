@@ -587,7 +587,7 @@ def test_every_fact_is_told_somewhere():
 
 
 def test_every_fact_a_way_asks_for_can_be_heard():
-    """No cell of a mute prisoner or a monster has to be opened for one."""
+    """No cell with a monster in it has to be opened for one."""
     asked = {f for way in tree.load().ways.values() for f in way.knows}
     assert "search" in asked and asked <= sim.told()
 

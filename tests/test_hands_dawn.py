@@ -114,7 +114,7 @@ def heard(play):
 def castle_visit(assets, seed):
     """In the castle, with what is packed for its locked doors."""
     play = new_game(assets, seed=seed)
-    party(play, gold=2 * BRIBE, keys=2, level=12)
+    party(play, gold=2 * BRIBE, keys=tree.load().needs["keys"].test.at_least, level=12)
     for m in play.party.members:
         m.character.max_hp = m.hp = 1200
     return play, Order("talk", "learn", into(play, BRITISH), shop="locked")
@@ -137,20 +137,16 @@ def test_the_jester_is_heard_from_beside_the_lava(assets):
 
 
 @pytest.mark.parametrize("seed", range(3))
-def test_the_castles_cells_stay_shut(assets, fights, seed):
-    """Monsters are seen in one, who would attack, and then every guard
-    would; in the others is a thief with nothing to say. The jester is
-    heard, no key is spent on a cell, and the party walks out. Nothing of the castle is known; the visit ends as any other does."""
+def test_the_castles_prisoners_are_let_out_but_not_its_monsters(assets, fights, seed):
+    """Four cells open off the jester's hall: a thief in three, heard one a
+    visit though none has a word to say, and monsters in one, which stays
+    shut. The keys packed are enough, nothing of the castle being known."""
     play, order = castle_visit(assets, seed)
-    screen = play.screen
-    hands = given(play, order, Chart.blank(assets))
-    end, _ = run(play, hands, limit=4000)
+    end, talks, _ = talked(play, order, Chart.blank(assets))
     assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
-    assert [screen.game_map.get_tile(*door).rule for door in CELLS] == ["locked_door"] * 4
-    hands.give(Order("go_home", "", order.spot))
-    while play.screen is screen:
-        hands.step(play.sm)
-        play.sm.update(1 / 60)
+    thieves = [(n.start_x, n.start_y) for n in talks if n and n.movement == "FOLLOW_AVATAR"]
+    assert sorted(thieves) == [(38, 40), (38, 44), (48, 40)]
+    assert sorted(order.memory["heard"]) == sorted(map(list, CELLS[1:]))
     assert not fights and all(m.hp > 0 for m in play.party.members)
 
 
@@ -163,38 +159,32 @@ def test_a_guard_behind_a_door_says_nothing_of_it(assets, fights):
     assert "dawn_where" in heard(play) and not fights
 
 
-def in_the_cell(assets, line, movement, *monsters):
-    """The castle visited with a cleric in the monsters' cell, and those of
-    the ``monsters`` left there. Who was talked to, him, and is the door open?"""
+def in_the_cell(assets, movement="FIXED", line=None, keeps=False, monster=None):
+    """The castle visited with a cleric in the monsters' cell, who may be a
+    keeper, and the ``monster`` left there. Was he talked to, and is the door
+    open?"""
     play, order = castle_visit(assets, seed=0)
     game_map, (door, y) = play.screen.game_map, CELLS[0]
     cell = [n for n in game_map.npcs if door < n.x <= door + 2 and abs(n.y - y) <= 1]
     him = next(n for n in cell if n.tile_name == "thief")
     him.tile_name, him.movement, him.x, him.y, him.conversation = "cleric", movement, door + 2, y, line
-    game_map.npcs = [n for n in game_map.npcs if n not in cell or n is him or n.tile_name in monsters]
+    him.vendor = next(n.vendor for n in game_map.npcs if n.vendor) if keeps else None
+    # The three thieves are gone from the other cells: nobody else is let out.
+    game_map.npcs = [n for n in game_map.npcs if n is him or n.movement != "FOLLOW_AVATAR" or n.tile_name != "thief"]
+    game_map.npcs = [n for n in game_map.npcs if n is him or n.tile_name == monster or all(n is not c for c in cell)]
     _, talks, _ = talked(play, order)
-    return talks, him, game_map.get_tile(door, y).rule != "locked_door"
+    return any(n is him for n in talks), game_map.get_tile(door, y).rule != "locked_door"
 
 
-def test_a_door_is_opened_for_someone_with_something_to_say(assets, fights):
-    talks, him, opened = in_the_cell(assets, "HELLO!", "FIXED")
-    assert him in talks and opened and not fights
+@pytest.mark.parametrize("movement", ("FIXED", "FOLLOW_AVATAR"))
+@pytest.mark.parametrize("line", ("HELLO!", None))
+def test_a_prisoner_is_heard_whatever_he_may_say(assets, fights, movement, line):
+    assert in_the_cell(assets, movement, line) == (True, True) and not fights
 
 
-def test_a_mute_person_stays_behind_his_door(assets, fights):
-    talks, him, opened = in_the_cell(assets, None, "FIXED")
-    assert him not in talks and not opened and not fights
-
-
-def test_with_a_monster_beside_him_the_door_stays_shut(assets, fights):
-    talks, him, opened = in_the_cell(assets, "HELLO!", "FIXED", "balron")
-    assert him not in talks and not opened and not fights
-
-
-def test_one_let_out_is_heard_and_the_town_left(assets, fights):
-    """He would follow the party about."""
-    talks, him, opened = in_the_cell(assets, "HELLO!", "FOLLOW_AVATAR")
-    assert opened and talks[-1] is him and not fights
+@pytest.mark.parametrize("others", ({"monster": "balron"}, {"keeps": True}))
+def test_a_door_with_a_monster_or_only_a_keeper_behind_it_stays_shut(assets, fights, others):
+    assert in_the_cell(assets, line="HELLO!", **others) == (False, False) and not fights
 
 
 # --- the gate ------------------------------------------------------------------

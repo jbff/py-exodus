@@ -219,7 +219,7 @@
   "talk_locked": {
    "label": "Talking to those behind locked doors", "does": "talk", "cost": "talk", "spot": "locked",
    "needs": [["level", "mark_level", "all_but_two"]],
-   "pack": [["gold", "bribe"], ["keys", 2]],
+   "pack": [["gold", "six_bribes"], ["keys"]],
    "yields": ["learn"]
   },
   "pub_line": {
