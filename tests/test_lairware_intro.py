@@ -278,6 +278,25 @@ def test_flames_are_blocky_ega_colours():
     assert opaque and opaque <= set(intro_mod._FLAME)
 
 
+@pytest.mark.parametrize("shape", [4, 5])
+def test_the_fire_and_ashes_are_white_with_the_c64_tiles_only(am, shape):
+    """The C64 figures are solid white, so the breath and the embers are too;
+    the EGA set keeps its fire colours (user 2026-12-22)."""
+    reds = {}
+    for tiles in ("c64", "ega"):
+        am.set_tileset(tiles)
+        scr = IntroScreen(asset_mgr=am)
+        scr.render(pygame.Surface((960, 600)))
+        scr._fighters(shape, 0)
+        r = scr._rect(12, 21.2, 23, 23)  # the party's ground, left of the dragon
+        seen = {tuple(scr.canvas.get_at((x, y)))[:3] for x in range(r.left, r.right)
+                for y in range(r.top, r.bottom)}
+        reds[tiles] = seen & {*intro_mod._EMBER, *intro_mod._FLAME[:-1]}
+        if tiles == "c64":
+            assert (255, 255, 255) in seen
+    assert not reds["c64"] and reds["ega"]
+
+
 def test_the_intro_draws_the_duel_and_stalactites(am):
     """The whole intro runs to the waiting PRESS SPACE on our own art (no
     LairWare stalactite or duel pictures)."""

@@ -100,16 +100,19 @@ def duel_flames(shape: int) -> list[tuple[int, int, int, int, int, bool]]:
 #: EGA fire colours, hottest last.
 _EMBER = ((85, 0, 0), (170, 0, 0), (255, 85, 85))
 _FLAME = ((170, 0, 0), (255, 85, 85), (255, 255, 85), (255, 255, 255))
+#: With the C64 tiles, solid white like their figures (user 2026-12-22).
+_C64_FIRE = ((255, 255, 255),)
 
 
-def flame_pixels(seed: int, width: int, height: int, embers: bool) -> pygame.Surface:
+def flame_pixels(seed: int, width: int, height: int, embers: bool, c64: bool = False) -> pygame.Surface:
     """A blocky fire patch, one surface pixel per tile pixel: each column
-    rises to a random height, hot at the core and red at the edges."""
+    rises to a random height, hot at the core and red at the edges, or all
+    white for the C64 tiles (``c64``)."""
     import random
 
     rng = random.Random(seed)
     surf = pygame.Surface((width, height), pygame.SRCALPHA)
-    colours = _EMBER if embers else _FLAME
+    colours = _C64_FIRE if c64 else _EMBER if embers else _FLAME
     for x in range(width):
         edge = min(x, width - 1 - x)
         top = rng.randint(0, max(0, height // 2 - min(edge, 3)))
@@ -315,8 +318,9 @@ class IntroScreen(BaseScreen):
         from the active tile set (user 2026-11-23): the party and the dragon
         are 2x tiles (one tile fills the strip's height), shapes 1-3 swap
         their two frames, 4 is the dragon's breath, 5 the
-        dragon over the embers. The fire is drawn as blocky EGA-coloured
-        flames (flame_pixels), since no tile set has a usable fire wall."""
+        dragon over the embers. The fire is drawn as blocky flames
+        (flame_pixels), white with the C64 tiles and EGA-coloured otherwise,
+        since no tile set has a usable fire wall."""
         if not 1 <= shape <= 5:
             return
         s = self._blk() / 16.0
@@ -335,8 +339,9 @@ class IntroScreen(BaseScreen):
                 img = pygame.transform.scale(tile, (px, px))
                 self.canvas.blit(img, (r.x + round(x * s), r.y + round(y * s)))
         unit = 2 * s  # one tile pixel
+        c64 = getattr(self.asset_mgr, "tileset", None) == "c64"
         for seed, x, y, w, h, embers in duel_flames(shape):
-            fire = flame_pixels(seed, w, h, embers)
+            fire = flame_pixels(seed, w, h, embers, c64)
             img = pygame.transform.scale(fire, (round(w * unit), round(h * unit)))
             self.canvas.blit(img, (r.x + round(x * s), r.y + round(y * s)))
 
