@@ -267,22 +267,27 @@ def _held(party) -> bool:
     return bool(living) and all(getattr(c, used) == kind or getattr(c, pack).get(kind, 0) for c in living for used, pack, kind in EXOTICS)
 
 
-def digs(seed: int, blank: bool, assets: AssetManager, shown: watch_hands.Shown) -> tuple[str, bool]:
+def digs(seed: int, blank: bool, assets: AssetManager, shown: watch_hands.Shown, say=lambda line: None) -> tuple[str, bool]:
     """The whole player, from where a new game starts, at the Mark of Kings'
     level, a frigate in the bay and the dig clues heard, until everyone has
-    both Exotics. ``blank``: discovery."""
-    from watch_ap2 import FRAME
+    both Exotics. ``blank``: discovery. ``say`` is given each errand's line."""
+    from ap2_records import Deaths
+    from watch_ap2 import FRAME, errand_line
     from watch_explore import party_at
 
     sm, party = party_at(seed, MARK_LEVEL, assets, ship=True)
     player = Player.new(assets, discovery=blank)
     for fact in tree.load().ways["dig_isle"].knows:
         player.book.learn(fact)
-    began, end = time.monotonic(), f"{DIG_TURNS:,} turns"
+    began, end, said, deaths = time.monotonic(), f"{DIG_TURNS:,} turns", 0, Deaths(party, player)
     while party.moves < DIG_TURNS:
         answer = player.step(sm)
         sm.update(FRAME)
+        deaths.look(sm)
         shown(sm, isinstance(answer, Press))
+        for c in player.choices[said:]:
+            say(errand_line(c, party))
+        said = len(player.choices)
         if _held(party):
             end = "both dug"
             break
@@ -294,7 +299,7 @@ def digs(seed: int, blank: bool, assets: AssetManager, shown: watch_hands.Shown)
     tally = "; ".join(f"{k} {len(r)} ({sum(x == 'done' for x in r)} done)" for k, r in done.items() if r)
     sites = ", ".join(f"{k} {s.x},{s.y}" for k in ("dig:weapon", "dig:armour") for s in player.book.spots(k))
     return (f"seed {seed:>3}: {end}, turn {party.moves:,}, {time.monotonic() - began:.0f} s; {tally};"
-            f" sites in the Book: {sites or 'none'}"), end == "both dug"
+            f" sites in the Book: {sites or 'none'}" + (f"; died of {', '.join(deaths.causes)}" if deaths.causes else "")), end == "both dug"
 
 
 def _headless_digs(seed: int, blank: bool) -> tuple[str, bool]:
@@ -334,7 +339,8 @@ def main() -> None:
             with multiprocessing.Pool(args.workers) as pool:
                 games = list(pool.imap(functools.partial(_headless_digs, blank=args.blank), args.digs))
         else:
-            games = [digs(seed, args.blank, assets, shown) for seed in args.digs]
+            say = print if len(args.digs) == 1 else lambda line: None
+            games = [digs(seed, args.blank, assets, shown, say) for seed in args.digs]
         for line, _ok in games:
             print(line, flush=True)
         print(f"{sum(ok for _line, ok in games)} of {len(games)}: both Exotics dug")
