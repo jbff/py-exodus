@@ -15,7 +15,7 @@ from py_exodus.hands.castle_jobs import explore_castle, insert_cards, set_out
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.field_jobs import cast, go_back_in, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_in, step_out
+from py_exodus.hands.field_jobs import cast, go_back_in, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_in, step_out, step_through
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
@@ -105,6 +105,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "go_back_in": go_back_in,
     "open_cast": open_cast,
     "open_hand": open_hand,
+    "step_through": step_through,
     "ignite": ignite,
     "peer": peer,
     "touch": touch,

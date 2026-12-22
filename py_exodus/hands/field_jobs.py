@@ -1,6 +1,7 @@
 """The jobs done out of doors or wherever the party is: casting, resting,
-hunting, stepping out of a shot's reach, and opening a chest; and the turn
-on a shooter that follows the party, on any walk."""
+hunting, stepping out of a shot's reach, opening a chest, and stepping through
+a moongate to see where it leads; and the turn on a shooter that follows the
+party, on any walk."""
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
@@ -8,9 +9,9 @@ from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import Spell, Transport
+from py_exodus.constants import Spell, Transport, sosaria_steps
 from py_exodus.entities import risk
-from py_exodus.hands import below, look_round
+from py_exodus.hands import below, gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -20,7 +21,7 @@ from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_serv
 from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
-from py_exodus.world import grounds
+from py_exodus.world import grounds, moons
 
 
 @dataclass(frozen=True)
@@ -399,3 +400,48 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
     goal = route.squares[-1] if route else tuple(seen)
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
     return Walk(sight.map_id, (goal,))
+
+
+def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Through a moongate to a number whose site is not known: with
+    ``order.spot``, one of that site's, waited for as long as it takes; with
+    none, the one that stands open in sight. The party walks beside the site,
+    and steps onto it only when the next turn carries it to no site it knows
+    (gates.may_try): on it or beside it, it passes turns till the gate it
+    wants opens. In a shot's reach it passes none, if it can step out of it
+    and be back in time. Done once it knows more of where the site's gates
+    lead than when it set out, whoever stepped through. It fails "shut" when
+    the gate in sight will lead nowhere new any more, or "no way"."""
+    if way := enter(order, sight, chart, SOSARIA):
+        return way
+    known, here = {n: (x, y) for n, x, y in order.sites}, (sight.x, sight.y)
+    knew, site = order.memory.setdefault("knew", sorted(known)), _site(order, sight, known)
+    if site is None:
+        return Failed("shut")
+    number, at = site
+    if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
+        return Done()
+    phase, far = moons.celestial(*sight.moons), sosaria_steps(here, at)
+    if order.spot is None and gates.opened(sight) != at:
+        return Failed("shut")
+    news = gates.news(known, number, phase, far, far + moons.CYCLE if order.spot else gates.OPEN)
+    if not news:
+        return Failed("no way" if order.spot else "shut")
+    on = far <= 1 and gates.may_try(known, number, phase)
+    stands = {at} if on else gates.beside(chart, at)
+    if min(turn for turn, _ in news) > max(far, 1):  # not due yet, if it goes on
+        reach = partial(in_reach, sight, chart=chart)
+        if reach(here) or at in sight.seen and all(map(reach, stands)):
+            return _wait(order, sight, chart)
+    return Do("space") if here in stands else Walk(SOSARIA, tuple(sorted(stands)), trip="on" if on else "beside")
+
+
+def _site(order: Order, sight: Sight, known: gates.Sites) -> tuple[int, Square] | None:
+    """The number and the square of the site the order is for: the spot's,
+    or that of the gate that stood open in sight at the first look."""
+    if order.spot:
+        return next(((n, at) for n, at in known.items() if at == (order.spot.x, order.spot.y)), None)
+    if "gate" not in order.memory and (at := gates.opened(sight)):
+        order.memory["gate"] = [sight.moons[0], *at]
+    number, *at = order.memory.get("gate", (None,))
+    return None if number is None else (number, tuple(at))

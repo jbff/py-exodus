@@ -5,7 +5,7 @@ from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands import gates, sea
-from py_exodus.hands.chart import Chart
+from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.field_jobs import chase
@@ -104,6 +104,7 @@ class Hands:
             order.memory["fought"] = True
         else:
             self._notice(sight)
+            order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
         if self._command:
             answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
@@ -169,4 +170,5 @@ class Hands:
         sea.note(sight, self._book)
         sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
+        self._chart.note_sites(gates.sites(self._book, SOSARIA).values())
         self._last = sight
