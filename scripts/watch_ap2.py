@@ -16,8 +16,8 @@ of the living are at the level (the one past which Lord British wants the
 Mark of Kings), when the party is dead, or after 40,000 turns. With ``--kit``
 it ends when the party has all four Marks and both Exotics instead, as the
 tree asks for them, and the turn each was had is printed. With ``--win`` it
-ends when Exodus has fallen, however many turns that takes (``--turns`` still
-stops it): it prints the turns of ``--kit``, of the cure, of each Card, of the
+ends when Exodus has fallen, or as "neither" after ``WIN_TURNS``, a game
+going round in circles (``--turns`` sets another end): it prints the turns of ``--kit``, of the cure, of each Card, of the
 highest level and of the win, and each trip for stats, with the points it
 bought and the gold it gave. With ``--discovery`` the party begins with an
 empty notebook, but for the hunting grounds, and an empty map: it knows only
@@ -95,6 +95,9 @@ from ap2_records import Deaths, Outings, Visits  # noqa: E402
 
 FRAME = 1 / 60
 TURNS = 40_000  # a game's most, but for one played to the win
+#: A game played to the win: wins take 50,000 to 80,000 turns, so one this
+#: long is going round in circles (user, 2026-12-22: stop a stuck game).
+WIN_TURNS = 200_000
 #: Frames without a key (ten minutes of the game's time): the game ends as
 #: "neither", stuck. A watcher's guard; it has never happened.
 STILL = 60 * 60 * 10
@@ -323,7 +326,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--level", type=int, default=MARK_LEVEL, help=f"the level all but one must reach ({MARK_LEVEL})")
     ap.add_argument("--kit", action="store_true", help="play till all four Marks and both Exotics are had instead")
     ap.add_argument("--win", action="store_true", help="play till Exodus has fallen instead")
-    ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, no end)")
+    ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, {WIN_TURNS:,})")
     ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
     ap.add_argument("--shadow", action="store_true", help="a walkthrough with a second Book, written as discovery would")
     ap.add_argument("--headless", action="store_true", help="no window")
@@ -331,7 +334,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--delay", type=float, default=0.05, help="seconds between keys in the window")
     args = ap.parse_args(given)
     if args.turns is None:
-        args.turns = math.inf if args.win else TURNS
+        args.turns = WIN_TURNS if args.win else TURNS
     return args
 
 
