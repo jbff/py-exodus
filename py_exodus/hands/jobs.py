@@ -3,7 +3,7 @@ says what is next. It never says whether that is a good idea. Those done in
 towns are in town_jobs.py, those below ground in dungeon_jobs.py, those a ship
 is for in sea_jobs.py, looking round in look_round.py, the visit to Ambrosia
 in ambrosia_jobs.py, the Castle of Death's in castle_jobs.py, finding out
-in a town in talk_jobs.py, the others in field_jobs.py.
+in a town in talk_jobs.py, at Dawn in dawn_jobs.py, the others in field_jobs.py.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from py_exodus.hands.ambrosia_jobs import visit
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.castle_jobs import explore_castle, insert_cards, set_out
 from py_exodus.hands.chart import Chart
+from py_exodus.hands.dawn_jobs import dawn_wizard
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import cast, go_back_in, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_in, step_out
@@ -123,6 +124,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "oracle_line": oracle_line,
     "pray": pray,
     "explore_castle": explore_castle,
+    "dawn_wizard": dawn_wizard,
 }
 #: What a job is ordered for and can't do yet, as (does, need): none now. The
 #: ways for such are closed to the planner (player/orders).

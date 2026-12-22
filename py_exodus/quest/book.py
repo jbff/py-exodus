@@ -70,6 +70,8 @@ OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 #: What each of the four who stand round the Circle of Light says: the clue
 #: table's line that tells of the circle and nothing else.
 CIRCLE_SAID = next(frag for frag, facts in clues.CLUES if facts == ("circle",))
+#: And what the wizard says whom two others wall in at Dawn.
+ISLES_SAID = next(frag for frag, facts in clues.CLUES if facts == ("dig_isles",))
 
 
 
@@ -77,7 +79,7 @@ class Book:
     #: The kinds of the parts of Sosaria not looked over yet, here too for the
     #: hands, which import nothing of the quest but Spot and Book.
     UNSEEN, UNSEEN_SEA = UNSEEN, UNSEEN_SEA
-    CIRCLE_SAID = CIRCLE_SAID
+    CIRCLE_SAID, ISLES_SAID = CIRCLE_SAID, ISLES_SAID
 
     def __init__(self) -> None:
         self.facts: set[str] = set()

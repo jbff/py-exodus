@@ -12,14 +12,17 @@ person seen again is the one of that tile who could have walked there since
 """
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection
 from functools import partial
+from typing import Any
 
+from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import line_prices
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.hands.go import KEYS
+from py_exodus.hands.look_round import frontier
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import visit
@@ -50,8 +53,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         return way
     memory, here = order.memory, (sight.x, sight.y)
     people = _follow(memory, sight)
-    seen = {tuple(at) for at in memory.get("seen", ())} | set(sight.seen)
-    memory["seen"] = sorted(map(list, seen))
+    note_seen(memory, sight)
     _hear_the_circle(order, sight)
     tries, passed = memory.get("tries", {}), set(memory.get("passed", ()))
     waiting = {i: f for i, f in people.items() if not tries.get(_name(i)) and _name(i) not in passed}
@@ -62,24 +64,20 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
             return attempt(order, Do("t", (("talk:member", speaker), ("talk:direction", direction)), _name(i)))
     doors = order.shop == LOCKED
     if doors:  # those in the streets were heard on the streets' visit
-        plain = _streets(chart, sight.map_id, here, False)
+        # Those of the way in: a door it opens later makes no street of what is behind it.
+        plain = set(map(tuple, memory.setdefault("streets", sorted(map(list, streets(chart, sight.map_id, here))))))
         waiting = {i: f for i, f in waiting.items() if not plain.intersection(_beside(f))}
     for through in (False, True)[: doors + 1]:  # a door only when nothing else leads on
-        street = _streets(chart, sight.map_id, here, through)
+        street = streets(chart, sight.map_id, here, through)
         # In the streets a guard in the way is a wall; behind the doors he is bribed.
         guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
-        near = partial(_nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards)
+        near = partial(nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards)
         person = near({i: set(_beside(f)) & street for i, f in waiting.items()})
         if person is not None:
             goals = tuple(sorted(set(_beside(waiting[person])) & street))
             walk = Walk(sight.map_id, goals, trip=_name(person), skips=(_name(person),))
             return _bribing(order, sight, chart, goals) or walk
-        unseen = {at for at in street - seen if not chart.takes_away(sight.map_id, *at)}
-        # The square it walks to is kept while there is a way to it, so a
-        # guard who steps to and fro does not turn it to and fro.
-        kept = tuple(memory.get("square") or ())
-        unseen = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
-        memory["square"] = unseen and list(unseen)
+        unseen = to_see(memory, sight, chart, street, near, through)
         if unseen is not None:
             return _bribing(order, sight, chart, (unseen,)) or Walk(sight.map_id, (unseen,), trip=f"see {unseen}")
     behind = _behind(chart, sight.map_id, street)
@@ -92,7 +90,31 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     return Done()
 
 
-def _nearest(sight: Sight, chart: Chart, goals: dict, keys: int, blocked: Collection[Square]) -> object | None:
+def note_seen(memory: dict, sight: Sight) -> None:
+    """The squares of the town the order has had in sight."""
+    memory["seen"] = sorted(map(list, {tuple(at) for at in memory.get("seen", ())} | set(sight.seen)))
+
+
+def to_see(
+    memory: dict, sight: Sight, chart: Chart, street: set[Square], near: Callable[[dict], Any], doors: bool = False
+) -> Square | None:
+    """The square of the ``street`` to walk to next, to see what is there:
+    the nearest (``near``) not yet in sight, or where the Chart ends, as a
+    room does that was seen through its door (``doors``: at a locked door
+    too). It is kept while there is a way to it, so a guard who steps to and
+    fro does not turn the party to and fro. None: there is none."""
+    ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
+    unseen = street - {tuple(at) for at in memory["seen"]} | ends
+    unseen = {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
+    kept = tuple(memory.get("square") or ())
+    square = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
+    memory["square"] = square and list(square)
+    return square
+
+
+def nearest(
+    sight: Sight, chart: Chart, goals: dict, keys: int = 0, blocked: Collection[Square] = frozenset()
+) -> Any | None:
     """Of the ``goals``, each a set of squares by its name, the one with
     the nearest square the party has a way to; None: no way to any."""
     names = {at: name for name, squares in goals.items() for at in squares}
@@ -152,7 +174,7 @@ def _beside(f: Figure) -> list[Square]:
     return [(f.x + dx, f.y + dy) for dx, dy in BESIDE]
 
 
-def _streets(chart: Chart, map_id: int, here: Square, doors: bool) -> set[Square]:
+def streets(chart: Chart, map_id: int, here: Square, doors: bool = False) -> set[Square]:
     """Where the party can walk from ``here``; with ``doors``, through the
     locked doors as well, each as if opened."""
     street = chart.walks(map_id, {here})
@@ -194,11 +216,16 @@ def _bribing(order: Order, sight: Sight, chart: Chart, goals: set[Square]) -> Do
     return guard and pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])
 
 
+def said(sight: Sight, line: str) -> bool:
+    """The log says it, over however many lines."""
+    return line in " ".join(" ".join(sight.said).split()).upper()
+
+
 def _hear_the_circle(order: Order, sight: Sight) -> None:
     """The one talked to last says the circle's line: their square is one
     of the four round it. With the fourth, the middle is ``found``."""
-    memory, said = order.memory, " ".join(" ".join(sight.said).split()).upper()
-    if "to" not in memory or Book.CIRCLE_SAID not in said:
+    memory = order.memory
+    if "to" not in memory or not said(sight, Book.CIRCLE_SAID):
         return
     four = memory.setdefault("circle", [])
     if memory["to"] not in four:
