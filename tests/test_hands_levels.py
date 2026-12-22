@@ -1,5 +1,6 @@
 """The levels in the head (py_exodus/hands/levels.py): what the party knows
 of each dungeon, from the game's maps or from what the eyes have seen."""
+import json
 import random
 import re
 from dataclasses import replace
@@ -14,6 +15,7 @@ from py_exodus.hands.answers import Done
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
+from py_exodus.hands.levels import Levels
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import load as load_tree
@@ -400,3 +402,30 @@ def test_the_marks_seen_are_forgotten_on_going_in(assets, play):
     chart.enter(PERINIAN)
     chart.note(look(play.sm))
     assert chart.levels.tile(PERINIAN, 0, 1, 1) is None
+
+
+# --- saving ----------------------------------------------------------------------
+
+
+def test_levels_saved_and_loaded_know_the_same(assets, play):
+    """What a visit begins with, the plans and the words; not what the visit changed."""
+    chart, met = Chart.blank(assets), []
+    for tile in (DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS, DungeonTile.PIT_TRAP):
+        beside(play, tile, lit=False)
+        keys(play, chart, "up")
+        met.append(here(play))
+    levels = chart.levels
+    levels._plans.add((PERINIAN, 3))  # as a gem would
+    assert levels.words and all(levels.tile(*at) == DungeonTile.NOTHING for at in met)
+    loaded = Levels.from_dict(json.loads(json.dumps(levels.to_dict())), assets)
+    assert loaded.to_dict() == levels.to_dict()
+    assert loaded.way_out(PERINIAN) == levels.way_out(PERINIAN) and loaded.words == levels.words
+    assert all(loaded.plan_known(PERINIAN, z) == levels.plan_known(PERINIAN, z) for z in range(8))
+    for at in met:  # what was met on this visit is back
+        assert loaded.tile(*at) == levels.anew().tile(*at) != DungeonTile.NOTHING
+
+
+def test_full_levels_saved_and_loaded_know_the_same(assets):
+    levels = Chart.full(assets).levels
+    loaded = Levels.from_dict(json.loads(json.dumps(levels.to_dict())), assets)
+    assert loaded._tiles == levels._tiles and loaded._plans == levels._plans

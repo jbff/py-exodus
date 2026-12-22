@@ -13,7 +13,7 @@ import pytest
 
 from py_exodus.autoplay.batch import build_party
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.constants import SOSARIA, ArmorType, Status, WeaponType
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.eyes import look
@@ -26,6 +26,7 @@ from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import tree
 from py_exodus.quest.fill import everything
+from py_exodus.quest.view import DUNGEONS
 from py_exodus.quest.planner import Errand
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.world.map import DungeonMap
@@ -216,6 +217,33 @@ def test_saved_and_loaded_the_same_keys_follow(assets, seed, at):
     loaded = Player.from_dict(saved, assets)
     assert json.loads(json.dumps(loaded.to_dict())) == saved
     assert first + play(sm, loaded, 600) == whole
+
+
+def test_a_discovery_game_saved_and_loaded_is_the_same(assets):
+    sm, _ = opening(assets, 0)
+    whole = play(sm, Player.new(assets, discovery=True), 500)
+    assert len(whole) == 500  # it plays
+    sm, _ = opening(assets, 0)
+    player = Player.new(assets, discovery=True)
+    first = play(sm, player, 200)
+    saved = json.loads(json.dumps(player.to_dict()))
+    loaded = Player.from_dict(saved, assets)
+    assert json.loads(json.dumps(loaded.to_dict())) == saved  # Book, Chart and Levels
+    assert None in saved["chart"][str(SOSARIA)]  # not the full one
+    assert first + play(sm, loaded, 300) == whole
+
+
+def test_a_save_from_before_the_chart_was_kept_loads_with_the_full_one(assets):
+    saved = Player.new(assets).to_dict()
+    del saved["chart"], saved["levels"]
+    loaded = Player.from_dict(json.loads(json.dumps(saved)), assets)
+    assert None not in loaded.chart.land(SOSARIA) and loaded.chart.levels.plan_known(DUNGEONS[0], 0)
+
+
+def test_no_table_is_saved(assets):
+    saved = Player.new(assets, discovery=True).to_dict()
+    assert saved.keys() == {"planner", "book", "choices", "outs", "now", "chart", "levels"}
+    assert saved["levels"].keys() == {"tiles", "plans", "words"}
 
 
 # --- an emergency in the middle of an errand -----------------------------------

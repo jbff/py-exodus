@@ -6,6 +6,7 @@
     uv run python scripts/watch_ap2.py --seeds 0-99 --headless --workers 4
     uv run python scripts/watch_ap2.py --seed 1 --kit
     uv run python scripts/watch_ap2.py --seed 1 --win --headless
+    uv run python scripts/watch_ap2.py --seed 1 --discovery
 
 A new standard party starts beside Lord British's castle. The planner chooses
 each errand and the hands carry it out: it readies its gear, hunts, eats,
@@ -17,7 +18,10 @@ tree asks for them, and the turn each was had is printed. With ``--win`` it
 ends when Exodus has fallen, however many turns that takes (``--turns`` still
 stops it): it prints the turns of ``--kit``, of the cure, of each Card, of the
 highest level and of the win, and each trip for stats, with the points it
-bought and the gold it gave. The panel's
+bought and the gold it gave. With ``--discovery`` the party begins with an
+empty notebook, but for the hunting grounds, and an empty map: it knows only
+what it has seen or been told. Else it plays the walkthrough, knowing it all.
+The panel's
 Goal is the planner's sentence; the terminal has a line an errand (the turn it
 began, why, where, how it ended, and the levels and gold after it), and at
 the end the party's state.
@@ -69,7 +73,6 @@ from py_exodus.entities.stat_targets import targets  # noqa: E402
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
-from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.tree import Ask  # noqa: E402
 from py_exodus.quest.view import CARDS, EXOTIC_KINDS, MARKS, WHO_SLACK, measure  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
@@ -120,7 +123,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     party = build_party(world_seed=seed)
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
-    player = Player(assets, everything())
+    player = Player.new(assets, discovery=args.discovery)
     game, began = Game(seed), time.monotonic()
     wanted, short = WIN if args.win else KIT if args.kit else (), _short(party)
     said, still, deaths, outings = 0, 0, Deaths(party, player), Outings(party, player)
@@ -253,6 +256,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--kit", action="store_true", help="play till all four Marks and both Exotics are had instead")
     ap.add_argument("--win", action="store_true", help="play till Exodus has fallen instead")
     ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, no end)")
+    ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")
     ap.add_argument("--delay", type=float, default=0.05, help="seconds between keys in the window")
