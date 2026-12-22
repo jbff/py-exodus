@@ -51,6 +51,7 @@ from py_exodus.hands import sea  # noqa: E402
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
 from py_exodus.hands.chart import BESIDE, Chart  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
+from py_exodus.hands.go import in_the_way  # noqa: E402
 from py_exodus.player.player import Player  # noqa: E402
 from py_exodus.player.trips import NO_WAY  # noqa: E402
 from py_exodus.quest import tree  # noqa: E402
@@ -118,6 +119,18 @@ def explored(player: Player, sight: Any, ship: bool) -> bool:
     return on_foot and not (ship and any(player.trips._goals(s, UNSEEN_SEA) for s in player.book.spots(UNSEEN_SEA)))
 
 
+def waited_for(player: Player, sight: Any, order: Any) -> str:
+    """What a turn passed was for, as Go (hands/go.py) or the job has it."""
+    go, here = player.hands._go, (sight.x, sight.y)
+    if go is None or not go._route:
+        return f"the order's {order.need}"  # a rest's HP or magic, a hunt's prey
+    if go._windbound(sight, player.chart, here):
+        return f"the wind ({sight.wind or 'a calm'})"
+    if go._hop(here):
+        return "a moongate"
+    return "someone in the way" if go._route[0] in in_the_way(sight) else "nothing named"
+
+
 def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Shown, say=lambda *a: None) -> Game:
     sm, party = party_at(seed, args.level, assets, args.ship)
     player, game, began = Player.new(assets, discovery=True), Game(seed), time.monotonic()
@@ -134,7 +147,8 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
         if answer == Press("space") and order is not None:
             trip = player.hands._trip
             game.passed.append(f"turn {sight.turn:,}: {order.does} for {order.need} {order.shop}".rstrip()
-                               + f" at ({sight.x},{sight.y}) {sight.craft}" + (f", walk {trip[1]!r}" if trip else ", no walk"))
+                               + f" at ({sight.x},{sight.y}) {sight.craft}" + (f", walk {trip[1]!r}" if trip else ", no walk")
+                               + f", for {waited_for(player, sight, order)}")
         shown(sm, isinstance(answer, Press))
         for c in player.choices[said:]:
             game.errands.append(errand_line(c, party))
