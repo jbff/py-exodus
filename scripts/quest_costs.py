@@ -13,7 +13,8 @@ from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
-(``scripts/costs_below.py``) and the ships its hunts bring
+(``scripts/costs_below.py``), its long visits to towns
+(``scripts/costs_towns.py``) and the ships its hunts bring
 (``scripts/costs_ships.py``), which the recordings do not show.
 
 An outing is what one trip costs, the walking there left out (``travel`` has
@@ -70,6 +71,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs_below  # noqa: E402
 import costs_recordings  # noqa: E402,F401
 import costs_ships  # noqa: E402
+import costs_towns  # noqa: E402
 from costs_figures import (  # noqa: E402
     ESTIMATES, HEALED, HUNT_FIRST_FIGHT, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
     PAPER_OPENING, RESTS, TRAVEL,
@@ -268,7 +270,8 @@ def gates() -> dict[str, dict]:
 def _own(data: dict) -> dict:
     """The table with what was counted in Autoplay 2.0's own games in, and
     the moongates' rows."""
-    return costs_ships.ships(_moons(costs_below.below(data, MIN_SAMPLES)), MIN_SAMPLES)
+    own = costs_towns.towns(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES)
+    return costs_ships.ships(_moons(own), MIN_SAMPLES)
 
 
 def _moons(data: dict) -> dict:

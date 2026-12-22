@@ -118,7 +118,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
         ("talk", ((), (), ())),
-        ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys")))),
+        ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
         ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
@@ -827,13 +827,14 @@ def test_the_rations_an_outing_eats_are_the_games(outside, inside, rations):
 
 def test_food_for_the_trip_is_a_packs_bar(t, slip):
     """An outing that leaves the towns a while packs it: the hunt, the
-    raids and Ambrosia. Its bar is what the steps eat, 10 turns a ration on Sosaria and
+    raids, Ambrosia and the visits behind a town's locked doors. Its bar is what the steps eat, 10 turns a ration on Sosaria and
     40 anywhere else (Party.age_chars), on top of the starving line, to come
     back over it. The hunt stays by a town: a party under the line already
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
-    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats"]
+    trips = ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked"]
+    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))
     assert t.packed(STEPS_FOOD, 5, 48, hungry) == replace(STEPS_FOOD, at_least=6)

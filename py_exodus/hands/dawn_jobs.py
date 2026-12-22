@@ -19,7 +19,7 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.shops import join_gold
 from py_exodus.hands.talk_jobs import nearest, note_seen, said, streets, to_see
-from py_exodus.hands.town_jobs import GUARD, pay_off
+from py_exodus.hands.town_jobs import GUARD, forget_paid, pay_off
 from py_exodus.quest.book import Book
 
 WIZARD = "wizard"  # a wizard's tile
@@ -123,8 +123,7 @@ def _hold_off(order: Order, sight: Sight) -> Do | None:
     near, time stands still, or nothing is left; the party goes on."""
     guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and f.hostile]
     beside = next(filter(None, (_direction(sight, at) for at in guards)), None)
-    if not beside:  # the last one is paid off: the next is a new try
-        order.memory.get("tries", {}).pop("bribe", None)
+    forget_paid(order, guards)
     if sight.time_stopped or not any(max(abs(x - sight.x), abs(y - sight.y)) <= NEAR for x, y in guards):
         return None
     casters = {i: m.mp for i, m in sight.living.items() if m.stops_time}

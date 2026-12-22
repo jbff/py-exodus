@@ -331,6 +331,7 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `depths_trials.py` | Not run on its own: the trips to the rods, for `watch_dungeon.py --rods` | |
 | `fights_below.py` | Measures what a fight below ground takes from the party, by its level and the dungeon's, for the cost table | |
 | `costs_ships.py` | Not run on its own: how often a hunt leaves the party a ship; `quest_costs.py` puts it in the cost table | |
+| `costs_towns.py` | Not run on its own: what the long visits cost as Autoplay 2.0 makes them, behind a town's locked doors and to Dawn; `quest_costs.py` puts it in the cost table | |
 | `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
 | `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |

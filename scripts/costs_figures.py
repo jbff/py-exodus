@@ -191,6 +191,8 @@ NOTE = (
     "fountain's are. A raid's and an exploration's are the whole visit's. Nobody has "
     "measured explore_depths, the levels below a dungeon's top: it has the old autoplay's "
     "whole trips to the rods of the depths, a guess in every band. "
+    "from: ap2 visits marks the trip behind a town's locked doors (talk_locked, all its visits together) "
+    "and the one to Dawn, played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). "
     "gate and explore_gate are written from the moons' rule (world/moons), a guess in every band: "
     "the turns a gate stands open, three phases, and half a round of the moons. "
     "ship: of 1000 outings, how many leave a ship the party can "

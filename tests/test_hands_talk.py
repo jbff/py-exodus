@@ -4,12 +4,14 @@ the Circle of Light, asking Lord British; and the signal shut_in
 (player/view.py)."""
 import random
 from collections import Counter
+from dataclasses import replace
 
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import line_prices
+from py_exodus.hands import talk_jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
@@ -179,6 +181,67 @@ def test_each_guard_in_the_way_is_bribed_and_the_lava_is_not_walked_to_see_more(
     assert end == Done() and order.memory["no_more"]
     assert 1000 - sum(m.gold for m in play.party.members) > 2 * BRIBE
     assert all(m.hp > 600 for m in play.party.members)
+
+
+def people_changed(monkeypatch, change):
+    """The people of a town are changed so at every entry, as the town is new each time."""
+    made = TownScreen.__init__
+
+    def init(screen, *args, **kwargs):
+        made(screen, *args, **kwargs)
+        change(screen.game_map)
+
+    monkeypatch.setattr(TownScreen, "__init__", init)
+
+
+def test_a_cell_with_a_second_prisoner_is_tried_once_more_and_given_up(assets, monkeypatch):
+    """The first, let out again, stands in its only door and is a wall there:
+    the second is left, and the party goes on without them following it."""
+    def two(game_map):
+        him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
+        game_map.npcs = [him, replace(him, x=25, start_x=25)]
+
+    people_changed(monkeypatch, two)
+    _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W)
+    assert end == Done() and order.memory["no_more"] and len(prisoners) == 1
+    assert len(order.memory["passed"]) == 1 and order.memory["heard"] == [[28, 12]]
+
+
+@pytest.mark.parametrize("seed", (2, 11))
+def test_one_let_out_does_not_shut_the_hall_he_stood_in(assets, seed):
+    """Death Gulch: a thief who walks about at its door is let out (by these
+    dice) and heard. The party goes in again for all that is behind it."""
+    talks, talk = [], TownScreen._talk_to_direction
+
+    def spy(screen, direction, speaker=None):
+        him = screen._find_npc_at(screen.avatar_x + direction.dx, screen.avatar_y + direction.dy)
+        talks.append(him and (him.start_x, him.start_y))
+        talk(screen, direction, speaker)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(TownScreen, "_talk_to_direction", spy)
+        _, order, end, _, pressed = locked_visit(assets, GULCH, seed)
+    assert end == Done() and order.memory["no_more"] and pressed.count("u") == 2
+    assert (35, 32) in talks and {(57, 9), (58, 9), (57, 57), (58, 57)} & set(talks)
+
+
+def test_a_talk_is_counted_before_the_party_leaves(assets):
+    """Those let out as well, who move before the command's last key."""
+    _, order, _, prisoners, pressed = locked_visit(assets, MONTOR_W)
+    counted = sum(n for trial, n in order.memory["tries"].items() if trial.startswith("talk "))
+    assert len(prisoners) == 2 and counted == pressed.count("t")
+
+
+def test_with_the_mark_of_fire_the_burning_ground_is_walked_to_see_more(assets):
+    """It is plain ground then (hands/route)."""
+    play = new_game(assets)
+    into(play, GULCH)
+    chart, sight = Chart.full(assets), look(play.sm)
+    lava = next((x, y) for y in range(64) for x in range(64) if chart.ground(GULCH, x, y).burns)
+    memory = {"seen": []}
+    assert talk_jobs._unseen(memory, sight, chart, {lava}, False) == set()
+    marked = replace(sight, marks=frozenset({"fire"}))
+    assert talk_jobs._unseen(memory, marked, chart, {lava}, False) == {lava}
 
 
 def test_the_circle_is_the_middle_of_the_four(assets):

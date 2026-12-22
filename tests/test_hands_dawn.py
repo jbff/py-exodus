@@ -316,6 +316,18 @@ def test_with_no_stop_left_a_guard_straight_beside_is_bribed(play, fights):
     assert not fights and play.party.gold == 0
 
 
+def test_a_bribe_that_worked_is_no_refusal_with_guards_on_every_side(play, fights):
+    """Always another beside the party, as they close in from all sides."""
+    order = beside_a_guard(play, (-1, 0), (0, -1), (0, 1), (1, 0))
+    play.party.members[1].gold = 4 * BRIBE
+    for guard in play.screen.game_map.npcs:
+        guard.movement = "FIXED"
+    hands = given(play, order)
+    for left in (3, 2, 1, 0):
+        assert run(play, hands, upto=9)[1][0] == "o" and play.party.gold == left * BRIBE
+    assert not play.screen.game_map.npcs and not fights
+
+
 def test_every_guard_is_bribed_while_the_gold_lasts(play, fights):
     """One bribe after the other, not only as many as an order tries a thing."""
     order = beside_a_guard(play, (-1, 0), (-1, 0), (-1, 0))

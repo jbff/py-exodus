@@ -2,6 +2,7 @@
 does with its own food and gear, and bribing a guard."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from functools import partial
 
 from py_exodus.entities.gear import to_buy
@@ -252,13 +253,25 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
     return pay_off(order, sight, direction)
 
 
+def _bribe_for(at: Square) -> str:
+    return f"bribe for {at[0]},{at[1]}"
+
+
+def forget_paid(order: Order, guards: Collection[Square]) -> None:
+    """A bribe that took a guard away counts no more as a try: only those
+    for the squares where one of the ``guards`` stands are kept."""
+    forget_served(order, {_bribe_for(at) for at in guards})
+
+
 def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
     """The bribe for the guard in ``direction``, beside the party, from a
-    member who has it, the others' gold joined to them if need be."""
+    member who has it, the others' gold joined to them if need be. The trial
+    is for the guard on that square: one who stays was tried in vain."""
     living = sight.living
+    dx, dy = next(way for way, key in KEYS.items() if key == direction)
     speaker = next((i for i, m in living.items() if m.gold >= BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
-    bribing = attempt(order, Do("o", asked, "bribe"))
+    bribing = attempt(order, Do("o", asked, _bribe_for((sight.x + dx, sight.y + dy))))
     if isinstance(bribing, Failed):
         return bribing
     if _gold(sight) < BRIBE:

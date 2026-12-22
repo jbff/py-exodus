@@ -1073,8 +1073,9 @@ class Game:
         for bribes that it packs."""
         gate = self.at
         mid = self._go_in()
-        yield from self._work("talk")
-        behind = self.planner.tree.ways[e.way].spot == "locked"
+        way = self.planner.tree.ways[e.way]
+        yield from self._work(way.cost)
+        behind = way.spot == "locked"
         if behind:
             self.party.keys -= min(self._packs(e, "keys"), self.party.keys)
             self.party.gold -= min(self._packs(e, "gold"), self.party.gold)

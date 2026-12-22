@@ -45,7 +45,7 @@ _HARMLESS = frozenset({"whirlpool", "horse", "jester"})
 
 _PLACES: dict[type, Place] = {OverworldScreen: "surface", TownScreen: "town", DungeonScreen: "dungeon"}
 MAPS = tuple(_PLACES.values())  # the places that are maps
-_REACH = VIEWPORT_TILES // 2  # squares drawn each way from the party
+REACH = VIEWPORT_TILES // 2  # squares drawn each way from the party
 #: What a dungeon's question shows under the party, lit or not: its picture.
 _ASKED = {"fountain:member": DungeonTile.FOUNTAIN_UNTYPED, "rod:member": DungeonTile.MARK}
 SOMETHING = "something"  # on a gem's plan: all it does not tell apart
@@ -326,10 +326,10 @@ def _add_gate(seen: dict[tuple[int, int], str], game_map: Any, x: int, y: int, p
     hides its square."""
     for gate in game_map.moongates:
         if gate.phase == phase:
-            dx, dy = gate.x - x + _REACH, gate.y - y + _REACH
+            dx, dy = gate.x - x + REACH, gate.y - y + REACH
             if game_map.border_behavior == "wrap":
                 dx, dy = dx % game_map.width, dy % game_map.height
-            if 0 <= dx <= 2 * _REACH and 0 <= dy <= 2 * _REACH:
+            if 0 <= dx <= 2 * REACH and 0 <= dy <= 2 * REACH:
                 seen[gate.x, gate.y] = "moongate"
 
 
