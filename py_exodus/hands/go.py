@@ -69,7 +69,8 @@ class Go:
     takes another way as short, or in a shot's reach any other but by a
     pirate; with none, or in a calm, it waits for the wind, which always turns: those turns do not
     count against its headway. In a calm nothing else can be done with the
-    turn, so it fires at a monster its cannon can reach. Past the Great Earth
+    turn, so it fires at a monster its cannon can reach; and so it does
+    aboard when someone stands on its next square and there is no way round. Past the Great Earth
     Serpent a yell takes the ship, wind or none, while someone living has the
     Mark of the Snake.
 
@@ -189,8 +190,9 @@ class Go:
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
         if not self._headway(sight.turn):
             return Failed("no headway")
-        if self._route[0] in people:  # no way around at all
-            return Press("space")
+        if self._route[0] in people:  # no way around at all: aboard, a monster in reach is fired at
+            shot = in_line(sight) if aboard else ""
+            return Do("f", (("fire:direction", shot),)) if shot else Press("space")
         key = self._key(chart, here)
         if self._locked(chart):
             owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)

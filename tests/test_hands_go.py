@@ -6,7 +6,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Status, Transport
-from py_exodus.hands.answers import Do, Done, Failed, Press
+from py_exodus.hands.answers import Do, Done, Failed, Press, Wait
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import look
@@ -79,6 +79,9 @@ def walk(play, go, chart, before_each=lambda turn: None, limit=400):
         if isinstance(answer, Do):
             command = Command(answer.key, answer.answers)
             answer = command.step(sight)
+        if isinstance(answer, Wait):  # a shot in flight
+            play.sm.update(1 / 60)
+            continue
         if not isinstance(answer, Press):
             return answer, keys, squares
         keys.append(answer.key)

@@ -19,7 +19,7 @@ from py_exodus.quest.fill import everything
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.screens.town import TownScreen
 from tests.quest_helpers import gate
-from tests.test_hands_go import assets, full, play, walk  # noqa: F401
+from tests.test_hands_go import assets, full, monsters, play, walk  # noqa: F401
 from tests.test_hands_lord_british import run
 from tests.test_hands_shops import ordered
 
@@ -176,6 +176,17 @@ def test_the_bearer_dies_on_the_way(ready, full):  # noqa: F811
 
     end, keys, _ = walk(ready, Go([(10, 55)], SOSARIA), full, dies)
     assert end == Failed("no way") and "y" not in keys
+
+
+def test_a_monster_where_the_yell_lands_is_fired_at(ready, full):  # noqa: F811
+    """A Man-O-War on the square past the serpent can never come nearer: the
+    serpent is in its way. The ship fires at it, and passes once it is gone
+    (seed 39 waited on it for ever)."""
+    aboard(ready, NORTH)
+    monsters(ready, ("squid", *SOUTH))
+    end, keys, _ = sail(ready, full, SEA)
+    assert end == Done() and keys.index("f") < keys.index("y")
+    assert keys[keys.index("f") + 1] == "down"
 
 
 def test_the_yell_is_no_moongate(ready):
