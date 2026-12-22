@@ -2,7 +2,7 @@
 
 > **This is the `autoplay-2` branch, a workshop.** The released game is on [`master`](https://github.com/jbff/py-exodus/tree/master), whose changes are merged in here regularly.
 >
-> **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one.
+> **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one, unless the game is started with `--ap2`.
 >
 > **Where it stands (December 21, 2026):**
 > - **6 of 8 stages done, and it wins.** The two halves now play whole games, from a new party to the fall of Exodus. Of 100 games played to the end (seeds 0-99), 96 were won.
@@ -15,6 +15,8 @@
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
 >
 > **Watch a whole game:** `uv run python scripts/watch_ap2.py --seed 1 --win` (`--kit` stops it at all the Marks and Exotics, `--level 6` sooner still)
+>
+> **Play with it in the game itself:** `uv run python -m py_exodus --ap2` puts Autoplay 2.0 behind the usual keys (`F9`, `[` and `]`, the Autoplay screen's Watch actions), walkthrough only for now; it picks up any game, a loaded one too.
 
 A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richard Garriott and Origin Systems. It plays the whole game, from forming a party to the fall of Exodus, and adds two helpers: **Auto-Combat**, which fights battles for you, and **Full Autoplay**, a watch mode that plays the entire game on its own.
 
@@ -117,6 +119,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--autoplay` | Start in Full Autoplay. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
 | `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
+| `--ap2` | Autoplay 2.0 instead of the old autoplay, behind the same keys; walkthrough only, no `F8`. |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
 | `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
