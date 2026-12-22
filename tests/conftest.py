@@ -1,4 +1,9 @@
 """Shared pytest fixtures for py-exodus test suite."""
+import os
+
+# No test is to be heard, or to touch the machine's sound system.
+os.environ["SDL_AUDIODRIVER"] = "dummy"
+
 import pytest
 import pygame
 from py_exodus.assets import AssetManager
