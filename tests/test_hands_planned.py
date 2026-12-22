@@ -67,7 +67,8 @@ class Trip:
 
     def now(self):
         sight = look(self.play.sm)
-        return view_of(self.play.party, Spot(sight.map_id, sight.x, sight.y))
+        # The full chart knows the Castle of Death whole (player/trips.known).
+        return view_of(self.play.party, Spot(sight.map_id, sight.x, sight.y), known=frozenset({"castle_plan"}))
 
     @staticmethod
     def hungry(food, living):
