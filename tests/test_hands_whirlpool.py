@@ -64,7 +64,21 @@ def test_lost_again_the_nearest_waypoint_not_the_first(bay, full):  # noqa: F811
     one = order()
     assert to_the_whirlpool(one, look(bay.sm), full).goals == ((40, 60),)
     bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
+    assert to_the_whirlpool(one, look(bay.sm), full).goals == ((40, 60),)  # where it was lost, first
+    bay.party.x, bay.party.y = 40, 60
     assert to_the_whirlpool(one, look(bay.sm), full).goals == ((38, 62),)
+
+
+def test_lost_in_a_bay_off_the_loop_it_is_looked_for_where_it_was(bay, full):  # noqa: F811
+    """Seen in the west bay from its shore, then lost on the way to the
+    ship: the search goes back to where it was, not to the rim (seed 4)."""
+    aboard(bay, (26, 46))
+    bay.screen.whirlpool.x, bay.screen.whirlpool.y = 28, 44
+    one = order()
+    to_the_whirlpool(one, look(bay.sm), full)
+    bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
+    bay.party.x, bay.party.y = 20, 52
+    assert to_the_whirlpool(one, look(bay.sm), full).goals == ((28, 44),)
 
 
 def test_on_ambrosia_it_is_done(bay, full):  # noqa: F811
