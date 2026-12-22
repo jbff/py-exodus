@@ -53,19 +53,38 @@ Begun = dict[tuple[Square, Set[Square], Set[Square] | None], Ways]
 def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
     """A gate that stands open in sight is known from now on, with its
     number: Trammel's. And a party carried off by a gate since ``was``, the
-    look before, stands on the site of the number Felucca shows: a key takes
-    a turn, and the fight it may end in another, that no look here sees. That the
-    moons link the sites so, the party knows from the start (user,
-    2026-12-21): of any two sites it knows, it knows the way between."""
+    look before, stands on the site of the number Felucca showed then. A key
+    takes a turn, and a fight one more that no look here sees, before the
+    carry or after it: so the moons were those of this look or of the last.
+    If both can have carried it here nothing is learnt, never a guess: the
+    number comes when that site's gate stands in sight. That the moons link
+    the sites so, the party knows from the start (user, 2026-12-21): of any
+    two sites it knows, it knows the way between."""
     if sight.place != "surface" or sight.map_id != SOSARIA:
         return
-    trammel, felucca = sight.moons
     if at := opened(sight):
-        book.add_gate(trammel, Spot(SOSARIA, *at), sight.turn)
-    if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 2:
-        gone = max(map(abs, sosaria_offset((was.x, was.y), (sight.x, sight.y))))
-        if gone > 1 and sight.craft != Transport.SHIP:  # but for the yell past the serpent, aboard, nothing else does
-            book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y), sight.turn)
+        book.add_gate(sight.moons[0], Spot(SOSARIA, *at), sight.turn)
+    if was is None or (was.place, was.map_id) != ("surface", SOSARIA) or sight.turn - was.turn > 2:
+        return
+    left, here = (was.x, was.y), (sight.x, sight.y)
+    if _apart(left, here) > 1 and sight.craft != Transport.SHIP:  # aboard, the yell past the serpent does it too
+        table, shown = sites(book, SOSARIA), {sight.moons, was.moons if sight.turn - was.turn == 2 else sight.moons}
+        numbers = {pair[1] for pair in shown if _may_carry(table, pair, left, here)}
+        if len(numbers) == 1:
+            book.add_gate(*numbers, Spot(SOSARIA, *here), sight.turn)
+
+
+def _may_carry(table: Sites, shown: tuple[int, int], left: Square, here: Square) -> bool:
+    """Whether the gate under the moons ``shown`` may have carried a party
+    from ``left``, or a step from it, to ``here``, by the sites it knows."""
+    (from_, to), known = shown, table.values()
+    begins = _apart(table[from_], left) <= 1 if from_ in table else left not in known
+    ends = table[to] == here if to in table else here not in known
+    return from_ != to and begins and ends
+
+
+def _apart(a: Square, b: Square) -> int:
+    return max(map(abs, sosaria_offset(a, b)))
 
 
 def sites(book: Book, map_id: int) -> Sites:

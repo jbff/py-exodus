@@ -3,7 +3,9 @@ lies (hands/gates.py): the way home over the numbers, the gate in sight, ways
 by several gates, and the step through to somewhere new
 (field_jobs.step_through), in the real game."""
 import random
+from dataclasses import replace
 from functools import cache, partial
+from itertools import product
 
 import pytest
 
@@ -370,6 +372,60 @@ def test_carried_off_as_a_fight_ends_it_knows_where_it_is(play, full):  # noqa: 
     monsters(play, ("dragon", 5, 6))
     end, stood, _, fights = through(play, full, 0, 2)
     assert fights == 1 and stood[-1] == SITES[1] and end == Done()
+
+
+@pytest.mark.parametrize("knows", ["nothing", "the site it left", "both", "all but the landing"])
+def test_a_landing_with_a_fight_is_learnt_when_the_moons_leave_no_doubt(play, knows):  # noqa: F811
+    """Two turns between the looks, the carry on the first (the fight after
+    it) or on the second (before it), at every phase and turn of it. No
+    wrong number is ever learnt, and the right one is just when every such
+    history that looks the same to the party agrees on it."""
+    learnt, truth = {}, {}
+    for phase, count, first, beside in product(PHASES, range(4), (True, False), (True, False)):
+        stand(play, (0, 0), phase, count)
+        was = look(play.sm)
+        play.party.advance_moons()
+        if not first:
+            play.party.advance_moons()
+        gate = moons.gate({n: n for n in NUMBERS}, play.party.moon_phase)
+        if gate is None:
+            continue
+        left, landed = gate
+        if first:
+            play.party.advance_moons()
+        x, y = SITES[left]
+        was = replace(was, x=x + beside, y=y)
+        play.party.x, play.party.y = SITES[landed]
+        now = replace(look(play.sm), turn=was.turn + 2)
+        table = {"nothing": {}, "the site it left": {left}, "both": {left, landed}}.get(knows, set(NUMBERS) - {landed})
+        book = knowing(*table, kinds=())
+        gates.note(now, book, was)
+        alike = was.moons, now.moons, beside, tuple(sorted(table))
+        truth.setdefault(alike, set()).add(landed)
+        new = {n: at for n, at in gates.sites(book, SOSARIA).items() if n not in table}
+        assert all(SITES[n] == at for n, at in new.items()), (phase, count, first, new)
+        learnt.setdefault(alike, set()).add(landed in gates.sites(book, SOSARIA))
+    for alike, numbers in truth.items():
+        if knows != "the site it left" or not alike[2]:  # beside it, a site not known might be as near
+            assert learnt[alike] == {len(numbers) == 1}, (alike, numbers)
+
+
+def test_an_errand_that_cannot_tell_where_it_landed_ends(play, full):  # noqa: F811
+    """Landed beside an orc, the moons doubtful: "no way", and it does not
+    wait or go to and fro. The Book has no number for the landing."""
+    stand(play, SITES[0], 1, count=2)
+    monsters(play)
+    check, orcs = play.screen._check_moongates, [("orc", 58, 46)]
+
+    def carried():
+        check()
+        if (play.party.x, play.party.y) == SITES[1] and orcs:
+            monsters(play, orcs.pop())
+
+    play.screen._check_moongates, book = carried, knowing(0)
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
+    assert carry_out(play, order, full, book) == (Failed("no way"), [SITES[0], SITES[1]])
+    assert gates.sites(book, SOSARIA) == {0: SITES[0]}
 
 
 def test_a_gate_that_is_due_comes_before_the_shooter(play, full):  # noqa: F811
