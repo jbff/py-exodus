@@ -117,11 +117,16 @@ def about(sight: Sight, chart: Chart) -> Walk | None:
     and keeps to it while nothing new is known (a trip of its own for each
     state of the Chart): so a monster that never moves is not gone round
     one way and then the other, and each new sight gives a new headway.
+    Whoever stands in sight is never stepped on: in a town, a castle or on
+    Ambrosia the party fights nobody who does not attack it, nor waits for
+    them (user, 2026-12-22), so what lies only past them is not looked at.
     None: no square."""
     doors = any(m.keys for m in sight.members)
     crafts = (Transport.FOOT, Transport.SHIP)
+    standing = frozenset((f.x, f.y) for f in sight.figures)
     edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))
-    return Walk(sight.map_id, tuple(sorted(edge)), trip=f"look {chart.changes}") if edge else None
+    edge -= standing
+    return Walk(sight.map_id, tuple(sorted(edge)), off=standing, trip=f"look {chart.changes}") if edge else None
 
 
 def explore(order: Order, sight: Sight, chart: Chart) -> Next:
