@@ -38,7 +38,7 @@ from functools import cache
 from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay import batch, discovery, services
+from py_exodus.autoplay import batch, services
 from py_exodus.combat.magic import PRAYER_HEALS, SURMANDUM_TAKES, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
@@ -55,7 +55,7 @@ from py_exodus.entities.party import (
 from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
-from py_exodus.quest import costs, fill, tree
+from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
 from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
@@ -80,7 +80,6 @@ ALL_DOORS = 4
 LEVELS = DungeonMap.levels
 #: How deep a raid goes, by band: where the party is when it is interrupted.
 RAIDED = (0, 1, 3, 7)
-REGION = 16  # squares across each part of Sosaria the party looks over
 
 Steps = Iterator[int]  # an outing under way: steps gone by; it returns how it ended
 
@@ -131,7 +130,8 @@ class World:
 
 
 def facts_in(line: str) -> tuple[str, ...]:
-    return tuple(discovery.learn(discovery.new_notebook(), line, ""))
+    """Each fact the line tells, once, in the clue table's order."""
+    return tuple(dict.fromkeys(f for _, facts in clues.read(line) for f in facts))
 
 
 @cache
@@ -224,9 +224,15 @@ def hidden(region: Spot, by_sea: bool) -> list[tuple[str, Spot]]:
     # The whirlpool is at sea and seen from the shore.
     return [
         (kind, s) for kind, s in world().places
-        if (s.x // REGION, s.y // REGION) == (region.x // REGION, region.y // REGION)
+        if (s.x // _region(), s.y // _region()) == (region.x // _region(), region.y // _region())
         and (kind != "whirlpool" and sea(s)) == by_sea
     ]  # fmt: skip
+
+
+@cache
+def _region() -> int:
+    """Squares across each part of Sosaria the party looks over: the tree's."""
+    return tree.load().region
 
 
 # --- small things ---
@@ -359,19 +365,14 @@ class Game:
                 self._found("town", spot)
             for kind in ("lord_british", "unasked"):
                 self._found(kind, world().book.spots("lord_british")[0])
-            # The cloth map shows how big the land is, not what is where: every
-            # part may hold something, on foot or by ship.
-            for x in range(REGION // 2, SIZE, REGION):
-                for y in range(REGION // 2, SIZE, REGION):
-                    spot = Spot(SOSARIA, x, y)
-                    self.book.add("unseen", spot)
-                    self.book.add("unseen_sea", spot)
             self.notes.clear()
 
     # --- the party ---
     def view(self) -> View:
         dark = self.at.map_id in DUNGEONS and self.light < 0
-        view = view_of(self.party, self.at, frozenset(("dark",) if dark else ()), moored=self.ship)
+        # The Castle's inside is taken for known: the paper game has no map of it.
+        signals = frozenset(("dark",) if dark else ())
+        view = view_of(self.party, self.at, signals, moored=self.ship, known=frozenset(("castle_plan",)))
         done = {"win"} if self.won else {"at_castle"} if self.passed and self._at_castle() else set()
         return replace(view, done=view.done | done)
 
@@ -554,7 +555,7 @@ class Game:
         for fact in facts:
             if self.book.learn(fact):
                 self._news += 1
-                self.notes.append(f"heard: {discovery.FACT_NOTES[fact]}")
+                self.notes.append(f"heard: {clues.NOTES[fact]}")
                 if fact == "mark_kings":
                     self.book.cross_off("unasked", world().book.spots("lord_british")[0])
                 if fact == "evocare":

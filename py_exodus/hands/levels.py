@@ -6,6 +6,7 @@ pictures are written down, by ``note``; no job writes here.
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from copy import copy
 from itertools import product
 from typing import Any
@@ -39,6 +40,12 @@ LADDER_KEYS = {"k": "up", "d": "down"}
 #: The squares a route prices above a step (``step_cost``): a trap, gremlins.
 DANGERS = (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS)
 _LADDERS = {"": DungeonTile.NOTHING, "up": DungeonTile.LADDER_UP, "down": DungeonTile.LADDER_DOWN}
+#: What there is to find below ground, once it is known what it is: a rod by
+#: its Mark, a fountain by its kind, and the Time Lord.
+FOUND = frozenset(
+    t for t in DungeonTile
+    if t.name.startswith("MARK_") or t.name.startswith("FOUNTAIN_") and t != DungeonTile.FOUNTAIN_UNTYPED
+) | {DungeonTile.TIME_LORD}  # fmt: skip
 
 
 class Levels:
@@ -205,6 +212,11 @@ class Levels:
             found = tuple((x, y) for y, x in squares if "up" in self.ladder(map_id, 0, x, y))
             self._ways_out[map_id] = self.changes, found
         return self._ways_out[map_id][1]
+
+    def found(self) -> Iterator[tuple[Place, DungeonTile]]:
+        """Of what a visit begins with: every rod whose Mark is known, every
+        fountain whose kind is, and the Time Lord."""
+        return ((place, tile) for place, tile in self._tiles.items() if tile in FOUND)
 
     def plan_known(self, map_id: int, z: int) -> bool:
         """The level's layout is known whole: from the maps, or from a gem."""

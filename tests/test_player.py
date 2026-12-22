@@ -131,11 +131,11 @@ def test_the_raid_carries_its_depth_into_the_order():
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
-def test_an_order_carries_the_trees_starving_line_and_spare():
+def test_an_order_carries_the_trees_starving_line_region_and_spare():
     t = tree.load()
     raising = Errand("pay_raise", "alive", GULCH, 10, amount=1)
     order = order_for(raising, t.ways["pay_raise"], t)
-    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0)
+    assert order == Order("pay_healer", "alive", GULCH, 1, "healer", starving=t.starving, spare=0, region=t.region)
     rations = Errand("grocer", "rations", GULCH, 10, amount=100)
     assert order_for(rations, t.ways["grocer"], t).spare == t.needs["rations"].spare == 10
     starving = next(e for e in t.emergencies if e.id == "starving")

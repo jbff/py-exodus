@@ -5,7 +5,8 @@ from __future__ import annotations
 
 from typing import Iterable
 
-from py_exodus.quest.book import FACTS, SPOT_KINDS
+from py_exodus.quest.book import SPOT_KINDS
+from py_exodus.quest.clues import FACTS
 from py_exodus.quest.tree import LAST_RESORT, SORTS, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
 

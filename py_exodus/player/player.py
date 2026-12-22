@@ -14,7 +14,9 @@ Its rules, and there are no others:
 - An errand the planner keeps when its order ends (an emergency
   interrupted it) keeps its order.
 - What the hands can't do yet is closed to the planner (orders.py).
-- A fight, the Book and a closing screen are the hands' business.
+- A fight, a closing screen and the ships, pirates and moongates in the
+  Book are the hands' business; the rest of the Book is the pen's (pen.py),
+  written once a step, after the hands have looked.
 
 Each order that ends is written down as a ``Choice``.
 """
@@ -34,6 +36,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
+from py_exodus.player.pen import Pen
 from py_exodus.player.trips import Trips
 from py_exodus.player.view import view
 from py_exodus.quest import costs, fill, tree
@@ -77,6 +80,7 @@ class Player:
         self.chart = chart if chart is not None else Chart.full(assets)
         self.hands = Hands(self.chart, book)
         self.trips = Trips(self.chart, self.planner.tree, book)
+        self.pen = Pen(book, self.chart, self.planner.tree)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
@@ -100,6 +104,7 @@ class Player:
         if self._now is None:
             return over if sight.over else Done() if on_a_map else Wait()
         answer = self.hands.step(sm, sight)
+        self.pen.write(sight, self._now.order)  # the hands have noted the look; the errand's end is heard after
         if answer == Failed("over"):  # the hands can't tell a win from a dead party
             answer = over
         if isinstance(answer, Press):
@@ -190,7 +195,8 @@ class Player:
     def _view(self, sm: Any, sight: Sight) -> View:
         sea.note(sight, self.book)  # a ship in sight counts at once
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
-        return view(sight, _party(sm), self.chart, trips, below, self.book, partial(self.trips.over, sight), self.trips.on_isle(sight))
+        over, isle, known = partial(self.trips.over, sight), self.trips.on_isle(sight), self.trips.known(sight)
+        return view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known)
 
     # --- saving ---
     def to_dict(self) -> dict:

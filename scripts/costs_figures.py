@@ -191,6 +191,8 @@ NOTE = (
     "fountain's are. A raid's and an exploration's are the whole visit's. Nobody has "
     "measured explore_depths, the levels below a dungeon's top: it has the old autoplay's "
     "whole trips to the rods of the depths, a guess in every band. "
+    "gate and explore_gate are written from the moons' rule (world/moons), a guess in every band: "
+    "the turns a gate stands open, three phases, and half a round of the moons. "
     "ship: of 1000 outings, how many leave a ship the party can "
     "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
     "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "

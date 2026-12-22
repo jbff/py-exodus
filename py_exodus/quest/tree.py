@@ -163,6 +163,7 @@ class Tree:
     top_levels: int = 0  # how many levels the top of a dungeon is
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
+    region: int = 0  # squares across each part of Sosaria that is looked over as one
 
     def packed(self, ask: Ask, walk: int, steps: int, view: View) -> Ask:
         """The ask as a way packs it that is ``walk`` steps off and takes
@@ -272,7 +273,7 @@ _BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "d
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
-    "fountain_near", "share_gain",
+    "fountain_near", "share_gain", "region",
 )
 
 

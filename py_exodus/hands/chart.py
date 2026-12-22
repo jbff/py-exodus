@@ -96,17 +96,21 @@ class Chart:
 
     def walks(self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT) -> set[Square]:
         """Every square that can be walked, or sailed, to from ``start``."""
-        walked = {self.on_map(map_id, *at) for at in start}
-        queue = list(walked)
+        return set(self._steps(map_id, start, craft))
+
+    def _steps(self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT) -> dict[Square, int]:
+        """The same, each with the fewest steps to it."""
+        steps = {self.on_map(map_id, *at): 0 for at in start}
+        queue = list(steps)
         for x, y in queue:
             if self.takes_away(map_id, x, y):
                 continue
             for dx, dy in BESIDE:
                 to = self.on_map(map_id, x + dx, y + dy)
-                if to not in walked and self.open_to(map_id, *to, craft):
-                    walked.add(to)
+                if to not in steps and self.open_to(map_id, *to, craft):
+                    steps[to] = steps[x, y] + 1
                     queue.append(to)
-        return walked
+        return steps
 
     # --- asking ----------------------------------------------------------------
 
@@ -171,6 +175,25 @@ class Chart:
             if (counter := self.ground(map_id, x + dx, y + dy)) and counter.rule == "signs"
             and self.open_to(map_id, x + 2 * dx, y + 2 * dy, Transport.FOOT)
         )
+
+    def shops(self, map_id: int) -> dict[str, Square]:
+        """By the game's vendor type ("FOOD", "HEALER", ...), where to stand
+        for the town's shop of that type: of the keepers there whose square is
+        known, those with a stand that has a way from the town's way in over
+        known squares and no locked door; of several, the fewest steps from
+        the way in, then the smaller square."""
+        gates = self._assets.map_defs[SOSARIA].portals
+        start = {(p.start_x, p.start_y) for p in gates if p.dest_map_id == map_id}
+        steps = self._steps(map_id, {at for at in start if self.tile(map_id, *at)})
+        best: dict[str, tuple[int, Square]] = {}
+        for keeper in self._assets.get_vendors_for_map(map_id):
+            if self.tile(map_id, keeper.start_x, keeper.start_y) is None:
+                continue
+            for stand in self.stands(map_id, (keeper.start_x, keeper.start_y)):
+                if stand in steps:
+                    rank = (steps[stand], stand)
+                    best[keeper.vendor_type] = min(best.get(keeper.vendor_type, rank), rank)
+        return {kind: stand for kind, (_, stand) in sorted(best.items())}
 
     def pen(self, map_id: int, stand: Square) -> frozenset[Square]:
         """Where the keeper across the counter from ``stand`` can walk. Ground

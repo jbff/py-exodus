@@ -5,7 +5,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
-from py_exodus.quest import fill
+from py_exodus.quest import fill, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
 from py_exodus.world.whirlpool import Whirlpool
@@ -79,9 +79,36 @@ def test_a_crossing_off_survives_a_save():
 
 
 def test_every_kind_is_filled_but_those_for_finding_out(full):
-    assert OPEN_KINDS == ("untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved")
-    for kind in SPOT_KINDS:
-        assert bool(full.spots(kind)) == (kind not in OPEN_KINDS), kind
+    assert OPEN_KINDS == (
+        "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved", "isle", "unstepped",
+    )
+    for kind in SPOT_KINDS:  # a shrine of the walkthrough is known which
+        assert bool(full.spots(kind)) == (kind not in (*OPEN_KINDS, "shrine")), kind
+
+
+def test_a_new_book_has_the_circuits_and_the_regions():
+    book, size = fill.new(), tree.load().region
+    middles = [Spot(0, x, y) for x in range(size // 2, 64, size) for y in range(size // 2, 64, size)]
+    assert len(middles) == 16 and book.spots("unseen") == book.spots("unseen_sea") == tuple(middles)
+    assert {k for k in SPOT_KINDS if book.spots(k)} == {"ground", "unseen", "unseen_sea"} and not book.facts
+
+
+def test_the_walkthrough_has_no_region(full):
+    assert not full.spots("unseen") and not full.spots("unseen_sea")
+    assert full.spots("ground") == fill.new().spots("ground")
+
+
+def test_what_was_heard_and_when_survives_a_save():
+    book, at = Book(), Spot(5, 20, 21)
+    assert book.learn("bribe", "<BRIBE> GUARDS", at, 77) and not book.learn("bribe", "<BRIBE> ME TO ENTER", at, 90)
+    n = book.changes
+    assert book.add("town", Spot(0, 6, 13), 12) and book.add("pub", Spot(5, 3, 4))
+    assert book.changes == n + 2  # the turns are not changes of their own
+    loaded = Book.from_dict(json.loads(json.dumps(book.to_dict())))
+    assert loaded.heard == {"bribe": ("<BRIBE> GUARDS", at, 77)} == book.heard
+    assert loaded.seen_at("town", Spot(0, 6, 13)) == 12 and loaded.seen_at("pub", Spot(5, 3, 4)) is None
+    old = {k: v for k, v in book.to_dict().items() if k not in ("heard", "seen")}
+    assert Book.from_dict(old).heard == {}  # a book from before loads
 
 
 def test_the_walkthrough_is_the_same_every_time(full):

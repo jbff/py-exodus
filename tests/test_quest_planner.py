@@ -19,7 +19,8 @@ from py_exodus.entities.upkeep import (
 )
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
-from py_exodus.quest.book import DIG_SITES, FACTS, Book
+from py_exodus.quest.book import DIG_SITES, Book
+from py_exodus.quest.clues import FACTS
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
@@ -2393,6 +2394,14 @@ def test_a_raid_for_a_rod_begins_at_the_dungeons_gate(p, full):
 # --- cut off -----------------------------------------------------------------------------
 
 
+def grounds_only() -> Book:
+    """A new game's book with nothing to find out: the hunting grounds alone."""
+    book = Book()
+    for ground in fill.new().spots("ground"):
+        book.add("ground", ground)
+    return book
+
+
 def cut_off(p, v, book, reach, turns=60):
     """Every hunt away from where the party stands fails at once."""
     spots = []
@@ -2405,7 +2414,7 @@ def cut_off(p, v, book, reach, turns=60):
 
 def test_the_last_resort_passes_over_towns_set_aside(p, full):
     """Stranded on an isle, nothing else open: each hunting ground once, then on the spot."""
-    isle, book = Spot(0, 33, 3), fill.new()
+    isle, book = Spot(0, 33, 3), grounds_only()
     spots = cut_off(p, replace(near_death(DEPTHS_LEVEL, 0, 0), at=isle), book, lambda e: e.spot == isle, 12)
     assert isle in spots[:9]
     tried = spots[: spots.index(isle)]
@@ -2416,7 +2425,7 @@ def test_the_last_resort_passes_over_towns_set_aside(p, full):
 def test_on_the_spot_is_never_inside_a_town(p, full):
     """With the hunt set aside on every ground, the party in a town goes out to its gate."""
     gate = full.spots("town")[0]
-    book = fill.new()
+    book = grounds_only()
     book.add("town", gate)
     inside = full.spots("lord_british")[0]
     assert p.costs.gate(inside) == (gate.x, gate.y)

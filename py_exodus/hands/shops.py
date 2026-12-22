@@ -17,6 +17,13 @@ from py_exodus.hands.route import find
 from py_exodus.screens.vendor_dialog import GuildVendorDialog, HealerVendorDialog
 
 
+#: The Book's kind of shop for each of the game's vendor types: its one home.
+KINDS = {
+    "FOOD": "grocer", "HEALER": "healer", "GUILDITEM": "guild", "WEAPON": "weapons", "ARMOR": "armour",
+    "TAVERNINFO": "pub", "ORACLEINFO": "oracle",
+}
+
+
 @dataclass(frozen=True)
 class Lot:
     """What the guild sells at a time."""

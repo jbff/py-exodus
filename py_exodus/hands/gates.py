@@ -45,11 +45,11 @@ def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
         return
     trammel, felucca = sight.moons
     for at in (at for at, name in sight.seen.items() if name == "moongate"):
-        book.add_gate(trammel, Spot(SOSARIA, *at))
+        book.add_gate(trammel, Spot(SOSARIA, *at), sight.turn)
     if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 1:
         gone = max(map(abs, sosaria_offset((was.x, was.y), (sight.x, sight.y))))
         if gone > 1 and sight.craft != Transport.SHIP:  # but for the yell past the serpent, aboard, nothing else does
-            book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y))
+            book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y), sight.turn)
 
 
 def sites(book: Book, map_id: int) -> Sites:

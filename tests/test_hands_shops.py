@@ -1150,3 +1150,11 @@ def test_the_smiths_letters_are_the_pieces():
         for smith in assets.vendor_classes[name].vendors:
             if smith.id != "DAWN":
                 assert {i.choice: i.price for i in smith.items} == prices(shop)
+
+
+def test_the_books_kind_of_each_vendor_type_has_one_home():
+    from py_exodus.autoplay import services
+    from py_exodus.hands.shops import KINDS
+    from py_exodus.quest import fill
+
+    assert set(KINDS) == set(services._STANDS) - {"HORSE"} and set(KINDS.values()) == set(fill._SHOPS)  # no horses

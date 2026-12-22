@@ -10,9 +10,10 @@ Sosaria's tiles.
 from __future__ import annotations
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay import discovery, services
-from py_exodus.constants import SOSARIA, Transport
-from py_exodus.quest.book import DIG_SITES, GROUND, SPOT_KINDS, Book
+from py_exodus.autoplay import services
+from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.quest import clues, tree
+from py_exodus.quest.book import DIG_SITES, GROUND, SPOT_KINDS, UNSEEN, UNSEEN_SEA, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
@@ -25,7 +26,7 @@ from py_exodus.world.whirlpool import Whirlpool
 
 #: The rods and the fountains by the game's own tile: "rod:kings" is the
 #: Mark of Kings', "fountain:heal" the one that heals.
-_BY_TILE = {DungeonTile[f"MARK_{mark.upper()}"]: f"rod:{mark}" for mark in MARK_SLOTS} | {
+BY_TILE = {DungeonTile[f"MARK_{mark.upper()}"]: f"rod:{mark}" for mark in MARK_SLOTS} | {
     DungeonTile[kind.upper().replace(":", "_")]: kind for kind in SPOT_KINDS if kind.startswith("fountain:")
 }
 #: The Time Lord is in the Dungeon of Time.
@@ -65,9 +66,21 @@ def _serpent(sosaria) -> list[tuple[int, int]]:
 
 
 def new() -> Book:
-    """The book a game begins with when nothing is known: only the hunting
-    circuits, each at its first waypoint. Where monsters pile up is no secret
-    of the game's."""
+    """The book a game begins with when nothing is known: the hunting
+    circuits, each at its first waypoint, and every part of Sosaria (the
+    tree's ``region`` squares across) as not looked over yet, on foot and by
+    ship, at its middle. Where monsters pile up is no secret of the game's,
+    and the cloth map shows how big the land is, not what is where."""
+    book = _hunting()
+    region = tree.load().region
+    for x in range(region // 2, SIZE, region):
+        for y in range(region // 2, SIZE, region):
+            for kind in (UNSEEN, UNSEEN_SEA):
+                book.add(kind, Spot(SOSARIA, x, y))
+    return book
+
+
+def _hunting() -> Book:
     book = Book()
     for ground in circuits():
         book.add(GROUND, Spot(SOSARIA, *ground.start))
@@ -75,8 +88,8 @@ def new() -> Book:
 
 
 def everything() -> Book:
-    book = new()
-    for fact in discovery.FACT_NOTES:
+    book = _hunting()
+    for fact in clues.FACTS:
         book.learn(fact)
 
     assets = AssetManager()
@@ -111,8 +124,8 @@ def everything() -> Book:
             for y in range(dmap.height):
                 for x in range(dmap.width):
                     tile = dmap.get_tile(x, y, z)
-                    if tile in _BY_TILE:
-                        book.add(_BY_TILE[tile], Spot(mid, x, y, z))
+                    if tile in BY_TILE:
+                        book.add(BY_TILE[tile], Spot(mid, x, y, z))
                     elif tile is DungeonTile.TIME_LORD and mid == TIME_LORD_DUNGEON:
                         book.add("time_lord", Spot(mid, x, y, z))
 
