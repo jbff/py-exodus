@@ -23,11 +23,12 @@ def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
     the shop. A hunt's spot is the square of Sosaria where its circuit
     begins (world/grounds.py). The tree's
-    starving line, its region and the need's spare go with every order, and the way's
+    starving line, its region, its taster's percent and the need's spare go with every order, and the way's
     prey and depth: with none, every level (the order's own)."""
     need = tree.needs.get(errand.need)
     order = Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", depth=way.depth or Order.depth)
-    return replace(order, starving=tree.starving, spare=need.spare if need else 0, prey=way.prey, region=tree.region)
+    spare = need.spare if need else 0
+    return replace(order, starving=tree.starving, spare=spare, prey=way.prey, region=tree.region, taster=tree.taster_pct)
 
 
 def opened(tree: Tree) -> Tree:

@@ -22,7 +22,10 @@ window. Esc closes the window.
 table, a seed each. ``--rods 0-9`` measures the trips to the rods of Fire,
 Force and the Snake and back (``depths_trials.py``), the whole of Autoplay 2.0
 playing, one visit each (``--on``: till it has the Mark); ``--kings`` with it those to the Mark of Kings; ``--trace`` says what
-each did. ``--drinks 0-9``: visits to a fountain, for the table.
+each did; ``--blank``: nothing known below ground, so the rod is explored
+for first. ``--drinks 0-9``: visits to a fountain, for the table.
+``--time 0-9``: the Dungeon of Time explored from nothing known, till the
+Time Lord is heard.
 """
 from __future__ import annotations
 
@@ -46,9 +49,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
 
-from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
+from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager  # noqa: E402
 from py_exodus.constants import MARK_LEVEL, SOSARIA, Transport  # noqa: E402
-from py_exodus.entities.character import max_hp_at  # noqa: E402
+from py_exodus.entities.character import MARK_SLOTS, max_hp_at  # noqa: E402
 from py_exodus.hands.answers import Do, Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import Sight, look  # noqa: E402
@@ -59,7 +62,11 @@ from py_exodus.hands.jobs import JOBS  # noqa: E402
 from py_exodus.hands.levels import Levels  # noqa: E402
 from py_exodus.hands.order import Next, Order, Walk, enter  # noqa: E402
 from py_exodus.world.dungeon import ROD_HURT  # noqa: E402
-from py_exodus.quest import tree  # noqa: E402
+from py_exodus.player.orders import order_for  # noqa: E402
+from py_exodus.player.pen import Pen  # noqa: E402
+from py_exodus.player.trips import Trips  # noqa: E402
+from py_exodus.quest import fill, tree  # noqa: E402
+from py_exodus.quest.planner import Errand  # noqa: E402
 from py_exodus.quest.view import Spot  # noqa: E402
 from py_exodus.screens.dungeon_screen import DungeonScreen  # noqa: E402
 from py_exodus.ui.text_log import shared_history  # noqa: E402
@@ -67,6 +74,7 @@ from py_exodus.ui.text_log import shared_history  # noqa: E402
 import depths_trials  # noqa: E402
 from dungeon_trials import ENDED, NONE, ONCE, PERINIAN, REAL, THROWN, TOO_HURT, TRIALS, WITH_FIGHTS, Trial, said  # noqa: E402
 
+TIME = MAP_NAME_TO_ID["TIME"]
 #: A roll that starts a fight on any level (DungeonState._encounter_roll).
 FIGHT = 129
 #: Fights thrown in (dungeon_trials.ONCE, THROWN): one some turns into the
@@ -339,11 +347,39 @@ def rods(args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Show
         if args.mark in (None, rod.mark):
             trips = []
             for seed in args.rods:
-                trips.append(depths_trials.play(rod, seed, assets, shown, Dice, args.on))
+                trips.append(depths_trials.play(rod, seed, assets, shown, Dice, args.on, args.blank))
                 print("\n".join([depths_trials.line(trips[-1]), *(trips[-1].log if args.trace else ())]), flush=True)
             every += trips
             print(depths_trials.summary(trips), flush=True)
     print(f"All: {depths_trials.summary(every)}")
+
+
+def time_lord(seeds: Sequence[int], assets: AssetManager, shown: watch_hands.Shown) -> None:
+    """The Dungeon of Time explored with nothing known below ground, as
+    discovery's party of level 9 with the Mark of Kings would: the gems its
+    pack asks for, the depths' torches, the dungeon's own fights. A line a
+    seed: whether the Time Lord was heard and the Book has the Cards' order."""
+    t, heard = tree.load(), 0
+    for seed in seeds:
+        g = Day(seed, assets, shown).game(TIME, mapped=False)
+        depths_trials.outfit(g.party, depths_trials.Rod("kings", "TIME", t.depths_level), t.depths_torches)
+        for member in g.members:
+            member.marks[MARK_SLOTS.index("kings")] = 1
+        g.members[0].gems = Trips(g.chart, t).unmapped(g.sight(), g.door, t.ways["explore_depths"].depth)
+        order = order_for(Errand("explore_depths", "learn", g.door, 0), t.ways["explore_depths"], t)
+        end, keys = g.run(order, REAL, planner=True)
+        book = fill.new()
+        pen = Pen(book, g.chart, t)
+        for sight in g.sights:
+            pen.write(sight)
+        lord = [place for place in g.chart.levels.words if place[0] == TIME]
+        heard += bool(lord) and book.knows("card_order")
+        living = sum(not m.is_disabled() for m in g.members)
+        print(f"seed {seed:>2}: {said(end)}, {len(keys)} keys, {g.fights} fights, {living} living, "
+              f"Time Lord heard: {bool(lord)}, card_order in the Book: {book.knows('card_order')}, "
+              f"time_lord spot: {list(book.spots('time_lord'))}, gems left {sum(g.held('gems'))}, no_more: {order.memory.get('no_more')}",
+              flush=True)  # fmt: skip
+    print(f"heard, and in the Book: {heard} of {len(seeds)}")
 
 
 def line(r: Result) -> str:
@@ -363,6 +399,8 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--kings", action="store_true", help="with --rods: the Mark of Kings instead, at its level")
     ap.add_argument("--on", action="store_true", help="with --rods: till it is out with the Mark, not one visit")
     ap.add_argument("--trace", action="store_true", help="with --rods: each errand and fight")
+    ap.add_argument("--blank", action="store_true", help="with --rods: nothing known below ground; the rod is explored for")
+    ap.add_argument("--time", type=watch_hands._seeds, metavar="SEEDS", help="instead: the Dungeon of Time explored, nothing known")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
@@ -379,6 +417,9 @@ def main() -> None:
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     if args.raids:
         print(raids(args.raids, assets, shown))
+        return
+    if args.time:
+        time_lord(args.time, assets, shown)
         return
     if args.drinks:
         beyond = [n for seed in args.drinks for n in depths_trials.drinks(Day(seed, assets, shown), REAL)]

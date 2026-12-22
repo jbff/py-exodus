@@ -21,6 +21,7 @@ from py_exodus.world.dungeon import (
     DOORWAY_TILES,
     GREMLINS_TAKE,
     LADDERS_DOWN,
+    LEFT_A_MARK,
     LADDERS_UP,
     NO_LADDER,
     NO_STEP,
@@ -133,7 +134,8 @@ class Levels:
 
     def _told(self, sight: Sight, here: Place, key: str) -> None:
         """What the square under the party turned out to be: by the line the
-        game gave for it, and a rod by the Mark a member has got. And a map
+        game gave for it, and a rod by the Mark a member has got, or by the
+        one Mark its toucher had. And a map
         that was wrong: a step the game refused was into a wall, a K or a D
         it refused had no such ladder."""
         for i, line in enumerate(sight.said):
@@ -151,9 +153,15 @@ class Levels:
                     self.words[here] = sight.said[i:]
                 break
         marks = tuple(m.marks for m in sight.members)
-        for before, now in zip(self._marks, marks):
-            for mark in now - before:
-                self._learn(here, DungeonTile[f"MARK_{mark.upper()}"])
+        new = {mark for before, now in zip(self._marks, marks) for mark in now - before}
+        # A rod that gave nobody a new Mark gave one the member who touched it
+        # (the key that answered) had: if that one had only one, it is known.
+        had = marks[int(key) - 1] if key.isdigit() and 0 < int(key) <= len(marks) else ()
+        rod = self.tile(*here) == DungeonTile.MARK and LEFT_A_MARK in " ".join(sight.said)
+        if rod and self._marks and not new and len(had) == 1:
+            new = set(had)
+        for mark in new:
+            self._learn(here, DungeonTile[f"MARK_{mark.upper()}"])
         self._marks = marks
 
     # --- asking ----------------------------------------------------------------

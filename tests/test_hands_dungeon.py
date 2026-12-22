@@ -6,6 +6,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Direction, Status, Transport
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.hands import below
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
@@ -16,14 +17,16 @@ from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
+from py_exodus.quest import clues
 from py_exodus.quest.view import Spot
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.world.dungeon import DOORWAY_TILES, FOUNTAIN_TILES, ROD_HURT, SAYS, drawn_as
+from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
 from tests.quest_helpers import ENTRY, PERINIAN_DOOR, PERINIAN_FOUNTAIN, PERINIAN_ROD
 from tests.test_hands_below import Dice, play, spoken, stand  # noqa: F401 (play: a fixture)
-from tests.test_hands_eyes import DARDIN, PERINIAN, light
+from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, beside, light
 from tests.test_hands_lord_british import run
 
 FIRE = MAP_NAME_TO_ID["FIRE"]
@@ -300,9 +303,9 @@ def with_light(play, hands, order, before, limit=3000):
 
 
 def test_explore_sees_what_it_can_reach(play, assets):
-    """Perinian's level 1 with nothing known of it: every square that can
-    be reached without a secret door has been seen, as the game's map has
-    it, look for look; and the party is out again."""
+    """Perinian's level 1 with nothing known of it, and no gem: every square
+    that can be reached without a secret door has been seen, as the game's
+    map has it, look for look; and the party is out again."""
     chart = unmapped(assets)
     outside(play, chart)
     order = Order("explore_dungeon", "learn", DOOR, depth=1)
@@ -329,7 +332,9 @@ def test_explore_sees_what_it_can_reach(play, assets):
         assert levels.tile(PERINIAN, 0, x, y) is not None, (x, y)
         assert drawn_as(levels.tile(PERINIAN, 0, x, y)) == drawn_as(dmap.get_tile(x, y, 0)), (x, y)
     assert not any(levels.tile(PERINIAN, 1, x, y) for x in range(16) for y in range(16))  # depth 1: no deeper
-    assert "space" not in keys and not {"1", "2", "3", "4"} & {k for i, k in enumerate(keys) if keys[i - 1] != "i"}
+    # Each fountain and rod it stood on was tasted or touched by one member, once, and is known now.
+    spaces = [i for i, key in enumerate(keys) if key == "space"]
+    assert all(keys[i + 1] in "1234" for i in spaces) and len(spaces) == len([p for p, _ in levels.found() if p[:2] == (PERINIAN, 0)]) > 0
 
 
 # --- leaving, fights, and orders for elsewhere ---------------------------------
@@ -457,3 +462,153 @@ def test_a_rest_below_ground_walks_out_first_unless_it_is_ordered_here(play, cha
         out = keys.index("k")
         assert "space" not in keys[:out] and set(keys[out + 1 :]) == {"space"} and look(play.sm).place == "surface"
         assert all(m.hp == m.max_hp for m in play.party.members)
+
+
+# --- dungeons unknown: the gem, the taster, the touch (stage 7, Task 5) --------
+
+
+def explore(chart, depth=1, dungeon=PERINIAN):
+    return Order("explore_dungeon", "learn", Spot(SOSARIA, *chart.ways_in(dungeon)[0]), depth=depth, taster=60)
+
+
+def as_seen(assets, map_id, z):
+    """Levels that know level ``z`` as the lit view draws it, square by
+    square: a fountain of no kind, a rod of no Mark, a trap as floor; no plan."""
+    dmap = MapLoader(assets).load_map(map_id)
+    tiles = [[map_id, z, x, y, drawn_as(dmap.get_tile(x, y, z)).name] for y in range(16) for x in range(16)]
+    return Levels.from_dict({"tiles": tiles, "plans": [], "words": []}, assets)
+
+
+def seen_chart(assets, map_id=PERINIAN, z=0):
+    chart = Chart.full(assets)
+    chart.levels = as_seen(assets, map_id, z)
+    return chart
+
+
+def health(play, hp, max_hp=150):
+    for member, now in zip(play.party.members, hp):
+        member.max_hp, member.hp = max_hp, now
+
+
+def test_a_member_peers_first_on_a_level_not_mapped(play, assets):
+    """Lit, with nothing known: before a turn or a step, member 3, who holds
+    the gems, peers. Then the plan is known and no gem more is spent on it."""
+    chart = unmapped(assets)
+    stand(play, ENTRY[:3])
+    light(play)
+    play.party.members[2].gems = 2
+    end, keys = run(play, given(chart, explore(chart)), quiet(play), upto=6)
+    assert keys[:3] == ["p", "3", "return"] and keys.count("p") == 1
+    assert chart.levels.plan_known(PERINIAN, 0) and play.party.members[2].gems == 1
+
+
+def test_no_gem_is_peered_on_a_level_whose_plan_is_known(play, chart):
+    stand(play, ENTRY[:3])
+    light(play)
+    play.party.members[0].gems = 3
+    end, keys = run(play, given(chart, explore(chart)), quiet(play))
+    assert end == Done() and "p" not in keys and play.party.members[0].gems == 3
+
+
+def test_with_no_gem_the_visit_goes_on(play, assets):
+    """Nobody holds a gem: the visit looks round and walks, as before."""
+    chart = unmapped(assets)
+    stand(play, ENTRY[:3])
+    light(play)
+    end, keys = run(play, given(chart, explore(chart)), quiet(play), upto=20)
+    assert end is None and "p" not in keys and not chart.levels.plan_known(PERINIAN, 0)
+    assert at(play)[1:] != ENTRY[:3] or keys[0] == "left"
+
+
+def test_the_fittest_over_sixty_percent_tastes(play, assets):
+    """One step from a poisoning fountain of Perinian's, its kind not known.
+    The poisoned member 1 has the most HP, but a poisoned taster is told
+    nothing by such a fountain: member 2, the fittest of the rest, over 60
+    percent, tastes it, once; the Levels learn what it is."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.FOUNTAIN_POISON, PERINIAN, level=0)
+    health(play, (150, 120, 95, 110))
+    play.party.members[0].status = Status.POISONED
+    end, keys = run(play, given(chart, explore(chart)), quiet(play), upto=8)
+    assert chart.levels.tile(PERINIAN, 0, 12, 8) == DungeonTile.FOUNTAIN_POISON
+    assert keys.count("space") == 1 and keys[keys.index("space") + 1] == "2"
+    assert [m.status for m in play.party.members][1:] == [Status.POISONED, Status.GOOD, Status.GOOD]
+
+
+def test_nobody_tastes_under_sixty_percent(play, assets):
+    """At 60 percent and less: nobody drinks, and the visit goes on."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.FOUNTAIN_POISON, PERINIAN, level=0)
+    health(play, (90, 90, 80, 60))
+    order = explore(chart)
+    end, keys = run(play, given(chart, order), quiet(play), upto=12)
+    assert "space" not in keys and [12, 8, 0] in order.memory["stood"]
+    assert chart.levels.tile(PERINIAN, 0, 12, 8) == DungeonTile.FOUNTAIN_UNTYPED
+    assert order.memory["to"] != [12, 8, 0]
+
+
+def test_one_member_the_rod_would_not_kill_touches_it(play, assets):
+    """Beside a rod of Kings whose Mark is not known. Member 1 would die of
+    it; member 2 has a Mark already; of the others, member 4 has the most
+    HP: member 4 alone touches it, and the Levels learn its Mark."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    health(play, (ROD_HURT, 140, 100, 120))
+    play.party.members[1].marks[MARK_SLOTS.index("fire")] = 1
+    hp = [m.hp for m in play.party.members]
+    order = explore(chart)
+    end, keys = run(play, given(chart, order), quiet(play), upto=8)
+    rod = order.memory["stood"][1]
+    assert chart.levels.tile(PERINIAN, rod[2], rod[0], rod[1]) == DungeonTile.MARK_KINGS
+    assert keys.count("space") == 1 and keys[keys.index("space") + 1] == "4"
+    assert marks(play) == [[], ["fire"], [], ["kings"]]
+    assert [m.hp for m in play.party.members] == hp[:3] + [hp[3] - ROD_HURT]
+
+
+def test_a_rod_whose_mark_the_toucher_has_is_known_by_it(play, assets):
+    """Everyone has the Mark of Kings already: the touch gives nobody a new
+    one, and the toucher had only that Mark, so the rod is one of Kings."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    for member in play.party.members:
+        member.marks[MARK_SLOTS.index("kings")] = 1
+    order = explore(chart)
+    end, keys = run(play, given(chart, order), quiet(play), upto=8)
+    rod = order.memory["stood"][1]
+    assert keys.count("space") == 1 and chart.levels.tile(PERINIAN, rod[2], rod[0], rod[1]) == DungeonTile.MARK_KINGS
+
+
+def test_nobody_touches_a_rod_that_would_kill_them(play, assets):
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    health(play, (ROD_HURT,) * 4)
+    order = explore(chart)
+    end, keys = run(play, given(chart, order), quiet(play), upto=10)
+    assert "space" not in keys and marks(play) == [[]] * 4
+
+
+def test_a_dungeon_with_nothing_left_to_see_has_no_more(play, assets, chart):
+    """All of it known: the visit walks its chests and is out, and the
+    dungeon's top has no more to tell. One not looked over has."""
+    outside(play, chart)
+    order = explore(chart)
+    end, keys = run(play, given(chart, order), quiet(play))
+    assert end == Done() and order.memory.get("no_more") is True
+    blank = unmapped(assets)
+    stand(play, ENTRY[:3])
+    light(play)
+    order = explore(blank)
+    run(play, given(blank, order), quiet(play), upto=30)
+    assert "no_more" not in order.memory
+
+
+def test_the_time_lord_is_heard_by_standing_before_him(play, assets):
+    """In the Dungeon of Time, lit, beside the Time Lord, nothing known: he
+    is seen, and the party steps onto his square and hears him."""
+    chart = unmapped(assets)
+    beside(play, DungeonTile.TIME_LORD, TIME)
+    order = explore(chart, depth=8, dungeon=TIME)
+    end, keys = run(play, given(chart, order), quiet(play), upto=30)
+    lord = next((place, said) for place, said in chart.levels.words.items())
+    assert lord[0] == (TIME, 7, 1, 1) and chart.levels.anew().tile(*lord[0]) == DungeonTile.TIME_LORD  # gone for this visit
+    assert "card_order" in {f for _, facts in clues.read(" ".join(lord[1])) for f in facts}

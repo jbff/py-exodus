@@ -18,7 +18,7 @@ from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.view import Test, View, heal_magic, measure, rest_turns
+from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -33,6 +33,9 @@ LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or 
 #: own, the rations its turns eat and the starving line, to end over it; with
 #: no way to that food the rest is closed: hunger would end it unfinished.
 STEPS, TRIP, REST = "steps", "trip", "rest"
+#: A pack's bar of gems for a visit below ground: one for each of its levels
+#: whose plan is not known (View.unmapped).
+UNMAPPED = "unmapped"
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
@@ -47,7 +50,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, UNMAPPED (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -164,15 +167,20 @@ class Tree:
     fountain_near: int = 0  # the most steps a fountain is walked to
     share_gain: int = 0  # food uneven: an equal share would bring the hungriest this much
     region: int = 0  # squares across each part of Sosaria that is looked over as one
+    taster_pct: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
 
-    def packed(self, ask: Ask, walk: int, steps: int, view: View) -> Ask:
+    def packed(self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None) -> Ask:
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
         (entities/upkeep) and the starving line, so that no hunger breaks
         into it; in a place its steps eat a quarter. A party under the line
         already has none to come back over: the food of a hunt for the
-        grocer's bill is what the hunt eats.
+        grocer's bill is what the hunt eats. The gems of a visit through
+        the door ``spot``: one for each of its top ``depth`` levels (none:
+        all) whose plan is not known.
         A rest's food is sized for what it is asked (``rested``)."""
+        if ask.outing == UNMAPPED:
+            return replace(ask, at_least=view.unmapped(spot, depth))
         if ask.outing not in (STEPS, TRIP):
             return ask
         if ask.outing == TRIP:
@@ -250,7 +258,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, *PER_ASK):
+    if bar not in (STEPS, TRIP, UNMAPPED, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 
@@ -273,7 +281,7 @@ _BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "d
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
-    "fountain_near", "share_gain", "region",
+    "fountain_near", "share_gain", "region", "taster_pct",
 )
 
 

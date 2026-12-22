@@ -23,7 +23,7 @@ class Order:
     remember and can't see, as plain data, so it can be saved at any time.
     The hands note there that it has ``fought``, the cast job that it has
     ``cast``, and the hunt where it saw prey, ``prey_seen``. ``starving``,
-    ``spare``, ``depth``, ``prey`` and ``region`` are the quest tree's, for
+    ``spare``, ``depth``, ``prey``, ``region`` and ``taster`` are the quest tree's, for
     the jobs that need them. Two notes a job may leave there for the pen
     (player/pen.py), which writes the Book: ``no_more``, the place it is for
     has no more to tell; ``found``, what it found out by doing, each as
@@ -40,6 +40,7 @@ class Order:
     depth: int = DungeonMap.levels  # the levels of a dungeon a raid or an exploration walks, from the top
     prey: int = 0  # gold: the shots a hunt walks up to its prey through may cost no more
     region: int = 0  # squares across each part of Sosaria that is looked over as one
+    taster: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}

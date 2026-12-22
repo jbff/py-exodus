@@ -83,6 +83,7 @@ ALIVE = Ask("alive")
 #: Food for an outing: its bar is what the outing's steps eat; a trip into a dungeon's, over the starving line.
 STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (tree.STEPS, tree.TRIP))
 RISEN = Ask("risen")
+GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
@@ -122,7 +123,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
-        ("explore_depths", ((), *DEEP[1:])),
+        ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, Ask("food")))),
+        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, Ask("torches", T.top_torches), GEMS, Ask("food")))),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -1054,3 +1056,32 @@ def test_learning_has_the_gates_and_the_isles_last(t):
     assert t.ways["explore_gate"].spot == "unstepped" and t.ways["dig_isle"].spot == "isle"
     assert t.ways["buy_gems"].buys == "gem" and t.needs["gems"].ways == ("buy_gems",)
     assert t.needs["castle_plan"].ways == ("explore_castle",)
+
+
+def test_a_gem_is_packed_for_each_level_not_mapped(t):
+    """The two explorations pack a gem for each level of their visit whose
+    plan is not known: the count is asked of the player, as the way below
+    is (View.unmapped), for the way's spot and its depth (none: every
+    level). No number is the tree's."""
+    assert {w.id for w in t.ways.values() if GEMS in w.pack} == {"explore_dungeon", "explore_depths"}
+    door, asked = Spot(0, 10, 10), []
+
+    def unmapped(spot, depth):
+        asked.append((spot, depth))
+        return 2
+
+    assert t.packed(GEMS, 5, 100, view(unmapped=unmapped), door, t.top_levels) == replace(GEMS, at_least=2)
+    assert t.packed(GEMS, 5, 100, view(unmapped=unmapped), door, None).at_least == 2
+    assert asked == [(door, t.top_levels), (door, None)]
+    assert t.packed(GEMS, 5, 100, view(), door, None).at_least == 0  # a view that knows no dungeon: none
+
+
+def test_the_taster_is_the_trees(t):
+    """The fittest tastes an unknown fountain only over this percent of
+    their most HP (the old autoplay's figure, hands-what-was-forgotten.md);
+    the tree's line, and every order carries it."""
+    from py_exodus.player.orders import order_for
+
+    assert t.taster_pct == 60
+    order = order_for(Errand("explore_dungeon", "learn", Spot(0, 1, 1), 0), t.ways["explore_dungeon"], t)
+    assert order.taster == t.taster_pct

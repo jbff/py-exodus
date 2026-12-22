@@ -104,6 +104,9 @@ class View:
     #: by moongate, its wait too; None: by no gate. Asked for as ``trips`` is.
     below: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
     over: Callable[[Spot | None], int | None] = field(default=lambda spot: None, compare=False)
+    #: The levels of the dungeon behind the door ``spot``, of its top
+    #: ``depth`` (None: all), whose plan is not known. Asked for as ``trips`` is.
+    unmapped: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
     done: frozenset[str] = frozenset()
 
     @property
