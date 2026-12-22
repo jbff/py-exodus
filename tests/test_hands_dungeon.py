@@ -594,8 +594,8 @@ def test_nobody_touches_a_rod_that_would_kill_them(play, assets):
 
 
 def test_a_dungeon_with_nothing_left_to_see_has_no_more(play, assets, chart):
-    """All of it known: the visit walks its chests and is out, and the
-    dungeon's top has no more to tell. One not looked over has."""
+    """All of it known: the visit has nothing to walk to and is out, and
+    the dungeon's top has no more to tell. One not looked over has."""
     outside(play, chart)
     order = explore(chart)
     end, keys = run(play, given(chart, order), quiet(play))

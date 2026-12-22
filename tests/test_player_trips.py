@@ -556,3 +556,15 @@ def test_a_gem_is_packed_for_each_level_not_mapped(play, assets, chart, t):
     assert Trips(blank, t).unmapped(sight, peri, t.top_levels) == 2
     assert Trips(blank, t).unmapped(sight, None, t.top_levels) == 0  # no spot: no dungeon
     assert Trips(blank, t).unmapped(sight, Spot(SOSARIA, *START), t.top_levels) == 0  # no dungeon's door
+
+
+def test_a_dungeon_with_nothing_to_learn_is_no_way_to_learn(play, assets, chart, t):
+    """Its chests are a raid's: an exploration of a dungeon the party knows
+    whole walks to nothing, and is no way there; one not looked over is."""
+    sight, peri = look(play.sm), door(chart, PERINIAN)
+    assert Trips(chart, t).toll(sight, "explore_dungeon", peri) == NO_WAY
+    assert Trips(chart, t).toll(sight, "raid_short", peri) < NO_WAY
+    seen = Chart.full(assets)
+    seen.levels = Levels.from_dict({"tiles": [[PERINIAN, 0, 1, 1, "LADDER_UP"], [PERINIAN, 0, 2, 1, "NOTHING"]],
+                                    "plans": [], "words": []}, assets)  # fmt: skip
+    assert Trips(seen, t).toll(sight, "explore_dungeon", peri) < NO_WAY

@@ -114,9 +114,10 @@ def raid(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
     """As the raid, but onto each square from which something not yet seen
-    can be seen, each fountain and rod not known, the Time Lord not heard,
-    and each chest, until there is nothing left to look at that the party
-    knows a way to. The lit view shows what is ahead and beside the party:
+    can be seen, each fountain and rod not known and the Time Lord not
+    heard, until there is nothing left to look at that the party knows a
+    way to: no chest, which is a raid's, so a dungeon with nothing to learn
+    that the party can walk to is no way to learn (player/trips.py). The lit view shows what is ahead and beside the party:
     what is behind it is beside it after a turn; in a doorway, where none is
     made, a step back shows it. A member first learns what can be learnt
     where the party stands (``_learn``). Out of things to walk to and with
@@ -203,7 +204,7 @@ def _chests(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
 
 
 def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
-    """The squares there is something to learn on: a fountain or a rod of no
+    """The squares an exploration walks to, to learn: a fountain or a rod of no
     known kind; the Time Lord, not yet heard; a square that can be stood on
     beside one not known; and the foot of a ladder down not yet taken."""
     for (x, y, z), tile in _known(levels, map_id, depth):
@@ -214,14 +215,8 @@ def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
             yield x, y, z + 1
 
 
-def _explored(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
-    """What an exploration walks to: all there is to learn, and the chests."""
-    yield from _to_see(levels, map_id, depth)
-    yield from _chests(levels, map_id, depth)
-
-
 #: By job: what a visit walks to.
-VISITS = {"raid": _chests, "explore_dungeon": _explored}
+VISITS = {"raid": _chests, "explore_dungeon": _to_see}
 
 
 def _unseen_beside(levels: Levels, map_id: int, x: int, y: int, z: int) -> bool:
