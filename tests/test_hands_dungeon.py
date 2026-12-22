@@ -286,12 +286,12 @@ def with_light(play, hands, order, before, limit=3000):
     now, keys = order, []
     for n in range(50 * limit):
         before(n)
+        play.party.members[0].torches = 1
         s = hands.look(play.sm)
         if s.place == "dungeon":
             hands.note(s)  # as the player does, before the planner is asked
         windy = s.place == "dungeon" and hands._chart.levels.windy(s.map_id, s.level, s.x, s.y)
         if now is order and s.place == "dungeon" and not (s.lit or windy) and s.waiting == "command":
-            play.party.members[0].torches += 1
             now = Order("ignite", "", None)
             hands.give(now)
         answer = hands.step(play.sm, s)
