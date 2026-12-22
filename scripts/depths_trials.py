@@ -214,7 +214,8 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
     Kings, the gems its pack asks for and the depths' torches, standing at
     the door, with the food of many visits: its quest is only to learn, and the
     Book lacks the Cards' order. It has the word heard in the circle, so the
-    circle is crossed off, as the pen does on hearing it. Till the Book has it and the party is out, or it is dead."""
+    circle is crossed off, as the pen does on hearing it. Till the Book has
+    that order and the party is out, or it is dead."""
     t = replace(opened(tree.load()), root="learn")
     page = unknown_below(everything()).to_dict()
     page["facts"] = [f for f in page["facts"] if f != "card_order"]

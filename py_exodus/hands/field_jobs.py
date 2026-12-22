@@ -410,9 +410,10 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     (gates.may_try): on it or beside it, it passes turns till the gate it
     wants opens. In a shot's reach it passes none, if it can step out of it
     and be back in time; and on its way it waits before a square in such a
-    reach, till it must go on to be there in time. Done once it knows more of where the site's gates
-    lead than when it set out, whoever stepped through. It fails "shut" when
-    the gate in sight will lead nowhere new any more, or "no way"."""
+    reach, till it must go on to be there in time. Done once it knows more of
+    where the site's gates lead than when it set out, whoever stepped through.
+    It fails "shut" when the gate in sight will lead nowhere new any more, or
+    "no way"."""
     if way := enter(order, sight, chart, SOSARIA):
         return way
     known, here = {n: (x, y) for n, x, y in order.sites}, (sight.x, sight.y)
