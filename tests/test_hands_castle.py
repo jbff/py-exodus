@@ -7,15 +7,20 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Direction, Status, Transport
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import ArmorType, WeaponType
-from py_exodus.hands.answers import Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.castle_jobs import insert_cards, machine, plan_known
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.go import Go
-from py_exodus.hands.order import Order
+from py_exodus.hands.jobs import JOBS
+from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find, price
 from py_exodus.player.view import view
 from py_exodus.quest.book import Book
-from py_exodus.quest.fill import everything
+from py_exodus.player.orders import from_the_book
+from py_exodus.player.trips import Trips
+from py_exodus.quest.fill import everything, new
+from py_exodus.quest.tree import load
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.screens.town import TownScreen
 from tests.quest_helpers import gate
@@ -32,6 +37,8 @@ INSIDE = (32, 62)  # where E leaves the party
 PANELS = [(30, 12), (31, 12), (32, 12), (33, 12)]
 YELL = ["y", "{}", *"evocare", "return"]
 ALL = frozenset(("force", "fire", "snake"))
+MACHINE = tuple((x, y - 1) for x, y in PANELS)
+TOLD = ("love", "sol", "moons", "death")  # as the Time Lord tells it
 
 
 @pytest.fixture
@@ -219,8 +226,8 @@ def test_outside_nothing_is_done(ready, full):  # noqa: F811
 # --- the Cards ------------------------------------------------------------------------
 
 
-def cards(full):  # noqa: F811
-    return ordered(full, Order("enter_castle", "win", SPOT))
+def cards(full, told=TOLD):  # noqa: F811
+    return ordered(full, Order("enter_castle", "win", SPOT, cards=list(told)))
 
 
 def inserted(keys):
@@ -291,3 +298,65 @@ def test_from_the_sea_to_the_win(ready, full, calm):  # noqa: F811
 
     assert run(ready, cards(full), whole)[0] == Failed("over")
     assert ready.party.exodus_defeated
+
+
+# --- the Castle not known -----------------------------------------------------------
+
+
+def test_the_castles_plan_is_known_when_the_machine_and_a_way_are(ready, assets):  # noqa: F811
+    """The machine in sight from beside it is not enough: a way from the
+    door is wanted too, which the Mark of Force opens."""
+    blank = Chart.blank(assets)
+    assert not plan_known(blank, ALL)
+    inside(ready, PANELS[1])
+    blank.enter(CASTLE)
+    blank.note(look(ready.sm))
+    assert machine(blank) == MACHINE and not plan_known(blank, ALL)
+    full = Chart.full(assets)
+    assert machine(full) == MACHINE and plan_known(full, ALL) and not plan_known(full, ALL - {"force"})
+    assert "castle_plan" in Trips(full, load()).known(look(ready.sm))
+    assert "castle_plan" not in Trips(blank, load()).known(look(ready.sm))
+
+
+def test_the_plan_stays_known_as_the_machine_turns_to_floor(ready, assets):  # noqa: F811
+    chart = Chart.full(assets)
+    screen = inside(ready, PANELS[0])
+    floor = ready.asset_mgr.get_tile_by_name("floor")
+    for x, y in MACHINE[:3]:
+        screen.game_map.set_tile(x, y, floor)
+    chart.note(look(ready.sm))
+    assert chart.tile(CASTLE, *MACHINE[0]) == "floor" and machine(chart) == MACHINE and plan_known(chart, ALL)
+
+
+def insert(card, letter):
+    return Do("o", (("other:word", "insert"), ("insert:member", "1"), ("insert:card", letter)), card)
+
+
+def test_the_first_card_goes_into_the_westmost_panel(ready, assets):  # noqa: F811
+    full = Chart.full(assets)
+    order = Order("enter_castle", "win", SPOT, cards=list(TOLD))
+    inside(ready)
+    assert insert_cards(order, look(ready.sm), full) == Walk(CASTLE, (PANELS[0],))
+    inside(ready, PANELS[0])
+    assert insert_cards(order, look(ready.sm), full) == insert("love", "l")
+
+
+def test_the_order_is_the_one_heard(ready, assets):  # noqa: F811
+    full = Chart.full(assets)
+    assert from_the_book(everything())["cards"] == list(TOLD)
+    assert from_the_book(new())["cards"] == []
+    order = Order("enter_castle", "win", SPOT, cards=["sol", "love", "moons", "death"])
+    inside(ready, PANELS[0])
+    assert insert_cards(order, look(ready.sm), full) == insert("sol", "s")
+
+
+def test_the_castle_is_looked_over_until_its_plan_is_known(ready, assets, calm):  # noqa: F811
+    blank = Chart.blank(assets)
+    inside(ready)
+    order = Order("explore_castle", "castle_plan", SPOT)
+    hands = ordered(blank, order)
+    first = hands.step(ready.sm)
+    assert first and JOBS["explore_castle"](order, look(ready.sm), blank).trip.startswith("look")
+    end, _ = run(ready, hands)
+    assert end == Done() and plan_known(blank, ALL)
+    assert JOBS["explore_castle"](order, look(ready.sm), Chart.full(assets)) == Done()

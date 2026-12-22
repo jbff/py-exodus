@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from py_exodus.hands.ambrosia_jobs import visit
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.castle_jobs import insert_cards, set_out
+from py_exodus.hands.castle_jobs import explore_castle, insert_cards, set_out
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
@@ -112,6 +112,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "enter_castle": insert_cards,
     "ambrosia": visit,
     "explore": explore,
+    "explore_castle": explore_castle,
 }
 #: What a job is ordered for and can't do yet: to ask Lord British of the
 #: Mark of Kings. The ways for it are closed to the planner (player/orders).

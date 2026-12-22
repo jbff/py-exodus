@@ -2,22 +2,23 @@
 The way to each, over land and sea, is Go's."""
 from __future__ import annotations
 
+from collections.abc import Callable, Set
+
 from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SIZE
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.stat_targets import BUYING_ORDER
+from py_exodus.hands import look_round
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import SOSARIA, Chart
+from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.sea_jobs import to_the_whirlpool
 from py_exodus.hands.shops import join_gold
-from py_exodus.special_commands import CARD_SQUARES
-from py_exodus.world.shrine import OFFERING_MOST, POINT, shrine_stat
+from py_exodus.world.shrine import OFFERING_MOST, POINT, SHRINE_STATS, shrine_stat, welcome
 
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
-#: Each shrine's square and its stat, by the Card found there: the game's own.
-_SQUARES = dict(zip(CARD_SLOTS, CARD_SQUARES))
-_STATS = {card: shrine_stat(x) for card, (x, _) in _SQUARES.items()}
+SHRINE = "shrine"  # its tile
 
 
 def visit(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -27,52 +28,144 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
     bring it first (``_cure``). For a Card, to each whose Card none of the
     living holds, the nearest first. At a shrine every living member without
     its Card searches, and then the gold is given. One with no way there is
-    passed over. Done when nothing is left that it can do; if it did nothing,
-    it says why."""
+    passed over.
+
+    Which shrine is which the Book says (``order.shrines``), or the visit
+    finds out: while something is wanted that no shrine known brings, to the
+    nearest shrine in sight on the Chart not yet entered, else it looks
+    round. At a shrine not known one member searches and one enters and
+    offers nothing: the Card found and the welcome say which it is (the
+    note ``found``); gold is given only after that. Done when nothing is
+    left that it can do; if it did nothing, it says why."""
     if sight.map_id != AMBROSIA:
         return enter(order, sight, chart, SOSARIA) or to_the_whirlpool(order, sight, chart)
-    here = next((card for card, at in _SQUARES.items() if at == (sight.x, sight.y)), None)
-    todo = here and (_search(order, sight, here) or _give(order, sight, chart, here))
+    here = (sight.x, sight.y)
+    welcomed, heard = order.memory.setdefault("welcomed", []), " ".join(sight.said)
+    if chart.tile(AMBROSIA, *here) == SHRINE and any(welcome(stat) in heard for stat in SHRINE_STATS):
+        welcomed += [list(here)] * (list(here) not in welcomed)
+    known = _known(order)
+    card = next((c for c, at in known.items() if at == here), None)
+    todo = None if card or chart.tile(AMBROSIA, *here) != SHRINE else _learn(order, sight, known, here)
+    known = _known(order)
+    card = card or next((c for c, at in known.items() if at == here), None)
+    look = _look(order, sight, chart, known) if _unknown(order, sight, known) else None
+    unseen = _unseen(order, sight, known) if look else set()
+    first = _first(order, sight, chart, known, unseen)
+    todo = todo or card and (_search(order, sight, card) or _give(order, sight, chart, card, unseen, first))
     if todo:
         order.memory["served"] = True
         return todo
-    wanted = _wanted(order, sight, chart)
-    left = [card for card in wanted if _open(order, chart, card)]
-    if not wanted or order.memory.get("served") and not (left and _affords(order, sight)):
+    served, wanted = order.memory.get("served"), _wanted(order, sight, chart, known, unseen)
+    left = [card for card in wanted if _open(order, chart, known, card)]
+    if not (wanted or look):
         return Done()
     if not _affords(order, sight):
-        return Failed("no gold")
-    if not left:
-        return Failed("no way")
-    goals = tuple(left[:1] if _for_stats(order) else left)
-    return Walk(sight.map_id, tuple(_SQUARES[card] for card in goals), trip=" ".join(goals), skips=goals)
+        return Done() if served else Failed("no gold")
+    if left and not (look and first in unseen):
+        goals = tuple(left[:1] if _for_stats(order) else left)
+        return Walk(sight.map_id, tuple(known[card] for card in goals), trip=" ".join(goals), skips=goals)
+    return look or (Done() if served else Failed("no way"))
+
+
+def _look(order: Order, sight: Sight, chart: Chart, known: dict[str, Square]) -> Walk | None:
+    """Where to find a shrine not known which: the nearest seen and not yet
+    entered, with no walk to it that found no way; else round, on its land
+    and its water. None: nowhere."""
+    land, named, passed = chart.land(AMBROSIA), set(known.values()), order.memory.get("passed", ())
+    entered = {tuple(at) for at in order.memory["welcomed"]}
+    squares = ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name == SHRINE)
+    seen = tuple(at for at in squares if at not in named | entered and f"{at[0]},{at[1]}" not in passed)
+    if seen:
+        return Walk(AMBROSIA, seen, trip="shrines", skips=tuple(f"{x},{y}" for x, y in seen))
+    return look_round.about(sight, chart)
+
+
+def _known(order: Order) -> dict[str, Square]:
+    """By Card, the square of each shrine known which: the Book's, and those
+    this visit has named."""
+    named = {kind.split(":")[1]: (x, y) for kind, _, x, y, _ in order.memory.get("found", ()) if kind.startswith("shrine:")}
+    return {card: (x, y) for card, (x, y) in order.shrines.items()} | named
+
+
+def _learn(order: Order, sight: Sight, known: dict[str, Square], here: Square) -> Do | Failed | None:
+    """At a shrine not known which: the first of the living who lacks a Card
+    searches, and the first of them enters and offers nothing. Its Card is
+    the one a living member holds now whose shrine is not known: each Card
+    held was found at a shrine, and named there. None: it is named now, or
+    can't be."""
+    living = sight.living
+    held = next((c for c in CARD_SLOTS if c not in known and any(c in m.cards for m in living.values())), None)
+    searcher = next((str(i) for i, m in living.items() if len(m.cards) < len(CARD_SLOTS)), None)
+    if held is None and searcher:
+        return attempt(order, Do("o", (("other:word", "search"), ("search:member", searcher)), f"search {here}"))
+    if list(here) not in order.memory["welcomed"]:
+        enters = (("shrine:member", str(next(iter(living)))), ("shrine:offer", "0"))
+        return attempt(order, Do("e", enters, f"enter {here}"))
+    if held:
+        order.memory.setdefault("found", []).append([f"{SHRINE}:{held}", AMBROSIA, *here, 0])
+    return None
 
 
 def _for_stats(order: Order) -> bool:
     return not order.need.startswith("card:")
 
 
-def _open(order: Order, chart: Chart, card: str) -> bool:
+def _open(order: Order, chart: Chart, known: dict[str, Square], card: str) -> bool:
     """The shrine is known, and no walk to it has found no way."""
-    return card not in order.memory.get("passed", ()) and chart.tile(AMBROSIA, *_SQUARES[card]) is not None
+    return card in known and card not in order.memory.get("passed", ()) and chart.tile(AMBROSIA, *known[card]) is not None
 
 
-def _cure(order: Order, sight: Sight, chart: Chart) -> dict[str, int]:
+def _stat(known: dict[str, Square], card: str) -> str:
+    """What the shrine sells, as its welcome said (the game's rule by its square)."""
+    return shrine_stat(known[card][0])
+
+
+def _cure(order: Order, sight: Sight, chart: Chart, known: dict[str, Square], unseen: Set[str]) -> dict[str, int]:
     """On the trip for the cure (user, 2026-12-21: as early as possible), the
-    points that still bring it the soonest, at the shrines open to it."""
+    points that still bring it the soonest, at the shrines open to it, or
+    still to be found."""
     if order.need != "cure_learnt":
         return {}
-    stats = {_STATS[card] for card in _STATS if _open(order, chart, card)}
+    stats = {_stat(known, card) for card in known if _open(order, chart, known, card)} | unseen
     return {stat: n for m in sight.living.values() for stat, n in m.cure.items() if stat in stats}
 
 
-def _wanted(order: Order, sight: Sight, chart: Chart) -> list[str]:
-    """The shrines there is something to do at, in order, by their Cards."""
+def _turn(cure: dict[str, int]) -> Callable[[str], tuple[bool, int]]:
+    """When a stat is bought: the cure's first, then by the buying order."""
+    return lambda stat: (stat not in cure, BUYING_ORDER.index(stat))
+
+
+def _wanted(order: Order, sight: Sight, chart: Chart, known: dict[str, Square], unseen: Set[str]) -> list[str]:
+    """The shrines known there is something to do at, in order, by their Cards."""
     if _for_stats(order):
-        short, cure = {stat for m in sight.living.values() for stat in m.short}, _cure(order, sight, chart)
-        turn = {stat: (stat not in cure, BUYING_ORDER.index(stat)) for stat in short}
-        return sorted((c for c in _STATS if _STATS[c] in short), key=lambda c: turn[_STATS[c]])
-    return [card for card in _SQUARES if not any(card in m.cards for m in sight.living.values())]
+        short, turn = _short(sight), _turn(_cure(order, sight, chart, known, unseen))
+        return sorted((c for c in known if _stat(known, c) in short), key=lambda c: turn(_stat(known, c)))
+    return [card for card in known if not any(card in m.cards for m in sight.living.values())]
+
+
+def _first(order: Order, sight: Sight, chart: Chart, known: dict[str, Square], unseen: Set[str]) -> str | None:
+    """On a trip for stats, the stat to buy next: of those short at a shrine
+    open to the party or still to be found."""
+    if not _for_stats(order):
+        return None
+    sold = {_stat(known, card) for card in known if _open(order, chart, known, card)} | unseen
+    return min(_short(sight) & sold, key=_turn(_cure(order, sight, chart, known, unseen)), default=None)
+
+
+def _unknown(order: Order, sight: Sight, known: dict[str, Square]) -> bool:
+    """Something is wanted that no shrine known brings."""
+    if _for_stats(order):
+        return bool(_unseen(order, sight, known))
+    return any(c not in known and not any(c in m.cards for m in sight.living.values()) for c in CARD_SLOTS)
+
+
+def _unseen(order: Order, sight: Sight, known: dict[str, Square]) -> set[str]:
+    """The stats short that no shrine known sells."""
+    return _short(sight) - {_stat(known, card) for card in known} if _for_stats(order) else set()
+
+
+def _short(sight: Sight) -> set[str]:
+    return {stat for m in sight.living.values() for stat in m.short}
 
 
 def _affords(order: Order, sight: Sight) -> bool:
@@ -90,16 +183,18 @@ def _search(order: Order, sight: Sight, card: str) -> Do | Failed | None:
     return who and attempt(order, Do("o", (("other:word", "search"), ("search:member", who)), f"{card} for {who}"))
 
 
-def _give(order: Order, sight: Sight, chart: Chart, card: str) -> Do | Failed | None:
+def _give(order: Order, sight: Sight, chart: Chart, card: str, unseen: Set[str], first: str | None) -> Do | Failed | None:
     """All the gold to the one furthest short of the shrine's stat (while the
     cure is to be bought, to the one it comes by, for that alone), who
     gives it in one visit: a digit at a time, as it asks again after each. No
     more than they are short: the shrine keeps what the race can't use.
-    None: nobody is short, there is no gold for a point, or it is wanted for
-    the cure at another shrine."""
-    if not _for_stats(order):
+    None: nobody is short, there is no gold for a point, it is wanted for
+    the cure at another shrine, or for a stat to buy ``first`` at a shrine
+    still to be found."""
+    known = _known(order)
+    if not _for_stats(order) or first in unseen and first != _stat(known, card):
         return None
-    stat, cure = _STATS[card], _cure(order, sight, chart)
+    stat, cure = _stat(known, card), _cure(order, sight, chart, known, unseen)
     short = {i: (m.cure if cure else m.short).get(stat, 0) for i, m in sight.living.items()}
     who = max(short, key=short.__getitem__)
     points = min(short[who], _points(sight))

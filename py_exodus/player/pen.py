@@ -120,6 +120,8 @@ class Pen:
                 self._book.cross_off(order.shop, order.spot)
         for kind, map_id, x, y, z in order.memory.get("found", ()):
             self._book.add(kind, Spot(map_id, x, y, z), turn)
+            if kind in _SHRINES and Spot(map_id, x, y, z) in self._book.spots("shrine"):
+                self._book.cross_off("shrine", Spot(map_id, x, y, z))  # it is known which
 
     # --- places ---------------------------------------------------------------
 

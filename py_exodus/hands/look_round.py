@@ -27,24 +27,31 @@ from py_exodus.quest.view import Spot
 CRAFTS = {Book.UNSEEN: Transport.FOOT, Book.UNSEEN_SEA: Transport.SHIP}
 
 
-def frontier(chart: Chart, map_id: int, craft: Transport, seen: Collection[Square] = ()) -> frozenset[Square]:
-    """Every known square open to ``craft``, but one that takes the party
-    elsewhere, with a square beside it neither on the Chart nor in ``seen``
-    (``Sight.seen``: a chest or an open moongate hides a square from the
-    Chart, not from the eyes)."""
-    edge = _edge(chart, map_id, Transport(craft), chart.land(map_id))
+def frontier(
+    chart: Chart, map_id: int, craft: Transport, seen: Collection[Square] = (), marks: frozenset[str] = frozenset(),
+    doors: bool = False,
+) -> frozenset[Square]:  # fmt: skip
+    """Every known square open to ``craft`` (with the ``marks``: a force
+    field; with ``doors``, the keys to open one: a locked door), but one
+    that takes the party elsewhere, with a square beside it neither on the
+    Chart nor in ``seen`` (``Sight.seen``: a chest or an open moongate hides
+    a square from the Chart, not from the eyes)."""
+    edge = _edge(chart, map_id, Transport(craft), chart.land(map_id), frozenset(marks), doors)
     return frozenset(at for at, unknown in edge.items() if not unknown.issubset(seen))
 
 
 @lru_cache(maxsize=4)
-def _edge(chart: Chart, map_id: int, craft: Transport, land: tuple[str | None, ...]) -> dict[Square, frozenset[Square]]:
+def _edge(
+    chart: Chart, map_id: int, craft: Transport, land: tuple[str | None, ...], marks: frozenset[str], doors: bool
+) -> dict[Square, frozenset[Square]]:
     """Each frontier square, with the squares beside it not known: worked
     out once for ``land``, the map as it is known."""
     edge = {}
     for i, name in enumerate(land):
         at = (i % SIZE, i // SIZE)
         unknown = name and frozenset(n for n in _around(chart, map_id, at) if land[n[1] * SIZE + n[0]] is None)
-        if unknown and chart.open_to(map_id, *at, craft) and not chart.takes_away(map_id, *at):
+        standing = chart.open_to(map_id, *at, craft, marks) or doors and chart.locked(map_id, *at)
+        if unknown and standing and not chart.takes_away(map_id, *at):
             edge[at] = unknown
     return edge
 
@@ -77,7 +84,7 @@ def of(squares: Set[Square], chart: Chart, map_id: int, within: Callable[[Square
 
 def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | None = None, **terms: object) -> Walk | None:
     """The walk to one of the frontier ``squares``: the nearest by the way
-    in the party's craft; with no such way to any, all of them, for Go to
+    in the party's craft, with its keys; with no such way to any, all of them, for Go to
     find one by ship or gate. With ``towards``: the one nearest that square,
     of those on the land the party stands on if any is. Its trip is named
     after its goal, so each has a Go of its own. ``terms``: Walk's own
@@ -86,7 +93,8 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
         return None
     here = (sight.x, sight.y)
     if towards is None:
-        found = find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks)
+        keys = sum(m.keys for m in sight.members)
+        found = find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks, keys=keys)
         goals = ((here, *found.squares)[-1],) if found else tuple(sorted(squares))
     else:
         on = sea.lands(chart, sight.map_id)
@@ -94,6 +102,26 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
         goals = (min(mine or squares, key=lambda at: (sosaria_steps(at, towards), at)),)
     trip = f"look {goals[0][0]},{goals[0][1]}" if len(goals) == 1 else "look"
     return Walk(sight.map_id, goals, trip=trip, **terms)  # type: ignore[arg-type]
+
+
+def way_out(sight: Sight, chart: Chart) -> Walk | Failed:
+    """With no way out of the map known (Ambrosia's, till its whirlpool is
+    seen): to look round."""
+    return about(sight, chart) or Failed("no way")
+
+
+def about(sight: Sight, chart: Chart) -> Walk | None:
+    """The walk to look round the whole map the party is on, off Sosaria: to
+    any frontier square on its land and water, through doors while it has
+    keys and fields with the Marks. Go takes the cheapest by its own price,
+    and keeps to it while nothing new is known (a trip of its own for each
+    state of the Chart): so a monster that never moves is not gone round
+    one way and then the other, and each new sight gives a new headway.
+    None: no square."""
+    doors = any(m.keys for m in sight.members)
+    crafts = (Transport.FOOT, Transport.SHIP)
+    edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))
+    return Walk(sight.map_id, tuple(sorted(edge)), trip=f"look {chart.changes}") if edge else None
 
 
 def explore(order: Order, sight: Sight, chart: Chart) -> Next:

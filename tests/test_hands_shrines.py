@@ -30,6 +30,8 @@ STATS = {card: shrine_stat(x) for card, (x, _) in SHRINES.items()}
 WEST_LAKE, NORTH_BAY = (18, 56), (35, 10)  # where a pirate leaves its frigate
 WEST_SHORE, NORTH_SHORE = (18, 55), (36, 10)  # beside them
 SEARCH = ["o", *"search", "return"]
+#: The shrines as the walkthrough's Book knows them, by Card.
+KNOWN = {card: list(at) for card, at in SHRINES.items()}
 
 
 @pytest.fixture(scope="module")
@@ -67,14 +69,14 @@ def purses(play, *gold):
         m.gold = n
 
 
-def visit(play, chart, need="stats", ship=None, before=lambda n: None):
-    """The job to its end, and its keys."""
+def visit(play, chart, need="stats", ship=None, before=lambda n: None, shrines=KNOWN, order=None):
+    """The job to its end, and its keys. ``shrines``: those the Book knows."""
     book = Book()
     if ship:
         play.party.dynamic_objects.append({"tile": "frigate", "x": ship[0], "y": ship[1]})
         book.note_ships(AMBROSIA, (), {ship})
     hands = Hands(chart, book)
-    hands.give(Order("ambrosia", need, None))
+    hands.give(order or Order("ambrosia", need, None, shrines=shrines))
     return run(play, hands, before)
 
 
@@ -246,11 +248,6 @@ def test_with_no_way_to_any_it_says_so(play, full):
     assert visit(play, full) == (Failed("no way"), [])
 
 
-def test_a_shrine_nobody_has_seen_is_no_way(play, assets):
-    purses(play, 1000)
-    assert visit(play, Chart.blank(assets)) == (Failed("no way"), [])
-
-
 def test_with_no_gold_it_says_so(play, full):
     purses(play, 40, 40)
     assert visit(play, full) == (Failed("no gold"), [])
@@ -282,6 +279,77 @@ def test_a_fight_in_the_middle(play, full):
     points = sum(stat(play, "strength")) - before
     assert fights and end == Done() and holders(play, "love") == [1, 2, 3, 4]
     assert points == 50
+
+
+# --- shrines not known which ------------------------------------------------------
+
+
+def found(order):
+    return order.memory.get("found", [])
+
+
+def test_a_shrine_not_known_is_searched_and_entered_with_nothing(play, full):
+    """One searches, one enters and offers nothing; then the rest search."""
+    put(play, SHRINES["love"])
+    order = Order("ambrosia", "card:love", None)
+    hands = Hands(full, Book())
+    hands.give(order)
+    _, keys = run(play, hands, upto=13)
+    assert keys[:12] == [*searches(1), "e", "1", "0"] and keys[12] == "o"
+    assert found(order) == [["shrine:love", AMBROSIA, *SHRINES["love"], 0]]
+
+
+def test_no_gold_before_it_is_known_which_shrine_it_is(play, full):
+    bought_out(play, "strength")
+    purses(play, 1000, 1000, 1000, 1000)
+    put(play, SHRINES["love"])
+    order = Order("ambrosia", "stats", None)
+    end, keys = visit(play, full, order=order)
+    assert end == Done() and keys[:12] == [*searches(1), "e", "1", "0"] and play.party.gold < 4000
+    assert found(order) == [["shrine:love", AMBROSIA, *SHRINES["love"], 0]]
+
+
+def test_the_card_and_the_welcome_name_the_shrine(play, full):
+    """On foot from the landing, with nothing known: the two shrines it can
+    walk to are named by what is found there, the nearest first."""
+    stood, note = visited(play)
+    order = Order("ambrosia", "card:moons", None)
+    end, _ = visit(play, full, order=order, before=note)
+    assert stood == ["love", "death"] and end == Done()
+    assert found(order) == [[f"shrine:{card}", AMBROSIA, *SHRINES[card], 0] for card in stood]
+    assert holders(play, "love") == holders(play, "death") == [1, 2, 3, 4]
+
+
+def test_a_known_shrine_is_not_entered_for_nothing(play, full):
+    """The walkthrough's: no offering of nothing, no note."""
+    for m in play.party.members:
+        m.character.cards = [int(c != "love") for c in CARD_SLOTS]
+    put(play, SHRINES["love"])
+    order = Order("ambrosia", "card:love", None, shrines=KNOWN)
+    end, keys = visit(play, full, order=order)
+    assert end == Done() and keys == searches(1, 2, 3, 4) and found(order) == []
+
+
+def test_the_visit_looks_round_with_no_shrine_in_the_chart(play, assets):
+    purses(play, 1000)
+    blank = Chart.blank(assets)
+    blank.enter(AMBROSIA)
+    sight = look(play.sm)
+    blank.note(sight)
+    walk = JOBS["ambrosia"](Order("ambrosia", "stats", None), sight, blank)
+    assert isinstance(walk, Walk) and walk.trip.startswith("look") and all(blank.tile(AMBROSIA, *at) for at in walk.goals)
+
+
+def test_a_shrine_seen_is_gone_to(play, assets):
+    """The nearest seen, not yet entered: Love's, as soon as it is in sight."""
+    purses(play, 1000)
+    blank = Chart.blank(assets)
+    blank.enter(AMBROSIA)
+    put(play, beside(Chart.full(assets), "love"))
+    sight = look(play.sm)
+    blank.note(sight)
+    walk = JOBS["ambrosia"](Order("ambrosia", "stats", None), sight, blank)
+    assert walk.goals == (SHRINES["love"],)
 
 
 # --- the order ------------------------------------------------------------------

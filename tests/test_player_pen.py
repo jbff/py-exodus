@@ -170,6 +170,16 @@ def test_a_shrine_seen_is_a_shrine_until_it_is_known_which(assets, play):
     assert book.spots("shrine") == (Spot(AMBROSIA, 6, 6),)
 
 
+def test_a_shrine_named_is_a_shrine_no_more(assets, play):
+    book = fill.new()
+    sight = at(look(play.sm), AMBROSIA, "surface", seen={(6, 6): "shrine"})
+    writer = pen(book, Chart.blank(assets))
+    writer.write(sight)
+    order = Order("ambrosia", "stats", None, memory={"found": [["shrine:sol", AMBROSIA, 6, 6, 0]]})
+    writer.write(sight, order)
+    assert book.spots("shrine:sol") == (Spot(AMBROSIA, 6, 6),) and book.spots("shrine") == ()
+
+
 def test_a_site_with_a_gate_to_a_number_not_known_is_unstepped(assets, play, full_book):
     book, sites = fill.new(), full_book.gates()
     book.add_gate(0, sites[0])
