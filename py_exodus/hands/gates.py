@@ -236,7 +236,8 @@ def turns_home(landed: int, homes: frozenset[int], phase: int) -> int | None:
     """The turns from the landing on the number ``landed``, in that
     ``phase``, back to one of ``homes``, by the moons' rule alone: it waits
     where each gate sets it down, and asks no square of any. Of the ways, the
-    one whose longest, over the counts the moons don't show, is the shortest: it can't tell them apart. None: no way (there is none such)."""
+    one whose longest, over the counts the moons don't show, is the shortest:
+    it can't tell them apart. None: no way (there is none such)."""
     if landed in homes:
         return 0
     landings = _landings({}, phase, ((landed, _HERE),), lambda number: ((number, _HERE),))

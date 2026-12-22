@@ -234,9 +234,9 @@ class Trips:
         """The turns till the party is home again if it steps through the
         gate in sight to somewhere new; with no such gate, through one of
         those the Book has as not stepped through (``unstepped``): the most
-        of any it may set out for, the walk there and the wait too. Home is a site on a
-        land where the Book has a grocer; with none known, the one stepped
-        from (gates.turns_home). None: there is no such gate."""
+        of any it may set out for, the walk there and the wait too. Home is
+        a site on a land where the Book has a grocer; with none known, the
+        one stepped from (gates.turns_home). None: there is no such gate."""
         self._look_from(sight)
         sites = gates.sites(self._book, SOSARIA)
         if seen := gates.in_sight(sight, self._chart, sites, sea.ships(self._book, SOSARIA)):
