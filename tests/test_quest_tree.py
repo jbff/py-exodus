@@ -385,9 +385,11 @@ def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
     before wounds: starving before dying (the user, 2026-12-18). A shooter is
     no emergency: the hunt's prey, and its reach a cost (the user,
-    2026-12-19). A chest in sight is opened last (round 4)."""
+    2026-12-19). A chest in sight is opened last (round 4). A torch in hand
+    is lit before any but a way out: it is one turn, and a party that left for
+    food or a cure walked the whole way in the dark (the user, 2026-12-22)."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
+        "shut_in", "unlit", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
         "dying", "dying_in_castle", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -397,7 +399,8 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["dying_in_castle"].fill == by_id["dying"].fill
     assert by_id["starving"].off == Test("food", t.starving, "living")
     assert by_id["starving"].fill == Test("food", t.fed, "living") and t.fed > t.starving
-    assert by_id["no_light"].ways == ("light_torch", "leave") and by_id["no_light"].fill is None
+    assert by_id["unlit"].ways == ("light_torch",) and by_id["no_light"].ways == ("leave",)
+    assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert "shooter" not in by_id  # cannon fire is a cost, never an emergency (user, 2026-12-19)
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
@@ -1014,14 +1017,13 @@ def test_touch_pack_heals_above_the_rod(t):
     pack = {a.need: a for a in t.ways["touch_kings"].pack}
     assert pack["hp"] == Ask("hp", t.fit, "living") and pack["hp"] in t.ways["raid_short"].pack
     assert max_hp_at(1) * t.fit // 100 > ROD_HURT
-    assert pack["torches"].at_least == t.top_torches  # the rod is at the top: not the ten of a raid to the bottom
+    assert pack["torches"].at_least == t.top_torches  # the rod is at the top: not a raid's to the bottom
 
 
 def test_in_the_dark_a_torch_or_the_way_out(t):
-    """Lighting is the first way; it wants a torch, which nothing on the spot
+    """Lighting comes first; it wants a torch, which nothing on the spot
     gets: without one the only way is out."""
-    dark = next(e for e in t.emergencies if e.id == "no_light")
-    assert dark.ways == ("light_torch", "leave")
+    assert [e.ways for e in t.emergencies if e.signal == "dark"] == [("light_torch",), ("leave",)]
     light = t.ways["light_torch"]
     assert (light.does, light.cost, light.needs, light.pack) == ("ignite", "light_torch", (Ask("torch"),), ())
     assert t.needs["torch"].test == Test("torches", 1) and t.needs["torch"].ways == ()

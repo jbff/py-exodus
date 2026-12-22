@@ -446,6 +446,23 @@ def test_no_light_and_something_worse(p, full, well, trouble):
     assert "buy_torches" in ways(log)[:back]
 
 
+@pytest.mark.parametrize("trouble", ("hungry", "poisoned", "dying"))
+def test_a_torch_in_hand_is_lit_before_the_way_out_for_something_worse(p, full, trouble):
+    """One turn: the walk out for food or a cure is not made in the dark
+    (the user, 2026-12-22)."""
+    dark = replace(novice(torches=1, at=Spot(FIRE, 9, 9, 3)), signals=frozenset({"dark"}))
+    if trouble == "hungry":
+        dark = everyone(dark, food=10)
+    else:
+        last = replace(dark.members[3], **({"poisoned": True} if trouble == "poisoned" else {"hp": 20}))
+        dark = replace(dark, members=(*dark.members[:3], last))
+    e = p.now(dark, full)
+    assert (e.way, e.emergency) == ("light_torch", "unlit")
+    p.over("done", replace(dark, torches=0, signals=frozenset()), full, 1)
+    after = p.now(replace(dark, torches=0, signals=frozenset()), full)
+    assert after.emergency == {"hungry": "starving"}.get(trouble, trouble)
+
+
 def test_out_of_the_dark_first_whatever_is_set_aside(p, full):
     """Every other way of every need has failed on this very square."""
     dark = replace(novice(torches=0, at=Spot(FIRE, 1, 1, 3)), signals=frozenset({"dark"}))
