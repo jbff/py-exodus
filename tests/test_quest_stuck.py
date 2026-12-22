@@ -24,6 +24,7 @@ from py_exodus.quest.planner import (
     Planner,
 )
 from py_exodus.quest.view import CARDS, MARKS, Spot, View, measure
+from py_exodus.special_commands import BRIBE
 from tests.quest_helpers import AMBROSIA_GOLD, ARMS, DEPTHS_LEVEL, DEPTHS_TORCHES, KEYS, discovery_book, everyone, nearest_ground, outcome, view
 
 ERRANDS = 200
@@ -302,8 +303,8 @@ def test_healer_and_dig_site(p, full, well, hp):
 
 
 def test_dawn_without_gold(p, full, well):
-    """Dawn's guards want 100 gold each; parties that came without it were
-    killed. Here every way to find out more teaches nothing."""
+    """Dawn's guards are held off by stopping time, twice, and by two bribes;
+    parties that came without were killed. Here every way to find out more teaches nothing."""
     book = Book()
     book.learn("mark_kings")
     book.learn("dawn")
@@ -320,16 +321,16 @@ def test_dawn_without_gold(p, full, well):
 
     log = run(p, v, book, answer)
     for turn in log:
-        assert turn.way != "dawn_wizard" or turn.before.gold >= 1000
+        assert turn.way != "dawn_wizard" or turn.before.gold >= 2 * BRIBE and turn.before.powders >= 2
     assert {"talk", "pub_line", "explore"} <= set(ways(log))
-    # It is the gold: with that in hand, and the rest tried, it goes.
-    q, rich = Planner(p.tree, p.costs), replace(v, gold=1000)
+    # It is those: with them in hand, and the rest tried, it goes.
+    q, rich = Planner(p.tree, p.costs), replace(v, gold=2 * BRIBE, powders=2)
     for _ in range(8):
         e = q.now(rich, book)
         if e.way == "dawn_wizard":
             break
         q.over("failed", rich, book, 10)
-    assert e.way == "dawn_wizard" and e.reserved == 1000
+    assert e.way == "dawn_wizard" and e.reserved == 2 * BRIBE
 
 
 @pytest.mark.parametrize("food", (150, 120))

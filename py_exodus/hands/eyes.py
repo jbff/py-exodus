@@ -17,7 +17,7 @@ from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import headwind, objects_on
 from py_exodus.entities.stat_targets import cure_points, stats_short
-from py_exodus.entities.upkeep import STATUS_WORDS
+from py_exodus.entities.upkeep import STATUS_WORDS, time_stops
 from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.overworld import OverworldScreen
@@ -78,6 +78,7 @@ class Member:
     keys: int
     torches: int
     gems: int
+    powders: int  # each stops time once
     # Pieces by their letters, as the game's R and W name them; "a" is bare
     # hands, or skin. What a class may use, a player has from the manual.
     weapon: str  # the one readied
@@ -89,6 +90,7 @@ class Member:
     # Spells by their letters, whatever they cost: from the manual too.
     books: str  # "w", "c" or "wc"
     prayers: str  # those of the Cleric's book that their class may cast
+    stops_time: bool  # has the magic in hand to stop time by the spell
     #: A chest's trap is dodged on a roll of 0-255 under it: DEX and the
     #: class, from Ztats and the manual (world/chests.disarm_factor).
     disarm: int
@@ -148,6 +150,7 @@ class Sight:
     #: them: standing still off Sosaria. They fix the phase (world/moons).
     moons: tuple[int, int] = (0, 0)
     # Everywhere.
+    time_stopped: bool = False  # as the panel says: nobody else moves
     #: The log's lines since it had ``look``'s ``heard`` lines; none without one.
     said: tuple[str, ...] = ()
     heard: int = 0  # lines the log has had in all
@@ -158,6 +161,16 @@ class Sight:
     def living(self) -> dict[int, Member]:
         """By their number in the party."""
         return {i: m for i, m in enumerate(self.members, 1) if m.alive}
+
+    def holder(self, things: str) -> int | None:
+        """Who holds the most of them, by their number in the party; None: nobody any."""
+        held = {i: getattr(m, things) for i, m in enumerate(self.members, 1)}
+        return max((i for i in held if held[i]), key=held.__getitem__, default=None)
+
+    @property
+    def time_stops(self) -> int:
+        """How often the party can stop time (entities/upkeep ``time_stops``)."""
+        return time_stops((m.powders for m in self.members), (m.stops_time for m in self.members))
 
 
 def look(sm: Any, heard: int | None = None) -> Sight:
@@ -193,6 +206,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
         wind=refused and refused.name.lower(),
         moons=(0, 0) if party is None else moons.phases(party.moon_phase),
+        time_stopped=party is not None and party.time_stopped > 0,
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
         marks=frozenset() if party is None else _working(party),
@@ -362,11 +376,13 @@ def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member
         keys=m.keys,
         torches=m.torches,
         gems=m.gems,
+        powders=m.powder,
         weapon=letter(WeaponType, m.weapon),
         armour=letter(ArmorType, m.armor),
         weapons=_letters(WeaponType, _pack(m.weapons)),
         armours=_letters(ArmorType, _pack(m.armors)),
         **_manual(m.profession),
+        stops_time=alive and Spell.ALTAIR.castable_with(m.profession, m.mp),
         disarm=disarm_factor(m),
         marks=frozenset(name for name, has in zip(MARK_SLOTS, m.marks) if has),
         cards=frozenset(name for name, has in zip(CARD_SLOTS, m.cards) if has),

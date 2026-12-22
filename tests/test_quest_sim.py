@@ -856,16 +856,16 @@ def test_the_places_to_be_found_are_the_walkthroughs():
 
 
 def test_dawn_is_crossed_off_once_it_has_told_all():
-    """The wizard is paid until he has told his line, and no more after; the
+    """The guards cost the powders until the wizard has told his line, and none after; the
     party comes back while there is someone left to hear."""
     for seed in range(10):
         g = sim.Game(seed, True)
         dawn = sim.world().book.spots("dawn")[0]
         g.book.add("dawn", dawn)
         while dawn in g.book.spots("dawn"):
-            told, g.party.gold = g.book.knows("dig_isles"), 5000
+            told, g.party.powder = g.book.knows("dig_isles"), 5
             finish(g.outing(errand("dawn_wizard", "learn", dawn)), g)
-            assert (g.party.gold == 5000) == told
+            assert g.party.powder == (5 if told else 3)
             g.at = dawn
         assert g.book.knows("dig_isles", "exotics", "dig", "ambrosia")
         assert not g.book.add("dawn", dawn)

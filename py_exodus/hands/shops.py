@@ -31,12 +31,16 @@ class Lot:
     letter: str
     size: int
     price: int
+    held: str  # what a Member's own are called
 
 
 #: By shop and need; the lots and their keys are the game's.
 SUPPLIES = {
-    ("guild", need): Lot(GuildVendorDialog.LIST_NAMES[name][0].lower(), *guild_lots()[name])
-    for need, name in (("torches", "torch"), ("keys", "key"), ("gems", "gem"))
+    ("guild", need): Lot(GuildVendorDialog.LIST_NAMES[name][0].lower(), *guild_lots()[name], held)
+    for need, name, held in (
+        ("torches", "torch", "torches"), ("keys", "key", "keys"), ("gems", "gem", "gems"),
+        ("time_stops", "powder", "powders"),
+    )
 }
 
 

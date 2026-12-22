@@ -113,7 +113,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_stats", FOR_STATS),
-        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("gold", 1000)))),
+        ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 2), Ask("gold", 2 * BRIBE)))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
@@ -357,7 +357,7 @@ def test_what_is_bought_is_paid_in_gold(t):
 
 def test_a_price_by_the_piece_names_the_thing_bought(t):
     bought = {w.id: w.buys for w in t.ways.values() if w.buys}
-    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth", "buy_gems": "gem"}
+    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth", "buy_gems": "gem", "buy_powders": "powder"}
     assert set(bought.values()) <= set(piece_prices())
 
 

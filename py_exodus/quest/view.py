@@ -17,7 +17,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
-from py_exodus.entities.upkeep import POISON, STATUS_WORDS, equal_share, fee, hp_at, kept_for_the_dead, lacking
+from py_exodus.entities.upkeep import POISON, STATUS_WORDS, equal_share, fee, hp_at, kept_for_the_dead, lacking, time_stops
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -63,6 +63,7 @@ class Member:
     can_heal_well: bool = False  # SANCTU MANI too
     can_cure: bool = False
     can_raise: bool = False
+    can_stop: bool = False  # has the magic in hand for the spell that stops time, ALTAIR
     can_open: bool = False  # can cast the chest spell, APPAR UNEM, once rested
     mp_a_turn: int = 1  # magic regained a turn of rest (entities/party mana_a_tick)
     marks: frozenset[str] = frozenset()
@@ -83,6 +84,7 @@ class View:
     torches: int = 0
     keys: int = 0
     gems: int = 0
+    powders: int = 0  # each stops time once
     cards: frozenset[str] = frozenset()
     ship: bool = False
     kitted: bool = True
@@ -232,6 +234,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "torches": lambda v, n: v.torches,
     "keys": lambda v, n: v.keys,
     "gems": lambda v, n: v.gems,
+    "time_stops": lambda v, n: time_stops((v.powders,), (m.alive and m.can_stop for m in v.members)),
     "ship": lambda v, n: int(v.ship),
     # The bar is the tree's line share_gain: food is uneven while an equal
     # share would bring the hungriest that much.

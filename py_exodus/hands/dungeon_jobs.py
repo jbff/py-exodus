@@ -37,7 +37,7 @@ def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y):
         return Failed("strange wind")
-    holder = _holder(sight, "torches")
+    holder = sight.holder("torches")
     return attempt(order, Do("i", (("ignite:member", str(holder)),), "ignite")) if holder else Failed("no torch")
 
 
@@ -48,14 +48,8 @@ def peer(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if chart.levels.plan_known(sight.map_id, sight.level):
         return Done()
-    holder, level = _holder(sight, "gems"), f"peer {sight.map_id},{sight.level}"
+    holder, level = sight.holder("gems"), f"peer {sight.map_id},{sight.level}"
     return attempt(order, Do("p", (("peer:member", str(holder)),), level)) if holder else Failed("no gem")
-
-
-def _holder(sight: Sight, things: str) -> int | None:
-    """Who holds the most of them, by their number in the party; None: nobody any."""
-    held = {i: getattr(m, things) for i, m in enumerate(sight.members, 1)}
-    return max((i for i in held if held[i]), key=held.__getitem__, default=None)
 
 
 def touch(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -151,7 +145,7 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     taster = max(fit, key=lambda i: living[i].hp, default=None)
     able = [i for i, m in living.items() if m.hp > ROD_HURT]
     toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
-    if not levels.plan_known(*at[:2]) and _holder(sight, "gems"):
+    if not levels.plan_known(*at[:2]) and sight.holder("gems"):
         part = peer(order, sight, chart)
     elif tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
         part = attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}"))

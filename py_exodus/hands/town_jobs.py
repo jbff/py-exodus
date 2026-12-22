@@ -56,10 +56,11 @@ def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _buy_supplies(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The party holds ``order.amount`` in all, the dead included."""
+    """The party holds ``order.amount`` in all, the dead included; of what
+    stops time, the spell counts too."""
     lot = SUPPLIES[order.shop, order.need]
-    held = {i: getattr(m, order.need) for i, m in enumerate(sight.members, 1)}
-    lacking = order.amount - sum(held.values())
+    held = {i: getattr(m, lot.held) for i, m in enumerate(sight.members, 1)}
+    lacking = order.amount - (sight.time_stops if order.need == "time_stops" else sum(held.values()))
     if lacking <= 0:
         return Done()
     lots = min(-(-lacking // lot.size), _gold(sight) // lot.price)

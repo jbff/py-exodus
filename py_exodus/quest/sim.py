@@ -15,8 +15,8 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * a ship comes from a hunt, as often as the cost table has it, and is never
   lost again (in 48 real games the whirlpool took 10 frigates of 122);
 * an isle where one digs is known at sight for the Exotic it holds;
-* Dawn's wizard is paid half to all of the gold the way packs, as far as
-  the purse goes;
+* the powders packed for Dawn's guards are used up at every visit that is for
+  its wizard, and no guard is bribed;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
 * a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
@@ -707,7 +707,8 @@ class Game:
         elif e.need in ("armed", "armoured"):
             self._put_on(e.need, n)
         else:
-            setattr(self.party, e.need, getattr(self.party, e.need) + n)
+            has = "powder" if e.need == "time_stops" else e.need
+            setattr(self.party, has, getattr(self.party, has) + n)
         self.party.gold -= n * price
         self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == FOOD else e.need}")
         return n > 0
@@ -1165,8 +1166,8 @@ class Game:
 
     def _dawn_wizard(self, e: Errand) -> Iterator[int]:
         """Dawn's free talk, and the wizard in the corner, who takes a fight
-        and the bribes after it, until he has told his line. With every line
-        heard there is nothing more to come for."""
+        and the powders against the guards after it, until he has told his line.
+        With every line heard there is nothing more to come for."""
         self._go_in()
         yield from self._work("dawn")
         for line in [x for x in self._untold if x != WIZARD]:
@@ -1174,7 +1175,7 @@ class Game:
                 self._learn(facts_in(line))
                 self._untold.remove(line)
         if WIZARD in self._untold:
-            self.party.gold -= min(self.party.gold, round(self._packs(e, "gold") * self.rng.uniform(0.5, 1)))
+            self.party.powder -= min(self.party.powder, self._packs(e, "time_stops"))
             if not self._fails("dawn"):
                 self._learn(facts_in(WIZARD))
                 self._untold.remove(WIZARD)
