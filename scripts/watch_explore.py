@@ -15,9 +15,10 @@ over on foot (with ``--ship``: nor by ship) has a way there, or ``--turns``
 
 For each seed it prints the towns and dungeons in the Book against those on
 the land the party began on, as the full map has them; with ``--ship``,
-against those of every land, and whether the whirlpool was in sight. Then
-every turn passed (``space``), with the order that passed it and the walk
-it was on, if any; the turns, and the seconds a thousand turns took.
+against those of every land, and whether the whirlpool was in sight; what
+killed whoever died; every turn passed (``space``), with the order that
+passed it and the walk it was on, if any; the turns, and the seconds a
+thousand turns took.
 Nothing is saved. ``--headless`` plays without the window.
 """
 from __future__ import annotations
@@ -40,6 +41,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import watch_hands  # noqa: E402, I001  (first: saves go to a temp folder)
 from watch_ap2 import FRAME, build_party, errand_line, load_assets  # noqa: E402
 from watch_sea import BAY  # noqa: E402
+from ap2_records import Deaths  # noqa: E402
 import pygame  # noqa: E402
 
 from py_exodus.assets import AssetManager  # noqa: E402
@@ -72,6 +74,7 @@ class Game:
     found: list[str] = field(default_factory=list)  # places of the land(s) asked for, in the Book
     missed: list[str] = field(default_factory=list)  # and not
     whirlpool: bool = False
+    deaths: list[str] = field(default_factory=list)  # what killed each who died
     passed: list[str] = field(default_factory=list)  # each space key: the turn, the order and its walk
     errands: list[str] = field(default_factory=list)
 
@@ -84,10 +87,10 @@ def party_at(seed: int, level: int, assets: AssetManager, ship: bool = False) ->
     for member in party.members:
         member.character.level, member.character.max_hp = level, max_hp_at(level)
         member.hp = member.max_hp
-    if ship:
-        party.dynamic_objects.append({"tile": "frigate", "x": BAY[0], "y": BAY[1]})
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
+    if ship:  # after the map is loaded: it takes the objects of the map it loads
+        party.dynamic_objects.append({"tile": "frigate", "x": BAY[0], "y": BAY[1]})
     return sm, party
 
 
@@ -116,13 +119,14 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
     sm, party = party_at(seed, args.level, assets, args.ship)
     player, game, began = Player.new(assets, discovery=True), Game(seed), time.monotonic()
     wanted = places(assets, (party.x, party.y), args.ship)
-    said = 0
+    said, deaths = 0, Deaths(party, player)
     while True:
         sight = look(sm)
         order = player.hands._order
         game.whirlpool |= any(f.name == "whirlpool" for f in sight.figures)
         answer = player.step(sm)
         sm.update(FRAME)
+        deaths.look(sm)
         sm.autoplay_goal = player.why()
         if answer == Press("space") and order is not None:
             trip = player.hands._trip
@@ -146,7 +150,7 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
         name = f"{kind} ({at[0]},{at[1]})"
         written = (*book.spots(kind), *book.crossed(kind), *book.spots("castle"))
         (game.found if any(s[1:3] == at for s in written) else game.missed).append(name)
-    game.turns, game.secs = party.moves, time.monotonic() - began
+    game.turns, game.secs, game.deaths = party.moves, time.monotonic() - began, deaths.causes
     return game
 
 
@@ -154,7 +158,8 @@ def lines(game: Game, ship: bool) -> list[str]:
     where = "every land" if ship else "the land it began on"
     out = [f"seed {game.seed:>3}: {game.end}, turn {game.turns:,}, {1000 * game.secs / max(game.turns, 1):.1f} s a 1,000 turns;"
            f" of {where}: {len(game.found)} of {len(game.found) + len(game.missed)} places in the Book"
-           + (f", whirlpool {'seen' if game.whirlpool else 'not seen'}" if ship else "")]
+           + (f", whirlpool {'seen' if game.whirlpool else 'not seen'}" if ship else "")
+           + (f"; died of {', '.join(game.deaths)}" if game.deaths else "")]
     out += [f"  missed {m}" for m in game.missed]
     out += [f"  passed {p}" for p in game.passed]
     return out
