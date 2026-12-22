@@ -25,6 +25,7 @@ os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 
 import pygame
+import pytest
 
 from py_exodus.autoplay import batch
 from py_exodus.autoplay.controller import AutoPlayController
@@ -37,6 +38,17 @@ from py_exodus.world import portal_entry
 
 GATE = (56, 31)
 SHIP = (54, 34)
+
+
+@pytest.fixture(autouse=True)
+def _the_same_dice():
+    """From before the town is entered: where its people stand is rolled too."""
+    import random
+
+    state = random.getstate()
+    random.seed(3)
+    yield
+    random.setstate(state)
 
 
 def _party():
