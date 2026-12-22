@@ -38,7 +38,9 @@ class StateMachine:
         self.audio = audio
         self.party = party
         self.screen_stack: list[BaseScreen] = []
-        self.autoplay_enabled: bool = False
+        #: F6 while autoplay runs: the panel for that run only (tracker_shown).
+        self._run_tracker: bool | None = None
+        self.autoplay_enabled = False
         self.autoplay_step_interval: float | None = None
         self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
         #: The panel's Goal line, in the words of whoever plays; None: the planner's goal.
@@ -52,7 +54,8 @@ class StateMachine:
         # Settings -> Save at a death (user ruling 2026-12-04): whether a
         # death or a wipe runs that autosave. On, as on the C64.
         self.death_save: bool = True
-        # Settings -> Quest Tracker, F6 in the game (user 2026-12-20).
+        # Settings -> Quest Tracker, F6 in the game (user 2026-12-20): the
+        # player's own choice; what is on screen is ``tracker_shown``.
         self.quest_tracker: bool = True
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
@@ -136,10 +139,37 @@ class StateMachine:
             return popped
         return None
 
+    @property
+    def autoplay_enabled(self) -> bool:
+        """Whether autoplay is playing."""
+        return self._autoplay_enabled
+
+    @autoplay_enabled.setter
+    def autoplay_enabled(self, on: bool) -> None:
+        self._autoplay_enabled = on
+        if not on:  # the run is over, and F6's choice for it
+            self._run_tracker = None
+
+    @property
+    def tracker_shown(self) -> bool:
+        """Whether the quest tracker is on screen, or the last clues (user
+        2026-12-22): while autoplay runs its mode says, the tracker for
+        Walkthrough and the clues for Discovery, unless F6 switched them for
+        this run; else the player's own choice."""
+        if not self.autoplay_enabled:
+            return self.quest_tracker
+        if self._run_tracker is not None:
+            return self._run_tracker
+        return not getattr(self.autoplay_controller, "discovery", False)
+
     def toggle_quest_tracker(self) -> None:
-        """F6: the quest tracker on or off, kept like the Settings row."""
+        """F6: the quest tracker on or off, kept like the Settings row; while
+        autoplay runs, for that run only."""
         from py_exodus import settings
 
+        if self.autoplay_enabled:
+            self._run_tracker = not self.tracker_shown
+            return
         self.quest_tracker = not self.quest_tracker
         saved = settings.load_saved()
         saved["quest_tracker"] = "on" if self.quest_tracker else "off"
