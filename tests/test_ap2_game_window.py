@@ -9,7 +9,7 @@ import pytest
 from py_exodus import __main__ as entry
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.autoplay.batch import build_party
-from py_exodus.player.controller import EXODUS_GATE, Ap2Controller
+from py_exodus.ap2_controller import EXODUS_GATE, Ap2Controller
 from py_exodus.screens.overworld import OverworldScreen
 
 

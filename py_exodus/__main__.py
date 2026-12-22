@@ -133,7 +133,7 @@ class GameApp:
         self.tracer: Any = None
         # --ap2: Autoplay 2.0 behind the same controls (walkthrough only).
         if ap2:
-            from py_exodus.player.controller import Ap2Controller
+            from py_exodus.ap2_controller import Ap2Controller
 
             self.autoplay = Ap2Controller(enabled=autoplay)
         else:

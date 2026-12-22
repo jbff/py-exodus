@@ -10,7 +10,8 @@ turned on it starts a fresh player.
 It presses at most one key a frame, as scripts/watch_ap2.py does, and no
 faster than the step interval the speed keys set. The title and roster
 screens are not the player's: there the old autoplay's menu steps start or
-form the party, as they do for the old autoplay.
+form the party, as they do for the old autoplay. That is why this file is
+not in py_exodus/player: the player imports nothing of the old autoplay.
 
 What the old autoplay has and this does not: one-goal mode (F8 says so and
 does nothing), discovery (refused: walkthrough only), the step-by-step
