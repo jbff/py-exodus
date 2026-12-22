@@ -136,10 +136,11 @@ class Player:
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:
-        errand = self.planner.now(self._view(sm, sight), self.book)
         now = self._now
-        if now and errand is now.errand:
+        if now:  # its last key brought the party here, whatever is on from now
             now.map_id = sight.map_id
+        errand = self.planner.now(self._view(sm, sight), self.book)
+        if now and errand is now.errand:
             return
         for out in [o for o in self._outs if not any(o.errand is e for e in self.planner.errands)]:
             self._drop(out, "dropped")

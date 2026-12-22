@@ -27,8 +27,8 @@
 | The food an outing packs: what its steps eat and the starving line, to come back over it; by a party under the line already, what the steps of a hunt eat | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
-| The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_in_castle) |
-| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_in_castle) |
+| The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_held_in) |
+| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_held_in) |
 | The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
 | The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon, touch_kings) |
 | How many levels the top of a dungeon is (3) | quest_tree.json "top_levels" (Tree.top_levels) | the tree's ways raid_short and explore_dungeon (their "depth", which player/orders puts in the order and player/trips prices), quest/sim (the short raid, the exploration of the top). scripts/costs_recordings SHORT is not a reader: it is the old autoplay's words in its recordings, its own 3 |
@@ -91,7 +91,7 @@
 | What a strange wind costs a route: turns, once for each stretch of wind entered (8) | `hands/below.WIND` | hands/below |
 | The level K leaves a dungeon's top level for: Sosaria | `hands/below.ABOVE` | hands/below (the way out as a goal), hands/go |
 | The dungeon keys that step and those that take a ladder | `hands/levels.STEP_KEYS`, `LADDER_KEYS` | hands/levels (which square a refusal was about), hands/below (the route's steps) |
-| Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (in_map, off_map: a map by its name in the tree), quest/fill (the castle, Dawn, Yew, the Time Lord's dungeon), scripts/costs_recordings |
+| Map ids | `assets.MAP_NAME_TO_ID` | quest/sim, quest/view (HOLDS: the places a party can't just walk out of; the dungeons, Ambrosia), quest/fill (the castle, Dawn, Yew, the Time Lord's dungeon), scripts/costs_recordings |
 | Lord British's tile | its name, lord_british, in the game's data | hands/eyes, quest/fill |
 | The hunting circuits: their waypoints, the towns near, and which is the default (the first) | `world/grounds.circuits`, read from assets/data/hunting_circuits.json; chosen with examples/monster_heat.py | quest/fill (the "ground" spots every game's book begins with, one a circuit at its first waypoint, and so the planner, which picks one), hands/field_jobs (the hunt walks the one its spot names), examples/monster_heat (its table) |
 | Who shoots, what stops a shot, how far it flies, from how far off the party it is fired (the screen), and how often a shooter fires (half its turns) | `world/shots.SHOOTERS`, `BLOCKERS`, `SHOT_RANGE`, `SHOT_VIEW`, `FIRES` | screens/overworld (the game's shot), hands/fire (reach, the reach cost), entities/risk (the shots' toll), world/grounds |

@@ -161,12 +161,11 @@ def test_a_party_held_back_takes_the_mark_of_kings(game, assets):
     assert keys[:2] == ["up", "e"] and keys[2:4] == ["i", "3"] and keys.count("i") == 1
     # The first order was given on Sosaria; the dark came first once inside.
     assert [o.does for o in given] == ["touch", "ignite", "touch"]
-    assert ways(player) == ["light_torch", "touch_kings"]
-    assert player.choices[1].result == "dropped: another place"
+    assert ways(player) == ["light_torch"]  # and the first goes on where it was, a level below its door
     while look(game.sm).place == "dungeon":
         keys += play(game.sm, player, 1, no_fights(game))
         assert len(keys) < 400, keys[-12:]
-    assert ways(player)[:3] == ["light_torch", "touch_kings", "touch_kings"] and player.choices[2].result == "done"
+    assert ways(player)[:2] == ["light_torch", "touch_kings"] and player.choices[1].result == "done"
     assert player._now.errand.way == "see_lord_british"  # held back no longer
 
 
