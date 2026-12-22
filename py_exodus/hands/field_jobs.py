@@ -425,7 +425,7 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
         return Done()
     phase, stands = moons.celestial(*sight.moons), gates.beside(chart, at)
-    way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known)
+    way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known, word=order.word)
     far = gates.length(known, here, way, phase) + 1 if way else sosaria_steps(here, at)  # none by land or gate: a ship's
     if order.spot is None and gates.opened(sight) != at:
         return Failed("shut")
