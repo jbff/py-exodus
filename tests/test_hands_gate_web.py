@@ -2,6 +2,7 @@
 lies (hands/gates.py): the way home over the numbers, the gate in sight, ways
 by several gates, and the step through to somewhere new
 (field_jobs.step_through), in the real game."""
+import random
 from functools import cache, partial
 
 import pytest
@@ -13,7 +14,7 @@ from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import step_through
-from py_exodus.hands.fire import in_reach
+from py_exodus.hands.fire import chasers, in_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
 from py_exodus.player.player import Player
@@ -317,84 +318,90 @@ def test_an_order_with_no_gate_to_wait_for_is_no_way(play, full):  # noqa: F811
     assert Trips(full, T, knowing(0, 1, 2, 3, 6, 7)).toll(look(play.sm), "explore_gate", order.spot) < NO_WAY
 
 
-def test_it_waits_for_the_gate_out_of_a_shots_reach(play, full):  # noqa: F811
-    stand(play, near(full, 0), 14)
-    monsters(play, ("dragon", 8, 5))
-    play.screen._update_creatures = lambda: None  # it stays
-    turns = {}
+def through(play, chart, number, *known):
+    """An order to the site numbered ``number``, carried out: its end, the
+    square of each turn, whether it was in a shot's reach, and the fights."""
+    stood, reach, fights = {}, {}, []
 
     def note(sight):
-        turns[sight.turn] = sight.y < 20 and in_reach(sight, (sight.x, sight.y), full)
+        stood[sight.turn] = here = (sight.x, sight.y)
+        reach[sight.turn] = in_reach(sight, here, chart)
 
-    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
-    assert carry_out(play, order, full, knowing(0), each=note)[0] == Done()
-    assert len(turns) >= 30 and sum(turns.values()) <= 10
+    fight = play.screen._trigger_combat
+    play.screen._trigger_combat = lambda *a, **k: (fights.append(play.party.moves), fight(*a, **k))[1]
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[number]), shop=UNSTEPPED)
+    end = carry_out(play, order, chart, knowing(number, *known), limit=play.party.moves + 250, each=note)[0]
+    return end, [stood[t] for t in sorted(stood)], sum(reach.values()), len(fights)
 
 
-@pytest.mark.parametrize("dragon, start, phase", [((10, 9), (12, 10), 12), ((10, 10), (14, 12), 8), ((8, 5), (12, 10), 14)])
-def test_on_its_way_it_does_not_walk_in_and_out_of_a_shots_reach(play, full, monkeypatch, dragon, start, phase):  # noqa: F811
-    """A dragon that stays has squares of the way in its reach, and the gate
-    is not due for long: the party waits outside, and goes in to go through."""
+#: Dragons that can walk up to the site or to the way there: the number, the
+#: dragon, where the party begins, and the phase; the gate is not due for long.
+DRAGONS = [(0, (5, 6), (8, 8), 4), (0, (10, 5), (8, 8), 12), (0, (10, 9), (12, 10), 12), (0, (10, 10), (14, 12), 8),
+           (0, (8, 5), (12, 10), 14), (0, (8, 5), (7, 8), 14)]  # fmt: skip
+
+
+@pytest.mark.parametrize("number, dragon, start, phase", DRAGONS)
+def test_a_party_that_waits_for_a_gate_fights_a_shooter_near(play, full, number, dragon, start, phase):  # noqa: F811
+    """The user, 2026-12-22: it goes away then, and the wait is as any other."""
     stand(play, start, phase)
     monsters(play, ("dragon", *dragon))
-    play.screen._update_creatures = lambda: None  # it stays, and so follows nobody
-    monkeypatch.setattr("py_exodus.hands.hands.chase", lambda walk, sight, chart: None)
-    turns = {}
-
-    def note(sight):
-        turns[sight.turn] = abs(sight.x - 8) < 12 and sight.y < 20 and in_reach(sight, (sight.x, sight.y), full)
-
-    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
-    assert carry_out(play, order, full, knowing(0), each=note)[0] == Done()
-    reach = [turns[t] for t in sorted(turns)]
-    entered = sum(now and not was for was, now in zip([False, *reach], reach))
-    print(dragon, start, phase, "turns", len(reach), "in reach", sum(reach), "entered", entered)
-    assert entered <= 2 and sum(reach) <= 12
+    end, stood, reach, fights = through(play, full, number, *gates.web()[number][:1])
+    assert end == Done() and stood[-1] in SITES.values()
+    assert fights == 1 and not play.screen.creatures and reach <= 8
 
 
-#: Dragons near the sites, by number: most have all the squares beside in reach.
-DRAGONS = [(0, (5, 6)), (0, (10, 5)), (2, (15, 26)), (3, (35, 57)), (3, (36, 62)), (4, (15, 30)), (5, (9, 57)),
-           (6, (32, 31)), (7, (58, 32))]  # fmt: skip
+@pytest.mark.parametrize("number, start, dragon", [(0, (7, 8), (5, 6)), (0, (8, 7), (10, 5)), (0, (12, 10), (10, 9))])
+def test_the_wait_turns_on_a_shooter_that_follows(play, full, number, start, dragon):  # noqa: F811
+    """With nothing to weigh: a wait goes nowhere the shots would follow it."""
+    stand(play, start, 10)
+    monsters(play, ("dragon", *dragon))
+    sight = look(play.sm)
+    assert chasers(sight, full) == {dragon}
+    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[number]), shop=UNSTEPPED)
+    order.sites = [[number, *SITES[number]]]
+    turn = step_through(order, sight, full)
+    assert turn.key == "a" if isinstance(turn, Do) else turn.prey == {dragon}
 
 
-@pytest.mark.parametrize("number, dragon", DRAGONS)
+def test_carried_off_as_a_fight_ends_it_knows_where_it_is(play, full):  # noqa: F811
+    """The fight has a turn no look on the map sees: the landing counts."""
+    random.seed(1)
+    stand(play, SITES[0], 0)
+    monsters(play, ("dragon", 5, 6))
+    end, stood, _, fights = through(play, full, 0, 2)
+    assert fights == 1 and stood[-1] == SITES[1] and end == Done()
+
+
+def test_a_gate_that_is_due_comes_before_the_shooter(play, full):  # noqa: F811
+    """One step from the site, and its gate to somewhere new is open."""
+    stand(play, (8, 7), 1)
+    monsters(play, ("dragon", 8, 4))
+    end, stood, _, fights = through(play, full, 0)
+    assert end == Done() and len(stood) <= 3 and not fights
+
+
+#: Pirates that lie still at sea with the site, or squares beside it, in reach.
+PIRATES = [(0, (4, 8)), (0, (3, 7)), (1, (54, 46)), (1, (56, 48)), (1, (53, 45)), (3, (34, 59)), (3, (36, 60)),
+           (3, (33, 59)), (5, (10, 55))]  # fmt: skip
+
+
+@pytest.mark.parametrize("number, pirate", PIRATES)
 @pytest.mark.parametrize("phase", [4, 12, 20])
 @pytest.mark.parametrize("nth", [0, 1])
-def test_it_has_one_place_to_wait_at(play, full, monkeypatch, number, dragon, phase, nth):  # noqa: F811
-    """On the site, one of its gates known, with a dragon that stays: it goes
-    to a square to wait on, stays there, and comes back once, to be carried
-    to somewhere new. No square it waited on is left and waited on again."""
-    at, known = SITES[number], gates.web()[number][nth]
-    stand(play, at, phase)
-    monsters(play, ("dragon", *dragon))
-    play.screen._update_creatures = lambda: None  # it stays, and so follows nobody
-    monkeypatch.setattr("py_exodus.hands.hands.chase", lambda walk, sight, chart: None)
-    turns, reach = {}, {}
-
-    def each(sight):
-        turns[sight.turn] = here = (sight.x, sight.y)
-        reach[sight.turn] = in_reach(sight, here, full)
-
-    order = Order("step_through", "learn", Spot(SOSARIA, *at), shop=UNSTEPPED)
-    end, squares = carry_out(play, order, full, knowing(number, known), each=each)
-    assert end == Done() and squares[-1] not in (at, SITES[known])
-    stood = [turns[t] for t in sorted(turns)]
-    waited = [now for was, now in zip(stood, stood[1:]) if was == now != at]
-    waited = [now for was, now in zip([None, *waited], waited) if was != now]
-    assert len(waited) == len(set(waited)), waited
-    assert max(map(squares.count, squares)) <= 2, squares  # out, and back
-    assert sum(reach.values()) <= 8  # with no cover: a phase's wait beside the site, and one the moons don't show
-
-
-def test_it_does_not_wait_a_journey_away(play, full, monkeypatch):  # noqa: F811
-    """Eight squares from the site by the map, and a round of other gates by
-    the way: the time to go never comes there, as the way takes its own time."""
-    stand(play, (21, 28), 22)
-    monsters(play, ("dragon", 21, 23))
+def test_from_a_shooter_it_cannot_get_at_it_waits_on_one_square(play, full, monkeypatch, number, pirate, phase, nth):  # noqa: F811
+    """It goes to one square out of its reach and comes back once. In reach
+    it is only while it steps out, and for the turns the moons don't show
+    before the gate opens; or, with the one square beside in reach (3), a
+    phase more, while the site might carry it to where it was."""
+    monkeypatch.setattr("py_exodus.hands.field_jobs.chasers", lambda sight, chart: frozenset())  # held where it lies
+    stand(play, SITES[number], phase)
+    monsters(play, ("pirate", *pirate))
     play.screen._update_creatures = lambda: None
-    monkeypatch.setattr("py_exodus.hands.hands.chase", lambda walk, sight, chart: None)
-    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[4]), shop=UNSTEPPED)
-    assert carry_out(play, order, full, knowing(4, 6), limit=play.party.moves + 300)[0] == Done()
+    end, stood, reach, _ = through(play, full, number, gates.web()[number][nth])
+    assert end == Done()
+    squares = [now for was, now in zip([None, *stood], stood) if was != now]
+    assert max(map(squares.count, squares)) <= 2, squares
+    assert reach <= (8 if number == 3 else 4), stood
 
 
 @pytest.mark.parametrize("a, b", [(a, b) for a in NUMBERS for b in NUMBERS if a != b])

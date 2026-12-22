@@ -4,21 +4,21 @@ a moongate to see where it leads; and the turn on a shooter that follows the
 party, on any walk."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable, Set
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import VIEWPORT_TILES, Spell, Transport, sosaria_steps
+from py_exodus.constants import Spell, Transport, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.hands import below, gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
-from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
-from py_exodus.hands.route import Route, Ways, find
+from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds, moons
@@ -407,20 +407,14 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     ``order.spot``, one of that site's, waited for as long as it takes; with
     none, the one that stands open in sight. The party walks beside the site,
     and steps onto it only when the next turn carries it to no site it knows
-    (gates.may_try).
-
-    Till it must go on to be there in time, it waits on one square near the
-    site (``_near``): out of every shot's reach, and on no site it knows, but
-    for this one if none of its gates carries it to one before. It stays on
-    the first such square it comes to: from the next one a shooter may be in
-    sight that this one hides, and it would go to and fro. From any other
-    square near the site it goes to the best one (``_shelter``). With none to
-    be had in time, as in a closed valley, it waits beside the site in the
-    reach: on the site it would be carried off, and be no wiser.
-
-    Done once it knows more of where the site's gates lead than when it set
-    out, whoever stepped through. It fails "shut" when the gate in sight will
-    lead nowhere new any more, or "no way"."""
+    (gates.may_try). While the gate is not due it fights a shooter that
+    follows it, so that it goes away (the user, 2026-12-22): ``chase``, with
+    nothing to weigh, as a wait goes nowhere. From one it can't get at it
+    waits on or beside the site where no shot reaches, and stays there; with
+    no such square, as if nobody were there: cover further off costs the reach
+    twice. Done once it knows more of where the site's gates lead than when it
+    set out, whoever stepped through. It fails "shut" when the gate in sight
+    will lead nowhere new any more, or "no way"."""
     if way := enter(order, sight, chart, SOSARIA):
         return way
     known, here = {n: (x, y) for n, x, y in order.sites}, (sight.x, sight.y)
@@ -430,55 +424,22 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     number, at = site
     if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
         return Done()
-    phase, stands, fire = moons.celestial(*sight.moons), gates.beside(chart, at), under_fire(sight, chart)
-    way = None if here == at else gates.way_over(sight, chart, here, stands, fire, sites=known)
+    phase, stands = moons.celestial(*sight.moons), gates.beside(chart, at)
+    way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known)
     far = gates.length(known, here, way, phase) + 1 if way else sosaria_steps(here, at)  # none by land or gate: a ship's
     if order.spot is None and gates.opened(sight) != at:
         return Failed("shut")
     news = gates.news(known, number, phase, far, None if order.spot else gates.OPEN)
     if not news:
         return Failed("no way" if order.spot else "shut")
-    on, (due, opens) = far <= 1 and gates.may_try(known, number, phase), min(news)
-    near = _near(chart, at)
-    if due > max(far, 1) and here in near:  # not due yet, if it goes on
-        till = ((phase + n) % moons.PHASES for n in range((opens - phase) % moons.PHASES))
-        sites = frozenset(known.values()) - ({at} if all(gates.may_try(known, number, p) for p in till) else set())
-        if here not in fire | sites:
-            return Do("space")
-        if cover := _shelter(sight, chart, at, near, sites, fire, due):
-            return Walk(SOSARIA, (cover,), off=sites - {here}, trip="shelter")
-    stands = {at} if on else stands
-    return Do("space") if here in stands else Walk(SOSARIA, tuple(sorted(stands)), trip="on" if on else "beside")
-
-
-def _near(chart: Chart, site: Square) -> frozenset[Square]:
-    """The site and the land no more steps from it than the view reaches.
-    The map tells it, not the eye: what is hidden on one square is in sight
-    from the next, and a square across a mountain may be a journey away."""
-    near = frozenset({site})
-    for _ in range(VIEWPORT_TILES // 2):
-        near = near.union(*(gates.beside(chart, at) for at in near))
-    return near
-
-
-def _shelter(
-    sight: Sight, chart: Chart, site: Square, near: Set[Square], sites: Set[Square], fire: Set[Square], due: int
-) -> Square | None:
-    """The square in sight to wait on for the gate of ``site``, ``due`` in so
-    many turns: ``near`` it, in no ``fire`` and on none of the ``sites``, with
-    the least way there, near all along, and on to the site, the shots
-    counted. Each step there must leave a phase's turns to spare: the moons
-    don't show how many of them are gone, and a step taken is not to be
-    thought too late at the next look."""
-    out = Ways(chart, SOSARIA, (sight.x, sight.y), craft=sight.craft, blocked=sites | in_the_way(sight), fire=fire)
-    back = Ways(chart, SOSARIA, site, blocked=sites, fire=fire)
-    ways = ((at, out.to({at}), back.to({at})) for at in (near & sight.seen.keys()) - fire - sites)
-    return min(
-        ((there.steps + on.steps, at) for at, there, on in ways
-         if there and on and near >= set(there.squares)
-         and moons.TURNS_PER_PHASE * len(there.squares) + len(on.squares) < due),
-        default=(0, None),
-    )[1]  # fmt: skip
+    on = far <= 1 and gates.may_try(known, number, phase)
+    spots = {at} if on else stands
+    if min(turn for turn, _ in news) > max(far, 1):  # not due yet, if it goes on
+        if fight := chase(Walk(SOSARIA, (), off=frozenset(known.values())), sight, chart):
+            return fight
+        safe = (stands | spots) - under_fire(sight, chart)
+        spots = {here} if here in safe else safe or spots
+    return Do("space") if here in spots else Walk(SOSARIA, tuple(sorted(spots)), trip="on" if on else "beside")
 
 
 def _site(order: Order, sight: Sight, known: gates.Sites) -> tuple[int, Square] | None:

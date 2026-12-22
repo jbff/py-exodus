@@ -53,7 +53,8 @@ Begun = dict[tuple[Square, Set[Square], Set[Square] | None], Ways]
 def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
     """A gate that stands open in sight is known from now on, with its
     number: Trammel's. And a party carried off by a gate since ``was``, the
-    look before, stands on the site of the number Felucca shows. That the
+    look before, stands on the site of the number Felucca shows: a key takes
+    a turn, and the fight it may end in another, that no look here sees. That the
     moons link the sites so, the party knows from the start (user,
     2026-12-21): of any two sites it knows, it knows the way between."""
     if sight.place != "surface" or sight.map_id != SOSARIA:
@@ -61,7 +62,7 @@ def note(sight: Sight, book: Book, was: Sight | None = None) -> None:
     trammel, felucca = sight.moons
     if at := opened(sight):
         book.add_gate(trammel, Spot(SOSARIA, *at), sight.turn)
-    if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 1:
+    if was is not None and (was.place, was.map_id) == ("surface", SOSARIA) and sight.turn - was.turn <= 2:
         gone = max(map(abs, sosaria_offset((was.x, was.y), (sight.x, sight.y))))
         if gone > 1 and sight.craft != Transport.SHIP:  # but for the yell past the serpent, aboard, nothing else does
             book.add_gate(felucca, Spot(SOSARIA, sight.x, sight.y), sight.turn)
