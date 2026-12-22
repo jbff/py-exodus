@@ -22,6 +22,7 @@ def view(
     sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
     below: Callable[[Spot | None], int | None] = View.below, book: Book | None = None,
     over: Callable[[Spot | None], int | None] = View.over, isle: bool = False,
+    known: frozenset[str] = frozenset(),
 ) -> View:  # fmt: skip
     """Where the party is comes from the picture; the rest from the party.
     The signals: ``chest``, a chest lying out of doors in sight with a way to
@@ -39,14 +40,16 @@ def view(
     ``trips``: what a way's trip may cost, its walk over Sosaria and its
     way below ground, ``below``: the turns of that way, and ``over``: those
     of a walk over Sosaria by moongate (trips.py).
-    ``book``: the ships the party knows of (hands/sea.py)."""
+    ``book``: the ships the party knows of (hands/sea.py). ``known``: what
+    the party has done that only the map in the head tells (trips.known).
+    The signal ``gate`` is not raised yet."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     gate = chart.leads_to(sight.x, sight.y) if sight.map_id == SOSARIA and chart is not None else None
     town = gate is not None and gate not in (*DUNGEONS, MAP_NAME_TO_ID["EXODUS"])
-    chest, in_reach_, _shut_in, dark, at_gate, on_isle = SIGNALS
+    chest, in_reach_, _shut_in, dark, at_gate, on_isle, _gate = SIGNALS
     said = {on_isle: isle, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town}
     tolls, living = {}, sight.living
     if route and living:
@@ -62,4 +65,4 @@ def view(
     signals = frozenset(name for name, up in said.items() if up)
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
     ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
-    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over)
+    return view_of(party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known)

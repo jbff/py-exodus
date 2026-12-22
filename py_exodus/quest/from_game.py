@@ -125,8 +125,11 @@ def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
     tolls: dict[str, int] | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
     below: Callable[[Spot | None], int | None] = View.below, over: Callable[[Spot | None], int | None] = View.over,
+    known: frozenset[str] = frozenset(),
 ) -> View:  # fmt: skip
-    """``moored``: the party has left a ship where it can go back to it.
+    """``known``: what the party has done that only whoever looks can tell
+    (the Castle's plan, food for the way home through the gates), for ``done``.
+    ``moored``: the party has left a ship where it can go back to it.
     ``tolls``: what the dangers in sight may cost (View.tolls). ``trips``:
     what a trip below ground may (View.trips). ``below``: the turns of the way
     there below ground (View.below). ``over``: those of a walk over Sosaria
@@ -153,5 +156,5 @@ def view_of(
         trips=trips,
         below=below,
         over=over,
-        done=frozenset(name for name, so in done.items() if so),
+        done=frozenset(name for name, so in done.items() if so) | known,
     )

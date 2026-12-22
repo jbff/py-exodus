@@ -29,14 +29,6 @@ from py_exodus.constants import MOON_FACES
 from py_exodus.quest.view import EXOTIC_KINDS, Spot
 from py_exodus.special_commands import DIGS
 
-#: Every fact there is to learn (``autoplay.discovery.FACT_NOTES``, which this
-#: package's walled files may not import; a test keeps the two the same).
-FACTS = (
-    "mark_kings", "marks_dungeons", "mark_names", "devil_guard", "fire_dungeon", "mark_snake",
-    "bribe", "moongates", "dawn", "exotics", "exotics_dawn", "dig", "dig_isles", "ambrosia",
-    "whirlpool", "shrines", "search", "snake", "invoke", "pray", "circle", "evocare", "insert",
-    "card_names", "time_lord", "time_dungeon", "card_order", "dawn_where",
-)
 #: The kind of spot that is a hunting circuit.
 GROUND = "ground"
 #: The kind of a town's gate on Sosaria.
@@ -46,17 +38,21 @@ DIG_SITES = {f"dig:{piece}": square for piece, square in zip(EXOTIC_KINDS, DIGS)
 #: The kinds of the moongates' sites, by number: the face of Trammel at which
 #: a site's gate stands open, and of Felucca at which another leads to it.
 MOONGATES = tuple(f"moongate:{n}" for n in range(MOON_FACES))
+#: The parts of Sosaria not looked over yet, on foot and by ship: each a
+#: spot at its middle, as big as the tree's ``region`` says.
+UNSEEN, UNSEEN_SEA = "unseen", "unseen_sea"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint,
-#: ``pirate`` one of a map where none comes but those that are always there.
+#: ``pirate`` one of a map where none comes but those that are always there,
+#: ``shrine`` a shrine of Ambrosia seen and not yet known which.
 SPOT_KINDS = (
     TOWN, GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
-    "shrine:love", "shrine:sol", "shrine:moons", "shrine:death",
+    "shrine:love", "shrine:sol", "shrine:moons", "shrine:death", "shrine",
     *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES,
-    "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved",
+    "untalked", "locked", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", "unstepped",
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
 #: there is not; the walkthrough has none. ``untalked`` is a town the party
@@ -66,7 +62,9 @@ SPOT_KINDS = (
 #: over yet, ``unseen_sea`` the same for what only a ship gets to.
 #: ``unexplored`` is a dungeon whose top levels (the tree's line
 #: ``top_levels``) have not all been looked over, ``undelved`` the same of
-#: those below.
+#: those below. ``isle`` is a square of a land seen whole that may hide an
+#: Exotic, once "dig on isles" is heard; ``unstepped`` a moongate's site whose
+#: gates lead to a number whose site is not known.
 OPEN_KINDS = SPOT_KINDS[SPOT_KINDS.index("untalked"):]
 
 
@@ -79,29 +77,47 @@ class Book:
         self._crossed: dict[str, list[Spot]] = {}
         self._ships: dict[int, list[Spot]] = {}  # by map
         self._pirates: dict[int, list[Spot]] = {}  # by map, those left on this visit; none for a map not seen on it
+        #: By fact, the line it was heard in, where and at which turn; and by
+        #: kind and spot, the turn it was first written. Not among the changes.
+        self.heard: dict[str, tuple[str, Spot | None, int]] = {}
+        self._seen: dict[tuple[str, Spot], int] = {}
 
     def knows(self, *facts: str) -> bool:
         return all(f in self.facts for f in facts)
 
-    def learn(self, fact: str) -> bool:
-        """True when the fact is new."""
+    def learn(self, fact: str, line: str = "", at: Spot | None = None, turn: int = 0) -> bool:
+        """True when the fact is new; then it is kept with the ``line`` it
+        was heard in, where and when, if a line is given."""
         if fact in self.facts:
             return False
         self.facts.add(fact)
         self.changes += 1
+        if line:
+            self.heard[fact] = (line, at and Spot(*at), turn)
         return True
 
     def spots(self, kind: str) -> tuple[Spot, ...]:
         return tuple(self._spots.get(kind, ()))
 
-    def add(self, kind: str, spot: Spot) -> bool:
-        """True when the spot is new (not held, not crossed off)."""
+    def crossed(self, kind: str) -> tuple[Spot, ...]:
+        """Those of the kind crossed off."""
+        return tuple(self._crossed.get(kind, ()))
+
+    def add(self, kind: str, spot: Spot, turn: int | None = None) -> bool:
+        """True when the spot is new (not held, not crossed off); then the
+        ``turn`` it was seen at is kept, if one is given."""
         spot = Spot(*spot)
         if spot in self._spots.get(kind, ()) or spot in self._crossed.get(kind, ()):
             return False
         self._spots.setdefault(kind, []).append(spot)
         self.changes += 1
+        if turn is not None:
+            self._seen[kind, spot] = turn
         return True
+
+    def seen_at(self, kind: str, spot: Spot) -> int | None:
+        """The turn the spot was first written; None: not kept."""
+        return self._seen.get((kind, Spot(*spot)))
 
     def cross_off(self, kind: str, spot: Spot) -> None:
         """Strike a spot out for good: it is not held and cannot be added."""
@@ -115,9 +131,9 @@ class Book:
             held.remove(spot)
         self.changes += 1
 
-    def add_gate(self, number: int, spot: Spot) -> bool:
+    def add_gate(self, number: int, spot: Spot, turn: int | None = None) -> bool:
         """The site of the moongate of that number."""
-        return self.add(MOONGATES[number], spot)
+        return self.add(MOONGATES[number], spot, turn)
 
     def gates(self) -> dict[int, Spot]:
         """The sites of the moongates it knows, by number."""
@@ -163,6 +179,8 @@ class Book:
             "crossed": {k: [list(s) for s in v] for k, v in sorted(self._crossed.items()) if v},
             "ships": [list(s) for _, ships in sorted(self._ships.items()) for s in ships],
             "pirates": {str(m): [list(s) for s in pirates] for m, pirates in sorted(self._pirates.items())},
+            "heard": {f: [line, at and list(at), turn] for f, (line, at, turn) in sorted(self.heard.items())},
+            "seen": [[kind, *spot, turn] for (kind, spot), turn in self._seen.items()],
         }
 
     @classmethod
@@ -176,6 +194,8 @@ class Book:
             book._ships.setdefault(ship[0], []).append(Spot(*ship))
         book._pirates = {int(m): [Spot(*s) for s in pirates] for m, pirates in d.get("pirates", {}).items()}
         book.changes = d.get("changes", 0)
+        book.heard = {f: (line, at and Spot(*at), turn) for f, (line, at, turn) in d.get("heard", {}).items()}
+        book._seen = {(kind, Spot(*spot)): turn for kind, *spot, turn in d.get("seen", ())}
         for page in (book._spots, book._crossed):  # a book from when both sites were one kind, "dig"
             for spot in page.pop("dig", ()):
                 page.setdefault(next(k for k, at in DIG_SITES.items() if at == (spot.x, spot.y)), []).append(spot)

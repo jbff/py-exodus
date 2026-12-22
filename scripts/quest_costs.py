@@ -64,6 +64,7 @@ from typing import Iterable
 
 from py_exodus.constants import START
 from py_exodus.quest.view import DUNGEONS
+from py_exodus.world.moons import CYCLE, TURNS_PER_PHASE
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs_below  # noqa: E402
@@ -77,6 +78,10 @@ from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_
 
 #: What only discovery games show, by their goal.
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
+#: The moongates' rows, from the moons' rule alone: ``gate``, the turns a
+#: gate stands open, three phases; ``explore_gate``, half a round of the
+#: moons, the wait for a gate to a number not known yet and the step through.
+MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 
@@ -259,8 +264,18 @@ def gates() -> dict[str, dict]:
 
 
 def _own(data: dict) -> dict:
-    """The table with what was counted in Autoplay 2.0's own games in."""
-    return costs_ships.ships(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES)
+    """The table with what was counted in Autoplay 2.0's own games in, and
+    the moongates' rows."""
+    return costs_ships.ships(_moons(costs_below.below(data, MIN_SAMPLES)), MIN_SAMPLES)
+
+
+def _moons(data: dict) -> dict:
+    """The rows of MOONS, a guess in every band, and nothing they bring."""
+    for key, steps in MOONS.items():
+        for label in data["bands"]:
+            data["do"].setdefault(key, {})[label] = {"steps": steps, "n": 0, "guess": True}
+            data["outcome"].setdefault(key, {})[label] = {**dict.fromkeys(OUTCOME_FIELDS, 0), "healed": 0}
+    return data
 
 
 def _dump(obj, depth: int = 0) -> str:

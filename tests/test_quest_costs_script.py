@@ -244,7 +244,9 @@ def test_the_file_holds_what_the_script_has_by_hand():
     be checked: the healing, the estimates and the game on paper's."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
-    assert set(data["outcome"]) == set(script.KEYS) and set(data["do"]) == set(script.KEYS) - set(script.RESTS)
+    keys = {*script.KEYS, *script.MOONS}
+    assert set(data["outcome"]) == keys and set(data["do"]) == keys - set(script.RESTS)
+    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}}
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key

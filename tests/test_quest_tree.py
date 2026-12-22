@@ -12,7 +12,7 @@ from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.quest import costs, fill, sim, tree
-from py_exodus.quest.book import FACTS, OPEN_KINDS, SPOT_KINDS
+from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
@@ -73,6 +73,7 @@ def test_the_quest_goes_in_this_order(t):
         Ask("card:moons"),
         Ask("card:death"),
         Ask("at_castle"),
+        Ask("castle_plan"),
     )
     assert t.ways["enter_castle"].pack == ()  # a party in the Castle is never sent out of it for something
 
@@ -132,7 +133,7 @@ def test_the_gates(t, way, gates):
 def test_setting_out_wants_everything(t):
     w = t.ways["set_out"]
     assert w.knows == ("snake", "invoke", "evocare", "insert", "card_order") and w.yields == ("at_castle",)
-    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "outfitted:weapons", "outfitted:armour", "at_castle") and a != LEVEL_5]
+    quest = [a for a in t.ways["enter_castle"].needs if a.need not in ("kitted", "risen", "armed", "armoured", "outfitted:weapons", "outfitted:armour", "at_castle", "castle_plan") and a != LEVEL_5]
     assert list(w.needs) == quest + [Ask("ship")]
     food = w.pack[-1]
     assert w.pack == (ALIVE, Ask("hp"), Ask("mp_pct"), Ask("food", food.at_least, "living")) and food.at_least > t.fed
@@ -354,7 +355,7 @@ def test_what_is_bought_is_paid_in_gold(t):
 
 def test_a_price_by_the_piece_names_the_thing_bought(t):
     bought = {w.id: w.buys for w in t.ways.values() if w.buys}
-    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth"}
+    assert bought == {"grocer": "food", "buy_torches": "torch", "buy_keys": "key", "buy_weapons": "dagger", "buy_armour": "cloth", "buy_gems": "gem"}
     assert set(bought.values()) <= set(piece_prices())
 
 
@@ -385,7 +386,7 @@ def test_emergencies_in_the_specs_order(t):
     2026-12-19). A chest in sight is opened last (round 4)."""
     assert [e.id for e in t.emergencies] == [
         "shut_in", "poisoned", "poisoned_in_castle", "starving", "starving_in_castle",
-        "dying", "dying_in_castle", "no_light", "death", "chest",
+        "dying", "dying_in_castle", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
@@ -413,7 +414,9 @@ def test_emergencies_stop_well_above_where_they_start(t):
 
 def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
-        if e.ways and not e.need:  # in the last castle the party may have to carry on
+        # In the last castle the party may have to carry on. A gate in sight
+        # is let pass by a party not fit or not fed for it: it closes by itself.
+        if e.ways and not e.need and e.id != "gate":
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -484,12 +487,8 @@ def test_labels_read_as_one_sentence(t):
 # --- the names it is checked against -------------------------------------------
 
 
-def test_the_facts_are_the_notebooks():
-    assert FACTS == tuple(discovery.FACT_NOTES)
-
-
 def test_every_spot_the_walkthrough_fills_has_a_known_kind(full):
-    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS)
+    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS) - {"shrine"}  # each is known which
 
 
 # --- every need can be reached -------------------------------------------------
@@ -1024,3 +1023,34 @@ def test_in_the_dark_a_torch_or_the_way_out(t):
     light = t.ways["light_torch"]
     assert (light.does, light.cost, light.needs, light.pack) == ("ignite", "light_torch", (Ask("torch"),), ())
     assert t.needs["torch"].test == Test("torches", 1) and t.needs["torch"].ways == ()
+
+
+# --- stage 7: the lines for finding out -----------------------------------------
+
+
+def test_the_region_is_the_trees(t):
+    assert t.region == 16 and not hasattr(sim, "REGION")
+
+
+def test_the_gate_is_the_last_emergency(t):
+    assert [e.id for e in t.emergencies[-2:]] == ["chest", "gate"]
+    gate = t.emergencies[-1]
+    assert (gate.signal, gate.ways, gate.need) == ("gate", ("step_through",), None)
+    assert t.ways["step_through"].needs == (Ask("hp", t.fit, "living"), Ask("fed_for_gate"))
+
+
+def test_the_new_ways_are_closed_until_their_jobs_are_built():
+    from py_exodus.hands.jobs import JOBS
+    from py_exodus.player.orders import opened
+
+    ways = opened(tree.load()).ways
+    for way in ("step_through", "explore_gate", "dig_isle", "explore_castle"):
+        assert (ways[way].near == tree.NOWHERE) == (ways[way].does not in JOBS), way
+        assert ways[way].does not in JOBS, way  # none is built in this task
+
+
+def test_learning_has_the_gates_and_the_isles_last(t):
+    assert t.needs["learn"].ways[-2:] == ("explore_gate", "dig_isle")
+    assert t.ways["explore_gate"].spot == "unstepped" and t.ways["dig_isle"].spot == "isle"
+    assert t.ways["buy_gems"].buys == "gem" and t.needs["gems"].ways == ("buy_gems",)
+    assert t.needs["castle_plan"].ways == ("explore_castle",)

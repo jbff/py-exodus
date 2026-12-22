@@ -48,6 +48,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities import risk
 from py_exodus.hands import below, gates, sea
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -66,6 +67,7 @@ from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, fight_odds
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
+CASTLE_OF_DEATH = MAP_NAME_TO_ID["EXODUS"]
 #: By level, from the top: the hit points a turn on an empty square takes in fights, on the average.
 _FIGHTS = tuple(fight_odds(z) * hp for z, hp in enumerate(costs.load().fight_hp))
 
@@ -171,6 +173,13 @@ class Trips:
         if not (start and goals) or self._by_land(start, goals):
             return False
         return self._walk(sight, goals) is not None
+
+    def known(self, sight: Sight) -> frozenset[str]:
+        """What the party has done that only the map in the head tells, for
+        the view's ``done``: ``castle_plan``, no square of the Castle of
+        Death unknown. (``fed_for_gate`` is not reckoned yet.)"""
+        land = self._chart.land(CASTLE_OF_DEATH)
+        return frozenset(("castle_plan",)) if land and None not in land else frozenset()
 
     def over(self, sight: Sight, spot: Spot | None) -> int | None:
         """The turns of the walk over Sosaria to ``spot`` or its way in, if

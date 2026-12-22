@@ -635,6 +635,7 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
 | `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. In development: the game doesn't play by them yet. |
+| `assets/data/clues.json` | Autoplay 2.0's clue table: every fact a party can learn, and the lines of the game that tell it. |
 | `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py`. |
 | `assets/fonts/` | Barlow Semi Condensed |
 

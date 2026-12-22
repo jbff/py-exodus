@@ -901,8 +901,9 @@ def test_a_party_on_foot_sees_the_whirlpool_and_stays_on_land(monkeypatch):
     g = sim.Game(0, True)
     monkeypatch.setattr(g, "_fails", lambda what: False)
     whirlpool = sim.world().book.spots("whirlpool")[0]
-    region = next(s for s in g.book.spots("unseen") if (s.x // sim.REGION, s.y // sim.REGION) == (
-        whirlpool.x // sim.REGION, whirlpool.y // sim.REGION))
+    size = tree.load().region
+    region = next(s for s in g.book.spots("unseen") if (s.x // size, s.y // size) == (
+        whirlpool.x // size, whirlpool.y // size))
     g.at = Spot(SOSARIA, *g.costs.gate(region))
     finish(g.outing(errand("explore", "learn", region)), g)
     assert whirlpool in g.book.spots("whirlpool") and not g.ship

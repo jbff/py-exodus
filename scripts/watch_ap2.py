@@ -7,6 +7,7 @@
     uv run python scripts/watch_ap2.py --seed 1 --kit
     uv run python scripts/watch_ap2.py --seed 1 --win --headless
     uv run python scripts/watch_ap2.py --seed 1 --discovery
+    uv run python scripts/watch_ap2.py --seeds 0-7 --win --headless --shadow
 
 A new standard party starts beside Lord British's castle. The planner chooses
 each errand and the hands carry it out: it readies its gear, hunts, eats,
@@ -21,6 +22,12 @@ highest level and of the win, and each trip for stats, with the points it
 bought and the gold it gave. With ``--discovery`` the party begins with an
 empty notebook, but for the hunting grounds, and an empty map: it knows only
 what it has seen or been told. Else it plays the walkthrough, knowing it all.
+With ``--shadow`` a walkthrough game keeps a second Book and map beside its
+own, empty at first, and feeds them every look its hands note, as a discovery
+game would (the pen writes the second Book): at the end it prints, by kind,
+the spots of the second Book on the full Book's squares, those that are not
+(only a shrine not yet known which, the open kinds and the regions may be),
+the full Book's never seen, and each place seen with its turn.
 The panel's
 Goal is the planner's sentence; the terminal has a line an errand (the turn it
 began, why, where, how it ended, and the levels and gold after it), and at
@@ -70,9 +77,14 @@ if _DRIVER is None:
 else:
     os.environ["SDL_VIDEODRIVER"] = _DRIVER
 from py_exodus.entities.stat_targets import targets  # noqa: E402
+from py_exodus.hands import gates, sea  # noqa: E402
 from py_exodus.hands.answers import Failed, Press  # noqa: E402
+from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
+from py_exodus.player.pen import Pen  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
+from py_exodus.quest import fill  # noqa: E402
+from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS  # noqa: E402
 from py_exodus.quest.tree import Ask  # noqa: E402
 from py_exodus.quest.view import CARDS, EXOTIC_KINDS, MARKS, WHO_SLACK, measure  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
@@ -114,6 +126,58 @@ class Game:
     secs: float = 0.0
     kit: dict[str, int] = field(default_factory=dict)  # each of KIT or WIN, and the turn the party had it
     trips: list[tuple[int, int, int]] = field(default_factory=list)  # for stats: the turn, the points, the gold
+    shadow: list[str] = field(default_factory=list)  # with --shadow, what the second Book has (Shadow.lines)
+
+
+class Shadow:
+    """A second Book and map beside a walkthrough player's, empty at first:
+    fed every look the player's hands note, as a discovery game's are, and
+    written by a pen of their own."""
+
+    #: The kinds whose every spot seen is listed with its turn.
+    PLACES = ("town", "dungeon", "castle", "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
+              "lord_british", "time_lord", "shrine")
+
+    def __init__(self, assets: AssetManager, player: Player) -> None:
+        self.book, self.chart, self.full = fill.new(), Chart.blank(assets), player.book
+        self.pen = Pen(self.book, self.chart, player.planner.tree)
+        self._last = None
+        hands, notice, write = player.hands, player.hands._notice, player.pen.write
+
+        def noticed(sight: Any) -> None:
+            arrives = sight.map_id != hands._map_id
+            notice(sight)
+            if arrives:
+                self.chart.enter(sight.map_id)
+            self.chart.note(sight, hands._key)
+            sea.note(sight, self.book)
+            gates.note(sight, self.book, self._last)
+            self._last = sight
+
+        def written(sight: Any, order: Any = None) -> None:
+            write(sight, order)
+            self.pen.write(sight, order)
+
+        hands._notice, player.pen.write = noticed, written
+
+    def lines(self) -> list[str]:
+        out = []
+        for kind in SPOT_KINDS:
+            written = (*self.book.spots(kind), *self.book.crossed(kind))
+            same = [s for s in written if s in self.full.spots(kind)]
+            off = [s for s in written if s not in same]
+            unseen = [s for s in self.full.spots(kind) if s not in written]
+            if written or unseen:
+                allowed = kind == "shrine" or kind in OPEN_KINDS
+                where = ", ".join(f"{s.map_id}:({s.x},{s.y},{s.z})" for s in off)
+                out.append(f"  shadow {kind}: {len(same)} on the full Book's squares, {len(off)} off"
+                           f"{' (' + where + ')' if off and not allowed else ''}{'' if allowed or not off else ' OFF'},"
+                           f" {len(unseen)} of the full Book's never seen")
+        for kind in (*self.PLACES, *(k for k in SPOT_KINDS if k.startswith(("rod:", "fountain:", "shrine:", "moongate:")))):
+            for s in self.book.spots(kind):
+                out.append(f"  shadow seen: {kind} {MAP_ID_TO_LABEL.get(s.map_id, s.map_id)} ({s.x},{s.y},{s.z})"
+                           f" at turn {self.book.seen_at(kind, s)}")
+        return out
 
 
 def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown,
@@ -124,6 +188,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player.new(assets, discovery=args.discovery)
+    shadow = Shadow(assets, player) if args.shadow else None
     game, began = Game(seed), time.monotonic()
     wanted, short = WIN if args.win else KIT if args.kit else (), _short(party)
     said, still, deaths, outings = 0, 0, Deaths(party, player), Outings(party, player)
@@ -169,8 +234,11 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     game.levels = "/".join("dead" if m.is_disabled() else str(m.level) for m in party.members)
     game.choices, game.state = list(player.choices), watch_hands._state(party)
     game.secs = time.monotonic() - began
+    game.shadow = shadow.lines() if shadow else []
     say(f"{game.end}{': ' + game.why if game.why else ''}, turn {game.turns:,}")
     say(game.state)
+    for shadowed in game.shadow:
+        say(shadowed)
     return game
 
 
@@ -257,6 +325,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--win", action="store_true", help="play till Exodus has fallen instead")
     ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, no end)")
     ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
+    ap.add_argument("--shadow", action="store_true", help="a walkthrough with a second Book, written as discovery would")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")
     ap.add_argument("--delay", type=float, default=0.05, help="seconds between keys in the window")
@@ -294,6 +363,8 @@ def main() -> None:
             for game in pool.imap(one, args.seeds) if pool else map(one, args.seeds):
                 games.append(game)
                 print(line(game), flush=True)
+                if len(args.seeds) > 1 and game.shadow:
+                    print("\n".join(game.shadow), flush=True)
         print(totals(games))
         return
     assets = load_assets()
