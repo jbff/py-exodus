@@ -259,9 +259,11 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
-def test_only_the_grocer_has_a_stock(t):
-    """More than ends starving, for a party that is there with gold to spare."""
-    assert [w.id for w in t.ways.values() if w.stock] == ["grocer"] and t.ways["grocer"].stock > t.fed
+def test_food_and_torches_have_a_stock(t):
+    """More than ends starving, and more than a raid must have, for a party
+    that is there with gold to spare."""
+    assert {w.id for w in t.ways.values() if w.stock} == {"buy_torches", "grocer"}
+    assert t.ways["grocer"].stock > t.fed and t.ways["buy_torches"].stock > t.needs["torches"].test.at_least
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):
@@ -421,7 +423,8 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
     for e in t.emergencies:
         # In the last castle the party may have to carry on. A gate in sight
         # is let pass by a party not fit or not fed for it: it closes by itself.
-        if e.ways and not e.need and e.id != "gate":
+        # With no torch left it is "no_light" that sees to the dark.
+        if e.ways and not e.need and e.id not in ("gate", "unlit"):
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -743,7 +746,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 5, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 6, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -752,13 +755,13 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 5, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 5, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 5, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 6, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 6, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 6, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 5, "need", value=None), "dying"),
+        (_set("emergencies", 6, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
     ],
 )

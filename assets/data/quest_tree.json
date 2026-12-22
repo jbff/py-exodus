@@ -82,7 +82,7 @@
   "out_of_last_castle": {"label": "a party outside the Castle of Death", "sort": "earned", "test": ["off_map:EXODUS"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torch": {"label": "a torch to light", "sort": "earned", "test": ["torches", 1], "ways": []},
-  "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 20], "ways": ["buy_torches"]},
+  "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
   "gems": {"label": "to have gems", "sort": "packed", "test": ["gems", 1], "ways": ["buy_gems"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
   "gold": {"label": "to earn gold", "short": "Gold", "sort": "packed", "test": ["gold", 1], "counted": "gold", "ways": ["raid", "raid_short", "hunt", "hunt_hurt", "cast_open", "open_by_hand", "sell_weapons", "sell_armour", "sell_weapons_hurt", "sell_armour_hurt"]},
@@ -376,7 +376,7 @@
   },
   "buy_torches": {
    "label": "Buying torches", "does": "buy", "cost": "town", "spot": "guild",
-   "pack": [["gold"]], "buys": "torch",
+   "pack": [["gold"]], "buys": "torch", "stock": 30,
    "yields": ["torches"]
   },
   "buy_gems": {

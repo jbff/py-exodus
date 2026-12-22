@@ -410,6 +410,18 @@ def test_an_errand_says_how_much_is_wanted(p, full):
     assert saved(p).errands[-1].amount == 150
 
 
+@pytest.mark.parametrize("gold, torches", ((60, 10), (6000, 30)))
+def test_a_raid_waits_for_ten_torches_and_buys_more_with_gold_to_spare(t, c, full, gold, torches):
+    """A raid burns five as a rule, but one in seven burns twelve or more: with ten
+    it was often in the dark. A poor party goes with ten rather than hunt."""
+    v = everyone(view(levels=(TOP_LEVEL,) * 4, torches=0, gold=gold), food=150, armed=True, armoured=True)
+    p = Planner(replace(t, needs={**t.needs, "gold": replace(t.needs["gold"], ways=("raid",))}), c)
+    p._look(v, full)
+    way, ask = t.ways["buy_torches"], Ask("torches")
+    plan = p._plan(way, ask, frozenset(), gold, None)
+    assert p._stocked(way, ask, plan.spot, gold, plan.gold) == torches
+
+
 def rough_walkthrough(t, c, full, stats_short):
     """A whole game in which every errand goes well: walking eats food as
     recorded, and a dungeon burns ten torches. The ways, in order."""
