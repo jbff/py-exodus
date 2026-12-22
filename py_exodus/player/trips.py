@@ -55,9 +55,8 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.entities import risk
-from py_exodus.hands import below, gates, look_round, sea
+from py_exodus.hands import below, castle_jobs, gates, look_round, sea
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
@@ -74,7 +73,6 @@ from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, fight_odds
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
-CASTLE_OF_DEATH = MAP_NAME_TO_ID["EXODUS"]
 #: By level, from the top: the hit points a turn on an empty square takes in fights, on the average.
 _FIGHTS = tuple(fight_odds(z) * hp for z, hp in enumerate(costs.load().fight_hp))
 
@@ -112,6 +110,7 @@ class Trips:
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
+        self._plan: tuple[tuple, bool] = ((), False)  # the Castle's: what it was asked for, and whether it is known
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
         """What ``way``'s trip to ``spot`` may cost the party in ``sight``."""
@@ -203,10 +202,13 @@ class Trips:
 
     def known(self, sight: Sight) -> frozenset[str]:
         """What the party has done that only the map in the head tells, for
-        the view's ``done``: ``castle_plan``, no square of the Castle of
-        Death unknown. (``fed_for_gate`` is not reckoned yet.)"""
-        land = self._chart.land(CASTLE_OF_DEATH)
-        return frozenset(("castle_plan",)) if land and None not in land else frozenset()
+        the view's ``done``: ``castle_plan``, the machine and a way to each
+        of its panels that is left (hands/castle_jobs.plan_known), worked
+        out once for the chart as it is. (``fed_for_gate`` is not reckoned yet.)"""
+        asked = self._chart.changes, sight.marks, sum(m.keys for m in sight.members)
+        if self._plan[0] != asked:
+            self._plan = asked, castle_jobs.plan_known(self._chart, sight.marks, asked[2])
+        return frozenset(("castle_plan",)) if self._plan[1] else frozenset()
 
     def over(self, sight: Sight, spot: Spot | None) -> int | None:
         """The turns of the walk over Sosaria to ``spot`` or its way in, if

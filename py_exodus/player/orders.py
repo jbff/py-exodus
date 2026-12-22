@@ -4,10 +4,14 @@ are closed to the planner for now."""
 from __future__ import annotations
 
 from dataclasses import replace
+from typing import Any
 
+from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.hands.jobs import JOBS, NOT_BUILT
 from py_exodus.hands.order import Order
+from py_exodus.quest import clues
 from py_exodus.quest import tree as quest_tree
+from py_exodus.quest.book import Book
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import NOWHERE, Tree, Way
 
@@ -19,16 +23,34 @@ CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys(
 # wait and fight have none, so they are closed.
 
 
-def order_for(errand: Errand, way: Way, tree: Tree) -> Order:
+#: The Time Lord's line, as the clue table has it.
+_CARD_ORDER = next(frag for frag, facts in clues.CLUES if "card_order" in facts)
+
+
+def from_the_book(book: Book) -> dict[str, Any]:
+    """What the jobs read of the Book, for an order (``Order.shrines`` and
+    ``cards``): each shrine of Ambrosia known which, by its Card; the Cards
+    in the order the Time Lord's line names them, once it is heard."""
+    line = book.heard.get("card_order", (_CARD_ORDER,))[0].upper() if book.knows("card_order") else ""
+    told = sorted((c for c in CARD_SLOTS if c.upper() in line), key=lambda c: line.index(c.upper()))
+    shrines = {card: [s.x, s.y] for card in CARD_SLOTS for s in book.spots(f"shrine:{card}")[:1]}
+    return {"shrines": shrines, "cards": told}
+
+
+def order_for(errand: Errand, way: Way, tree: Tree, book: Book | None = None) -> Order:
     """The errand's need and bar; the kind of place the way is done at names
     the shop. A hunt's spot is the square of Sosaria where its circuit
     begins (world/grounds.py). The tree's
     starving line, its region, its taster's percent and the need's spare go with every order, and the way's
-    prey and depth: with none, every level (the order's own)."""
+    prey and depth: with none, every level (the order's own); and what the
+    jobs read of the Book (``from_the_book``)."""
     need = tree.needs.get(errand.need)
     order = Order(way.does, errand.need, errand.spot, errand.amount, way.spot or "", depth=way.depth or Order.depth)
     spare = need.spare if need else 0
-    return replace(order, starving=tree.starving, spare=spare, prey=way.prey, region=tree.region, taster=tree.taster_pct)
+    return replace(
+        order, starving=tree.starving, spare=spare, prey=way.prey, region=tree.region, taster=tree.taster_pct,
+        **from_the_book(book or Book()),
+    )
 
 
 def opened(tree: Tree) -> Tree:

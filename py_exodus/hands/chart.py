@@ -185,9 +185,7 @@ class Chart:
         known, those with a stand that has a way from the town's way in over
         known squares and no locked door; of several, the fewest steps from
         the way in, then the smaller square."""
-        gates = self._assets.map_defs[SOSARIA].portals
-        start = {(p.start_x, p.start_y) for p in gates if p.dest_map_id == map_id}
-        steps = self._steps(map_id, {at for at in start if self.tile(map_id, *at)})
+        steps = self._steps(map_id, set(self.doors(map_id)))
         best: dict[str, tuple[int, Square]] = {}
         for keeper in self._assets.get_vendors_for_map(map_id):
             if self.tile(map_id, keeper.start_x, keeper.start_y) is None:
@@ -215,17 +213,28 @@ class Chart:
 
     def ways_out(self, map_id: int) -> tuple[Square, ...]:
         """The squares a step onto which leaves a map: those the game's own
-        data leads back to Sosaria from (Ambrosia's whirlpool), or else a
-        town's edge."""
-        return self.exits(map_id) or tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
+        data leads back to Sosaria from, once known (Ambrosia's whirlpool:
+        none till it is seen), or else a town's edge."""
+        if self._portals_out(map_id):
+            return self.exits(map_id)
+        return tuple(at for i in range(SIZE) for at in ((i, 0), (0, i), (i, SIZE), (SIZE, i)))
 
     def exits(self, map_id: int) -> tuple[Square, ...]:
-        """The squares of the map that lead to Sosaria, by its portals. The
-        game takes the party off them before it asks what the ground allows."""
+        """The squares of the map that lead to Sosaria, by its portals, that
+        are known. The game takes the party off them before it asks what the
+        ground allows."""
+        return tuple(at for at in self._portals_out(map_id) if self.tile(map_id, *at))
+
+    def _portals_out(self, map_id: int) -> tuple[Square, ...]:
         if map_id not in self._exits:  # asked for every square a route looks at
             land = self._assets.map_defs.get(map_id)
             self._exits[map_id] = tuple((p.x, p.y) for p in land.portals if p.dest_map_id == SOSARIA) if land else ()
         return self._exits[map_id]
+
+    def doors(self, map_id: int) -> tuple[Square, ...]:
+        """The squares of a place where the party comes in from Sosaria, if known."""
+        gates = self._assets.map_defs[SOSARIA].portals
+        return tuple((p.start_x, p.start_y) for p in gates if p.dest_map_id == map_id and self.tile(map_id, p.start_x, p.start_y))
 
     # --- keeping ---------------------------------------------------------------
 

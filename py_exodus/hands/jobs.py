@@ -11,7 +11,7 @@ from collections.abc import Callable
 
 from py_exodus.hands.ambrosia_jobs import visit
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.castle_jobs import insert_cards, set_out
+from py_exodus.hands.castle_jobs import explore_castle, insert_cards, set_out
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
@@ -121,6 +121,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "pub_line": pub_line,
     "oracle_line": oracle_line,
     "pray": pray,
+    "explore_castle": explore_castle,
 }
 #: What a job is ordered for and can't do yet, as (does, need): none now. The
 #: ways for such are closed to the planner (player/orders).

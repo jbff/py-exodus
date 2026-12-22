@@ -41,6 +41,10 @@ class Order:
     prey: int = 0  # gold: the shots a hunt walks up to its prey through may cost no more
     region: int = 0  # squares across each part of Sosaria that is looked over as one
     taster: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
+    #: What the Book holds that the jobs read: by Card, each shrine of
+    #: Ambrosia it knows which; the Cards in the order the Time Lord told.
+    shrines: dict[str, list[int]] = field(default_factory=dict)
+    cards: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}
@@ -88,7 +92,8 @@ def forget_served(order: Order, lacking: Collection[str]) -> None:
 
 def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) -> Walk | Do | Failed | None:
     """Into the order's town, castle or dungeon (or the map ``place``), from
-    Sosaria or from another one (Ambrosia's way out is first); or out to Sosaria. None: the party is there."""
+    Sosaria or from another one (Ambrosia's way out is first: till it is
+    seen, the party looks round); or out to Sosaria. None: the party is there."""
     place = order.spot.map_id if place is None else place
     if sight.map_id == place:
         order.memory.get("tries", {}).pop("enter", None)
@@ -96,7 +101,10 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.place == "dungeon":
         return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
     if sight.map_id != SOSARIA:
-        return Walk(sight.map_id, chart.ways_out(sight.map_id))
+        from py_exodus.hands import look_round  # it walks by these very orders
+
+        out = chart.ways_out(sight.map_id)
+        return Walk(sight.map_id, out) if out else look_round.way_out(sight, chart)
     gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")

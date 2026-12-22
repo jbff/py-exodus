@@ -30,6 +30,7 @@ from tests.test_hands_shops import CLERIC, member, ordered  # noqa: F401
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 POND = (32, 57)  # in the pond whose far side is the way out
 WAY_OUT = (32, 58)
+FAR = (50, 27)  # by the shrine of Love, the way out far out of sight
 
 
 def on_ambrosia(play, here=LANDING):
@@ -81,6 +82,36 @@ def test_the_way_out_is_the_games_own_square(full):
     assert full.takes_away(AMBROSIA, *WAY_OUT)
     edge = full.ways_out(MAP_NAME_TO_ID["YEW"])
     assert len(edge) > 4 and WAY_OUT not in edge  # a town's is its edge
+
+
+def test_no_way_out_of_ambrosia_is_known_until_it_is_seen(play, assets):  # noqa: F811
+    """Not the town's edge either: Ambrosia has a way out of its own, and
+    till its square is seen, none is known."""
+    blank = Chart.blank(assets)
+    assert blank.ways_out(AMBROSIA) == blank.exits(AMBROSIA) == ()
+    on_ambrosia(play, FAR)
+    blank.enter(AMBROSIA)
+    blank.note(look(play.sm))
+    assert blank.tile(AMBROSIA, *FAR) and blank.ways_out(AMBROSIA) == ()
+    on_ambrosia(play, LANDING)
+    blank.note(look(play.sm))
+    assert blank.ways_out(AMBROSIA) == blank.exits(AMBROSIA) == (WAY_OUT,)
+
+
+def test_leaving_looks_round_until_the_whirlpool_is_seen(play, assets):  # noqa: F811
+    blank = Chart.blank(assets)
+    on_ambrosia(play, FAR)
+    blank.enter(AMBROSIA)
+    sight = look(play.sm)
+    blank.note(sight)
+    order = Order("to_a_town", "", Spot(MAP_NAME_TO_ID["BRITISH"], 15, 30))
+    walk = enter(order, sight, blank)
+    assert walk.map_id == AMBROSIA and walk.trip.startswith("look") and WAY_OUT not in walk.goals
+    assert all(blank.tile(AMBROSIA, *at) for at in walk.goals)
+    on_ambrosia(play, LANDING)
+    sight = look(play.sm)
+    blank.note(sight)
+    assert enter(order, sight, blank).goals == (WAY_OUT,)
 
 
 def test_the_way_home_from_ambrosia_is_by_the_way_out(play, full):

@@ -4,6 +4,7 @@
     uv run python scripts/watch_castle.py --seeds 0
     uv run python scripts/watch_castle.py --seeds 0-19 --headless
     uv run python scripts/watch_castle.py --seeds 0-19 --stats start --headless
+    uv run python scripts/watch_castle.py --seeds 0-9 --blank --headless
 
 The standard party at the top level, aboard south of the Great Earth
 Serpent, with all four Marks and Cards, the Exotics in use, and full
@@ -11,7 +12,11 @@ health and magic. ``--stats bought`` (the default) has all it would buy
 at the shrines, ``--stats start`` what it was made with; ``--dead N`` has
 its first N members dead. It has two orders, one after the other: into
 the Castle of Death, and the Cards into the machine. No planner is asked,
-so nobody is healed but in the fights.
+so nobody is healed but in the fights. ``--blank`` knows nothing of the
+Castle (the Chart knows Sosaria, so the way there is found): a third
+order, between the two, looks it over until its plan is known, and the
+Cards go in by the order the Time Lord's line tells. An order that fails
+there is given again, as the planner would (``AGAIN``).
 
 A line a seed: how it ended, the turns in the Castle, the hit points lost
 to fights and to the ball, the magic left, who died of what, and with
@@ -45,12 +50,17 @@ from py_exodus.hands.answers import Done, Failed, Press  # noqa: E402
 from py_exodus.hands.chart import Chart  # noqa: E402
 from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.hands.hands import Hands  # noqa: E402
-from py_exodus.hands.order import Order  # noqa: E402
+from py_exodus.hands.order import TRIES, Order  # noqa: E402
+from py_exodus.hands.chart import SOSARIA  # noqa: E402
+from py_exodus.player.orders import from_the_book  # noqa: E402
 from py_exodus.quest.fill import everything  # noqa: E402
 from py_exodus.quest.tree import load  # noqa: E402
 from py_exodus.screens.town import TownScreen  # noqa: E402
 
 STATS = ("bought", "start")
+#: With --blank, how often an order that failed is given (the planner would
+#: give it again): as often as the hands try what the game may refuse.
+AGAIN = TRIES
 
 
 @dataclass
@@ -65,6 +75,7 @@ class Game:
     magic: int = 0  # percent left
     hp: str = ""
     deaths: list[str] = field(default_factory=list)
+    again: int = 0  # orders given again after a failure
 
     @property
     def fought(self) -> int:
@@ -88,8 +99,14 @@ def ready(party: Any, stats: str, dead: int) -> None:
             c.status, c.hp = Status.DEAD, 0
 
 
+def _chart(blank: bool, assets: AssetManager) -> Chart:
+    """The full Chart; or, blank, one that knows Sosaria alone."""
+    full = Chart.full(assets)
+    return Chart.from_dict({str(SOSARIA): full.to_dict()[str(SOSARIA)]}, assets) if blank else full
+
+
 def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Shown) -> Game:
-    book, chart, game = everything(), Chart.full(assets), Game(seed)
+    book, chart, game = everything(), _chart(args.blank, assets), Game(seed)
     south = max(spot.y for spot in book.spots("serpent"))
     x = book.spots("serpent")[0].x
     party, sm = watch_hands._new_game(seed, (x, south + EVOCARE_ROWS), (0,) * 4, assets)
@@ -118,8 +135,13 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
     had, entered, foe = hps(), None, ""
     TownScreen._exodus_castle_ball = falls
     try:
-        for does, need in (("set_out", "at_castle"), ("enter_castle", "win")):
-            hands.give(Order(does, need, castle))
+        looks = (("explore_castle", "castle_plan"),) if args.blank else ()
+        orders = [(does, need) for does, need in (("set_out", "at_castle"), *looks, ("enter_castle", "win"))]
+        given = 0
+        while orders:
+            does, need = orders[0]
+            hands.give(Order(does, need, castle, **from_the_book(book)))
+            given += 1
             answer: Any = None
             while not isinstance(answer, (Done, Failed)):
                 answer = hands.step(sm)
@@ -137,8 +159,12 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
                 shown(sm, isinstance(answer, Press))
             if does == "set_out":
                 entered = party.moves
-            if answer != Done():
-                break
+            if answer == Done() or answer != Failed("over") and args.blank and given < AGAIN:
+                game.again += answer != Done()
+                given = given * (answer != Done())
+                orders = orders[answer == Done():]
+                continue
+            break
     finally:
         TownScreen._exodus_castle_ball = ball
     living = [m for m in party.members if not m.is_disabled()]
@@ -154,7 +180,8 @@ def play(seed: int, args: argparse.Namespace, assets: AssetManager, shown: watch
 def line(game: Game, fights: bool) -> str:
     out = (f"seed {game.seed:>3}: {game.end}, {game.turns} turns, {len(game.fights)} fights took {game.fought} HP, "
            f"the ball {game.ball}, else {game.other}, magic left {game.magic}%, HP {game.hp}"
-           + (f", dead: {', '.join(game.deaths)}" if game.deaths else ""))  # fmt: skip
+           + (f", dead: {', '.join(game.deaths)}" if game.deaths else "")
+           + (f", given again {game.again}" if game.again else ""))  # fmt: skip
     return out + "".join(f"\n      {foe}: {lost}" for foe, lost in game.fights) if fights else out
 
 
@@ -179,6 +206,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--stats", choices=STATS, default=STATS[0])
     ap.add_argument("--dead", type=int, default=0, metavar="N", help="so many are dead as it sets out")
     ap.add_argument("--fights", action="store_true", help="what each fight took")
+    ap.add_argument("--blank", action="store_true", help="nothing of the Castle known")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
