@@ -266,13 +266,13 @@
   },
   "rest": {
    "label": "Resting outside", "does": "rest", "cost": "rest",
-   "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
+   "pack": [["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_town": {
    "label": "Resting in a town", "does": "rest_in", "cost": "rest_town",
    "needs": [["indoors"]],
-   "pack": [["cured"], ["food", "starving", "living"], ["food", "rest", "living"]],
+   "pack": [["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["heal_mp", "cure_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_by_chest": {

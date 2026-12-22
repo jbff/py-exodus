@@ -137,8 +137,8 @@ def _rest(order: Order, sight: Sight) -> Next:
     if not rested:
         return Failed("not built")
     living = sight.living.values()
-    if any(map(poisoned, living)):
-        return Failed("poisoned")
+    if order.need == "hp" and any(map(poisoned, living)):
+        return Failed("poisoned")  # poison eats what a rest heals; magic it leaves
     if rested(living, order.amount):
         return Done()
     if not rested([replace(m, hp=m.max_hp, mp=m.max_mp) for m in living], order.amount):

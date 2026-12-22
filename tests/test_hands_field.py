@@ -319,11 +319,13 @@ def test_the_poisoned_are_not_rested_with_the_healers_grace(play, full, hp):
     assert run(play, ordered(full, rest("hp", 100))) == (Failed("poisoned"), [])
 
 
-def test_no_rest_for_the_poisoned(play, full):
+def test_a_rest_for_magic_goes_on_poisoned(play, full):
+    """Only a rest to heal never ends well under poison: the cure's magic
+    is rested for with it (the tree says who rests when)."""
     fed(play)
     magic_of(play, CLERIC, 0)
     struck(play, Status.POISONED)
-    assert run(play, ordered(full, rest("heal_mp", 20))) == (Failed("poisoned"), [])
+    assert run(play, ordered(full, rest("cure_mp", 20)))[1][:1] == ["space"]
 
 
 @pytest.mark.parametrize("need, amount", [("heal_mp", 25), ("cure_mp", 20), ("raise_mp", 65)])
