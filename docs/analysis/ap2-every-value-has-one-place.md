@@ -46,7 +46,8 @@
 | A spell's magic, and who may cast it with what magic | `constants.Spell` (cost, castable_with) | quest/tree (bars sanctu, alcort, surmandum, appar_unem, two_heals), quest/from_game (can_heal and the like), quest/sim, scripts/costs_figures (cast_heal); the hands through hands/field_jobs `Prayer` (castable_by: the letters a member's class may cast, which hands/eyes reads from Spell.can_cast) |
 | What the healing prayers heal, least and most | `combat/magic.SANCTU_HEAL`, `SANCTU_MANI_HEAL` | the spells; by spell in `PRAYER_HEALS`: quest/view (heal_magic), quest/sim, scripts/costs_figures (cast_heal: `_cast_heal`) |
 | Which healing prayer is cast for how much is gone: the big one for who lacks more than the small one can give, else the small one | `combat/magic.healing_spells` | hands/field_jobs (SPELLS), quest/view (heal_magic), quest/sim (`_cast`), scripts/costs_figures (`_cast_heal`) |
-| A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bar bribe), autoplay/discovery |
+| A bribe | `special_commands.BRIBE` | do_bribe, hands/town_jobs, quest/sim, quest/tree (bars bribe, two_bribes), autoplay/discovery |
+| How often a party can count on stopping time: its powders, and the spell once | `entities/upkeep.time_stops` | quest/view (time_stops), hands/eyes (`Sight.time_stops`), and through it hands/town_jobs (the powders bought) |
 | The top level | `constants.TOP_LEVEL` | entities/character, quest/tree (bar top_level), autoplay/planner |
 | The level past which Lord British raises nobody without the Mark of Kings | `constants.MARK_LEVEL` | entities/character, quest/tree (bar mark_level: the eight gates at level 5), scripts/watch_ap2 (`--level`) |
 | The experience a level takes | `constants.EXP_A_LEVEL` | entities/character, quest/tree (bar exp_a_level: experience's piece), scripts/costs_recordings |
@@ -172,6 +173,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 1 | `audio.SONG_SOSARIA`, `hangwatch._REARM_EVERY`, `screens/final.FADE_OUT_TICKS`, `ui/gem_view.PIECE_SECRET_DOOR`, `scripts/watch_hands.CASTLE`, `tests/test_discovery_prisoners.LB_CASTLE`, `tests/test_one_place.YES` | a song; seconds; ticks; a gem view piece; a map's id (twice); a bar that is a yes | the steps a hit point counts for on a route |
 | 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `title_dissolve.STRIP`, `world/realtime.WIND_CTR_RESET`, `tests/test_hands_go.A_FEW`, `tests/test_sight.MOUNTAINS` | a song; rows; a strip of the title's dissolve; the clock of Sosaria's wind; a few turns; a tile | a strange wind's cost on a route |
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
+| 2 | `hands/dawn_jobs.NEAR` | squares off at which a guard who hunts the party has time stopped | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
