@@ -139,6 +139,10 @@ def everything() -> Book:
     for monster in load_map(ambrosia, assets).npcs:
         if monster.tile_name == "pirate":
             book.add("pirate", Spot(ambrosia, monster.x, monster.y))
+    for mid in (m for m, gate in gates.items() if gate in book.spots("town")):  # who comes at the party to fight
+        for person in load_map(mid, assets).npcs:
+            if person.movement == "ATTACK_AVATAR":
+                book.note_foe(mid, person.number)
     for kind, square in DIG_SITES.items():
         book.add(kind, Spot(SOSARIA, *square))
     for x, y in _serpent(sosaria):

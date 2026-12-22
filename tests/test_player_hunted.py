@@ -11,6 +11,7 @@ import pytest
 from py_exodus.constants import SOSARIA, Status
 from py_exodus.entities.character import max_hp_at
 from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
 from py_exodus.player.player import Player
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.view import Spot
@@ -124,3 +125,27 @@ def test_who_was_heard_is_heard_over_a_save(assets):
     town = seen.player.chart.leads_to(seen.spot.x, seen.spot.y)
     again = Player.from_dict(seen.player.to_dict(), assets).book.heard_in(town)
     assert again and again <= set(seen.talks) and len(again) >= 4
+
+
+def test_a_guard_out_of_sight_is_mostly_where_the_party_takes_him_to_be(assets, monkeypatch):
+    """While the guards hunt it, the party keeps in mind those it has seen,
+    and works out their steps (someone it can't see may hold one up); never
+    on a square in sight without them. Outside the town nobody is kept."""
+    minded, note, games = Counter(), Hands.note, []
+
+    def noted(hands, sight):
+        note(hands, sight)
+        if sight.place == "town" and sight.hunted:
+            people = {n.number: (n.x, n.y) for n in games[0].screen.game_map.npcs}
+            for who, (_, *at) in hands._guards.items():
+                minded[tuple(at) in sight.seen, tuple(at) == people.get(who)] += 1
+
+    def stop(seen):
+        games[:] = [seen.game]
+        return seen.fights and getattr(seen.game.screen, "map_id", None) == SOSARIA
+
+    monkeypatch.setattr(Hands, "note", noted)
+    seen = visits(assets, "GREY", 0, stop=stop)
+    assert minded[False, True] > max(20, minded[False, False]) and not minded[True, False], minded
+    seen.player.step(seen.game.sm)
+    assert not seen.player.hands._guards

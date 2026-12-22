@@ -250,3 +250,25 @@ def test_a_book_from_another_version_still_opens():
     book = Book.from_dict({"facts": ["dawn"]})
     assert book.knows("dawn") and book.changes == 0 and not book.spots("town")
     assert Book.from_dict({}).to_dict() == Book().to_dict()
+
+
+def test_the_walkthrough_knows_from_the_start_who_attacks_in_a_town():
+    """From the map's own data; discovery learns it by the fight."""
+    grey, thief = MAP_NAME_TO_ID["GREY"], 13
+    assert thief in fill.everything().foes(grey) and not fill.new().foes(grey)
+
+
+def test_a_town_is_looked_over_once_and_who_waits_there_is_kept():
+    """Over visits and saves: where each was last seen who is still to be
+    talked to; one who is not there any more is gone."""
+    book = Book()
+    book.note_look(6, {(1, 1), (2, 1)}, {3: (2, 1), 4: (1, 1)})
+    book.note_look(6, {(5, 5)}, {9: (5, 5)})
+    book.note_heard(6, [4])
+    book.note_foe(6, 9)
+    again = Book.from_dict(json.loads(json.dumps(book.to_dict())))
+    for kept in (book, again):
+        assert kept.looked(6) == {(1, 1), (2, 1), (5, 5)} and kept.unheard(6) == {3: (2, 1)}
+        assert not kept.looked(7) and not kept.unheard(7)
+    again.note_look(6, {(2, 1)}, {})
+    assert not again.unheard(6)

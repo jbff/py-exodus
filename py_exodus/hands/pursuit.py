@@ -5,9 +5,8 @@ begun.
 
 Who hunts the party steps toward it at every turn. That step is the game's
 own rule (world/monster_step.py) and has no dice in it: a wall between him
-and the party holds him. So the party works out the way it can go on which
-nobody in sight gets to it, anew at every look: nothing is kept from one to
-the next.
+and the party holds him. So the party works out where each guard it has seen
+on this visit is by now, and the way it can go on which none gets to it.
 """
 from __future__ import annotations
 
@@ -35,10 +34,9 @@ NEAR = 2
 _LOOKED_AT = 200_000
 #: Steps a fight counts for: more than any way round it.
 _FIGHT = 1_000
-_KING = "lord_british"  # he hunts the party as the guards do, and takes no bribe
 
 Him = tuple[str, int, int]  # what he looks like, and where he is
-Them = tuple[tuple[int, Him], ...]
+Them = tuple[Square | None, ...]  # where each is, the last in the town's list first; None: gone
 _State = tuple[Square, Them, int]  # the party, those after it, and the bribes it can pay
 
 
@@ -55,11 +53,12 @@ def hold_off(order: Order, sight: Sight) -> Do | None:
     return None if sight.time_stopped or beside is None else _pay(order, sight, beside)
 
 
-def out_of_town(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The next thing on the way out to Sosaria, past those in sight who
-    hunt the party. The gold is in one purse before a guard is near: a bribe
-    is one member's, and joining it takes a turn."""
-    out = Walk(sight.map_id, chart.ways_out(sight.map_id))
+def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square] = frozenset()) -> Next:
+    """The next thing on the way out to Sosaria, past those who hunt the
+    party if any do. ``wary``: squares to keep off while nobody is to be
+    dodged. The gold is in one purse before a guard is near: a bribe is one
+    member's, and joining it takes a turn."""
+    out = Walk(sight.map_id, chart.ways_out(sight.map_id), wary=wary)
     if stopping := _stop_time(sight):
         return stopping
     if not sight.hunted or sight.time_stopped or sight.time_stops:
@@ -68,10 +67,15 @@ def out_of_town(order: Order, sight: Sight, chart: Chart) -> Next:
     richest = max(living, key=lambda i: living[i].gold)
     if all_of_it >= BRIBE and not _near(sight) and isinstance(joining := join_gold(order, sight, richest, all_of_it), Do):
         return joining
-    them = {f.who: (f.name, f.x, f.y) for f in _hunters(sight)}
-    to = _way_past(sight, chart, them) if them else None
-    if to is None:
+    them = {who: (name, x, y) for who, name, x, y in order.guards}
+    here, now = [sight.x, sight.y], [list(him) for him in order.guards]
+    way = order.memory.get("past", [])[1:]
+    if not way or way[0][1:] != [here, now] or tuple(way[0][0]) in {(f.x, f.y) for f in sight.figures if f.who not in them}:
+        way = _way_past(sight, chart, them)
+    order.memory["past"] = way
+    if not way:
         return out
+    to = tuple(way[0][0])
     guards = {him[1:] for him in them.values()}
     forget_paid(order, guards)
     if to in guards:
@@ -107,6 +111,28 @@ def _hunters(sight: Sight) -> list[Figure]:
     return [f for f in sight.figures if f.hostile and f.who >= 0 and f.name not in MONSTERS]
 
 
+def known(before: dict[int, Him], last: Sight | None, sight: Sight, chart: Chart) -> dict[int, Him]:
+    """By their numbers, where the guards of the town are, and whoever else
+    in sight hunts the party. A guard seen before on this visit is where he
+    must be by now, by the step he takes at each turn once he hunts the
+    party; one who is not there is no longer known.
+
+    This is a memory of the guards (the user, 2026-12-22): of this visit
+    only, gone when the party leaves the town, and used for nothing but the
+    way out. It was needed. In Grey, on seeds 0-19, one party was wiped out
+    with it; 18 with the same search past the guards in sight only, which
+    turned from a guard, lost sight of him and walked back to him; and 16
+    with the nearest way out, round those in sight."""
+    if sight.place != "town" or last is None or last.map_id != sight.map_id:
+        before = {}
+    elif sight.hunted and sight.turn != last.turn and not (last.time_stopped or sight.time_stopped):
+        whos, ground = sorted(before, reverse=True), _ground(sight, chart, before)
+        then, _ = _follow((sight.x, sight.y), tuple(before[who][1:] for who in whos), ground, {})
+        before = {who: (before[who][0], *at) for who, at in zip(whos, then) if at}
+    unseen = {who: him for who, him in before.items() if him[0] == GUARD and him[1:] not in sight.seen}
+    return unseen | {f.who: (f.name, f.x, f.y) for f in sight.figures if f.name == GUARD or f in _hunters(sight)}
+
+
 def _ground(sight: Sight, chart: Chart, them: Collection[int]) -> frozenset[Square]:
     """Where those who hunt the party can step in the town: on the ground
     they walk on, but not onto the others in sight."""
@@ -114,65 +140,89 @@ def _ground(sight: Sight, chart: Chart, them: Collection[int]) -> frozenset[Squa
     return _walked(chart, sight.map_id, chart.land(sight.map_id)) - others
 
 
-def _follow(party: Square, them: Them, ground: frozenset[Square]) -> tuple[Them, bool]:
-    """Those who hunt the party a turn later, the last in the town's list
-    first, as the game moves them; and whether one of them got to it. He is
-    gone then: the fight is won or it is all over. It costs the rest a turn."""
-    now = dict(them)
-    for who in sorted(now, reverse=True):
-        name, *at = now[who]
-        taken = {him[1:] for him in now.values()}
-        to = step(tuple(at), party, (SIZE, SIZE), False, lambda x, y: (x, y) in ground and (x, y) not in taken)
+def _follow(party: Square, them: Them, ground: frozenset[Square], wants: dict) -> tuple[Them, bool]:
+    """Those who hunt the party a turn later, as the game moves them, one
+    after the other; and whether one of them got to it. He is gone then: the
+    fight is won or it is all over. It costs the rest a turn. ``wants`` keeps,
+    by a hunter's square and the party's, where he would go."""
+    now = list(them)
+    for i, at in enumerate(them):
+        if at is None:
+            continue
+        to = wants.get((at, party))
+        if to is None:
+            to = wants[at, party] = _wanted(at, party, ground)
         if to == "attack":
-            del now[who]
-            return tuple(now.items()), True
-        if to:
-            now[who] = (name, *to)
-    return tuple(now.items()), False
+            now[i] = None
+            return tuple(now), True
+        for square in to:
+            if square not in now:
+                now[i] = square
+                break
+    return tuple(now), False
 
 
-def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> Square | None:
-    """The first turn of the cheapest way out of the town past ``them``: the
+def _wanted(at: Square, party: Square, ground: frozenset[Square]) -> str | list[Square]:
+    """The squares one who hunts the party would step to, the first that is
+    free; or "attack": by the game's rule, asked with every one taken."""
+    asked: list[Square] = []
+
+    def taken(x: int, y: int) -> bool:
+        if (x, y) in ground:
+            asked.append((x, y))
+        return False
+
+    return step(at, party, (SIZE, SIZE), False, taken) or asked
+
+
+def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
+    """The cheapest way out of the town past ``them``, turn by turn: the
     square the party does something to (a step, a turn passed on its own, a
-    guard bribed). The way is counted in steps and what counts for steps: a bribe one for each piece of gold, a fight
+    guard bribed), and where it and they are before. It is counted in steps
+    and what counts for steps: a bribe one for each piece of gold, a fight
     that can't be kept out of more than any way round it. None is found:
-    the best there was when it had looked long enough. None: no way out is
+    the best there was when it had looked long enough. Empty: no way out is
     known from here."""
     out, here = _steps_out(chart, sight.map_id, chart.land(sight.map_id)), (sight.x, sight.y)
     if here not in out:
-        return None
-    ground, purses = _ground(sight, chart, them), max(m.gold for m in sight.members) // BRIBE
+        return []
+    whos, ground, wants = sorted(them, reverse=True), _ground(sight, chart, them), {}
     still = {(f.x, f.y) for f in sight.figures if f.who not in them}
-    begin: _State = here, tuple(sorted(them.items())), purses
+    begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.members) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
-    ahead, order = [(out[here], 0, 0, begin)], count(1)
+    # Of ways that look as dear, the one with the fewest steps still to go.
+    ahead, order = [(out[here], out[here], 0, 0, begin)], count(1)
+    onto: dict[Square, list[Square]] = {}  # by its square, where the party may go
     while ahead:
-        _, _, cost, state = heappop(ahead)
-        (x, y), after, bribes = state
-        if state[0] not in out or len(came) > _LOOKED_AT:
+        _, _, _, cost, state = heappop(ahead)
+        at, after, bribes = state
+        if at not in out or len(came) > _LOOKED_AT:
             break
-        guards = {him[1:]: i for i, (_, him) in enumerate(after)}
-        for to in ((x, y), *((x + dx, y + dy) for dx, dy in BESIDE)):
-            party, left, paid = to, after, 0
-            if to in guards:
-                i = guards[to]
-                if not bribes or after[i][1][0] != GUARD:
+        if at not in onto:
+            beside = [(at[0] + dx, at[1] + dy) for dx, dy in BESIDE]
+            onto[at] = [at, *(to for to in beside if to not in still and (to in out or chart.takes_away(sight.map_id, *to)))]
+        for to in onto[at]:
+            party, left, spent = to, after, cost + 1
+            if to in after:
+                i = after.index(to)
+                if not bribes or them[whos[i]][0] != GUARD:
                     continue
-                party, left, paid = (x, y), after[:i] + after[i + 1 :], 1
-            elif to in still or to not in out and not chart.takes_away(sight.map_id, *to):
-                continue
-            left, fought = _follow(party, left, ground) if party in out else (left, False)
-            if fought:  # a turn ends the fight
-                left, _ = _follow(party, left, ground)
-            then = party, left, bribes - paid
+                party, left, spent = at, (*after[:i], None, *after[i + 1 :]), spent + BRIBE
+            if party in out:
+                left, fought = _follow(party, left, ground, wants)
+                if fought:  # a turn ends the fight
+                    left, _ = _follow(party, left, ground, wants)
+                    spent += _FIGHT
+            then = party, left, bribes - (party != to)
             if then not in came:
                 came[then] = state, to
-                spent = cost + 1 + paid * BRIBE + fought * _FIGHT
-                heappush(ahead, (spent + out.get(party, 0), next(order), spent, then))
-    to = None
+                to_go = out.get(party, 0)
+                heappush(ahead, (spent + to_go, to_go, next(order), spent, then))
+    way = []
     while came[state]:
         state, to = came[state]
-    return to
+        way.append([list(to), list(state[0]), sorted([who, them[who][0], *at] for who, at in zip(whos, state[1]) if at)])
+    return way[::-1]
 
 
 @lru_cache(maxsize=2)

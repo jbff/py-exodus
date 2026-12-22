@@ -281,14 +281,18 @@ def test_the_last_pub_line_closes_every_pub(assets, play, full_book):
     assert not book.spots("pub") and any(book.spots(k) for k in fill._SHOPS)  # the town's other shops are
 
 
+#: What the hands write themselves, as it is in sight.
+SEEN = "ships", "pirates", "looked", "met"
+
+
 def test_the_pen_writes_nothing_into_a_full_book(assets):
     sm, _ = opening(assets, 3)
     player = Player.new(assets)
     before = player.book.to_dict()
     played(sm, player, 1500)
     after = player.book.to_dict()
-    assert {k: v for k, v in after.items() if k not in ("ships", "pirates")} == {
-        k: v for k, v in before.items() if k not in ("ships", "pirates")
+    assert {k: v for k, v in after.items() if k not in SEEN} == {
+        k: v for k, v in before.items() if k not in SEEN
     }
 
 

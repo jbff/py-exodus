@@ -17,9 +17,9 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import shot_at
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
-from py_exodus.hands.pursuit import hold_off
+from py_exodus.hands.pursuit import hold_off, out_of_town
 from py_exodus.hands.shops import join_gold
-from py_exodus.hands.talk_jobs import nearest, note_seen, said, streets, to_see
+from py_exodus.hands.talk_jobs import nearest, said, streets, to_see
 from py_exodus.quest.book import Book
 
 WIZARD = "wizard"  # a wizard's tile
@@ -33,12 +33,12 @@ def dawn_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
     if said(sight, Book.ISLES_SAID):
         memory["no_more"] = True
     if sight.map_id == chart.leads_to(order.spot.x, order.spot.y):
-        note_seen(memory, sight)
-        part = hold_off(order, sight) or (None if memory.get("no_more") else _to_the_wizard(order, sight, chart))
-        return _go_out(sight, chart) if part is None or isinstance(part, Failed) else part
+        memory["in"] = True
+        part = None if memory.get("no_more") else hold_off(order, sight) or _to_the_wizard(order, sight, chart)
+        return _go_out(order, sight, chart) if part is None or isinstance(part, Failed) else part
     if memory.get("no_more"):
         return Done()
-    return Failed("not there") if "seen" in memory else _go_in(order, sight, chart)
+    return Failed("not there") if "in" in memory else _go_in(order, sight, chart)
 
 
 def _go_in(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -65,7 +65,7 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
         behind = _walled_in(sight, chart)
         if behind is None:
             street = streets(chart, sight.map_id, here)
-            square = to_see(memory, sight, chart, street, partial(nearest, sight, chart))
+            square = to_see(order, sight, chart, street, partial(nearest, sight, chart))
             return Walk(sight.map_id, (square,), trip=f"see {square}") if square else Failed("not there")
         memory["behind"] = list(behind)
     behind = tuple(memory["behind"])
@@ -86,13 +86,13 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
     return Walk(sight.map_id, tuple(sorted(goals)), trip="blocking", skips=("blocking",))
 
 
-def _go_out(sight: Sight, chart: Chart) -> Walk:
+def _go_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out by the row of the gate, as soon as it can be got to: there the
     guards come up all together, and one stop of time passes the lot. On the
     shortest way they come one after the other, round the woods."""
     rows = {y for _, y in chart.doors(sight.map_id)}
     others = frozenset((x, y) for y in set(range(SIZE)) - rows for x in range(SIZE))
-    return Walk(sight.map_id, chart.ways_out(sight.map_id), wary=others)
+    return out_of_town(order, sight, chart, wary=others)
 
 
 def _walled_in(sight: Sight, chart: Chart) -> Square | None:

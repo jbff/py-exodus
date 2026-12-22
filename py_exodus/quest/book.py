@@ -95,6 +95,10 @@ class Book:
         #: heard, and who has come at the party to fight. Not among the changes.
         self._heard_in: dict[int, set[int]] = {}
         self._foes: dict[int, set[int]] = {}
+        #: By town as well, the squares looked over, and where each who can be
+        #: talked to was last seen, by their number.
+        self._looked: dict[int, set[tuple[int, int]]] = {}
+        self._met: dict[int, dict[int, tuple[int, int]]] = {}
         #: By fact, the line it was heard in, where and at which turn; and by
         #: kind and spot, the turn it was first written. Not among the changes.
         self.heard: dict[str, tuple[str, Spot | None, int]] = {}
@@ -171,6 +175,22 @@ class Book:
     def note_foe(self, map_id: int, who: int) -> None:
         self._foes.setdefault(map_id, set()).add(who)
 
+    def looked(self, map_id: int) -> frozenset[tuple[int, int]]:
+        """The squares of the town that have been in sight, on any visit."""
+        return frozenset(self._looked.get(map_id, ()))
+
+    def unheard(self, map_id: int) -> dict[int, tuple[int, int]]:
+        """Where each was last seen who is still to be talked to there."""
+        over = self.heard_in(map_id) | self.foes(map_id)
+        return {who: at for who, at in self._met.get(map_id, {}).items() if who not in over}
+
+    def note_look(self, map_id: int, seen: Collection[tuple[int, int]], folk: dict[int, tuple[int, int]]) -> None:
+        """The squares in sight in the town, and who stands there to be talked
+        to. One who was last seen on one of them, and is not in sight, is gone."""
+        self._looked.setdefault(map_id, set()).update(seen)
+        met = self._met.get(map_id, {})
+        self._met[map_id] = {who: at for who, at in met.items() if at not in seen} | folk
+
     def ships(self, map_id: int) -> tuple[Spot, ...]:
         """Where the party last saw an empty frigate on that map."""
         return tuple(self._ships.get(map_id, ()))
@@ -213,6 +233,8 @@ class Book:
             "pirates": {str(m): [list(s) for s in pirates] for m, pirates in sorted(self._pirates.items())},
             "heard_in": {str(m): sorted(who) for m, who in sorted(self._heard_in.items()) if who},
             "foes": {str(m): sorted(who) for m, who in sorted(self._foes.items())},
+            "looked": {str(m): sorted(map(list, seen)) for m, seen in sorted(self._looked.items())},
+            "met": {str(m): [[who, *at] for who, at in sorted(met.items())] for m, met in sorted(self._met.items()) if met},
             "heard": {f: [line, at and list(at), turn] for f, (line, at, turn) in sorted(self.heard.items())},
             "seen": [[kind, *spot, turn] for (kind, spot), turn in self._seen.items()],
         }
@@ -229,6 +251,8 @@ class Book:
         book._pirates = {int(m): [Spot(*s) for s in pirates] for m, pirates in d.get("pirates", {}).items()}
         book._heard_in = {int(m): set(who) for m, who in d.get("heard_in", {}).items()}
         book._foes = {int(m): set(who) for m, who in d.get("foes", {}).items()}
+        book._looked = {int(m): {(x, y) for x, y in seen} for m, seen in d.get("looked", {}).items()}
+        book._met = {int(m): {who: (x, y) for who, x, y in met} for m, met in d.get("met", {}).items()}
         book.changes = d.get("changes", 0)
         book.heard = {f: (line, at and Spot(*at), turn) for f, (line, at, turn) in d.get("heard", {}).items()}
         book._seen = {(kind, Spot(*spot)): turn for kind, *spot, turn in d.get("seen", ())}

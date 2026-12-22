@@ -80,7 +80,7 @@ def beside_a_guard(play, *steps):
     for guard, (dx, dy) in zip(guards, steps):
         guard.x, guard.y, guard.movement, guard.turned = ROAD[0] + dx, ROAD[1] + dy, "ATTACK_AVATAR", True
     screen.game_map.npcs = guards
-    return dawn(no_more=True, seen=[list(ROAD)])
+    return dawn(no_more=True, **{"in": True})
 
 
 @pytest.fixture
@@ -317,8 +317,10 @@ def test_with_no_stop_left_a_guard_straight_beside_is_bribed(play, fights):
 
 
 def test_a_bribe_that_worked_is_no_refusal_with_guards_on_every_side(play, fights):
-    """Always another beside the party, as they close in from all sides."""
+    """Always another beside the party, as they close in from all sides; it
+    still wants the wizard, so it does not look for a way past them."""
     order = beside_a_guard(play, (-1, 0), (0, -1), (0, 1), (1, 0))
+    del order.memory["no_more"]
     play.party.members[1].gold = 4 * BRIBE
     for guard in play.screen.game_map.npcs:
         guard.movement = "FIXED"

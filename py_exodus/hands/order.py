@@ -4,7 +4,7 @@ going in, and giving up on what the game refuses.
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from typing import Any
 
 from py_exodus.hands import below
@@ -30,7 +30,10 @@ class Order:
     [kind, map, x, y, level]. ``sites`` the hands keep as the Book has them
     at each look: the moongates' sites known by now, each [number, x, y];
     and so ``no_talk``: who in the town the party is in has been heard, or
-    has come at it to fight."""
+    has come at it to fight; ``looked``, the squares of it that have been in
+    sight, and ``unheard``, where each was last seen who is still to be
+    talked to there (these two are not saved with it: the Book is); and ``guards``: each guard there it knows of
+    (pursuit.known), as [number, tile, x, y]."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -50,9 +53,14 @@ class Order:
     cards: list[str] = field(default_factory=list)
     sites: list[list[int]] = field(default_factory=list)
     no_talk: list[int] = field(default_factory=list)
+    looked: frozenset[Square] = frozenset()
+    unheard: dict[int, Square] = field(default_factory=dict)
+    guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        return {**asdict(self), "spot": self.spot and list(self.spot)}
+        kept = asdict(replace(self, looked=frozenset(), unheard={}))
+        del kept["looked"], kept["unheard"]
+        return {**kept, "spot": self.spot and list(self.spot)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
