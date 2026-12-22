@@ -95,7 +95,7 @@ def test_grey_is_talked_through_and_nobody_dies(assets, seed, gold):
 
 def first_fight(assets, seed=0):
     """Grey, till the party is out of it after the first fight."""
-    return visits(assets, "GREY", seed, stop=lambda seen: seen.fights and seen.game.screen.map_id == SOSARIA)
+    return visits(assets, "GREY", seed, stop=lambda seen: seen.fights and getattr(seen.game.screen, "map_id", None) == SOSARIA)
 
 
 def test_once_hunted_it_is_hunted_till_it_is_out(assets):
