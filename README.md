@@ -4,13 +4,13 @@
 >
 > **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one, unless the game is started with `--ap2`.
 >
-> **Where it stands (December 21, 2026):**
+> **Where it stands (December 22, 2026):**
 > - **6 of 8 stages done, and it wins.** The two halves now play whole games, from a new party to the fall of Exodus. Of 100 games played to the end (seeds 0-99), 96 were won.
 > - **What it does:** hunts on circuits that pass where monsters pile up, heals with the Cleric's magic, opens chests by spell or by hand, eats, outfits itself at the smiths, has its dead raised and visits Lord British for each level. Pirates and dragons are monsters like any other; cannon fire is a cost on a route, never a wall. A chest's trap and a walk under fire are weighed by the game's own odds against the gold they are for, or, when a danger needs that gold, against what the danger would cost if left alone.
 > - **Below ground:** it packs food and torches for the trip, finds its way by the ladders, drinks at the fountains that heal and cure, and takes the Marks. It can raid a dungeon for gold too, but rarely finds that worth more than a hunt.
 > - **At sea and by moongate:** it takes the ships beaten pirates leave, sails with the wind where there is no way by land, and digs up the Exotics. It reads the moons, waits for the gate it wants and rides it. It goes back to the mainland for a long rest, so that the loss of its ship can't strand it.
 > - **Ambrosia and the Castle of Death:** it searches the sea for the whirlpool, takes a pirate's ship to get about and home again, finds the Cards and buys the stats it needs, the magic to cure poison first. Then it sails past the Great Earth Serpent, fights through the Castle and puts the Cards in.
-> - **Next:** stage 7, discovery: the same game by a party that knows only what it has seen or been told.
+> - **Now:** stage 7, discovery: the same game by a party that knows only what it has seen or been told. Built so far: it starts from an empty map and notebook, learns places and clues by seeing and hearing them, explores by land and sea, talks its way through towns, buys pub and oracle lines, peers, tastes and touches in dungeons it doesn't know, digs on isles, and names Ambrosia's shrines by what it finds in them. Still to come: the moongates, Dawn, and whole discovery games.
 >
 > **Watch the hands:** `uv run python scripts/watch_hands.py --day --seed 1`
 >
