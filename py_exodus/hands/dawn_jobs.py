@@ -122,6 +122,9 @@ def _hold_off(order: Order, sight: Sight) -> Do | None:
     With neither, one straight beside the party is bribed. None: no guard is
     near, time stands still, or nothing is left; the party goes on."""
     guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and f.hostile]
+    beside = next(filter(None, (_direction(sight, at) for at in guards)), None)
+    if not beside:  # the last one is paid off: the next is a new try
+        order.memory.get("tries", {}).pop("bribe", None)
     if sight.time_stopped or not any(max(abs(x - sight.x), abs(y - sight.y)) <= NEAR for x, y in guards):
         return None
     casters = {i: m.mp for i, m in sight.living.items() if m.stops_time}
@@ -130,7 +133,6 @@ def _hold_off(order: Order, sight: Sight) -> Do | None:
         return Do("c", (("cast:member", str(caster)), ("cast:letter", Spell.ALTAIR.code.lower())))
     if holder := sight.holder("powders"):
         return Do("n", (("negate:member", str(holder)),))
-    beside = next(filter(None, (_direction(sight, at) for at in guards)), None)
     paying = pay_off(order, sight, beside) if beside else None
     return paying if isinstance(paying, Do) else None
 

@@ -258,6 +258,20 @@ def test_with_no_stop_left_a_guard_straight_beside_is_bribed(play, fights):
     assert not fights and play.party.gold == 0
 
 
+def test_every_guard_is_bribed_while_the_gold_lasts(play, fights):
+    """One bribe after the other, not only as many as an order tries a thing."""
+    order = beside_a_guard(play, (-1, 0), (-1, 0), (-1, 0))
+    screen, play.party.members[1].gold = play.screen, 3 * BRIBE
+    waiting, hands = screen.game_map.npcs, given(play, order)
+    for left in (2, 1, 0):
+        guard = waiting.pop()
+        guard.x, guard.y = screen.avatar_x - 1, screen.avatar_y
+        screen.game_map.npcs = [guard]
+        assert run(play, hands, upto=9)[1][0] == "o" and play.party.gold == left * BRIBE
+        assert run(play, hands, upto=1)[1] == ["left"]
+    assert not fights
+
+
 def test_the_party_leaves_with_the_line_heard(play, fights):
     """The whole of it from Dawn's gate; then the visit is over, and the
     place has no more to tell."""
