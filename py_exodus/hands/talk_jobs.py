@@ -45,8 +45,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     sight first; with none, the party walks to the nearest street square
     not yet in sight; with none left, the town has ``no_more``. Of a spot
     of the kind "locked", behind the town's locked doors too: a door is
-    opened only when nothing else leads on, and a guard in the way is
-    bribed. Nobody is attacked. A town of the streets with a locked door
+    opened only when nothing else leads on, never one with a monster seen
+    behind it (``_shut``), and a guard in the way is bribed. Nobody is attacked. A town of the streets with a locked door
     that leads where the party has not seen is ``found`` "locked"."""
     town = chart.leads_to(order.spot.x, order.spot.y)
     if way := enter(order, sight, chart, town):
@@ -62,27 +62,27 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
             memory["to"] = [f.x, f.y]
             speaker = str(min(sight.living))
             return attempt(order, Do("t", (("talk:member", speaker), ("talk:direction", direction)), _name(i)))
-    doors = order.shop == LOCKED
+    doors, shut = order.shop == LOCKED, _shut(memory, sight, chart)
     if doors:  # those in the streets were heard on the streets' visit
         # Those of the way in: a door it opens later makes no street of what is behind it.
         plain = set(map(tuple, memory.setdefault("streets", sorted(map(list, streets(chart, sight.map_id, here))))))
         waiting = {i: f for i, f in waiting.items() if not plain.intersection(_beside(f))}
     for through in (False, True)[: doors + 1]:  # a door only when nothing else leads on
-        street = streets(chart, sight.map_id, here, through)
+        street = streets(chart, sight.map_id, here, through, shut)
         # In the streets a guard in the way is a wall; behind the doors he is bribed.
         guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
-        near = partial(nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards)
+        near = partial(nearest, sight, chart, keys=sum(m.keys for m in sight.members) if through else 0, blocked=guards | shut)
         person = near({i: set(_beside(f)) & street for i, f in waiting.items()})
         if person is not None:
             goals = tuple(sorted(set(_beside(waiting[person])) & street))
-            walk = Walk(sight.map_id, goals, trip=_name(person), skips=(_name(person),))
-            return _bribing(order, sight, chart, goals) or walk
+            walk = Walk(sight.map_id, goals, off=shut, trip=_name(person), skips=(_name(person),))
+            return _bribing(order, sight, chart, goals, shut) or walk
         unseen = to_see(memory, sight, chart, street, near, through)
         if unseen is not None:
-            return _bribing(order, sight, chart, (unseen,)) or Walk(sight.map_id, (unseen,), trip=f"see {unseen}")
-    behind = _behind(chart, sight.map_id, street)
+            return _bribing(order, sight, chart, (unseen,), shut) or Walk(sight.map_id, (unseen,), off=shut, trip=f"see {unseen}")
+    behind = _behind(chart, sight.map_id, street) - shut
     if doors and behind:
-        return _bribing(order, sight, chart, behind) or Walk(sight.map_id, tuple(sorted(behind)), trip="doors")
+        return _bribing(order, sight, chart, behind, shut) or Walk(sight.map_id, tuple(sorted(behind)), off=shut, trip="doors")
     unheard = any(not tries.get(_name(i)) for i in range(len(memory["people"])))
     if not doors and (behind or unheard):
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
@@ -174,15 +174,29 @@ def _beside(f: Figure) -> list[Square]:
     return [(f.x + dx, f.y + dy) for dx, dy in BESIDE]
 
 
-def streets(chart: Chart, map_id: int, here: Square, doors: bool = False) -> set[Square]:
+def _shut(memory: dict, sight: Sight, chart: Chart) -> frozenset[Square]:
+    """The locked doors that stay shut: a monster was seen where it can walk
+    to the door, by the Chart, and not to the party. Let out it would attack,
+    and a fight sets every guard on the party. Where each was seen is kept,
+    as it goes out of sight again."""
+    street = chart.walks(sight.map_id, {(sight.x, sight.y)})
+    lurking = {tuple(at) for at in memory.get("lurking", ())}
+    lurking |= {(f.x, f.y) for f in sight.figures if f.hostile} - street
+    memory["lurking"] = sorted(map(list, lurking))
+    return frozenset(_doors(chart, sight.map_id, chart.walks(sight.map_id, lurking)))
+
+
+def streets(
+    chart: Chart, map_id: int, here: Square, doors: bool = False, shut: Collection[Square] = frozenset()
+) -> set[Square]:
     """Where the party can walk from ``here``; with ``doors``, through the
-    locked doors as well, each as if opened."""
+    locked doors as well, each as if opened, but those that stay ``shut``."""
     street = chart.walks(map_id, {here})
     while doors:
-        shut = {at for at in _doors(chart, map_id, street)} - street
-        if not shut:
+        opened = _doors(chart, map_id, street) - street - set(shut)
+        if not opened:
             break
-        street |= chart.walks(map_id, shut | street)
+        street |= chart.walks(map_id, opened | street)
     return street
 
 
@@ -200,7 +214,9 @@ def _behind(chart: Chart, map_id: int, street: set[Square]) -> set[Square]:
     return {(x, y) for x, y in doors if chart.tile(map_id, x - 1, y) is None or chart.tile(map_id, x + 1, y) is None}
 
 
-def _bribing(order: Order, sight: Sight, chart: Chart, goals: set[Square]) -> Do | Failed | None:
+def _bribing(
+    order: Order, sight: Sight, chart: Chart, goals: Collection[Square], shut: frozenset[Square]
+) -> Do | Failed | None:
     """Behind locked doors: the bribe for a guard beside the party who
     stands in the one way on to ``goals``. None: no guard is in the way."""
     if order.shop != LOCKED:
@@ -210,7 +226,7 @@ def _bribing(order: Order, sight: Sight, chart: Chart, goals: set[Square]) -> Do
         return None
     here, keys = (sight.x, sight.y), sum(m.keys for m in sight.members)
     people = {(f.x, f.y) for f in sight.figures}
-    if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=people, keys=keys):
+    if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=people | shut, keys=keys):
         return None
     guard = in_our_way(guards, list(goals), sight, chart)
     return guard and pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])

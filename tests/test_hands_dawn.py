@@ -33,6 +33,8 @@ SPOT = Spot(SOSARIA, *gate("DAWN"))
 WIZARD, FLANKS, CORNER = (57, 57), {(57, 56), (56, 57)}, (56, 56)
 #: The straight way out, three squares of it ahead of the party and clear.
 ROAD = (20, 32)
+#: The door of the castle's cell of a balron, a daemon, a pincher and a thief.
+CELL_DOOR = (46, 44)
 
 
 @pytest.fixture(scope="module")
@@ -109,6 +111,15 @@ def heard(play):
     return {f for _, facts in clues.read(" ".join(shared_history(play.party).since(0))) for f in facts}
 
 
+def castle_visit(assets, seed):
+    """In the castle, with what is packed for its locked doors."""
+    play = new_game(assets, seed=seed)
+    party(play, gold=2 * BRIBE, keys=2, level=12)
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 1200
+    return play, Order("talk", "learn", into(play, BRITISH), shop="locked")
+
+
 # --- the jester ----------------------------------------------------------------
 
 
@@ -116,17 +127,44 @@ def test_the_jester_is_heard_from_beside_the_lava(assets):
     """The castle's jester who tells where Dawn is stands on lava, in a hall
     behind a locked door, and nothing of it is known: he is walked up to
     over the lava, as Go prices it."""
-    play = new_game(assets, seed=0)
-    party(play, gold=2 * BRIBE, keys=2, level=12)
-    for m in play.party.members:
-        m.character.max_hp = m.hp = 1200
-    order = Order("talk", "learn", into(play, BRITISH), shop="locked")
+    play, order = castle_visit(assets, seed=0)
     game_map = play.screen.game_map
     him = next(n for n in game_map.npcs if "AWAIT DAWN" in (n.conversation or "") and n.tile_name == "jester")
     assert all(game_map.get_tile(him.x + dx, him.y + dy).burns for dx, dy in BESIDE)
     _, talks, pressed = talked(play, order)
     assert talks.count(him) == 1 and "dawn_where" in heard(play)
     assert "a" not in pressed and all(m.hp > 0 for m in play.party.members)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_a_door_with_monsters_seen_behind_it_stays_shut(assets, fights, seed):
+    """The castle's cell of monsters, seen through its door: they would
+    attack, and then every guard would. No key is spent on it, the visit
+    ends as any other does, and the party walks out."""
+    play, order = castle_visit(assets, seed)
+    screen = play.screen
+    hands = given(play, order)
+    end, _ = run(play, hands, limit=4000)
+    assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
+    assert screen.game_map.get_tile(*CELL_DOOR).rule == "locked_door"
+    hands.give(Order("go_home", "", order.spot))
+    while play.screen is screen:
+        hands.step(play.sm)
+        play.sm.update(1 / 60)
+    assert not fights and all(m.hp > 0 for m in play.party.members)
+
+
+def test_a_door_with_only_townsfolk_behind_it_is_opened(assets, fights):
+    """The same cell, with a cleric in it."""
+    play, order = castle_visit(assets, seed=0)
+    game_map, (x, y) = play.screen.game_map, CELL_DOOR
+    cell = [n for n in game_map.npcs if x < n.x <= x + 2 and abs(n.y - y) <= 1]
+    him = cell[0]
+    him.tile_name, him.movement, him.x, him.y = "cleric", "FIXED", x + 2, y
+    game_map.npcs = [n for n in game_map.npcs if n not in cell[1:]]
+    _, talks, _ = talked(play, order)
+    assert len(cell) == 4 and him in talks and not fights
+    assert game_map.get_tile(x, y).rule != "locked_door"
 
 
 # --- the gate ------------------------------------------------------------------
