@@ -233,6 +233,13 @@ uv run python examples/ambush.py
 uv run python examples/hello.py
 ```
 
+**Or draw one from scratch.** `examples/christmas.py` needs no game at all, only the tiles and the sounds. The Ranger paints a Christmas scene as he walks, one step for each eighth note of Jingle Bells, and the children open the presents with APPAR UNEM. The picture is a small grid of characters at the top of the script, so it is easy to paint your own. `--c64` draws it in the Commodore 64's tiles.
+
+```
+uv run python examples/christmas.py
+uv run python examples/christmas.py --c64
+```
+
 **Good to know:**
 - Import `headless` before anything from `py_exodus`. It turns off the window and the sound and points saves at a temporary folder, and that has to happen first.
 - `game.screen` changes as you enter towns and meet monsters. Ask for it again after a key; don't hold on to the old one.
@@ -353,6 +360,7 @@ The examples, with their options under `--help`:
 | `examples/meet_lord_british.py` | Sets up one scene and plays it |
 | `examples/ambush.py` | Rings the party with monsters and lets autoplay fight its way out |
 | `examples/hello.py` | Writes on Sosaria, in lava |
+| `examples/christmas.py` | Paints a Christmas scene in tiles, and opens the presents |
 | `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
 | `examples/tier_odds.py` | Pits young parties against 8 of every wandering monster, beside the spawn tiers |
 | `examples/monster_heat.py` | Counts where wandering monsters get stuck, and draws the heat map |

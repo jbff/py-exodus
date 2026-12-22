@@ -105,6 +105,21 @@ def test_hello_world_is_written_in_lava():
     assert int(out.split()[-1]) > 100
 
 
+@pytest.mark.parametrize("tileset", ["ega", "c64"])
+def test_christmas_comes_to_sosaria(tileset):
+    code = (
+        "import christmas\n"
+        f"show, painted = christmas.Show({tileset!r}), 0\n"
+        "for wait in show.script():\n"
+        "    show.time += wait\n"
+        "    show.draw()\n"
+        "    painted = max(painted, len(show.squares))\n"
+        "print(painted, *(show.squares[column, christmas.GIFT_ROW] for _, _, column, _ in christmas.CHILDREN))"
+    )
+    out = run("-c", code, SDL_VIDEODRIVER="dummy", SDL_AUDIODRIVER="dummy")
+    assert out.splitlines()[-1] == "121 horse frigate castle dragon"
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 def test_a_game_can_be_filmed(tmp_path):
     out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30)
