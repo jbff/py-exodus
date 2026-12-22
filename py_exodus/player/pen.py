@@ -13,6 +13,9 @@ What it writes (the stage 7 design, section 4):
   that holds no place (``isle``);
 - in a town of the Book, its shops that can be walked to, and Lord British
   in sight (and ``unasked``);
+- in such a town, by their number there: who has been talked to, and who
+  has come at the party to fight; and when all who stand round the Circle
+  of Light have said so (``in_circle``), its middle (``circle``);
 - on Ambrosia, a shrine not yet known which;
 - below ground, a rod whose Mark is known, a fountain whose kind is, and
   the Time Lord;
@@ -30,7 +33,7 @@ from __future__ import annotations
 import re
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
-from py_exodus.hands import gates, look_round, sea, shops
+from py_exodus.hands import gates, look_round, sea, shops, talk_jobs
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
@@ -49,6 +52,8 @@ _OPEN = {TOWN: ("untalked",), "dungeon": ("unexplored", "undelved")}
 _BESIDE_LB = ((0, 1), (0, -1), (1, 0), (-1, 0))
 #: Pubs and oracles all sell the same lines.
 _SAME_LINES = ("pub", "oracle")
+#: How many stand round the Circle of Light, the middle of whom is its square.
+_CIRCLE = 4
 _SHRINES = tuple(k for k in SPOT_KINDS if k.startswith("shrine:"))
 #: Dawn from the castle, as the jester's line says it: read from the line.
 _DAWN_LINE = next(frag for frag, facts in clues.CLUES if "dawn_where" in facts)
@@ -68,6 +73,8 @@ class Pen:
         self._hear(sight, here)
         if order is not None:
             self._notes(order, sight.turn)
+        if sight.foe is not None and self._in_a_town(sight.map_id):
+            self._book.note_foe(sight.map_id, sight.foe)
         if self._chart.levels.changes != self._below:
             self._below = self._chart.levels.changes
             self._found(sight.turn)
@@ -106,6 +113,8 @@ class Pen:
     # --- a job's notes -----------------------------------------------------------
 
     def _notes(self, order: Order, turn: int) -> None:
+        if order.does == "talk" and (heard := talk_jobs.heard(order)):
+            self._book.note_heard(self._chart.leads_to(order.spot.x, order.spot.y), heard)
         if order.memory.get("no_more") and order.shop:
             if order.shop in _SAME_LINES:
                 self._cross_off_all(order.shop)
@@ -115,6 +124,15 @@ class Pen:
             self._book.add(kind, Spot(map_id, x, y, z), turn)
             if kind in _SHRINES and Spot(map_id, x, y, z) in self._book.spots("shrine"):
                 self._book.cross_off("shrine", Spot(map_id, x, y, z))  # it is known which
+            if kind == "in_circle":
+                self._circle(map_id, turn)
+
+    def _circle(self, map_id: int, turn: int) -> None:
+        """The middle of those who stand round the circle, once all are found."""
+        around = [s for s in self._book.spots("in_circle") if s.map_id == map_id]
+        if len(around) == _CIRCLE:
+            middle = (sum(at) // _CIRCLE for at in ([s.x for s in around], [s.y for s in around]))
+            self._book.add("circle", Spot(map_id, *middle), turn)
 
     # --- places ---------------------------------------------------------------
 

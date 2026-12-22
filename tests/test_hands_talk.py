@@ -25,6 +25,7 @@ from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import BaseVendorDialog
 from py_exodus.special_commands import BRIBE, PRAY_SQUARE, VISION
 from py_exodus.ui.text_log import shared_history
+from py_exodus.world.loader import MapLoader
 from tests.play_driver import PlaySession
 from tests.test_hands_bribe import shut_in
 from tests.test_hands_lord_british import SPOT, new_game, run, speakers
@@ -54,7 +55,7 @@ def party(play, gold=0, keys=0, level=6):
     play.party.members[0].gold, play.party.members[0].keys = gold, keys
 
 
-def talked(play, order, chart=None, keys=0, limit=4000):
+def talked(play, order, chart=None, book=None, limit=4000):
     """The job run to its end in a town as new; with everyone the game let
     a member talk to, as they were spoken to, and the keys pressed."""
     talks = []
@@ -69,7 +70,7 @@ def talked(play, order, chart=None, keys=0, limit=4000):
 
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(TownScreen, "_talk_to_direction", spy)
-        hands = Hands(chart or Chart.blank(play.asset_mgr))
+        hands = Hands(chart or Chart.blank(play.asset_mgr), book)
         hands.give(order)
         end, pressed = run(play, hands, limit=limit)
     return end, talks, pressed
@@ -84,7 +85,7 @@ def streets(assets, map_id):
 def townsfolk(npcs, street):
     """Those who stand beside a street, but guards, keepers and Lord British."""
     return {
-        id(n) for n in npcs
+        n.number for n in npcs
         if n.tile_name not in ("guard", "lord_british") and n.vendor is None
         and any((n.start_x + dx, n.start_y + dy) in street for dx, dy in BESIDE)
     }  # fmt: skip
@@ -105,17 +106,12 @@ def britain(assets):
 
 
 def test_everyone_but_guards_and_keepers_is_talked_to_once(assets, britain):
-    """Everyone who stands still, once. Of those who move, some may be
-    talked to twice and some missed: the picture tells a person only by
-    tile and square (Open for the user, 1: (a))."""
+    """Those who move as well: the picture gives each a number."""
     play, _, end, talks, _ = britain
     assert end == Done()
-    counts = Counter(id(n) for n in talks if n is not None)
-    assert [n for n in talks if counts[id(n)] > 1 and n.movement == "FIXED"] == []
-    npcs = play.screen.game_map.npcs
-    people = townsfolk(npcs, streets(assets, BRITAIN))
-    still = {id(n) for n in npcs if n.movement == "FIXED"} & people
-    assert still <= set(counts) <= people
+    counts = Counter(n.number for n in talks if n is not None)
+    assert set(counts.values()) == {1}
+    assert set(counts) == townsfolk(play.screen.game_map.npcs, streets(assets, BRITAIN))
 
 
 def test_a_guard_is_never_talked_to(britain):
@@ -124,10 +120,32 @@ def test_a_guard_is_never_talked_to(britain):
 
 
 def test_with_nobody_left_the_town_has_no_more(britain):
-    """And behind its locked doors there are more, for another visit with keys."""
+    """Everyone there was heard, and it has no locked door."""
     _, order, end, _, _ = britain
-    assert end == Done() and order.memory["no_more"]
-    assert ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
+    assert end == Done() and order.memory["no_more"] and "found" not in order.memory
+
+
+def test_a_town_with_locked_doors_is_found_to_have_more(assets):
+    """For another visit, with keys."""
+    play = new_game(assets, seed=3)
+    party(play)
+    order = Order("talk", "learn", into(play, MONTOR_W), shop="untalked")
+    end, _, _ = talked(play, order)
+    assert end == Done() and ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
+
+
+def test_nobody_the_book_has_heard_is_talked_to(assets):
+    """Nor one who came at the party to fight: he is hostile to the hands,
+    and no reason to come again."""
+    play = new_game(assets, seed=3)
+    party(play)
+    order, book = Order("talk", "learn", into(play, BRITAIN), shop="untalked"), Book()
+    folk = sorted(townsfolk(play.screen.game_map.npcs, streets(assets, BRITAIN)))
+    foe, heard, left = folk[0], folk[1:-2], folk[-2:]
+    book.note_heard(BRITAIN, heard)
+    book.note_foe(BRITAIN, foe)
+    end, talks, _ = talked(play, order, book=book)
+    assert end == Done() and sorted(n.number for n in talks) == left and "found" not in order.memory
 
 
 def test_nobody_is_attacked_in_a_town(britain):
@@ -150,7 +168,9 @@ def locked_visit(assets, town, seed=0, keys=8):
     gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == town)
     play.party.x, play.party.y = gate.x, gate.y
     order = Order("talk", "learn", Spot(SOSARIA, gate.x, gate.y), shop="locked")
-    end, talks, pressed = talked(play, order)
+    book = Book()  # those in the streets were heard on the visit before
+    book.note_heard(town, townsfolk(MapLoader(assets).load_map(town).npcs, streets(assets, town)))
+    end, talks, pressed = talked(play, order, book=book)
     assert "a" not in pressed and all(m.hp > 0 for m in play.party.members)
     return play, order, end, [n.start_x for n in talks if n and n.movement == "FOLLOW_AVATAR"], pressed
 
@@ -199,7 +219,7 @@ def test_a_cell_with_a_second_prisoner_is_not_crossed_off(assets, monkeypatch):
     is a wall there."""
     def two(game_map):
         him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
-        game_map.npcs = [him, replace(him, x=25, start_x=25)]
+        game_map.npcs = [him, replace(him, x=25, start_x=25, number=len(game_map.npcs))]
 
     people_changed(monkeypatch, two)
     _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W)
@@ -243,14 +263,16 @@ def test_with_the_mark_of_fire_the_burning_ground_is_walked_to_see_more(assets):
     assert talk_jobs._unseen(memory, marked, chart, {lava}, False) == {lava}
 
 
-def test_the_circle_is_the_middle_of_the_four(assets):
+def test_those_who_stand_round_the_circle_are_found(assets):
+    """The pen works out its middle (tests/test_player_pen.py)."""
     play = new_game(assets, seed=4)
     party(play)
     order = Order("talk", "learn", into(play, YEW), shop="untalked")
     end, talks, _ = talked(play, order)
     assert end == Done()
     four = [n for n in talks if Book.CIRCLE_SAID in (n.conversation or "")]
-    assert len(four) == 4 and ["circle", YEW, *PRAY_SQUARE, 0] in order.memory["found"]
+    around = [(x, y) for kind, _, x, y, _ in order.memory["found"] if kind == "in_circle"]
+    assert len(four) == 4 and sorted(around) == sorted((n.x, n.y) for n in four)
 
 
 # --- lines -----------------------------------------------------------------------

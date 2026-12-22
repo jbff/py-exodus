@@ -174,13 +174,13 @@ These equal a listed value's number or name by chance. Each means something else
 | 1 | `audio.SONG_SOSARIA`, `hangwatch._REARM_EVERY`, `screens/final.FADE_OUT_TICKS`, `ui/gem_view.PIECE_SECRET_DOOR`, `scripts/watch_hands.CASTLE`, `tests/test_discovery_prisoners.LB_CASTLE`, `tests/test_one_place.YES` | a song; seconds; ticks; a gem view piece; a map's id (twice); a bar that is a yes | the steps a hit point counts for on a route |
 | 8 | `audio.SONG_LORD_BRITISH`, `screens/quickref._SPELL_ROWS`, `title_dissolve.STRIP`, `world/realtime.WIND_CTR_RESET`, `tests/test_hands_go.A_FEW`, `tests/test_sight.MOUNTAINS` | a song; rows; a strip of the title's dissolve; the clock of Sosaria's wind; a few turns; a tile | a strange wind's cost on a route |
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
-| 2 | `hands/dawn_jobs.NEAR` | squares off at which a guard who hunts the party has time stopped | a chest's trap odds |
+| 2 | `hands/pursuit.NEAR` | squares off at which a guard who hunts the party has time stopped | a chest's trap odds |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
 | 4 | `quest/sim.ALL_DOORS` | keys all four shrine doors take | members in a party |
 | 4 | `entities/party.AGE_EVERY_OFF_SOSARIA` | turns off Sosaria to one of eating, healing and starving | members in a party |
-| 4 | `hands/talk_jobs._CIRCLE` | those who stand round the Circle of Light | members in a party; turns off Sosaria to one of eating |
+| 4 | `player/pen._CIRCLE` | those who stand round the Circle of Light | members in a party; turns off Sosaria to one of eating |
 | 2, 8 | `ui/minimap.CELL`, `DUNGEON_CELL` | pixels a square of the mini-map | a chest's trap odds; what a wind counts for on a route |
 | - | `tests/test_autoplay_fawn_pace.PIRATE` | a square where a test's pirate lies | what a pirate's ship counts for on a route |
 | - | `quest/view.CARDS` | the Cards in the order the paper game's dice are thrown for them: another order plays another game from the same seed | the order a Character holds them (`CARD_SLOTS`); the names are the same four |

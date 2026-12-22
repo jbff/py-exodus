@@ -28,7 +28,10 @@ class Order:
     (player/pen.py), which writes the Book: ``no_more``, the place it is for
     has no more to tell; ``found``, what it found out by doing, each as
     [kind, map, x, y, level]. ``sites`` the hands keep as the Book has them
-    at each look: the moongates' sites known by now, each [number, x, y]."""
+    at each look: the moongates' sites known by now, each [number, x, y];
+    and so ``no_talk``: who in the town the party is in has been heard, or
+    has come at it to fight; and ``guards``: each guard there it knows of
+    (pursuit.known), as [number, tile, x, y]."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -47,6 +50,8 @@ class Order:
     shrines: dict[str, list[int]] = field(default_factory=dict)
     cards: list[str] = field(default_factory=list)
     sites: list[list[int]] = field(default_factory=list)
+    no_talk: list[int] = field(default_factory=list)
+    guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "spot": self.spot and list(self.spot)}

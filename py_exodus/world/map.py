@@ -108,6 +108,9 @@ class MapNpc:
     #: A theft's alarm or a fight in town has set them on the party. A
     #: reading aid for autoplay's eyes: no rule reads it.
     turned: bool = field(default=False, compare=False)
+    #: Their place in the town's own list, the same at every visit. As the
+    #: above, for autoplay's eyes only.
+    number: int = field(default=-1, compare=False)
 
 
 @dataclass

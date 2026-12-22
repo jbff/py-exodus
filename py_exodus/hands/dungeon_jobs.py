@@ -1,6 +1,6 @@
 """The jobs done below ground: lighting a torch, peering at a gem, touching a
 rod, drinking at a fountain, a raid, an exploration (which peers, tastes and
-touches to learn), and leaving. The way in
+touches to learn), and leaving, a town as well. The way in
 and out is every job's (order.enter), and the walk is Go's: it lights
 nothing, and a fight on it is fought by the hands. A fountain or a rod asks
 its question after every command made on its square: only ``drink`` and
@@ -14,10 +14,11 @@ from itertools import product
 
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import BESIDE, Chart
+from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.pursuit import out_of_town
 from py_exodus.hands.shops import LACKS
 from py_exodus.world.dungeon import FOUNTAIN_TILES, LADDERS_DOWN, MARK_TILES, ROD_HURT
 from py_exodus.world.map import DungeonMap, DungeonTile
@@ -92,10 +93,11 @@ def _to_spot(order: Order, sight: Sight, chart: Chart, kinds: Collection[Dungeon
 
 
 def leave(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Out of the dungeon, by the nearest way out. It works in the dark."""
-    if sight.place != "dungeon":
-        return Done()
-    return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
+    """Out to Sosaria, by the nearest way out: of a dungeon, in the dark too,
+    or of a town, past its guards if they hunt the party."""
+    if sight.place == "town" and sight.map_id != SOSARIA:
+        return out_of_town(order, sight, chart)
+    return enter(order, sight, chart, SOSARIA) or Done()
 
 
 def raid(order: Order, sight: Sight, chart: Chart) -> Next:

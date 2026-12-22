@@ -386,9 +386,11 @@ def test_emergencies_in_the_specs_order(t):
     no emergency: the hunt's prey, and its reach a cost (the user,
     2026-12-19). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
-    food or a cure walked the whole way in the dark (the user, 2026-12-22)."""
+    food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
+    guards hunt the party is left before its food, wounds and poison are seen
+    to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "unlit", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
+        "shut_in", "hunted", "unlit", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
         "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -403,6 +405,7 @@ def test_emergencies_in_the_specs_order(t):
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert "shooter" not in by_id  # cannon fire is a cost, never an emergency (user, 2026-12-19)
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
+    assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
 
 
@@ -493,7 +496,7 @@ def test_labels_read_as_one_sentence(t):
 
 
 def test_every_spot_the_walkthrough_fills_has_a_known_kind(full):
-    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS) - {"shrine"}  # each is known which
+    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS) - {"shrine", "in_circle"}  # each is known which, and where
 
 
 # --- every need can be reached -------------------------------------------------
@@ -743,22 +746,22 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 6, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 7, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
-        (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
+        (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
         (_set("needs", "food", "test", value=["fodo", 1, "living"]), "food.*fodo"),
         (_set("needs", "food", "test", value=["food", 1]), "food.*who"),
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 6, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 6, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 6, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 7, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 7, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 7, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 6, "need", value=None), "dying"),
+        (_set("emergencies", 7, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
     ],
 )
@@ -880,7 +883,7 @@ def test_in_the_last_castle_and_in_dawn_nothing_calls_the_party_out(t, hold):
     inn = {e.id for e in t.emergencies if e.needs == (Ask("held_in"),)}
     out = {e.id for e in t.emergencies if e.needs == (Ask("free_to_go"),)}
     assert (inn, out) == (
-        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"dying", "poisoned", "starving", "death"}
+        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "poisoned", "starving", "death"}
     )  # fmt: skip
     for at, yes, no in ((inside, "held_in", "free_to_go"), (outside, "free_to_go", "held_in")):
         assert measure(at, t.needs[yes].test) and not measure(at, t.needs[no].test)

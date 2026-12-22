@@ -47,14 +47,15 @@ UNSTEPPED = "unstepped"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint,
 #: ``pirate`` one of a map where none comes but those that are always there,
-#: ``shrine`` a shrine of Ambrosia seen and not yet known which.
+#: ``shrine`` a shrine of Ambrosia seen and not yet known which, ``in_circle``
+#: one of those who stand round the Circle of Light, till all are found.
 SPOT_KINDS = (
     TOWN, GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death", "shrine",
-    *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES,
+    *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES, "in_circle",
     "untalked", "locked", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", UNSTEPPED,
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
@@ -90,6 +91,10 @@ class Book:
         self._crossed: dict[str, list[Spot]] = {}
         self._ships: dict[int, list[Spot]] = {}  # by map
         self._pirates: dict[int, list[Spot]] = {}  # by map, those left on this visit; none for a map not seen on it
+        #: By town (its map), those known by their number there: who has been
+        #: heard, and who has come at the party to fight. Not among the changes.
+        self._heard_in: dict[int, set[int]] = {}
+        self._foes: dict[int, set[int]] = {}
         #: By fact, the line it was heard in, where and at which turn; and by
         #: kind and spot, the turn it was first written. Not among the changes.
         self.heard: dict[str, tuple[str, Spot | None, int]] = {}
@@ -152,6 +157,20 @@ class Book:
         """The sites of the moongates it knows, by number."""
         return {n: spots[0] for n, kind in enumerate(MOONGATES) if (spots := self.spots(kind))}
 
+    def heard_in(self, map_id: int) -> frozenset[int]:
+        """Who has been talked to in the town: nobody is twice."""
+        return frozenset(self._heard_in.get(map_id, ()))
+
+    def note_heard(self, map_id: int, who: Collection[int]) -> None:
+        self._heard_in.setdefault(map_id, set()).update(who)
+
+    def foes(self, map_id: int) -> frozenset[int]:
+        """Who has come at the party in the town, and would again."""
+        return frozenset(self._foes.get(map_id, ()))
+
+    def note_foe(self, map_id: int, who: int) -> None:
+        self._foes.setdefault(map_id, set()).add(who)
+
     def ships(self, map_id: int) -> tuple[Spot, ...]:
         """Where the party last saw an empty frigate on that map."""
         return tuple(self._ships.get(map_id, ()))
@@ -192,6 +211,8 @@ class Book:
             "crossed": {k: [list(s) for s in v] for k, v in sorted(self._crossed.items()) if v},
             "ships": [list(s) for _, ships in sorted(self._ships.items()) for s in ships],
             "pirates": {str(m): [list(s) for s in pirates] for m, pirates in sorted(self._pirates.items())},
+            "heard_in": {str(m): sorted(who) for m, who in sorted(self._heard_in.items()) if who},
+            "foes": {str(m): sorted(who) for m, who in sorted(self._foes.items())},
             "heard": {f: [line, at and list(at), turn] for f, (line, at, turn) in sorted(self.heard.items())},
             "seen": [[kind, *spot, turn] for (kind, spot), turn in self._seen.items()],
         }
@@ -206,6 +227,8 @@ class Book:
         for ship in d.get("ships", ()):
             book._ships.setdefault(ship[0], []).append(Spot(*ship))
         book._pirates = {int(m): [Spot(*s) for s in pirates] for m, pirates in d.get("pirates", {}).items()}
+        book._heard_in = {int(m): set(who) for m, who in d.get("heard_in", {}).items()}
+        book._foes = {int(m): set(who) for m, who in d.get("foes", {}).items()}
         book.changes = d.get("changes", 0)
         book.heard = {f: (line, at and Spot(*at), turn) for f, (line, at, turn) in d.get("heard", {}).items()}
         book._seen = {(kind, Spot(*spot)): turn for kind, *spot, turn in d.get("seen", ())}

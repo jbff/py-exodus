@@ -16,6 +16,7 @@ from py_exodus.player.player import Player
 from py_exodus.quest import fill, sim, tree
 from py_exodus.quest.book import DIG_SITES, Book
 from py_exodus.quest.view import AMBROSIA, Spot
+from py_exodus.special_commands import PRAY_SQUARE
 from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonTile
 from tests.quest_helpers import GULCH_GROCER
@@ -232,6 +233,37 @@ def test_a_jobs_notes_are_written(assets, play):
     order = Order("talk", "learn", BRITAIN, shop="untalked", memory={"no_more": True, "found": [["circle", 4, 48, 48, 0]]})
     pen(book, Chart.blank(assets)).write(at(look(play.sm), SOSARIA, "surface"), order)
     assert BRITAIN not in book.spots("untalked") and book.spots("circle") == (Spot(4, 48, 48),)
+
+
+def test_the_circle_is_the_middle_of_the_four_who_stand_round_it(assets, play):
+    """Though it took two orders to hear them all."""
+    book = fill.new()
+    around = [["in_circle", 4, x, y, 0] for x, y in ((45, 51), (51, 51), (51, 45), (45, 45))]
+    out = at(look(play.sm), SOSARIA, "surface")
+    for part in (around[:3], around[2:]):
+        assert not book.spots("circle")
+        pen(book, Chart.blank(assets)).write(out, Order("talk", "learn", BRITAIN, shop="untalked", memory={"found": part}))
+    assert book.spots("circle") == (Spot(4, *PRAY_SQUARE),)
+
+
+def test_who_was_talked_to_is_written_down_by_town(assets, play):
+    book, town = fill.new(), Chart.blank(assets).leads_to(BRITAIN.x, BRITAIN.y)
+    memory = {"tries": {"talk 9": 1, "talk 30": 1, "enter": 1, "bribe for 3,4": 1}, "passed": ["talk 12"]}
+    pen(book, Chart.blank(assets)).write(at(look(play.sm), SOSARIA, "surface"), Order("talk", "learn", BRITAIN, memory=memory))
+    assert book.heard_in(town) == {9, 30} and not book.heard_in(town + 1) and not book.foes(town)
+    again = Book.from_dict(book.to_dict())
+    assert again.heard_in(town) == {9, 30} and Book.from_dict({}).heard_in(town) == frozenset()
+
+
+def test_who_came_at_the_party_is_written_down_in_a_town_of_the_book(assets, play):
+    """Dawn is none, and there the party began the fight."""
+    book, chart = fill.new(), Chart.blank(assets)
+    book.add("town", BRITAIN)
+    town = chart.leads_to(BRITAIN.x, BRITAIN.y)
+    fight = at(look(play.sm), town, "fight")
+    for map_id, foe in ((town, None), (town, 7), (DAWN, 3)):
+        pen(book, chart).write(replace(fight, map_id=map_id, foe=foe))
+    assert book.foes(town) == {7} and not book.foes(DAWN)
 
 
 def test_the_last_pub_line_closes_every_pub(assets, play, full_book):

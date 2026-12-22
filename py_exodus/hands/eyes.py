@@ -3,7 +3,7 @@ from the screen, and nothing more. It remembers nothing and decides nothing.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from enum import Enum
 from functools import cache
@@ -61,6 +61,7 @@ class Figure:
     hostile: bool = False  # a monster by its looks, or a person seen to turn on the party
     shop: bool = False
     lord_british: bool = False
+    who: int = -1  # a person of a town: their number there, the same at every visit
 
 
 @dataclass(frozen=True)
@@ -156,6 +157,12 @@ class Sight:
     heard: int = 0  # lines the log has had in all
     #: The Marks that work for the party as it is (``_working``).
     marks: frozenset[str] = frozenset()
+    #: Guards of the town hunt the party till it leaves, as after any fight or
+    #: theft there: known from then on, whoever is in sight.
+    hunted: bool = False
+    #: In a fight in a town: the number of who came at the party, but a guard
+    #: who hunts it. The player saw them step up to it.
+    foe: int | None = None
 
     @property
     def living(self) -> dict[int, Member]:
@@ -173,15 +180,16 @@ class Sight:
         return time_stops((m.powders for m in self.members), (m.stops_time for m in self.members))
 
 
-def look(sm: Any, heard: int | None = None) -> Sight:
+def look(sm: Any, heard: int | None = None, foes: Callable[[int], Collection[int]] = lambda map_id: ()) -> Sight:
     """The picture of the game as it is now. It changes nothing. ``heard``
-    is an earlier picture's: the log's lines since then are in this one."""
+    is an earlier picture's: the log's lines since then are in this one.
+    ``foes``: by map, the numbers of those known to attack: hostile, too."""
     screen = sm.current_screen
     place = _place(screen)
     under = next((s for s in reversed(sm.screen_stack) if _place(s) in _PLACES.values()), None)
     party = getattr(screen, "party", None) or getattr(under, "party", None)
     map_id, x, y, level, facing = _where(under)
-    figures, seen = _in_view(screen, x, y) if place in ("surface", "town") else ((), {})
+    figures, seen = _in_view(screen, x, y, foes(map_id)) if place in ("surface", "town") else ((), {})
     waiting = "closed" if screen is None else screen.waiting
     log = screen.text_log if waiting == "question" else None
     history = shared_history(party)
@@ -210,6 +218,7 @@ def look(sm: Any, heard: int | None = None) -> Sight:
         said=() if heard is None or party is None else tuple(history.since(heard)),
         heard=0 if party is None else history.total,
         marks=frozenset() if party is None else _working(party),
+        **_turned_on(under, place),
         **below,
     )
 
@@ -222,6 +231,17 @@ def _working(party: Any) -> frozenset[str]:
     snake = MARK_SLOTS.index("snake")
     works = {"force": all_members_mark_of_force(party), "fire": lava_is_safe(party), "snake": any(m.marks[snake] for m in living)}
     return frozenset(mark for mark, does in works.items() if living and does)
+
+
+def _turned_on(screen: Any, place: Place) -> dict[str, Any]:
+    """Whether a town's guards hunt the party, and who came at it, if it is in that fight."""
+    if not isinstance(screen, TownScreen) or screen.game_map is None:
+        return {}
+    him = screen._combat_npc if place == "fight" else None
+    return {
+        "hunted": any(p.turned for p in screen.game_map.npcs),
+        "foe": None if him is None or him.turned else him.number,
+    }
 
 
 def _place(screen: Any) -> Place:
@@ -269,7 +289,7 @@ def _name(tile: DungeonTile, other: bool = False) -> str:
     return SOMETHING if other else tile.name.lower()
 
 
-def _in_view(screen: Any, x: int, y: int) -> tuple[tuple[Figure, ...], dict[tuple[int, int], str]]:
+def _in_view(screen: Any, x: int, y: int, foes: Collection[int]) -> tuple[tuple[Figure, ...], dict[tuple[int, int], str]]:
     """Who is in sight, and the squares in sight, on the surface or in a town."""
     game_map, party = screen.game_map, screen.party
     if game_map is None:
@@ -304,20 +324,21 @@ def _in_view(screen: Any, x: int, y: int) -> tuple[tuple[Figure, ...], dict[tupl
         if p.tile_name in _THINGS:
             seen[p.x, p.y] = p.tile_name
         else:
-            figures.append(_person(p))
+            figures.append(_person(p, foes))
     if surface:
         _add_gate(seen, game_map, x, y, screen.trammel_phase)
     return tuple(figures), seen
 
 
-def _person(p: Any) -> Figure:
+def _person(p: Any, foes: Collection[int]) -> Figure:
     return Figure(
         p.tile_name,
         p.x,
         p.y,
-        hostile=p.turned or p.tile_name in MONSTERS,
+        hostile=p.turned or p.tile_name in MONSTERS or p.number in foes,
         shop=p.vendor is not None,
         lord_british=p.tile_name == "lord_british",
+        who=p.number,
     )
 
 
