@@ -374,7 +374,13 @@ class Game:
         signals = frozenset(("dark",) if dark else ())
         view = view_of(self.party, self.at, signals, moored=self.ship, known=frozenset(("castle_plan",)))
         done = {"win"} if self.won else {"at_castle"} if self.passed and self._at_castle() else set()
-        return replace(view, done=view.done | done)
+        return replace(view, done=view.done | done, unmapped=self._unmapped)
+
+    def _unmapped(self, spot: Spot | None, depth: int | None) -> int:
+        """The levels of the dungeon behind the door ``spot``, of its top
+        ``depth`` (None: all), not looked over yet: a gem is packed for each."""
+        mid = world().maps.get((spot.x, spot.y)) if spot and spot.map_id == SOSARIA else None
+        return sum((mid, z) not in self._levels for z in range(min(depth or LEVELS, LEVELS))) if mid in DUNGEONS else 0
 
     def _living(self) -> list[Any]:
         return [m for m in self.party.members if not m.is_disabled()]
@@ -1134,7 +1140,8 @@ class Game:
         return True
 
     def _explore_dungeon(self, e: Errand) -> Iterator[int]:
-        """One level of the top three, or two of those below."""
+        """One level of the top three, or two of those below; a gem for each,
+        while there are any."""
         way, gate = self.planner.tree.ways[e.way], self.at
         mid = self._go_in()
         top = self.planner.tree.top_levels  # those of ``unexplored``; the rest are ``undelved``
@@ -1143,6 +1150,8 @@ class Game:
         self.at = Spot(mid, *ENTRY_SQUARE, left[0])
         yield from self._work(way.cost)
         for z in left[:n]:
+            if self.party.gems:  # a member peers first
+                self.party.gems -= 1
             self._levels.add((mid, z))
             self._learn(world().writing[mid, z])
             for kind, spot in _in_dungeons():

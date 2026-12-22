@@ -16,7 +16,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.answers import Done
 from py_exodus.hands.eyes import Figure, look
 from py_exodus.hands.go import Go
-from py_exodus.hands.levels import DANGERS
+from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.player import trips as trips_module
 from py_exodus.player.trips import NO_WAY, Trips
 from py_exodus.player.view import view
@@ -538,3 +538,33 @@ def test_the_frontiers_are_worked_out_once_for_the_chart_as_it_is(play, t_blank,
     patched(t_blank, [(sight.x + 6, sight.y)])
     t_blank.toll(look(play.sm), "explore", home)
     assert len(counted) == 2
+
+
+def test_a_gem_is_packed_for_each_level_not_mapped(play, assets, chart, t):
+    """The gems a visit through a dungeon's door wants: one for each of its
+    levels, down to its depth, whose plan the levels do not know. Blank
+    levels, the top three: three; with one plan known: two; all known: none.
+    Every level, for a way with no depth."""
+    sight, peri = look(play.sm), door(chart, PERINIAN)
+    assert Trips(chart, t).unmapped(sight, peri, t.top_levels) == 0
+    assert Trips(chart, t).unmapped(sight, peri, None) == 0
+    blank = Chart.full(assets)
+    blank.levels = Levels(assets)
+    assert Trips(blank, t).unmapped(sight, peri, t.top_levels) == 3
+    assert Trips(blank, t).unmapped(sight, peri, None) == 8
+    blank.levels = Levels.from_dict({"tiles": [], "plans": [[PERINIAN, 1]], "words": []}, assets)
+    assert Trips(blank, t).unmapped(sight, peri, t.top_levels) == 2
+    assert Trips(blank, t).unmapped(sight, None, t.top_levels) == 0  # no spot: no dungeon
+    assert Trips(blank, t).unmapped(sight, Spot(SOSARIA, *START), t.top_levels) == 0  # no dungeon's door
+
+
+def test_a_dungeon_with_nothing_to_learn_is_no_way_to_learn(play, assets, chart, t):
+    """Its chests are a raid's: an exploration of a dungeon the party knows
+    whole walks to nothing, and is no way there; one not looked over is."""
+    sight, peri = look(play.sm), door(chart, PERINIAN)
+    assert Trips(chart, t).toll(sight, "explore_dungeon", peri) == NO_WAY
+    assert Trips(chart, t).toll(sight, "raid_short", peri) < NO_WAY
+    seen = Chart.full(assets)
+    seen.levels = Levels.from_dict({"tiles": [[PERINIAN, 0, 1, 1, "LADDER_UP"], [PERINIAN, 0, 2, 1, "NOTHING"]],
+                                    "plans": [], "words": []}, assets)  # fmt: skip
+    assert Trips(seen, t).toll(sight, "explore_dungeon", peri) < NO_WAY

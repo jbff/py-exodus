@@ -23,7 +23,7 @@ Each order that ends is written down as a ``Choice``.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass, fields
+from dataclasses import asdict, dataclass, fields, replace
 from functools import partial
 from typing import Any
 
@@ -196,7 +196,8 @@ class Player:
         sea.note(sight, self.book)  # a ship in sight counts at once
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
         over, isle, known = partial(self.trips.over, sight), self.trips.on_isle(sight), self.trips.known(sight)
-        return view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known)
+        seen = view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known)
+        return replace(seen, unmapped=partial(self.trips.unmapped, sight))
 
     # --- saving ---
     def to_dict(self) -> dict:
@@ -249,13 +250,14 @@ def _party(sm: Any) -> Any:
 
 
 def _numbers(v: View) -> dict:
-    """The view as plain data, sets as sorted lists. What a trip may cost and
-    how long it is are no part of it: they are asked for, not held."""
+    """The view as plain data, sets as sorted lists. What a trip may cost,
+    how long it is and the gems it packs are no part of it: they are asked
+    for, not held (the fields that are not compared)."""
 
     def plain(x: Any) -> Any:
         return sorted(x) if isinstance(x, frozenset) else dict(x) if isinstance(x, dict) else x
 
-    d = {f.name: plain(getattr(v, f.name)) for f in fields(v) if f.name not in ("trips", "below", "over")}
+    d = {f.name: plain(getattr(v, f.name)) for f in fields(v) if f.compare}
     d["members"] = [{k: plain(x) for k, x in asdict(m).items()} for m in v.members]
     return {**d, "at": list(v.at)}
 

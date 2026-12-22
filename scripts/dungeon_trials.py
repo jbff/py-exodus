@@ -362,9 +362,11 @@ def explore(day: Any) -> list[str]:
                 queue.append(to)
     levels.enter()  # as the visit began: the writings read are back
     seen = [levels.tile(PERINIAN, 0, x, y) for x, y in reached]
+    known = [place for place, _ in levels.found() if place[:2] == (PERINIAN, 0)]
+    tried = keys.count("space") == len(known) > 0  # tasted or touched by one member each
     agree = all(t is not None and drawn_as(t) == drawn_as(dmap.get_tile(x, y, 0)) for t, (x, y) in zip(seen, reached))
     return wrong(end, Done(), on_sosaria=_outside(g), every_square_reached_was_seen=None not in seen,
-                 the_notes_agree_with_the_map=agree, nobody_drank_or_touched="space" not in keys)  # fmt: skip
+                 the_notes_agree_with_the_map=agree, each_fountain_and_rod_tried_once_is_known=tried)  # fmt: skip
 
 
 TRIALS = (  # each start is its row's in the design (section 9), word for word: tests/test_hands_day.py

@@ -22,7 +22,10 @@ window. Esc closes the window.
 table, a seed each. ``--rods 0-9`` measures the trips to the rods of Fire,
 Force and the Snake and back (``depths_trials.py``), the whole of Autoplay 2.0
 playing, one visit each (``--on``: till it has the Mark); ``--kings`` with it those to the Mark of Kings; ``--trace`` says what
-each did. ``--drinks 0-9``: visits to a fountain, for the table.
+each did; ``--blank``: nothing known below ground, so the rod is explored
+for first. ``--drinks 0-9``: visits to a fountain, for the table.
+``--time 0-9``: the Dungeon of Time explored from nothing known, till the
+Time Lord is heard.
 """
 from __future__ import annotations
 
@@ -339,7 +342,7 @@ def rods(args: argparse.Namespace, assets: AssetManager, shown: watch_hands.Show
         if args.mark in (None, rod.mark):
             trips = []
             for seed in args.rods:
-                trips.append(depths_trials.play(rod, seed, assets, shown, Dice, args.on))
+                trips.append(depths_trials.play(rod, seed, assets, shown, Dice, args.on, args.blank))
                 print("\n".join([depths_trials.line(trips[-1]), *(trips[-1].log if args.trace else ())]), flush=True)
             every += trips
             print(depths_trials.summary(trips), flush=True)
@@ -363,6 +366,8 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--kings", action="store_true", help="with --rods: the Mark of Kings instead, at its level")
     ap.add_argument("--on", action="store_true", help="with --rods: till it is out with the Mark, not one visit")
     ap.add_argument("--trace", action="store_true", help="with --rods: each errand and fight")
+    ap.add_argument("--blank", action="store_true", help="with --rods: nothing known below ground; the rod is explored for")
+    ap.add_argument("--time", type=watch_hands._seeds, metavar="SEEDS", help="instead: the Dungeon of Time explored, nothing known")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--delay", type=float, default=0.08, help="seconds between keys in the window")
     return ap.parse_args(given)
@@ -379,6 +384,11 @@ def main() -> None:
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     if args.raids:
         print(raids(args.raids, assets, shown))
+        return
+    if args.time:
+        heard = [depths_trials.time_lord(seed, assets, shown, Dice) for seed in args.time]
+        print("\n".join(heard))
+        print(f"card_order in the Book: {sum('in the Book: True' in h for h in heard)} of {len(heard)}")
         return
     if args.drinks:
         beyond = [n for seed in args.drinks for n in depths_trials.drinks(Day(seed, assets, shown), REAL)]

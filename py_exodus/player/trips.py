@@ -25,6 +25,9 @@ left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
 
+A visit to explore a dungeon packs a gem for each of its levels whose plan
+is not known (``unmapped``).
+
 A trip to look a region of Sosaria over (the Book's ``unseen`` and
 ``unseen_sea``) goes to its frontier (hands/look_round.py), on foot or by
 ship: no way there when it has none, or the hands know no way to any.
@@ -247,6 +250,16 @@ class Trips:
         traps = [z for tile, z in tiles if tile == DungeonTile.PIT_TRAP]
         hps = [m.hp for m in sight.living.values()]
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
+
+    def unmapped(self, sight: Sight, spot: Spot | None, depth: int | None) -> int:
+        """The gems a visit through the door ``spot`` on Sosaria wants: one
+        for each level of its top ``depth`` (None: every level) whose plan
+        the levels do not know. None for a spot that is no dungeon's door."""
+        dungeon = self._chart.leads_to(spot.x, spot.y) if spot and spot.map_id == SOSARIA else None
+        levels = self._chart.levels
+        if dungeon is None or not levels.holds(dungeon):
+            return 0
+        return sum(not levels.plan_known(dungeon, z) for z in range(min(depth or Order.depth, Order.depth)))
 
     def below(self, sight: Sight, spot: Spot | None) -> int | None:
         """What ``way_below`` counts for, in steps: its turns and its fights."""

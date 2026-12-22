@@ -24,12 +24,14 @@ from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.hands.answers import Failed, Press
 from py_exodus.hands.eyes import look
 from py_exodus.hands.go import KEYS
+from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened
 from py_exodus.player.player import Player
 from py_exodus.player.trips import Trips
 from py_exodus.quest import costs, tree
-from py_exodus.quest.fill import everything
+from py_exodus.quest.book import Book
+from py_exodus.quest.fill import BY_TILE, everything
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.view import Spot
 from py_exodus.screens.combat_screen import CombatScreen
@@ -44,6 +46,9 @@ ARMOURS = (ArmorType.CHAIN, ArmorType.LEATHER, ArmorType.CLOTH)
 QUEST = ("kings", "fire", "force", "snake")  # the marks, as the tree's quest seeks them
 FOOD, GOLD = 150, 75  # each
 MOST_KEYS = 6000
+ISLE_FOOD = 2000  # each, in the Dungeon of Time's trial
+#: The kinds of spot that are below ground (quest/fill.py).
+BELOW = frozenset((*BY_TILE.values(), "time_lord"))
 #: The healing fountains real games drink at: Perinian's on level 2, Dardin's
 #: on level 3, and the Dungeon of Fire's on level 2.
 FOUNTAINS = tuple(Spot(MAP_NAME_TO_ID[name], *at) for name, at in
@@ -116,10 +121,19 @@ def quest(rod: Rod) -> tree.Tree:
     return replace(shut, ways={**shut.ways, way.id: here, end.id: end})
 
 
+def unknown_below(book: Book) -> Book:
+    """The Book without a spot below ground: no rod, fountain or Time Lord."""
+    page = book.to_dict()
+    page["spots"] = {kind: spots for kind, spots in page["spots"].items() if kind not in BELOW}
+    return Book.from_dict(page)
+
+
 def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: Callable[[int], Any],
-         on: bool = False) -> Trip:  # fmt: skip
+         on: bool = False, blank: bool = False) -> Trip:  # fmt: skip
+    """``blank``: nothing is known below ground, and the dungeon's top is
+    still to explore: the rod is found there first."""
     began, t = time.monotonic(), quest(rod)
-    book = everything()
+    book = unknown_below(everything()) if blank else everything()
     dungeon = MAP_NAME_TO_ID[rod.dungeon]
     for spot in book.spots(f"rod:{rod.mark}"):  # the trial's is the rod it is about
         if spot.map_id != dungeon:
@@ -127,13 +141,16 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
     player = Player(assets, book)
     player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t)
     x, y = player.chart.ways_in(dungeon)[0]
+    if blank:
+        player.chart.levels = Levels(assets)
+        book.add("unexplored", Spot(SOSARIA, x, y))
     beside = next((x + dx, y + dy) for dx, dy in KEYS if player.chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT))
     party, sm = watch_hands._new_game(seed, beside, (0,) * 4, assets)
     outfit(party, rod, t.top_torches if rod.mark == "kings" else t.depths_torches)
     trip, deaths, roll = Trip(seed, rod), ap2_records.Deaths(party, player), dice(seed)
     way = t.ways[f"touch_{rod.mark}"]
     ways_in = (player.trips.way_below(look(sm), spot) for spot in book.spots(way.spot))
-    walk = min(found[0] for found in ways_in if found is not None)
+    walk = min((found[0] for found in ways_in if found is not None), default=0)
     slot, had, held = MARK_SLOTS.index(rod.mark), False, sum(m.torches for m in party.members)
     hp, ill, said, fight, last = _hp(party), _ill(party), 0, None, None
     was = ap2_records._party(party)
@@ -189,6 +206,50 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
     trip.brought |= {"hp": sum(now["hp"]) - sum(was["hp"]), "exp": (sum(now["exp"]) - sum(was["exp"])) / len(party.members)}
     trip.dead, trip.secs = deaths.causes, time.monotonic() - began
     return trip
+
+
+def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: Callable[[int], Any]) -> str:
+    """The Dungeon of Time's depths explored by Autoplay 2.0 from nothing
+    known below ground, by a party of the depths' level with the Mark of
+    Kings, the gems its pack asks for and the depths' torches, standing at
+    the door, with the food of many visits: its quest is only to learn, and the
+    Book lacks the Cards' order. Till the Book has it and the party is out, or it is dead."""
+    t = replace(opened(tree.load()), root="learn")
+    page = unknown_below(everything()).to_dict()
+    page["facts"] = [f for f in page["facts"] if f != "card_order"]
+    book = Book.from_dict(page)
+    player = Player(assets, book)
+    player.chart.levels = Levels(assets)
+    player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t, book)
+    dungeon = MAP_NAME_TO_ID["TIME"]
+    x, y = player.chart.ways_in(dungeon)[0]
+    book.add("undelved", Spot(SOSARIA, x, y))
+    beside = next((x + dx, y + dy) for dx, dy in KEYS if player.chart.open_to(SOSARIA, x + dx, y + dy, Transport.FOOT))
+    party, sm = watch_hands._new_game(seed, beside, (0,) * 4, assets)
+    outfit(party, Rod("kings", "TIME", t.depths_level), t.depths_torches)
+    for m in party.members:  # food for every visit: the isle's way back from a town takes two gates (task 6)
+        m.marks[MARK_SLOTS.index("kings")], m.food = 1, ISLE_FOOD
+    party.members[0].gems = player.trips.unmapped(look(sm), Spot(SOSARIA, x, y), t.ways["explore_depths"].depth)
+    roll, last, keys, fights, fight = dice(seed), None, 0, 0, None
+    while keys < 4 * MOST_KEYS:
+        screen = next((s for s in reversed(sm.screen_stack) if isinstance(s, DungeonScreen)), None)
+        if screen is not None and screen is not last:
+            last, screen.state.rng = screen, roll
+        answer = player.step(sm)
+        sm.update(watch_hands.FRAME)
+        shown(sm, isinstance(answer, Press))
+        keys += isinstance(answer, Press)
+        arena = next((s for s in sm.screen_stack if isinstance(s, CombatScreen)), None)
+        fights += arena is not None and arena is not fight
+        fight = arena
+        living = sum(not m.is_disabled() for m in party.members)
+        if not living or isinstance(answer, Failed) and answer.why == "over":
+            break
+        if book.knows("card_order") and screen is None and not arena:
+            break
+    ways = sorted({c.way for c in player.choices})
+    return (f"seed {seed:>2}: card_order in the Book: {book.knows('card_order')}, time_lord: {list(book.spots('time_lord'))}, "
+            f"{keys} keys, {fights} fights, {living} living, gems left {party.gems}, ways: {', '.join(ways)}")  # fmt: skip
 
 
 def drinks(day: Any, real: str) -> list[int]:

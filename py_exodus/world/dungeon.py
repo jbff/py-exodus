@@ -109,6 +109,8 @@ DUNGEON_MONSTERS = ("orc", "skeleton", "giant", "daemon", "pincher", "dragon", "
 NO_STEP = INVALID_MOVE
 NO_LADDER = "INVALID CMD!"
 
+#: What the game says to a touch of a rod, whatever Mark it gives (C64 $91BD).
+LEFT_A_MARK = "IT LEFT A MARK!"
 #: The Mark an untyped rod gives, by its square's x & 3 (GBC
 #: dungfunc.c:1355-1371). It is the tile pattern's order, not the order of
 #: the Marks in a character (entities/character.MARK_SLOTS).
@@ -1727,7 +1729,7 @@ class DungeonState:
 
         return DungeonEvent(
             type=DungeonEventType.MARK,
-            message="IT LEFT A MARK!",  # C64 $91BD
+            message=LEFT_A_MARK,
             x=self.x,
             y=self.y,
             z=self.z,

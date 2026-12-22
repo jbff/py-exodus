@@ -1,9 +1,11 @@
 """The jobs done below ground: lighting a torch, peering at a gem, touching a
-rod, drinking at a fountain, a raid, an exploration, and leaving. The way in
+rod, drinking at a fountain, a raid, an exploration (which peers, tastes and
+touches to learn), and leaving. The way in
 and out is every job's (order.enter), and the walk is Go's: it lights
 nothing, and a fight on it is fought by the hands. A fountain or a rod asks
 its question after every command made on its square: only ``drink`` and
-``touch`` answer it, on the order's own spot, and the hands close every other.
+``touch`` answer it, on the order's own spot, and an exploration, on one of no
+known kind; the hands close every other.
 """
 from __future__ import annotations
 
@@ -20,8 +22,9 @@ from py_exodus.hands.shops import LACKS
 from py_exodus.world.dungeon import FOUNTAIN_TILES, LADDERS_DOWN, MARK_TILES, ROD_HURT
 from py_exodus.world.map import DungeonMap, DungeonTile
 
-#: What an exploration stands on, to learn what it is.
-_TO_TRY = FOUNTAIN_TILES | MARK_TILES | {DungeonTile.CHEST}
+#: What an exploration stands on, to learn what it is: a fountain of no
+#: known kind, a rod of no known Mark.
+_TO_TRY = frozenset({DungeonTile.FOUNTAIN_UNTYPED, DungeonTile.MARK})
 
 
 def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -45,8 +48,8 @@ def peer(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("not there")
     if chart.levels.plan_known(sight.map_id, sight.level):
         return Done()
-    holder = _holder(sight, "gems")
-    return attempt(order, Do("p", (("peer:member", str(holder)),), "peer")) if holder else Failed("no gem")
+    holder, level = _holder(sight, "gems"), f"peer {sight.map_id},{sight.level}"
+    return attempt(order, Do("p", (("peer:member", str(holder)),), level)) if holder else Failed("no gem")
 
 
 def _holder(sight: Sight, things: str) -> int | None:
@@ -111,14 +114,52 @@ def raid(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
     """As the raid, but onto each square from which something not yet seen
-    can be seen, and each chest, fountain and rod, until there is nothing
-    left to look at that the party knows a way to. The lit view shows what
-    is ahead and beside the party: what is behind it is beside it after a
-    turn; in a doorway, where none is made, a step back shows it."""
+    can be seen, each fountain and rod not known and the Time Lord not
+    heard, until there is nothing left to look at that the party knows a
+    way to: no chest, which is a raid's, so a dungeon with nothing to learn
+    that the party can walk to is no way to learn (player/trips.py). The lit view shows what is ahead and beside the party:
+    what is behind it is beside it after a turn; in a doorway, where none is
+    made, a step back shows it. A member first learns what can be learnt
+    where the party stands (``_learn``). Out of things to walk to and with
+    nothing left to see within its levels, the dungeon has ``no_more``."""
     levels, here = chart.levels, (sight.x, sight.y, sight.level)
+    inside = sight.place == "dungeon" and sight.map_id == chart.leads_to(order.spot.x, order.spot.y)
+    learn = _learn(order, sight, chart) if inside and sight.level < order.depth else None
+    if learn:
+        return learn
     if sight.place == "dungeon" and sight.lit and _unseen_beside(levels, sight.map_id, *here):
         return Do("down" if levels.is_door(sight.map_id, here[2], *here[:2]) else "left")
-    return _visit(order, sight, chart)
+    walk = _visit(order, sight, chart)
+    done = inside and order.memory.get("to", ()) is None and levels.way_out(sight.map_id)
+    if done and not any(_to_see(levels, sight.map_id, order.depth)):
+        order.memory["no_more"] = True
+    return walk
+
+
+def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
+    """On a level whose plan is not known, a member who holds a gem peers.
+    On a fountain of no known kind the fittest member who is not poisoned
+    (a poisoned one is told nothing by a poisoning fountain) tastes it, if
+    over the order's ``taster`` percent of their most HP. On a rod of no
+    known Mark one member touches it whom it would not kill: of those, the
+    one with the fewest Marks, whom any Mark tells most (levels.py), and of
+    them the one with the most HP. None: nothing, or tried often enough."""
+    levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
+    tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
+    living = sight.living
+    fit = [i for i, m in living.items() if m.status == "good"]
+    taster = max(fit, key=lambda i: living[i].hp, default=None)
+    able = [i for i, m in living.items() if m.hp > ROD_HURT]
+    toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
+    if not levels.plan_known(*at[:2]) and _holder(sight, "gems"):
+        part = peer(order, sight, chart)
+    elif tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
+        part = attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}"))
+    elif tile == DungeonTile.MARK and toucher:
+        part = attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square}"))
+    else:
+        return None
+    return part if isinstance(part, Do) else None
 
 
 def _visit(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -163,11 +204,12 @@ def _chests(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
 
 
 def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
-    """The squares an exploration walks to: a chest, a fountain, a rod; a
-    square that can be stood on beside one not known; and the foot of a
-    ladder down not yet taken."""
+    """The squares an exploration walks to, to learn: a fountain or a rod of no
+    known kind; the Time Lord, not yet heard; a square that can be stood on
+    beside one not known; and the foot of a ladder down not yet taken."""
     for (x, y, z), tile in _known(levels, map_id, depth):
-        if tile in _TO_TRY or (tile != DungeonTile.WALL and _unseen_beside(levels, map_id, x, y, z)):
+        unheard = tile == DungeonTile.TIME_LORD and (map_id, z, x, y) not in levels.words
+        if tile in _TO_TRY or unheard or (tile != DungeonTile.WALL and _unseen_beside(levels, map_id, x, y, z)):
             yield x, y, z
         if tile in LADDERS_DOWN and z + 1 < depth and levels.tile(map_id, z + 1, x, y) is None:
             yield x, y, z + 1
