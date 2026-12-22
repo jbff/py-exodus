@@ -34,7 +34,7 @@
   "card:sol": {"label": "the Card of Sol", "sort": "earned", "test": ["card:sol"], "ways": ["ambrosia_cards"]},
   "card:moons": {"label": "the Card of Moons", "sort": "earned", "test": ["card:moons"], "ways": ["ambrosia_cards"]},
   "card:death": {"label": "the Card of Death", "sort": "earned", "test": ["card:death"], "ways": ["ambrosia_cards"]},
-  "cure_learnt": {"label": "the magic to cure poison", "short": "Cure", "sort": "earned", "test": ["done:cure_learnt"], "ways": ["ambrosia_stats"]},
+  "cure_learnt": {"label": "the magic to cure poison", "short": "ALCORT", "sort": "earned", "test": ["done:cure_learnt"], "ways": ["ambrosia_stats"]},
   "stats": {"label": "better stats", "sort": "earned", "test": ["stats", 1, "everyone"], "ways": ["ambrosia_stats"]},
   "ship": {"label": "a ship", "sort": "earned", "test": ["ship"], "counted": "ship", "piece": 1000, "ways": ["hunt"]},
   "ship_at_hand": {"label": "a ship the party has already", "sort": "earned", "test": ["ship"], "ways": []},
