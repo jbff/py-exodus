@@ -31,6 +31,7 @@ from py_exodus.hands.answers import STANDING, Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import MAPS, Sight, look
 from py_exodus.hands.hands import Hands
+from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
 from py_exodus.player.trips import Trips
@@ -70,15 +71,23 @@ class _Out:
 
 
 class Player:
-    def __init__(self, assets: AssetManager, book: Book) -> None:
+    def __init__(self, assets: AssetManager, book: Book, chart: Chart | None = None) -> None:
         self.book = book
         self.planner = Planner(opened(tree.load()), costs.load())
-        self.chart = Chart.full(assets)
+        self.chart = chart if chart is not None else Chart.full(assets)
         self.hands = Hands(self.chart, book)
         self.trips = Trips(self.chart, self.planner.tree, book)
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
+
+    @classmethod
+    def new(cls, assets: AssetManager, *, discovery: bool = False) -> Player:
+        """A new game's player. Walkthrough: it knows everything. Discovery:
+        only the hunting grounds, and nothing of the map."""
+        if discovery:
+            return cls(assets, fill.new(), Chart.blank(assets))
+        return cls(assets, fill.everything(), Chart.full(assets))
 
     def step(self, sm: Any) -> Answer:
         """One look and at most one key. ``Done`` once the quest is won,
@@ -198,15 +207,22 @@ class Player:
             "choices": [{**asdict(c), "spot": c.spot and list(c.spot)} for c in self.choices],
             "outs": outs,
             "now": self._outs.index(self._now) if self._now else None,
+            "chart": self.chart.to_dict(),
+            "levels": self.chart.levels.to_dict(),
         }
 
     @classmethod
     def from_dict(cls, data: dict, assets: AssetManager) -> Player:
-        """An order the planner no longer has is dropped with its errand."""
+        """An order the planner no longer has is dropped with its errand. A
+        game saved before the chart was kept knows everything of the map."""
         book = Book.from_dict(data["book"])
         for ground in fill.new().spots(GROUND):  # a book saved before there were hunting grounds
             book.add(GROUND, ground)
-        player = cls(assets, book)
+        chart = None
+        if "chart" in data:
+            chart = Chart.from_dict(data["chart"], assets)
+            chart.levels = Levels.from_dict(data["levels"], assets)
+        player = cls(assets, book, chart)
         player.planner.from_dict(data["planner"])
         errands = player.planner.errands
         player.choices = [Choice(**{**c, "spot": c["spot"] and Spot(*c["spot"])}) for c in data["choices"]]

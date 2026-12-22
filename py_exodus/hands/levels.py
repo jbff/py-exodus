@@ -210,6 +210,26 @@ class Levels:
         """The level's layout is known whole: from the maps, or from a gem."""
         return (map_id, z) in self._plans
 
+    # --- keeping ---------------------------------------------------------------
+
+    def to_dict(self) -> dict[str, Any]:
+        """What a visit begins with, by the tiles' names; the plans known; the
+        words heard. Not what this visit changed, nor the Marks at the last
+        look: a game loaded looks at the dungeon as on arriving."""
+        return {
+            "tiles": [[*place, tile.name] for place, tile in sorted(self._tiles.items())],
+            "plans": sorted(map(list, self._plans)),
+            "words": [[*place, list(said)] for place, said in sorted(self.words.items())],
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any], assets: AssetManager) -> Levels:
+        levels = cls(assets)
+        levels._tiles = {(m, z, x, y): DungeonTile[name] for m, z, x, y, name in data["tiles"]}
+        levels._plans = {(m, z) for m, z in data["plans"]}
+        levels.words = {(m, z, x, y): tuple(said) for m, z, x, y, said in data["words"]}
+        return levels
+
 
 def _says(lines: tuple[str, ...], text: str) -> bool:
     """Whether the log's ``lines`` begin with ``text``, whole line by whole

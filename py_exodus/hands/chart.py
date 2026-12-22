@@ -31,6 +31,10 @@ class Chart:
         self._lands: dict[int, list[str | None]] = {}
         self._asked: dict[int, tuple[str | None, ...]] = {}  # the same as ``land`` gives it, till a square changes
         self._exits: dict[int, tuple[Square, ...]] = {}
+        #: How often a square has become known, or known as something else:
+        #: a table made from the chart is stale once it has moved. A chart
+        #: given its squares whole (``full``, ``from_dict``) begins at 0.
+        self.changes = 0
         self.levels = Levels(self._assets)  # the dungeons
 
     @classmethod
@@ -225,6 +229,7 @@ class Chart:
         if land[y * SIZE + x] != name:
             land[y * SIZE + x] = name
             self._asked.pop(map_id, None)
+            self.changes += 1
 
 
 @lru_cache(maxsize=8)

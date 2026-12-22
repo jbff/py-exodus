@@ -261,20 +261,17 @@ def leg_of(
 
 def _land(order: Order, chart: Chart) -> tuple[frozenset[Square], frozenset[Square]]:
     """The gates of the land the party walks, and its squares in a pirate's
-    reach, as the chart had them when the hunt began."""
-    if "shore" not in order.memory or "gates" not in order.memory:
-        shore, gates = _shore_and_gates(chart, (order.spot.x, order.spot.y), chart.land(SOSARIA))
-        order.memory["shore"], order.memory["gates"] = list(shore), list(gates)
-    return frozenset(map(tuple, order.memory["gates"])), frozenset(map(tuple, order.memory["shore"]))
+    reach, as the chart has them now: it may have grown since the hunt began."""
+    return _gates_and_shore(chart, (order.spot.x, order.spot.y), chart.land(SOSARIA))
 
 
 @lru_cache(maxsize=4)
-def _shore_and_gates(
+def _gates_and_shore(
     chart: Chart, spot: Square, land: tuple[str | None, ...]
-) -> tuple[tuple[Square, ...], tuple[Square, ...]]:
+) -> tuple[frozenset[Square], frozenset[Square]]:
     """Of the land around ``spot``: worked out once for ``land``, Sosaria as it is known."""
     mass = grounds.landmass(chart, spot)
-    return tuple(grounds.shore(chart, mass)), tuple(grounds.gates(chart, mass))
+    return frozenset(grounds.gates(chart, mass)), frozenset(grounds.shore(chart, mass))
 
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
