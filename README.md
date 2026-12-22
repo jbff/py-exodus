@@ -121,7 +121,7 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 - **`TAB`** (or `F2`): Auto-Combat on or off.
 - **`F9`:** Full Autoplay on or off; `[` and `]` change its speed. **`F8`:** autoplay until the next goal, then stop.
 - **`F5`:** the notebook, kept for you in every game: the clues you have heard, by topic, the places you have found, and what you have learned of the dungeons. New entries pop up over the map, except while Walkthrough autoplay is playing.
-- **`F6`:** the quest tracker under the map, on or off (also in Settings). Off, for a first game: your last clues take its place, and Ztats shows only the Marks and Cards you hold.
+- **`F6`:** the quest tracker under the map, on or off (also in Settings). Off, for a first game: your last clues take its place, and Ztats shows only the Marks and Cards you hold. While autoplay runs, its mode picks the panel, the tracker for Walkthrough and the clues for Discovery; `F6` then switches it for that run only, and your own choice is back when autoplay stops.
 - **The strip under the quest tracker** keeps your latest clue and find on screen.
 - **The messages** show each command after a yellow prompt; a step repeated is counted on its line (`North x6`).
 - **The mini-map** beside the messages shows the map you are on, land, town, castle or dungeon level. It fills in as you explore, or all at once when you peer at a gem, and is remembered for your next visit.

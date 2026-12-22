@@ -93,8 +93,8 @@ OPTIONS: tuple[Option, ...] = (
     }, "on"),
     # User 2026-12-20: off for a first game, where its names give the quest away.
     Option("quest_tracker", "Quest Tracker (F6)", {
-        "on": "the Marks, Cards and Exotics, held or not, under the map",
-        "off": "the last clues you heard instead; Ztats shows only what you hold",
+        "on": "while you play: the Marks, Cards and Exotics, held or not, under the map (autoplay picks its own panel)",
+        "off": "while you play: the last clues you heard instead; Ztats shows only what you hold (autoplay picks its own panel)",
     }, "on"),
     # User 2026-12-15: a general setting, not an autoplay one.
     Option("trace", "Record Game Trace", {

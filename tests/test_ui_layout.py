@@ -322,6 +322,55 @@ def test_f6_switches_the_tracker_and_keeps_it(assets):
     assert sm.quest_tracker is True and cfg.load_settings()["quest_tracker"] == "on"
 
 
+def _playing(assets, discovery, choice):
+    """A game on the map with the player's own ``choice``, autoplay running."""
+    sm = StateMachine(asset_mgr=assets, audio=None)
+    sm.set_screen(OverworldScreen(party=_party(), asset_mgr=assets))
+    sm.quest_tracker = choice
+    sm.autoplay_controller = SimpleNamespace(discovery=discovery, tracer=None)
+    sm.autoplay_enabled = True
+    return sm
+
+
+@pytest.mark.parametrize("choice", [True, False])
+@pytest.mark.parametrize("discovery", [True, False])
+def test_while_autoplay_runs_the_panel_follows_its_mode(assets, discovery, choice):
+    sm = _playing(assets, discovery, choice)
+    assert sm.tracker_shown is not discovery
+    sm.autoplay_enabled = False
+    assert sm.tracker_shown is choice
+
+
+@pytest.mark.parametrize("discovery", [True, False])
+def test_f6_while_autoplay_runs_is_for_that_run_only(assets, discovery):
+    before = cfg.load_saved()
+    sm = _playing(assets, discovery, True)
+    f6 = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F6, unicode="", mod=0)
+    sm.handle_event(f6)
+    sm.autoplay_enabled = True  # the controller says so again as it plays
+    assert sm.tracker_shown is discovery
+    assert sm.quest_tracker is True and cfg.load_saved() == before
+    sm.autoplay_enabled = False
+    assert sm.tracker_shown is True
+    sm.autoplay_enabled = True  # the next run starts afresh
+    assert sm.tracker_shown is not discovery
+
+
+def test_the_panel_and_ztats_draw_what_autoplay_shows(assets, monkeypatch):
+    sm = _playing(assets, True, True)
+    seen = _texts(monkeypatch)
+    only_held = []
+    monkeypatch.setattr(zv, "render_ztats", lambda *a, **kw: only_held.append(kw["only_held"]))
+    sm.current_screen.stats_panel.inspect_index = 0
+    surface = pygame.Surface(SIZE)
+    sm.render(surface)
+    assert "LAST CLUES" in seen and "QUEST" not in seen and only_held == [True]
+    seen.clear()
+    sm.autoplay_enabled = False
+    sm.render(surface)
+    assert "QUEST" in seen and "LAST CLUES" not in seen and only_held == [True, False]
+
+
 # --- the mini-map ----------------------------------------------------------
 
 

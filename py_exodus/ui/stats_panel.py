@@ -281,7 +281,7 @@ class StatsPanel:
                     sky=sky, subgoal=subgoal if autoplay else None,
                     one_goal=bool(one_goal and autoplay), show_active=show_active,
                     mode=autoplay_mode_name(manager) if autoplay else None,
-                    tracker=getattr(manager, "quest_tracker", True), spare_row=bool(self._cheats()),
+                    tracker=getattr(manager, "tracker_shown", True), spare_row=bool(self._cheats()),
                 )
                 if place is not None and self.asset_mgr is not None:
                     render_minimap(surface, panes.minimap, self.asset_mgr, party, place)

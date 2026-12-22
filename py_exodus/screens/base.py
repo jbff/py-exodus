@@ -292,7 +292,7 @@ class BaseScreen(ABC):
             asset_mgr,
             _equipment_display_names(asset_mgr),
             map_type=MapType(self.spell_map_type) if self.spell_map_type else None,
-            only_held=not getattr(self.manager, "quest_tracker", True),
+            only_held=not getattr(self.manager, "tracker_shown", True),
         )
 
     def _panel_sky(self, src: Any) -> dict | None:
