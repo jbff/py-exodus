@@ -341,8 +341,9 @@ walks the party out. Lord British then raises past level 5.
 
 ### Tree changes (data only, in `assets/data/quest_tree.json`)
 
-1. `no_light`: ways `["light_torch", "leave"]`. With a torch the party lights it; with
-   none it leaves.
+1. The dark is two emergencies: `unlit`, way `light_torch`, which comes before hunger,
+   poison and wounds, as a party that left for those walked out in the dark with torches
+   in hand; and `no_light`, way `leave`, for a party with none (2026-12-22; it was one).
 2. A new way `light_torch`: does `ignite`, needs a torch in the party (a need with no
    ways of its own, as `can_heal` is), a small cost of its own in the cost table.
 3. A line `top_levels` (3): how deep "the top of a dungeon" goes. Today it is
@@ -532,7 +533,7 @@ or emergency. Nothing of its code, counters or thresholds is taken.
 | 3 | A strange wind puts the light out, and the next step lights another torch; a detour of up to 8 turns to stay clear, charged once a stretch, never a wall (user, 2026-12-01) | Cost on the route. Lighting is the planner's `light_torch` |
 | 4 | Gremlins: cross as few as possible, then the shortest way | Cost on the route, from the food they take |
 | 5 | Traps, winds, gremlins, poison and acid fountains were walls to a raid | Not taken as walls: costs (user, 2026-12-18: a cost, never a wall). Bad fountains cost nothing; they are never drunk from |
-| 6 | Before every move in the dark, a torch was lit | Emergency `no_light`, way `light_torch` |
+| 6 | Before every move in the dark, a torch was lit | Emergency `unlit`, way `light_torch` |
 | 7 | Leave when anyone is dead, when food is low, or when there is no light and nothing to make it | Emergencies `death`, `starving`, `no_light`; their ways lead out. The food line is the tree's `starving` |
 | 8 | Hurt: drink at a healing fountain within the raid's levels; badly hurt: cast, else leave; go on only when healed up | Need `hp` with ways `fountain` (near), `cast_heal`, the rests; emergency `dying` with its `off` and `fill` lines. AP1's own percentages are not taken |
 | 9 | Poisoned: cure by spell on the spot, else a cure fountain within the levels, else leave | Emergency `poisoned`; ways `cast_cure`, `cure_fountain`, `pay_cure` |
