@@ -112,7 +112,7 @@ def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
     whirlpool in a water no ship or pirate is known of that it can get to):
     along that water for a pirate, as far as it is known, and else to look
     round, which may show more of it. All looked over, there is no way."""
-    along = _along_the_water(order, sight, chart, sea.way_outs_water(chart, sight.map_id), "shore")
+    along = along_the_water(order, sight, chart, sea.way_outs_water(chart, sight.map_id), "shore")
     on = _in_turn(along, about(order, sight, chart))
     out = chart.ways_out(sight.map_id)
     return Walk(sight.map_id, out, instead=on) if out else on or Failed("no way")
@@ -123,7 +123,7 @@ def _in_turn(first: Walk | None, then: Walk | None) -> Walk | None:
     return replace(first, instead=then) if first else then
 
 
-def _along_the_water(order: Order, sight: Sight, chart: Chart, water: Set[Square], trip: str) -> Walk | None:
+def along_the_water(order: Order, sight: Sight, chart: Chart, water: Set[Square], trip: str) -> Walk | None:
     """To the shore of the ``water``, beside a square of it this order
     has not had in sight: so all along it, once. A pirate never leaves his
     water, but comes at the party: once he is seen, Go wins his ship. The
@@ -162,7 +162,7 @@ def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     look = Walk(sight.map_id, tuple(sorted(edge)), off=standing, trip=f"look {chart.changes}")
     if sight.place != "surface":
         return look
-    return _in_turn(look, _along_the_water(order, sight, chart, sea.waters_to(chart, sight.map_id, edge, doors), "shore on"))
+    return _in_turn(look, along_the_water(order, sight, chart, sea.waters_to(chart, sight.map_id, edge, doors), "shore on"))
 
 
 def explore(order: Order, sight: Sight, chart: Chart) -> Next:

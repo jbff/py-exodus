@@ -243,9 +243,12 @@ def test_a_shrine_with_no_way_is_passed_over(play, full):
 
 
 def test_with_no_way_to_any_it_says_so(play, full):
+    """Once it has gone along the waters for a pirate, and there was none."""
     bought_out(play, "intelligence", "dexterity")
     purses(play, 1000)
-    assert visit(play, full) == (Failed("no way"), [])
+    order = Order("ambrosia", "stats", None, shrines=KNOWN)
+    end, keys = visit(play, full, order=order)
+    assert end == Failed("no way") and keys and set(order.memory["passed"]) == {"moons", "sol"}
 
 
 def test_with_no_gold_it_says_so(play, full):

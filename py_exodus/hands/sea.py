@@ -106,7 +106,7 @@ def way_outs_water(chart: Chart, map_id: int) -> set[Square]:
 def waters_to(chart: Chart, map_id: int, goals: frozenset[Square], doors: bool) -> frozenset[Square]:
     """The waters that lead to one of the ``goals``, or to the land it is
     part of, as far as is known; with ``doors`` (a key), those behind a
-    locked door in them as well."""
+    locked door in them, and those of the land before a locked door, too."""
     return _waters_to(chart, map_id, goals, doors, chart.land(map_id))
 
 
@@ -120,16 +120,23 @@ def _waters_to(
         near = {chart.on_map(map_id, x + dx, y + dy) for x, y in squares for dx, dy in steps}
         return chart.walks(map_id, {at for at in near if chart.open_to(map_id, *at, Transport.SHIP)}, Transport.SHIP)
 
-    on = lands(chart, map_id)
-    ashore = {on[at] for at in goals if at in on}
-    water = joined(goals | {at for at, part in on.items() if part in ashore}, ((0, 0), *BESIDE))
+    def through(reached: set[Square], sides: list[set[Square]]) -> set[Square]:
+        """And what lies on the other side of a door of theirs, and of the next."""
+        while more := [side for side in sides if side & reached and not side <= reached]:
+            reached = reached.union(*more)
+        return reached
+
     known = ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name and doors)
     locked = [at for at in known if chart.locked(map_id, *at)]
     # A door is opened from its west or its east (route.Ways).
-    sides = [joined({at}, ((-1, 0), (1, 0))) for at in locked]
-    while more := [side for side in sides if side & water and not side <= water]:
-        water.update(*more)
-    return frozenset(water)
+    on = lands(chart, map_id)
+    part = on | {at: at for at in locked}
+    ashore = through(
+        {part[at] for at in goals if at in part},
+        [{part[near] for near in ((x - 1, y), (x, y), (x + 1, y)) if near in part} for x, y in locked],
+    )
+    water = joined(goals | {at for at, its in on.items() if its in ashore}, ((0, 0), *BESIDE))
+    return frozenset(through(water, [joined({at}, ((-1, 0), (1, 0))) for at in locked]))
 
 
 def beside(chart: Chart, map_id: int, water: Set[Square]) -> set[Square]:

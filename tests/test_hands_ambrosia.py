@@ -351,6 +351,26 @@ def test_the_look_round_goes_along_a_water_for_its_pirate(assets, full, seed):  
     assert end == Done() and ["shrine:sol", AMBROSIA, *FOURTH, 0] in order.memory["found"]
 
 
+@pytest.mark.parametrize("seed", range(2))
+def test_a_shrine_with_no_way_by_land_is_gone_to_in_a_pirates_ship(assets, full, seed):  # noqa: F811
+    """Where the whirlpool leaves the party on foot, two shrines it knows lie
+    over water, and no pirate was ever in sight (seed 13's 61 trips): it goes
+    along the waters that lead there till one is, and wins his ship."""
+    random.seed(seed)
+    play = PlaySession(assets).start(party=_build_test_party())
+    on_ambrosia(play)
+    monsters(play, ("pirate", 43, 60))
+    order = Order("ambrosia", "card:sol", Spot(AMBROSIA, *LANDING), shrines={"sol": [*FOURTH]})
+    play.party.members[0].cards = [1, 0, 1, 1]  # all but Sol
+
+    def well(_):
+        for m in play.party.members:
+            m.hp, m.max_hp, m.food = 950, 950, 150
+
+    end, _ = run(play, ordered(full, order), well)
+    assert end == Done() and (play.party.x, play.party.y) == FOURTH and "passed" not in order.memory
+
+
 def test_with_no_pirate_there_the_look_round_ends(play, assets, full):  # noqa: F811
     """It goes along the water once, and each square of it was in sight."""
     on_ambrosia(play, (44, 56))
@@ -373,6 +393,12 @@ def test_the_waters_behind_a_door_lead_on_only_with_a_key(assets, full):  # noqa
     assert goals
     shut, opened = (waters_to(chart, AMBROSIA, goals, doors) for doors in (False, True))
     assert south in shut and west not in shut and {south, west} <= opened
+
+
+def test_the_waters_that_lead_to_the_land_before_a_door_lead_on_with_a_key(full):  # noqa: F811
+    """Moons' shrine stands behind a door, and the northern lake beyond it."""
+    moons, lake = frozenset({(6, 6)}), (30, 10)
+    assert lake not in waters_to(full, AMBROSIA, moons, False) and lake in waters_to(full, AMBROSIA, moons, True)
 
 
 def homeward(play, chart, ships=()):

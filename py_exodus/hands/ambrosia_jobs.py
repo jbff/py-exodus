@@ -3,12 +3,13 @@ The way to each, over land and sea, is Go's."""
 from __future__ import annotations
 
 from collections.abc import Callable, Set
+from dataclasses import replace
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SIZE
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.stat_targets import BUYING_ORDER
-from py_exodus.hands import look_round
+from py_exodus.hands import look_round, sea
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Sight
@@ -27,8 +28,10 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
     while there is gold for one; on the trip for the cure, to those that
     bring it first (``_cure``). For a Card, to each whose Card none of the
     living holds, the nearest first. At a shrine every living member without
-    its Card searches, and then the gold is given. One with no way there is
-    passed over.
+    its Card searches, and then the gold is given. With no way to one, it
+    goes along the waters that lead there for a pirate, whose ship is the
+    way (look_round.along_the_water); with none on all their shore the
+    shrine is passed over.
 
     Which shrine is which the Book says (``order.shrines``), or the visit
     finds out: while something is wanted that no shrine known brings, to the
@@ -63,7 +66,11 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done() if served else Failed("no gold")
     if left and not (look and first in unseen):
         goals = tuple(left[:1] if _for_stats(order) else left)
-        return Walk(sight.map_id, tuple(known[card] for card in goals), trip=" ".join(goals), skips=goals)
+        squares = tuple(known[card] for card in goals)
+        waters = sea.waters_to(chart, AMBROSIA, frozenset(squares), sight.keys > 0)
+        along = look_round.along_the_water(order, sight, chart, waters, "shore to " + " ".join(goals))
+        walk = Walk(AMBROSIA, squares, trip=" ".join(goals), skips=goals)
+        return replace(walk, instead=replace(along, skips=goals), skips=()) if along else walk
     return look or (Done() if served else Failed("no way"))
 
 
@@ -120,7 +127,7 @@ def _for_stats(order: Order) -> bool:
 
 
 def _open(order: Order, chart: Chart, known: dict[str, Square], card: str) -> bool:
-    """The shrine is known, and no walk to it has found no way."""
+    """The shrine is known, and it is not passed over (``visit``)."""
     return card in known and card not in order.memory.get("passed", ()) and chart.tile(AMBROSIA, *known[card]) is not None
 
 
