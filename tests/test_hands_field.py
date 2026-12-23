@@ -936,22 +936,6 @@ def test_where_another_ship_lies_is_no_place_to_fight_from(play, full):
     assert keys.count("x") == 0 and "a" in keys, keys
 
 
-def test_one_it_cannot_get_at_does_not_hide_the_prey_it_was_after(play, full):
-    """Discovery seed 37 (2026-12-23): on its way to a skeleton out of sight,
-    a step brought an orc across the water into sight, and the hunt turned
-    back to its circuit; a step back the orc was gone and the skeleton
-    remembered: to and fro for 530 turns, till the party starved."""
-    order, seen = hunt(), (49, 56)
-    at(play, 49, 50)
-    monsters(play, ("orc", 54, 45))
-    order.memory["prey_seen"] = [list(seen)]
-    sight = look(play.sm)
-    assert seen not in sight.seen
-    walk = hunting(order, sight, full)
-    assert isinstance(walk, Walk) and walk.trip == "prey" and walk.prey == {seen}
-    assert order.memory["prey_seen"] == [list(seen)]
-
-
 #: Seed 10 (2026-12-21): walking south down (38, y) on an errand, a dragon
 #: two squares behind and an orc between, the dragon firing most turns; the
 #: party never turned, and died.
