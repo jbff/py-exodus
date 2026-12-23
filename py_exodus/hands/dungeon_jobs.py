@@ -9,14 +9,14 @@ known kind; the hands close every other.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from itertools import product
 
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
-from py_exodus.hands.eyes import Sight
-from py_exodus.hands.levels import Levels
+from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.levels import Levels, Place
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.pursuit import out_of_town
 from py_exodus.hands.shops import LACKS
@@ -29,9 +29,6 @@ from py_exodus.world.dungeon import (
 )
 from py_exodus.world.map import DungeonMap, DungeonTile
 
-#: What an exploration stands on, to learn what it is: a fountain of no
-#: known kind, a rod of no known Mark.
-_TO_TRY = frozenset({DungeonTile.FOUNTAIN_UNTYPED, DungeonTile.MARK})
 #: Where nothing is seen from: a wall, and a strange wind, on which no light lasts.
 _NO_LOOKOUT = frozenset({DungeonTile.WALL, DungeonTile.WIND_TRAP})
 
@@ -124,10 +121,10 @@ def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
     that the party can walk to is no way to learn (player/trips.py). The lit view shows what is ahead and beside the party:
     what is behind it is beside it after a turn; in a doorway, where none is
     made, a step back shows it. A member first learns what can be learnt
-    where the party stands (``_learn``). Out of things to walk to and with
-    nothing left to see within its levels, the dungeon has ``no_more``: never
-    while the plan of one it knows a ladder to is not known, so a visit
-    short of gems leaves it to another."""
+    where the party stands (``_learn``). Out of things to walk to, the
+    dungeon has ``no_more``, whatever is left that no way leads to: never
+    while there is more to learn on a square it stood on, as on a level come
+    to whose plan is not known, so a visit short of gems leaves it to another."""
     levels, here = chart.levels, (sight.x, sight.y, sight.level)
     inside = sight.place == "dungeon" and sight.map_id == chart.leads_to(order.spot.x, order.spot.y)
     learn = _learn(order, sight, chart) if inside and sight.level < order.depth else None
@@ -135,10 +132,13 @@ def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
         return learn
     if sight.place == "dungeon" and sight.lit and _unseen_beside(levels, sight.map_id, *here):
         return Do("down" if levels.is_door(sight.map_id, here[2], *here[:2]) else "left")
+    leaving = order.memory.get("to", ()) is None  # what it learns on the way out is for another visit
     walk = _visit(order, sight, chart)
-    done = inside and order.memory.get("to", ()) is None and levels.way_out(sight.map_id)
-    if done and not any(_to_see(levels, sight.map_id, order.depth)):
-        order.memory["no_more"] = True
+    done = inside and not leaving and order.memory.get("to", ()) is None and levels.way_out(sight.map_id)
+    if done:
+        left = _to_see(levels, sight.map_id, order.depth, sight.members)
+        if not any(list(at) in order.memory["stood"] for at in left):
+            order.memory["no_more"] = True
     return walk
 
 
@@ -147,22 +147,23 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     On a fountain of no known kind the fittest member who is not poisoned
     (a poisoned one is told nothing by a poisoning fountain) tastes it, if
     over the order's ``taster`` percent of their most HP. On a rod of no
-    known Mark one member touches it whom it would not kill: of those, the
-    one with the fewest Marks, whom any Mark tells most (levels.py), and of
-    them the one with the most HP. None: nothing, or tried often enough."""
+    known Mark one member touches it whom it would not kill and who lacks a
+    Mark it can be (``_rod_tells``): of those, the one with the fewest Marks,
+    whom any Mark tells most, and of them the one with the most HP. None:
+    nothing, or tried often enough."""
     levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
     tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
     living = sight.living
     fit = [i for i, m in living.items() if m.status == "good"]
     taster = max(fit, key=lambda i: living[i].hp, default=None)
-    able = [i for i, m in living.items() if m.hp > ROD_HURT]
+    able = [i for i, m in living.items() if m.hp > ROD_HURT and _rod_tells(levels, at, [m])]
     toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
     if not levels.plan_known(*at[:2]) and sight.holder("gems"):
         part = peer(order, sight, chart)
     elif tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
         part = attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}"))
     elif tile == DungeonTile.MARK and toucher:
-        part = attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square}"))
+        part = attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}"))
     else:
         return None
     return part if isinstance(part, Do) else None
@@ -189,7 +190,7 @@ def _visit(order: Order, sight: Sight, chart: Chart) -> Next:
     if here not in stood:
         stood.append(here)
     if memory.get("to", here) in stood:
-        left = [at for at in VISITS[order.does](levels, dungeon, order.depth) if list(at) not in stood]
+        left = [at for at in VISITS[order.does](levels, dungeon, order.depth, sight.members) if list(at) not in stood]
         found = left and below.find(levels, dungeon, (*here, sight.facing), left, sight.members, order.depth)
         memory["to"] = list(found.squares[-1][:3]) if found else None
     if memory["to"] is None:
@@ -205,24 +206,31 @@ def _known(levels: Levels, map_id: int, depth: int) -> Iterator[tuple[below.Goal
             yield (x, y, z), tile
 
 
-def _chests(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
+def _chests(levels: Levels, map_id: int, depth: int, _: tuple[Member, ...]) -> Iterator[below.Goal]:
     return (at for at, tile in _known(levels, map_id, depth) if tile == DungeonTile.CHEST)
 
 
-def _to_see(levels: Levels, map_id: int, depth: int) -> Iterator[below.Goal]:
-    """The squares an exploration walks to, to learn: a fountain or a rod of no
-    known kind; the Time Lord, not yet heard; a square that can be stood on
+def _to_see(levels: Levels, map_id: int, depth: int, members: tuple[Member, ...]) -> Iterator[below.Goal]:
+    """The squares an exploration walks to, to learn: a fountain of no
+    known kind; a rod that can still tell one of them something; the Time Lord, not yet heard; a square that can be stood on
     with a light, beside one not known; and where the party comes onto a level whose plan is
     not known, by the way in or at the foot of a ladder down: a gem shows
     there what no walk does, as a secret door looks like a wall."""
     for (x, y, z), tile in _known(levels, map_id, depth):
         unheard = tile == DungeonTile.TIME_LORD and (map_id, z, x, y) not in levels.words
-        if tile in _TO_TRY or unheard or (tile not in _NO_LOOKOUT and _unseen_beside(levels, map_id, x, y, z)):
+        rod = tile == DungeonTile.MARK and _rod_tells(levels, (map_id, z, x, y), members)
+        if rod or tile == DungeonTile.FOUNTAIN_UNTYPED or unheard or (tile not in _NO_LOOKOUT and _unseen_beside(levels, map_id, x, y, z)):
             yield x, y, z
         if z == 0 and tile in LADDERS_UP and not levels.plan_known(map_id, 0):
             yield x, y, 0
         if tile in LADDERS_DOWN and z + 1 < depth and not levels.plan_known(map_id, z + 1):
             yield x, y, z + 1
+
+
+def _rod_tells(levels: Levels, rod: Place, members: Iterable[Member]) -> bool:
+    """One of the living lacks a Mark that the rod can be: a touch of it gives
+    a Mark, or tells that it is one of fewer (levels.py)."""
+    return any(m.alive and levels.may_be(rod) - m.marks for m in members)
 
 
 #: By job: what a visit walks to.

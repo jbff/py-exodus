@@ -1,5 +1,6 @@
 """The jobs done below ground (py_exodus/hands/dungeon_jobs.py), in the real
 game, under the hands: every start is one the party could have walked to."""
+import json
 import random
 
 import pytest
@@ -28,7 +29,7 @@ from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
 from tests.quest_helpers import ENTRY, PERINIAN_DOOR, PERINIAN_FOUNTAIN, PERINIAN_ROD
 from tests.test_hands_below import Dice, play, spoken, stand  # noqa: F401 (play: a fixture)
-from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, beside, light
+from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, ahead, beside, light
 from tests.test_hands_lord_british import run
 
 FIRE, SNAKE = MAP_NAME_TO_ID["FIRE"], MAP_NAME_TO_ID["SNAKE"]
@@ -418,7 +419,7 @@ def test_a_raid_keeps_to_its_levels(play, chart):
     below them: it stands on the five it has a way to within them, and out."""
     outside(play, chart)
     members = look(play.sm).members
-    chests = [at for at in VISITS["raid"](chart.levels, PERINIAN, 3)]
+    chests = [at for at in VISITS["raid"](chart.levels, PERINIAN, 3, ())]
     start = (*chart.levels.way_out(PERINIAN)[0], 0, "east")
     within = [list(at) for at in chests if below.find(chart.levels, PERINIAN, start, [at], members, 3)]
     assert (len(chests), len(within)) == (29, 5)
@@ -436,11 +437,11 @@ def test_a_walk_keeps_to_its_depth_only_when_told(play, chart):
     and kept to three levels there is none. One of level 2 is the same walk
     either way, and kept to one level there is none to it."""
     members, start = look(play.sm).members, ENTRY
-    third = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3) if at[2] == 2)
+    third = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3, ()) if at[2] == 2)
     deep = below.find(chart.levels, PERINIAN, start, [third], members)
     assert max(at[2] for at in deep.squares) == 7
     assert below.find(chart.levels, PERINIAN, start, [third], members, 3) is None
-    second = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3) if at[2] == 1)
+    second = next(at for at in VISITS["raid"](chart.levels, PERINIAN, 3, ()) if at[2] == 1)
     assert below.find(chart.levels, PERINIAN, start, [second], members, 2) == below.find(
         chart.levels, PERINIAN, start, [second], members
     )
@@ -590,6 +591,44 @@ def test_a_rod_whose_mark_the_toucher_has_is_known_by_it(play, assets):
     assert keys.count("space") == 1 and chart.levels.tile(PERINIAN, rod[2], rod[0], rod[1]) == DungeonTile.MARK_KINGS
 
 
+def test_a_rod_that_tells_nobody_anything_is_not_touched_again(play, assets):
+    """The party of seed 3 (Task 10b): the toucher had several Marks, the
+    rod's among them, so its touch told nothing, and it was gone back to and
+    touched at every visit. A touch that gives no new Mark tells that the
+    rod's is one of those its toucher had: so it is touched on by those who
+    lack one it can still be, and once nobody does, or it is known, no more."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    have = [("kings", "fire", "snake"), ("kings", "fire", "force"), ("kings", "fire", "snake"), ("kings", "fire", "force", "snake")]
+    health(play, (149, 148, 147, 146))
+    for member, names in zip(play.party.members, have):
+        for name in names:
+            member.marks[MARK_SLOTS.index(name)] = 1
+    rod = (PERINIAN, 0, *ahead(play.screen))
+    order = explore(chart)
+    _, keys = run(play, given(chart, order), quiet(play), upto=14)
+    touched = [keys[i + 1] for i, key in enumerate(keys) if key == "space"]
+    assert touched == ["1", "2"]  # the first by the most HP; the second lacks the Mark of the Snake
+    assert chart.levels.tile(*rod) == DungeonTile.MARK and chart.levels.may_be(rod) == {"kings", "fire"}
+    goal = (rod[2], rod[3], 0)
+    left = VISITS["explore_dungeon"]
+    assert goal not in left(chart.levels, PERINIAN, 1, look(play.sm).members)  # all four have both
+    play.party.members[3].marks[MARK_SLOTS.index("fire")] = 0
+    assert goal in left(chart.levels, PERINIAN, 1, look(play.sm).members)
+    loaded = Levels.from_dict(json.loads(json.dumps(chart.levels.to_dict())), assets)
+    assert loaded.may_be(rod) == {"kings", "fire"}
+
+
+def test_with_all_four_marks_on_everybody_no_rod_is_touched(play, assets):
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    for member in play.party.members:
+        member.marks[:] = [1] * 4
+    rod, order = [*ahead(play.screen), 0], explore(chart)
+    _, keys = run(play, given(chart, order), quiet(play), upto=5)
+    assert order.memory["to"] and rod != order.memory["to"] and "space" not in keys
+
+
 def test_nobody_touches_a_rod_that_would_kill_them(play, assets):
     chart = seen_chart(assets)
     beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
@@ -652,14 +691,14 @@ def test_a_visit_without_gems_leaves_the_dungeon_to_another(play, assets, dungeo
     assert Trips(chart, load()).unmapped(look(play.sm), door, None) == 0
 
 
-@pytest.mark.parametrize("name, whole", [("PERINIAN", False), ("MINE", False), ("FIRE", False), ("DOOM", True), ("SNAKE", True)])
-def test_one_visit_with_gems_leaves_nothing_to_come_back_for(play, assets, name, whole):
+@pytest.mark.parametrize("name", ["PERINIAN", "MINE", "FIRE", "DOOM", "SNAKE"])
+def test_one_visit_with_gems_leaves_nothing_to_come_back_for(play, assets, name):
     """No light lasts on a strange wind, so nothing is seen from one, and what
-    is unknown beside it is no reason to go there again. ``whole``: all that
-    is left unknown is such squares; else there is also what no way leads to."""
+    is unknown beside it is no reason to go there again; nor is what no way
+    leads to, as in the first three."""
     chart, dungeon = unmapped(assets), MAP_NAME_TO_ID[name]
     order = explored(play, chart, dungeon, 8, 8)
-    assert order.memory.get("no_more", False) == whole
+    assert order.memory.get("no_more")
     assert Trips(chart, load()).toll(look(play.sm), "explore_depths", order.spot) == NO_WAY
 
 
@@ -673,10 +712,10 @@ def test_a_level_seen_without_a_gem_is_gone_to_again_with_one(assets):
     said = [[PERINIAN, z, x, y, [""]] for _, z, x, y, name in tiles if name == "TIME_LORD"]
     known = {"tiles": tiles, "plans": [], "words": said}
     levels = Levels.from_dict(known, assets)
-    left = set(goals(levels, PERINIAN, 2))
+    left = set(goals(levels, PERINIAN, 2, ()))
     assert ENTRY[:3] in left and {z for _, _, z in left} == {0, 1}
     planned = Levels.from_dict({**known, "plans": [[PERINIAN, 0], [PERINIAN, 1]]}, assets)
-    assert not set(goals(planned, PERINIAN, 2))
+    assert not set(goals(planned, PERINIAN, 2, ()))
 
 
 def test_the_time_lord_is_heard_by_standing_before_him(play, assets):

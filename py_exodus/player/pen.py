@@ -33,7 +33,7 @@ from __future__ import annotations
 import re
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
-from py_exodus.hands import gates, look_round, sea, shops, talk_jobs
+from py_exodus.hands import gates, look_round, sea, sea_jobs, shops, talk_jobs
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
@@ -144,12 +144,14 @@ class Pen:
                 self._place(_PLACES[name], spot, sight.turn)
             elif name == CASTLE_TILE:
                 self._place(self._castle_kind(spot), spot, sight.turn)
+        if self._dug_out(sight):
+            self._cross_off_all("isle")
         if not self._new_on_map(SOSARIA):
             return
         for x, y in self._chart.yells(SOSARIA):
             self._book.add("serpent", Spot(SOSARIA, x, y), sight.turn)
         self._sites(sight.turn)
-        self._isles(sight.turn)
+        self._isles(sight)
         for spot in (*self._book.spots(UNSEEN), *self._book.spots(UNSEEN_SEA)):
             if self._seen_whole(spot):
                 for kind in (UNSEEN, UNSEEN_SEA):
@@ -188,11 +190,17 @@ class Pen:
             elif spot in self._book.spots(UNSTEPPED):
                 self._book.cross_off(UNSTEPPED, spot)
 
-    def _isles(self, turn: int) -> None:
-        """Once "dig on isles" is heard, and while a dig site is still to
-        find: each square of a land seen whole that holds no place."""
+    def _dug_out(self, sight: Sight) -> bool:
+        """Digging on the isles has no more to tell: both dig sites are
+        known, or everybody has both Exotics."""
+        book, everybody = self._book, sight.members
+        return all(book.spots(k) or book.crossed(k) for k in _DIGS) or bool(everybody) and not any(map(sea_jobs.lacks, everybody))
+
+    def _isles(self, sight: Sight) -> None:
+        """Once "dig on isles" is heard, and while it has something to tell:
+        each square of a land seen whole that holds no place."""
         book = self._book
-        if not book.knows("dig_isles") or all(book.spots(k) or book.crossed(k) for k in _DIGS):
+        if not book.knows("dig_isles") or self._dug_out(sight):
             return
         groups: dict[Square, list[Square]] = {}
         for at, one in sea.lands(self._chart, SOSARIA).items():
@@ -205,7 +213,7 @@ class Pen:
             if sites & near or any(self._chart.tile(SOSARIA, *at) in _ISLE_PLACES for at in near):
                 continue
             for x, y in sorted(squares, key=lambda at: (at[1], at[0])):
-                book.add("isle", Spot(SOSARIA, x, y), turn)
+                book.add("isle", Spot(SOSARIA, x, y), sight.turn)
 
     def _ambrosia(self, sight: Sight) -> None:
         for (x, y), name in sight.seen.items():

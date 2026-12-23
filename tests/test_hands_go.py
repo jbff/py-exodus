@@ -787,3 +787,35 @@ def test_a_stroll_over_a_map_that_wraps_ends(full):
     walked = full.walks(SOSARIA, {(45, 19)})
     assert {BRITISH_GATE, YEW_GATE} <= walked and (30, 2) not in walked
     assert all(0 <= x < SIZE and 0 <= y < SIZE and full.open_to(SOSARIA, x, y, Transport.FOOT) for x, y in walked)
+
+
+# --- another goal --------------------------------------------------------------
+
+
+def test_to_another_goal_is_a_new_walk_once(play, full):
+    """Someone stands on the near goal as the party comes up to it: the far
+    one was a goal all along, and the way there has its own headway, though it
+    is longer than the party may go without any. Each goal gives it once."""
+    near, far = (12, 30), (24, 20)
+    guard = town(play, BRITISH, SOUTH, [NORTH])[0]
+    assert len(find(full, BRITISH, near, {far}, craft=Transport.FOOT).squares) > NO_HEADWAY
+
+    def stands(turn):
+        if look(play.sm).y == near[1] + 1:
+            guard.x, guard.y = near
+
+    go = Go([near, far], BRITISH)
+    end, keys, squares = walk(play, go, full, stands)
+    assert end == Done() and squares[-1] == far and (near[0], near[1] + 1) in squares
+    assert [end for end, _ in go._ways] == [near, far]
+
+
+def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, full):
+    """Two it was kept off stood in the corridor, the one way, when it lost
+    sight of them; they have left."""
+    town(play, BRITISH, (12, 45))
+    go = Go([NORTH], BRITISH)
+    go._stood = {(12, 27), (13, 27)}
+    assert not any(at in look(play.sm).seen for at in go._stood)
+    end, _, squares = walk(play, go, full)
+    assert end == Done() and squares[-1] == NORTH

@@ -264,7 +264,7 @@ def test_a_save_from_before_the_chart_was_kept_loads_with_the_full_one(assets):
 def test_no_table_is_saved(assets):
     saved = Player.new(assets, discovery=True).to_dict()
     assert saved.keys() == {"planner", "book", "choices", "outs", "now", "chart", "levels"}
-    assert saved["levels"].keys() == {"tiles", "plans", "words"}
+    assert saved["levels"].keys() == {"tiles", "plans", "words", "rods"}
 
 
 # --- an emergency in the middle of an errand -----------------------------------

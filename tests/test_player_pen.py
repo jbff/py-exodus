@@ -6,9 +6,9 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import services
-from py_exodus.constants import SOSARIA
+from py_exodus.constants import SOSARIA, ArmorType, WeaponType
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.eyes import Figure, look
+from py_exodus.hands.eyes import Figure, letter, look
 from py_exodus.hands.order import Order
 from py_exodus.hands.sea import lands
 from py_exodus.player.pen import Pen
@@ -225,6 +225,28 @@ def test_isles_are_written_only_with_the_clue_and_a_dig_still_to_find(assets, pl
         book.add(kind, Spot(SOSARIA, *square))
     pen(book, full).write(sight)
     assert not book.spots("isle")
+
+
+def test_the_isles_are_done_with_once_there_is_nothing_more_to_dig_for(assets, play, full):
+    """Else a square is dug on for ever: with both Exotics on everybody the
+    dig on an isle is done before it is begun."""
+    sight, isle = at(look(play.sm), SOSARIA, "surface"), Spot(SOSARIA, 50, 17)
+
+    def left(*sites, who=4):
+        """The isles left in a Book that had one, with these sites known, and ``who`` of the four with both."""
+        book = fill.new()
+        book.learn("dig_isles")
+        book.add("isle", isle)
+        for kind in sites:
+            book.add(kind, Spot(SOSARIA, *DIG_SITES[kind]))
+        weapon, armour = letter(WeaponType, WeaponType.EXOTIC), letter(ArmorType, ArmorType.EXOTIC)
+        have = tuple(replace(m, weapon=weapon, armours=armour) if i < who else m for i, m in enumerate(sight.members))
+        pen(book, full).write(replace(sight, members=have))
+        return isle in book.spots("isle")
+
+    assert left(who=0) and left("dig:weapon", who=0) and left(who=3)
+    assert not left("dig:weapon", "dig:armour", who=0)
+    assert not left(who=4)
 
 
 def test_a_jobs_notes_are_written(assets, play):

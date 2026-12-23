@@ -14,6 +14,7 @@ from typing import Any
 from py_exodus.assets import AssetManager
 from py_exodus.constants import Direction, MapType
 from py_exodus.entities import risk
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands.eyes import SOMETHING, Member, Sight
 from py_exodus.world.chests import bomb_hits
@@ -65,6 +66,9 @@ class Levels:
         #: its first line to the next key.
         self.words: dict[Place, tuple[str, ...]] = {}
         self._marks: tuple[frozenset[str], ...] = ()  # each member's, at the last look
+        #: By a rod's square, the Marks it can be one of, where a touch has
+        #: told that much and no more.
+        self._rods: dict[Place, frozenset[str]] = {}
 
     def fill(self) -> None:
         """Walkthrough: every level is known, from the game's maps."""
@@ -91,7 +95,7 @@ class Levels:
     def anew(self) -> Levels:
         """The levels as the next visit finds them, whatever this one
         changed. For reading only: it shares what is known (the tiles, the
-        plans, the words) with these levels, and a note written on it
+        plans, the words, the rods) with these levels, and a note written on it
         would be written on both."""
         fresh = copy(self)
         fresh._visit = {}
@@ -134,8 +138,8 @@ class Levels:
 
     def _told(self, sight: Sight, here: Place, key: str) -> None:
         """What the square under the party turned out to be: by the line the
-        game gave for it, and a rod by the Mark a member has got, or by the
-        one Mark its toucher had. And a map
+        game gave for it, and a rod by the Mark a member has got; one that
+        gave none is one of those its toucher had. And a map
         that was wrong: a step the game refused was into a wall, a K or a D
         it refused had no such ladder."""
         for i, line in enumerate(sight.said):
@@ -155,11 +159,15 @@ class Levels:
         marks = tuple(m.marks for m in sight.members)
         new = {mark for before, now in zip(self._marks, marks) for mark in now - before}
         # A rod that gave nobody a new Mark gave one the member who touched it
-        # (the key that answered) had: if that one had only one, it is known.
-        had = marks[int(key) - 1] if key.isdigit() and 0 < int(key) <= len(marks) else ()
+        # (the key that answered) had: once that leaves only one, it is known.
+        had = marks[int(key) - 1] if key.isdigit() and 0 < int(key) <= len(marks) else frozenset()
         rod = self.tile(*here) == DungeonTile.MARK and LEFT_A_MARK in " ".join(sight.said)
-        if rod and self._marks and not new and len(had) == 1:
-            new = set(had)
+        can = self.may_be(here) & had if rod and self._marks and not new else frozenset()
+        if len(can) == 1:
+            new = can
+        elif can and can != self.may_be(here):
+            self._rods[here] = can
+            self.changes += 1
         for mark in new:
             self._learn(here, DungeonTile[f"MARK_{mark.upper()}"])
         self._marks = marks
@@ -170,6 +178,11 @@ class Levels:
         """What is there now; None: not known. A level goes round at its edges."""
         place = self._on(map_id, z, x, y)
         return self._visit.get(place, self._tiles.get(place))
+
+    def may_be(self, rod: Place) -> frozenset[str]:
+        """The Marks a rod of no known Mark can be one of: any, until a touch
+        tells more."""
+        return self._rods.get(rod, frozenset(MARK_SLOTS))
 
     @staticmethod
     def _on(map_id: int, z: int, x: int, y: int) -> Place:
@@ -235,11 +248,13 @@ class Levels:
     def to_dict(self) -> dict[str, Any]:
         """What a visit begins with, by the tiles' names; the plans known; the
         words heard. Not what this visit changed, nor the Marks at the last
-        look: a game loaded looks at the dungeon as on arriving."""
+        look: a game loaded looks at the dungeon as on arriving. A game saved
+        before a touch was noted has no "rods": each can still be any."""
         return {
             "tiles": [[*place, tile.name] for place, tile in sorted(self._tiles.items())],
             "plans": sorted(map(list, self._plans)),
             "words": [[*place, list(said)] for place, said in sorted(self.words.items())],
+            "rods": [[*place, sorted(can)] for place, can in sorted(self._rods.items())],
         }
 
     @classmethod
@@ -248,6 +263,7 @@ class Levels:
         levels._tiles = {(m, z, x, y): DungeonTile[name] for m, z, x, y, name in data["tiles"]}
         levels._plans = {(m, z) for m, z in data["plans"]}
         levels.words = {(m, z, x, y): tuple(said) for m, z, x, y, said in data["words"]}
+        levels._rods = {(m, z, x, y): frozenset(can) for m, z, x, y, can in data.get("rods", ())}
         return levels
 
 
