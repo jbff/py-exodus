@@ -840,8 +840,8 @@ CHEST_WAYS = {"cast_open", "open_by_hand"}
 
 
 @pytest.mark.parametrize("hp, food, taken", [
-    (300, 150, True),  # the shots can kill nobody: a chest is a chest
-    (100, 150, False),  # three turns in reach, two of the walk and one to open it, may cost more than its gold: it waits
+    (300, 150, False),  # no emergency: the pirate, by the coast, is engaged first (the user, 2026-12-23)
+    (100, 150, False),
     (100, 0, True),  # but not when the danger needs its gold: starving, it is walked to
 ])
 def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
@@ -864,7 +864,7 @@ def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
     assert risk.worth(sum(seen.tolls.values()), chest_gold_hand()) == (hp == 300)
     player.step(sm)
     ways = {e.way for e in player.planner.errands}
-    assert bool(ways & CHEST_WAYS) == taken, ways
+    assert bool(ways & CHEST_WAYS) == taken and ("engage" in ways) != taken, ways
     if food == 0:
         assert {e.emergency for e in player.planner.errands} == {"starving"}
 
