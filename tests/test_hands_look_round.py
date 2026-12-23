@@ -105,6 +105,18 @@ def test_with_no_way_in_the_crafts_own_all_are_goals(assets, play, full):
     assert across and walk.goals == tuple(sorted(across)) and walk.trip == "look"
 
 
+def test_ashore_and_aboard_it_looks_for_the_same(assets, play, full):
+    """Discovery seed 31 (2026-12-23): ashore by its ship, with no way on
+    foot, it left the choice among all the frontier to Go, and aboard it
+    chose the nearest itself, by another count: on and off the ship for 760
+    turns."""
+    chart = patch(assets, full, box(48, 58, 24, 34))
+    edge = look_round.frontier(chart, SOSARIA, Transport.SHIP)
+    ashore = replace(look(play.sm), x=51, y=28)
+    walks = [look_round.walk(replace(ashore, craft=craft), chart, edge) for craft in (Transport.FOOT, Transport.SHIP)]
+    assert len(edge) > 1 and walks[0] == walks[1] and walks[1].goals == tuple(sorted(edge))
+
+
 def test_a_region_known_whole_is_done(play, full):
     assert look_round.explore(explore(), look(play.sm), full) == Done()
 

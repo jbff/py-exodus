@@ -86,8 +86,8 @@ def of(squares: Set[Square], chart: Chart, map_id: int, within: Callable[[Square
 
 def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | None = None, **terms: object) -> Walk | None:
     """The walk to one of the frontier ``squares``: the nearest by the way
-    in the party's craft, with its keys; with no such way to any, all of them, for Go to
-    find one by ship or gate. With ``towards``: the one nearest that square,
+    on foot, with its keys; with no such way to any, and aboard, all of them, for Go to
+    find one by ship or gate: it chooses among them once, ashore and aboard. With ``towards``: the one nearest that square,
     of those on the land the party stands on if any is. Its trip is named
     after its goal, so each has a Go of its own. ``terms``: Walk's own
     (``off``, ``wary``, ``instead``). None: no square."""
@@ -96,7 +96,8 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
     here = (sight.x, sight.y)
     if towards is None:
         keys = sight.keys
-        found = find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks, keys=keys)
+        aboard = sight.craft == Transport.SHIP
+        found = None if aboard else find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks, keys=keys)
         goals = ((here, *found.squares)[-1],) if found else tuple(sorted(squares))
     else:
         on = sea.lands(chart, sight.map_id)
