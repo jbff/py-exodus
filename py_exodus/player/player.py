@@ -209,19 +209,20 @@ class Player:
         ]  # fmt: skip
         return {
             "planner": self.planner.to_dict(),
-            "book": self.book.to_dict(),
             "choices": [{**asdict(c), "spot": c.spot and list(c.spot)} for c in self.choices],
             "outs": outs,
             "now": self._outs.index(self._now) if self._now else None,
-            "chart": self.chart.to_dict(),
-            "levels": self.chart.levels.to_dict(),
+            **self.known(),
         }
 
+    def known(self) -> dict:
+        """What the party knows, without what it is about: for a game's save."""
+        return {"book": self.book.to_dict(), "chart": self.chart.to_dict(), "levels": self.chart.levels.to_dict()}
+
     @classmethod
-    def from_dict(cls, data: dict, assets: AssetManager) -> Player:
-        """An order the planner no longer has is dropped with its errand. A
-        game saved before the chart was kept knows everything of the map.
-        Older games kept the map an order was last on (``map_id``)."""
+    def knowing(cls, data: dict, assets: AssetManager) -> Player:
+        """A fresh player that knows what another did (``known``). A game
+        saved before the chart was kept knows everything of the map."""
         book = Book.from_dict(data["book"])
         for ground in fill.new().spots(GROUND):  # a book saved before there were hunting grounds
             book.add(GROUND, ground)
@@ -229,7 +230,13 @@ class Player:
         if "chart" in data:
             chart = Chart.from_dict(data["chart"], assets)
             chart.levels = Levels.from_dict(data["levels"], assets)
-        player = cls(assets, book, chart)
+        return cls(assets, book, chart)
+
+    @classmethod
+    def from_dict(cls, data: dict, assets: AssetManager) -> Player:
+        """An order the planner no longer has is dropped with its errand.
+        Older games kept the map an order was last on (``map_id``)."""
+        player = cls.knowing(data, assets)
         player.planner.from_dict(data["planner"])
         errands = player.planner.errands
         player.choices = [Choice(**{**c, "spot": c["spot"] and Spot(*c["spot"])}) for c in data["choices"]]

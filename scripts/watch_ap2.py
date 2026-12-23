@@ -75,6 +75,7 @@ from py_exodus.constants import MARK_LEVEL, SOSARIA  # noqa: E402
 # window here is this script's choice (--headless), so its driver is put back.
 _DRIVER = os.environ.get("SDL_VIDEODRIVER")
 from py_exodus.autoplay.batch import build_party  # noqa: E402
+from py_exodus.autoplay.notetaker import NoteTaker  # noqa: E402
 
 if _DRIVER is None:
     os.environ.pop("SDL_VIDEODRIVER", None)
@@ -224,6 +225,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player.new(assets, discovery=args.discovery)
     shadow = Shadow(assets, player) if args.shadow else None
+    notes = None if args.headless else NoteTaker()  # the notebook, for the mini map
     game, began = Game(seed), time.monotonic()
     wanted, short = WIN if args.win else KIT if args.kit else (), _short(party)
     said, still, deaths, outings = 0, 0, Deaths(party, player), Outings(party, player)
@@ -248,6 +250,9 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
                 say(f"  turn {party.moves:>6,}  {bought} points bought, {short - bought} still short")
             short = _short(party)
         said = len(player.choices)
+        if notes:
+            notes.watch_map(sm.current_screen)
+            notes.watch(sm.current_screen, quiet=True)
         shown(sm, pressed)
         living = [m for m in party.members if not m.is_disabled()]
         if party.exodus_defeated:  # at once: its errand has no line yet

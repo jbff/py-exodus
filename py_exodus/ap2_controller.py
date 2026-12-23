@@ -2,10 +2,12 @@
 
 The game window drives the old autoplay through its controller (F9, the
 speed keys [ and ], the panel's goal, the Autoplay screen's Watch actions).
-This stands in for it with the player of Autoplay 2.0, walkthrough only:
-the full Book, so a game picked up anywhere (a loaded save, autoplay turned
-on mid-game) loses nothing but the hands' small memory. Each time it is
-turned on it starts a fresh player.
+This stands in for it with the player of Autoplay 2.0. Each time it is
+turned on it starts a fresh player. A walkthrough's has the full Book, so a
+game picked up anywhere (a loaded save, autoplay turned on mid-game) loses
+nothing but the hands' small memory. A discovery's knows what the party's
+discovery has found out so far, which is saved with the game
+(``Party.autoplay2``); in a game it has not played before it knows nothing.
 
 It presses at most one key a frame, as scripts/watch_ap2.py does, and no
 faster than the step interval the speed keys set. The title and roster
@@ -14,9 +16,8 @@ form the party, as they do for the old autoplay. That is why this file is
 not in py_exodus/player: the player imports nothing of the old autoplay.
 
 What the old autoplay has and this does not: one-goal mode (F8 says so and
-does nothing), discovery (refused: walkthrough only), the step-by-step
-trace and the notebook's watch while it plays (the game loop still keeps
-the notebook).
+does nothing), and the step-by-step trace. The notebook (F5) and the mini
+map are the game loop's, in both modes: the player keeps its own Book.
 """
 
 from __future__ import annotations
@@ -53,15 +54,17 @@ class Ap2Controller:
         self._party: Any = None  # the party the player was made for
         self._stopped_before_exodus = False
         self._menus: Any = None  # the old autoplay, for the title and roster
+        self._discovery = self._changed = False
 
-    # Discovery is not in Autoplay 2.0's game window yet: always off.
     @property
     def discovery(self) -> bool:
-        return False
+        """The mode; changed while it plays, a fresh player takes over."""
+        return self._discovery
 
     @discovery.setter
     def discovery(self, value: bool) -> None:
-        pass
+        self._changed = self._player is not None and value != self._discovery
+        self._discovery = value
 
     # --- the keys -------------------------------------------------------
     def toggle(self) -> bool:
@@ -124,7 +127,7 @@ class Ap2Controller:
         """One step of the player (a fresh one for a new party), and the
         panel's goal from it."""
         party = getattr(sm.current_screen, "party", None)
-        if self._player is None or (party is not None and party is not self._party):
+        if self._player is None or self._changed or (party is not None and party is not self._party):
             self._new_player(sm, party)
         answer = self._player.step(sm)
         sm.autoplay_goal = self._player.why()
@@ -140,14 +143,19 @@ class Ap2Controller:
 
     def _new_player(self, sm: Any, party: Any) -> None:
         from py_exodus.player.player import Player
-        from py_exodus.quest.fill import everything
 
         if self._player is not None:
             self._player.hands.stop(sm)
         if party is not self._party:
             self._stopped_before_exodus = False  # a new game stops at the gate again
-        self._player = Player(sm.asset_mgr, everything())
-        self._party = party
+        known = party.autoplay2_knows() if self.discovery and party is not None else None
+        if known is None:
+            self._player = Player.new(sm.asset_mgr, discovery=self.discovery)
+        else:
+            self._player = Player.knowing(known, sm.asset_mgr)
+        if self.discovery and party is not None:
+            party.autoplay2 = self._player.known
+        self._party, self._changed = party, False
 
     def _menu_step(self, sm: Any) -> bool:
         """The title or the roster: the old autoplay's menu steps."""

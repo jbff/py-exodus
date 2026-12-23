@@ -326,6 +326,9 @@ class Party:
         # each step, not saved).
         self.discovery: dict[str, Any] | None = None
         self.discovery_active = False
+        # What Autoplay 2.0's discovery knows (player.Player.known), saved
+        # with the game: as loaded, or while it plays the call that tells it.
+        self.autoplay2: dict[str, Any] | Callable[[], dict[str, Any]] | None = None
 
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
@@ -778,6 +781,7 @@ class Party:
             "whirlpool_return": list(self.whirlpool_return) if self.whirlpool_return else None,
             "sosaria_objects": list(self.sosaria_objects),
             **({"discovery": self.discovery} if self.discovery is not None else {}),
+            **({"autoplay2": known} if (known := self.autoplay2_knows()) is not None else {}),
         }
 
     @classmethod
@@ -810,7 +814,12 @@ class Party:
         )
 
         p.discovery = data.get("discovery")
+        p.autoplay2 = data.get("autoplay2")
         return p
+
+    def autoplay2_knows(self) -> dict[str, Any] | None:
+        """What Autoplay 2.0's discovery knows by now; None: it never played."""
+        return self.autoplay2() if callable(self.autoplay2) else self.autoplay2
 
 
 def headwind(wind: Direction | None) -> Direction | None:

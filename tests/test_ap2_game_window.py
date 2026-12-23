@@ -1,5 +1,6 @@
 """--ap2: Autoplay 2.0 in the game's own window, behind the old autoplay's
 keys (F9, [ and ], F8, the Autoplay screen's Watch actions)."""
+import json
 import random
 from types import SimpleNamespace
 
@@ -9,7 +10,9 @@ import pytest
 from py_exodus import __main__ as entry
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.autoplay.batch import build_party
+from py_exodus.autoplay.discovery import SOSARIA_SIZE, seen_count
 from py_exodus.ap2_controller import EXODUS_GATE, Ap2Controller
+from py_exodus.entities.party import Party
 from py_exodus.screens.overworld import OverworldScreen
 
 
@@ -56,11 +59,52 @@ def test_without_the_flag_the_old_autoplay_plays(pygame_setup):
         a.cleanup()
 
 
-def test_discovery_is_refused(capsys):
-    with pytest.raises(SystemExit) as end:
-        entry.main(["--ap2", "--autoplay-mode", "discovery"])
-    assert end.value.code == 2
-    assert "walkthrough only" in capsys.readouterr().out
+def _facts(player):
+    return json.loads(json.dumps(player.known()))
+
+
+def test_discovery_begins_with_nothing_and_keeps_the_mini_map(app):
+    a = app(discovery=True)
+    party = _on_sosaria(a)
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    _key(a, pygame.K_F9, frames=600)
+    player = a.autoplay._player
+    assert a.autoplay.discovery and party.moves > 10
+    assert not player.book.spots("rod:kings") and player.chart.changes  # it knows what it has seen, no more
+    assert 0 < seen_count(party.discovery) < SOSARIA_SIZE ** 2  # the notebook, which the mini map is drawn from
+
+
+def test_what_discovery_has_found_out_outlives_f9_and_a_save(app):
+    a = app(discovery=True)
+    party = _on_sosaria(a)
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    _key(a, pygame.K_F9, frames=400)
+    before = _facts(a.autoplay._player)
+    _key(a, pygame.K_F9)
+    saved = json.loads(json.dumps(party.to_dict()))
+    assert saved["autoplay2"] == before
+    a.autoplay._new_player(a.state_machine, party)
+    assert _facts(a.autoplay._player) == before
+    a.autoplay._new_player(a.state_machine, Party.from_dict(saved))
+    assert _facts(a.autoplay._player) == before
+
+
+def test_a_walkthrough_saves_nothing_of_its_own(app):
+    a = app()
+    party = _on_sosaria(a)
+    _key(a, pygame.K_F9, frames=60)
+    assert "autoplay2" not in party.to_dict()
+
+
+def test_the_mode_changed_mid_game_brings_a_fresh_player(app):
+    a = app()
+    _on_sosaria(a)
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    _key(a, pygame.K_F9, frames=30)
+    assert a.autoplay._player.book.spots("rod:kings")
+    a.autoplay.discovery = True
+    a.run(max_frames=30)
+    assert not a.autoplay._player.book.spots("rod:kings")
 
 
 def test_f9_plays_turns_and_shows_the_goal(app):
@@ -162,12 +206,6 @@ def test_the_panel_follows_the_mode_and_f6_switches_it_for_the_run(app):
     assert a.autoplay.enabled and not sm.tracker_shown
     _key(a, pygame.K_F9, frames=5)
     assert not a.autoplay.enabled and not sm.tracker_shown and not sm.quest_tracker
-
-
-def test_discovery_stays_off():
-    c = Ap2Controller()
-    c.discovery = True
-    assert c.discovery is False
 
 
 def test_autoplay_flag_starts_a_game_from_the_title(app):

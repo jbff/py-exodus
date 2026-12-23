@@ -131,7 +131,8 @@ class GameApp:
         self._seed = seed
         self._trace_dir = trace_dir
         self.tracer: Any = None
-        # --ap2: Autoplay 2.0 behind the same controls (walkthrough only).
+        # --ap2: Autoplay 2.0 behind the same controls.
+        self._ap2 = ap2
         if ap2:
             from py_exodus.ap2_controller import Ap2Controller
 
@@ -296,8 +297,9 @@ class GameApp:
             self.autoplay.update(dt, self.state_machine)
             self.state_machine.update(dt)
             self.notes.watch_map(self.state_machine.current_screen)
-            if not (self.autoplay.enabled and self.autoplay.discovery):  # discovery keeps its own
-                self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled)
+            finding_out = self.autoplay.enabled and self.autoplay.discovery
+            if self._ap2 or not finding_out:  # the old autoplay's discovery keeps the notebook itself
+                self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled and not finding_out)
             self.audio.update()  # the next queued sound effect
 
             # 3. Render directly onto display surface (or internal_surface if headless)
@@ -430,7 +432,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--ap2",
         action="store_true",
         help="Autoplay 2.0 instead of the old autoplay, behind the same keys "
-        "(F9, [ and ], the Autoplay screen). Walkthrough only for now.",
+        "(F9, [ and ], the Autoplay screen).",
     )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
@@ -499,9 +501,6 @@ def main(argv: list[str] | None = None) -> None:
     # given here wins for this run, else the saved setting, else the default.
     from py_exodus.settings import resolve_args
 
-    if args.ap2 and args.autoplay_mode == "discovery":
-        print("--ap2 plays walkthrough only for now: leave out --autoplay-mode discovery.")
-        sys.exit(2)
     cli_settings = resolve_args(args)
     app = GameApp(
         autoplay=args.autoplay,
