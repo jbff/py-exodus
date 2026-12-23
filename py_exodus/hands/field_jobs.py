@@ -217,7 +217,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
-    prey = prey or _last_seen(order, sight)
+    hidden = _last_seen(order, sight)  # asked at every look: prey in sight that is passed by is forgotten
+    prey = prey or hidden
     goals = _stands(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):

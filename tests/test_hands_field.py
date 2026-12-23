@@ -2,6 +2,7 @@
 casting, resting and hunting, in the real game."""
 import json
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -922,6 +923,22 @@ def test_where_prey_was_seen_is_forgotten_once_seen_empty(play, full):
     monsters(play)  # it went: the square is in sight, and nobody on it
     walk = hunting(order, look(play.sm), full)
     assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+def test_prey_passed_by_in_sight_is_not_gone_back_to_when_a_step_hides_it(play, full):
+    """Discovery seed 49 (2026-12-23): the hunt went for a pirate, turned it
+    down once its shots were not worth it, and walked on; a step hid it, and
+    the hunt went back to where it had seen it, for 200 turns, while the
+    party starved. What it passes by in sight is not its prey any more."""
+    order = hunt(INLET)
+    at(play, *BY_THE_INLET)
+    monsters(play, ("dragon", *GIANT[1:]))
+    assert hunting(order, look(play.sm), full).trip == "prey"
+    assert hunting(replace(order, prey=0), look(play.sm), full).trip != "prey"  # its shots aren't worth it
+    at(play, 37, 37)
+    sight = look(play.sm)
+    assert not any(f.hostile for f in sight.figures)
+    assert hunting(order, sight, full).trip != "prey"
 
 
 def test_a_shooter_a_step_hides_is_gone_for_where_it_was_seen(play, full):
