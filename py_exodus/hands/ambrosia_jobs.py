@@ -59,7 +59,7 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
     left = [card for card in wanted if _open(order, chart, known, card)]
     if not (wanted or look):
         return Done()
-    if not _affords(order, sight):
+    if _for_stats(order) and not _points(sight):
         return Done() if served else Failed("no gold")
     if left and not (look and first in unseen):
         goals = tuple(left[:1] if _for_stats(order) else left)
@@ -177,13 +177,8 @@ def _short(sight: Sight) -> set[str]:
     return {stat for m in sight.living.values() for stat in m.short}
 
 
-def _affords(order: Order, sight: Sight) -> bool:
-    """There is gold for a point, if that is what it came for."""
-    return not _for_stats(order) or _points(sight) > 0
-
-
 def _points(sight: Sight) -> int:
-    return sum(m.gold for m in sight.members) // POINT
+    return sight.gold // POINT
 
 
 def _search(order: Order, sight: Sight, card: str) -> Do | Failed | None:

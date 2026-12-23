@@ -65,7 +65,7 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
         return hold_off(order, sight) or out
     if not sight.hunted or sight.time_stopped or sight.time_stops:
         return out
-    living, all_of_it = sight.living, sum(m.gold for m in sight.members)
+    living, all_of_it = sight.living, sight.gold
     richest = max(living, key=lambda i: living[i].gold)
     if all_of_it >= BRIBE and not _near(sight) and isinstance(joining := join_gold(order, sight, richest, all_of_it), Do):
         return joining

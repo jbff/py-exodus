@@ -27,8 +27,6 @@ from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
     """What the job wants done, on a map."""
-    if (order.does, order.need) in NOT_BUILT:
-        return Failed("not built")
     return JOBS[order.does](order, sight, chart)
 
 
@@ -127,6 +125,3 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "explore_castle": explore_castle,
     "dawn_wizard": dawn_wizard,
 }
-#: What a job is ordered for and can't do yet, as (does, need): none now. The
-#: ways for such are closed to the planner (player/orders).
-NOT_BUILT: frozenset[tuple[str, str]] = frozenset()

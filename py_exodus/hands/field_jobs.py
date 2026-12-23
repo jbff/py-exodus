@@ -11,7 +11,7 @@ from functools import lru_cache, partial
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport, sosaria_steps
 from py_exodus.entities import risk
-from py_exodus.hands import below, gates, look_round
+from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -21,7 +21,7 @@ from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_serv
 from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
-from py_exodus.world import grounds, moons
+from py_exodus.world import grounds
 
 
 @dataclass(frozen=True)
@@ -91,9 +91,14 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done() if order.memory.get("cast") else Failed("no magic")
     who, spell = max(casts, key=lacks.__getitem__)
     caster = _caster(sight, spell)
-    book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
-    asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
+    asked = *_casting(sight, caster, spell), ("cast:target", str(who))
     return shot_at(sight, chart) or fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
+
+
+def _casting(sight: Sight, caster: int, spell: Prayer) -> tuple[tuple[str, str], ...]:
+    """What the game asks of whoever casts it: who, from which book if they have two, and which."""
+    book = (("cast:discipline", "c"),) if len(sight.members[caster - 1].books) > 1 else ()
+    return ("cast:member", str(caster)), *book, ("cast:letter", spell.letter)
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:
@@ -107,9 +112,8 @@ def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     at every turn on Sosaria and only at every 4th anywhere else. Never a
     turn passed in a shot's reach (``shot_at``)."""
     end = rest_here(order, sight, chart)
-    if isinstance(end, Do) and sight.place == "dungeon":
-        return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    return Walk(sight.map_id, chart.ways_out(sight.map_id)) if isinstance(end, Do) and sight.place == "town" else end
+    out = isinstance(end, Do) and sight.place in ("dungeon", "town")
+    return out and enter(order, sight, chart, SOSARIA) or end
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -219,7 +223,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return attacked
     prey = prey or {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
-    goals = _beside(sight, chart, prey) - off
+    goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         order.memory["prey_seen"] = sorted(map(list, prey))
@@ -242,7 +246,7 @@ def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
         return None
     if attacked := _attack(sight, chart, set(prey)):
         return attacked
-    goals = _beside(sight, chart, set(prey)) - walk.off
+    goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - walk.off
     route = _way(sight, chart, goals, walk.off, walk.wary, prey)
     own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
     followed = risk.shots([m.hp for m in sight.living.values()], len(own.squares)) if own else None
@@ -329,15 +333,6 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     return Do("a", (("attack:direction", attacked),)) if attacked else None
 
 
-def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
-    """The squares the party can stand on to attack any of ``prey``."""
-    craft = Transport(sight.craft)
-    return {
-        at for x, y in prey for dx, dy in KEYS
-        if chart.open_to(sight.map_id, *(at := chart.on_map(sight.map_id, x + dx, y + dy)), craft)
-    }  # fmt: skip
-
-
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     """The cheapest way onto a chest lying on Sosaria in sight: from aboard,
     ashore too. A chest in a town is the town's. Whether its shots are worth the chest is the
@@ -376,9 +371,7 @@ def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, CHEST_SPELL)
     if caster is None:
         return _open(order, sight, chart, Failed("no magic"))
-    book = (("cast:discipline", "c"),) if len(sight.members[caster - 1].books) > 1 else ()
-    asked = ("cast:member", str(caster)), *book, ("cast:letter", CHEST_SPELL.letter)
-    return _open(order, sight, chart, Do("c", asked, _OPEN))
+    return _open(order, sight, chart, Do("c", _casting(sight, caster, CHEST_SPELL), _OPEN))
 
 
 def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -423,9 +416,8 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     (gates.may_try). While the gate is not due it fights a shooter that
     follows it, so that it goes away (the user, 2026-12-22): ``chase``, with
     nothing to weigh, as a wait goes nowhere. From one it can't get at it
-    waits on or beside the site where no shot reaches, and stays there; with
-    no such square, as if nobody were there: cover further off costs the reach
-    twice. Done once it knows more of where the site's gates lead than when it
+    waits on or beside the site where no shot reaches, if anywhere: cover
+    further off costs the reach twice. Done once it knows more of where the site's gates lead than when it
     set out, whoever stepped through. It fails "shut" when the gate in sight
     will lead nowhere new any more, or "no way"."""
     if way := enter(order, sight, chart, SOSARIA):
@@ -437,7 +429,7 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     number, at = site
     if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
         return Done()
-    phase, stands = moons.celestial(*sight.moons), gates.beside(chart, at)
+    phase, stands = sight.phase, chart.beside(SOSARIA, {at})
     way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known, word=order.word)
     far = gates.length(known, here, way, phase) + 1 if way else sosaria_steps(here, at)  # none by land or gate: a ship's
     if order.spot is None and gates.opened(sight) != at:

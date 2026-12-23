@@ -5,14 +5,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import ArmorType, Transport, WeaponType, sosaria_steps
 from py_exodus.hands import look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.field_jobs import leg_of
-from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.order import Next, Order, Walk, attempt, onto
 from py_exodus.special_commands import EXOTICS, NOT_HERE
 from py_exodus.world.grounds import WHIRLPOOL_LOOP
 
@@ -30,12 +29,8 @@ def dig(order: Order, sight: Sight, chart: Chart) -> Next:
     lacking = [i for i, m in sight.living.items() if not _has(m, piece)]
     if not lacking:
         return Done()
-    way = enter(order, sight, chart)
-    if way:
+    if way := onto(order, sight, chart):
         return way
-    site = order.spot.x, order.spot.y
-    if (sight.x, sight.y) != site:
-        return Walk(SOSARIA, (site,))
     return _dig(order, lacking[0])
 
 
@@ -68,12 +63,8 @@ def dig_isle(order: Order, sight: Sight, chart: Chart) -> Next:
             new = [p for p in lacked if _has(member, p)] or [p for p in _LETTERS if p not in lacked]
             order.memory["found"] = [[f"dig:{new[0]}", SOSARIA, order.spot.x, order.spot.y, 0]]
         return Done()
-    way = enter(order, sight, chart)
-    if way:
+    if way := onto(order, sight, chart):
         return way
-    site = order.spot.x, order.spot.y
-    if (sight.x, sight.y) != site:
-        return Walk(SOSARIA, (site,))
     lacking = {i: lacks(m) for i, m in sight.living.items()}
     who = max((i for i in lacking if lacking[i]), key=lambda i: (len(lacking[i]), -i), default=None)
     if who is None:
@@ -91,8 +82,6 @@ def to_the_whirlpool(order: Order, sight: Sight, chart: Chart) -> Next:
     With no way known to the next waypoint (on water not seen), it looks
     round at sea towards it (look_round.py), and with no way known to that
     either, at the frontier at sea it has a way to."""
-    if sight.map_id == MAP_NAME_TO_ID["AMBROSIA"]:
-        return Done()
     seen = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"}
     here = sight.x, sight.y
     if seen:

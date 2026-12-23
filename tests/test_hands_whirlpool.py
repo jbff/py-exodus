@@ -1,5 +1,4 @@
 """Finding the whirlpool (hands/sea_jobs.to_the_whirlpool, world/grounds.WHIRLPOOL_LOOP), in the real game."""
-from dataclasses import replace
 
 import pytest
 
@@ -42,11 +41,11 @@ def test_followed_as_it_drifts_until_it_takes_the_ship(bay, full):  # noqa: F811
     hands = Hands(full, Book())
     hands.give(order())
     for _ in range(3000):
-        end = hands.step(bay.sm)
-        if isinstance(end, (Done, Failed)):
+        if bay.screen.map_id == MAP_NAME_TO_ID["AMBROSIA"]:
             break
+        assert not isinstance(hands.step(bay.sm), (Done, Failed))
         bay.sm.update(1 / 60)
-    assert end == Done() and str(bay.screen.map_id) == str(MAP_NAME_TO_ID["AMBROSIA"])
+    assert bay.screen.map_id == MAP_NAME_TO_ID["AMBROSIA"]
 
 
 def test_not_seen_the_nearest_waypoint_and_then_on(bay, full):  # noqa: F811
@@ -79,11 +78,6 @@ def test_lost_in_a_bay_off_the_loop_it_is_looked_for_where_it_was(bay, full):  #
     bay.screen.whirlpool.x, bay.screen.whirlpool.y = 47, 17
     bay.party.x, bay.party.y = 20, 52
     assert to_the_whirlpool(one, look(bay.sm), full).goals == ((28, 44),)
-
-
-def test_on_ambrosia_it_is_done(bay, full):  # noqa: F811
-    aboard(bay, OPEN_SEA)
-    assert to_the_whirlpool(order(), replace(look(bay.sm), map_id=MAP_NAME_TO_ID["AMBROSIA"]), full) == Done()
 
 
 def test_with_no_ship_it_fails(bay, full):  # noqa: F811

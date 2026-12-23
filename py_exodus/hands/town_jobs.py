@@ -6,7 +6,7 @@ from collections.abc import Collection
 from functools import partial
 
 from py_exodus.entities.gear import to_buy
-from py_exodus.entities.upkeep import equal_share, kept_for_the_dead, lacking, rations_to_buy, spare_for_each, with_spare
+from py_exodus.entities.upkeep import FOOD, equal_share, kept_for_the_dead, lacking, piece_prices, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
@@ -30,15 +30,16 @@ def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Each of the living holds ``order.amount``, as the planner measures it
     (entities/upkeep ``lacking``): the planner sets how much, from the gold it may
     spend. Who is short buys what they lack and a spare ration, through
-    themselves (a ration costs one gold); the dead cannot trade."""
+    themselves; the dead cannot trade."""
     short = {i: lack for i, m in sight.living.items() if (lack := lacking(m.food, order.amount))}
     if not short:
         return Done()
-    if not _gold(sight):
+    if not sight.gold:
         return Failed("no gold")
     who = min(short, key=lambda i: sight.living[i].food)  # the hungriest first
-    rations = min(spare_for_each(short[who]), _gold(sight))  # and a spare: they eat on
-    return visit(order, sight, chart, who, rations, (("shop:rations", str(rations)),), f"{rations} food for {who}")
+    price = piece_prices()[FOOD]
+    rations = min(spare_for_each(short[who]), sight.gold // price)  # and a spare: they eat on
+    return visit(order, sight, chart, who, rations * price, (("shop:rations", str(rations)),), f"{rations} food for {who}")
 
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -48,12 +49,13 @@ def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
     held = sum(m.food for m in sight.members)
     if held >= order.amount:
         return Done()
-    if not _gold(sight):
+    if not sight.gold:
         return Failed("no gold")
     living, wanted = sight.living, with_spare(order.amount, order.spare)
-    rations = min(rations_to_buy(wanted, held, len(living)), _gold(sight))
+    price = piece_prices()[FOOD]
+    rations = min(rations_to_buy(wanted, held, len(living)), sight.gold // price)
     speaker = max(living, key=lambda i: living[i].gold)
-    return visit(order, sight, chart, speaker, rations, (("shop:rations", str(rations)),), f"{rations} food")
+    return visit(order, sight, chart, speaker, rations * price, (("shop:rations", str(rations)),), f"{rations} food")
 
 
 def _buy_supplies(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -64,7 +66,7 @@ def _buy_supplies(order: Order, sight: Sight, chart: Chart) -> Next:
     lacking = order.amount - (sight.time_stops if order.need == "time_stops" else sum(held.values()))
     if lacking <= 0:
         return Done()
-    lots = min(-(-lacking // lot.size), _gold(sight) // lot.price)
+    lots = min(-(-lacking // lot.size), sight.gold // lot.price)
     if not lots:
         return Failed("no gold")
     living = sight.living
@@ -84,7 +86,7 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     if better:
         return better
     piece, price = min(prices(order.shop).items(), key=lambda sold: sold[1])  # one every class may use
-    if _gold(sight) < price:
+    if sight.gold < price:
         return Failed("no gold")
     wearer = min(bare)
     asked = ("shop:list", "n"), ("shop:buy_sell", "b"), ("shop:item", piece)
@@ -152,7 +154,7 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     forget_served(order, trials.values())
     if not lacks:
         return Done()
-    paid = [(i, s) for i, s in lacks if s.price <= _gold(sight)]
+    paid = [(i, s) for i, s in lacks if s.price <= sight.gold]
     if not paid:
         return Failed("no gold")
     who, service = max(paid, key=lacks.__getitem__)
@@ -274,7 +276,7 @@ def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
     bribing = attempt(order, Do("o", asked, _bribe_for((sight.x + dx, sight.y + dy))))
     if isinstance(bribing, Failed):
         return bribing
-    if _gold(sight) < BRIBE:
+    if sight.gold < BRIBE:
         return Failed("no gold")
     return join_gold(order, sight, speaker, BRIBE) or bribing
 
@@ -284,27 +286,17 @@ def in_our_way(guards: list[Square], goals: list[Square], sight: Sight, chart: C
     is shortest, past everyone else in sight; or if there is none, with
     nobody else there. A way back through the party is none."""
     party, people = {(sight.x, sight.y)}, {(f.x, f.y) for f in sight.figures}
-    keys = sum(m.keys for m in sight.members)
     for blocked in (party | people, party):
-        way_on = partial(find, chart, sight.map_id, goals=goals, craft=sight.craft, blocked=blocked, keys=keys)
+        way_on = partial(find, chart, sight.map_id, goals=goals, craft=sight.craft, blocked=blocked, keys=sight.keys)
         steps = {at: way.steps for at in guards if (way := way_on(at))}
         if steps:
             return min(steps, key=steps.__getitem__)
     return None
 
 
-def _gold(sight: Sight) -> int:
-    """All the party has, the dead included."""
-    return sum(m.gold for m in sight.members)
-
-
 def spendable(sight: Sight) -> int:
     """The gold the party may spend: all it has, but what is kept for the dead."""
-    return _gold(sight) - _kept(sight)
-
-
-def _kept(sight: Sight) -> int:
-    return kept_for_the_dead(m.status for m in sight.members)
+    return sight.gold - kept_for_the_dead(m.status for m in sight.members)
 
 
 def _equal_share(sight: Sight, eaters: int) -> int:

@@ -53,7 +53,7 @@ def knowing(*numbers, kinds=("grocer", "ground")):
 
 def near(full, number):
     """A square beside the site."""
-    return min(gates.beside(full, SITES[number]))
+    return min(full.beside(SOSARIA, {SITES[number]}))
 
 
 def signals(play, full, book):
@@ -490,7 +490,7 @@ def test_aboard_with_a_shooter_in_sight_the_way_may_begin_with_leaving_the_ship(
     play.party.transport = Transport.SHIP
     monsters(play, ("dragon", 60, 3))
     sight = look(play.sm)
-    way = gates.way_over(sight, full, (0, 3), gates.beside(full, SITES[0]), sites={0: SITES[0]})
+    way = gates.way_over(sight, full, (0, 3), full.beside(SOSARIA, {SITES[0]}), sites={0: SITES[0]})
     assert way.squares[0] == "x"
     order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
     order.sites = [[0, *SITES[0]]]

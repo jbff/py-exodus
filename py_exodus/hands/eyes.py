@@ -175,6 +175,21 @@ class Sight:
         return max((i for i in held if held[i]), key=held.__getitem__, default=None)
 
     @property
+    def keys(self) -> int:
+        """The party's, the dead included: they open its doors."""
+        return sum(m.keys for m in self.members)
+
+    @property
+    def gold(self) -> int:
+        """All the party has, the dead included."""
+        return sum(m.gold for m in self.members)
+
+    @property
+    def phase(self) -> int | None:
+        """What the two moons on the panel show of their round (world/moons)."""
+        return moons.celestial(*self.moons)
+
+    @property
     def time_stops(self) -> int:
         """How often the party can stop time (entities/upkeep ``time_stops``)."""
         return time_stops((m.powders for m in self.members), (m.stops_time for m in self.members))

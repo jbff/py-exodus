@@ -29,9 +29,6 @@ from py_exodus.world.dungeon import (
 )
 from py_exodus.world.map import DungeonMap, DungeonTile
 
-#: Where nothing is seen from: a wall, and a strange wind, on which no light lasts.
-_NO_LOOKOUT = frozenset({DungeonTile.WALL, DungeonTile.WIND_TRAP})
-
 
 def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
     """The view is lit: by a torch of whoever holds the most, dead or alive
@@ -218,7 +215,8 @@ def _to_see(levels: Levels, map_id: int, depth: int, members: tuple[Member, ...]
     for (x, y, z), tile in _known(levels, map_id, depth):
         unheard = tile == DungeonTile.TIME_LORD and (map_id, z, x, y) not in levels.words
         rod = tile == DungeonTile.MARK and _rod_tells(levels, (map_id, z, x, y), members)
-        if rod or tile == DungeonTile.FOUNTAIN_UNTYPED or unheard or (tile not in _NO_LOOKOUT and _unseen_beside(levels, map_id, x, y, z)):
+        lookout = tile != DungeonTile.WALL and not levels.windy(map_id, z, x, y)  # on a wind no light lasts
+        if rod or tile == DungeonTile.FOUNTAIN_UNTYPED or unheard or (lookout and _unseen_beside(levels, map_id, x, y, z)):
             yield x, y, z
         if z == 0 and tile in LADDERS_UP and not levels.plan_known(map_id, 0):
             yield x, y, 0

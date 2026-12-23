@@ -323,6 +323,11 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     return ap.parse_args(given)
 
 
+def _to_ambrosia(order: Order, sight, chart):
+    """The job until the whirlpool has the ship, as the visit asks for it."""
+    return Done() if sight.map_id == MAP_NAME_TO_ID["AMBROSIA"] else to_the_whirlpool(order, sight, chart)
+
+
 def main() -> None:
     args = arguments()
     if args.headless:
@@ -333,7 +338,7 @@ def main() -> None:
     assets.load_definitions()
     shown = (lambda sm, pressed: None) if args.headless else watch_hands.window(args.delay)
     JOBS[TO] = _to
-    JOBS[WHIRL] = to_the_whirlpool
+    JOBS[WHIRL] = _to_ambrosia
     if args.digs is not None:
         if args.headless and args.workers > 1:
             with multiprocessing.Pool(args.workers) as pool:

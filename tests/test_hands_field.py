@@ -27,7 +27,7 @@ from py_exodus.player.player import Player
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
-from tests.test_hands_go import monsters
+from tests.test_hands_go import BRITISH, SOUTH as SOUTH_GATE, monsters, town as in_town
 from tests.test_player import opening
 from tests.test_player import play as played
 from tests.test_hands_lord_british import GATE, castle, new_game, run
@@ -754,6 +754,18 @@ def test_a_saved_and_loaded_hunt_goes_on(play, full):
     loaded = run_loading(play, full, hunt(), upto=WALKS)
     at(play, 44, 21)
     assert loaded == run(play, ordered(full, hunt()), upto=WALKS)  # the round goes on as it was
+
+
+def test_a_rest_in_a_town_with_no_way_out_known_looks_round_for_one(play, assets):  # noqa: F811
+    """As every job that has to be outside does (order.enter)."""
+    in_town(play, BRITISH, SOUTH_GATE)
+    for m in play.party.members:
+        m.hp, m.max_hp, m.food = 500, 1000, 50
+    chart, sight = Chart.blank(assets), look(play.sm)
+    chart.enter(BRITISH)
+    chart.note(sight)
+    walk = jobs.JOBS["rest"](rest("hp", 100), sight, chart)
+    assert walk.goals == chart.ways_out(BRITISH) and walk.instead.trip.startswith("look")
 
 
 # --- every order ---------------------------------------------------------------

@@ -12,11 +12,11 @@ from functools import partial
 
 from py_exodus.constants import SIZE, Transport
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
+from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import shot_at
 from py_exodus.hands.go import KEYS
-from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.order import Next, Order, Walk, attempt, onto
 from py_exodus.hands.pursuit import hold_off, out_of_town
 from py_exodus.hands.shops import join_gold
 from py_exodus.hands.talk_jobs import nearest, said, streets, to_see
@@ -44,11 +44,8 @@ def dawn_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
 def _go_in(order: Order, sight: Sight, chart: Chart) -> Next:
     """Onto Dawn's square, and in when both moons are new: till then turns
     are passed there, but none in a shot's reach."""
-    if way := enter(order, sight, chart, SOSARIA):
+    if way := onto(order, sight, chart):
         return way
-    gate = (order.spot.x, order.spot.y)
-    if (sight.x, sight.y) != gate:
-        return Walk(SOSARIA, (gate,), trip="dawn")
     if any(sight.moons):
         return shot_at(sight, chart) or Do("space")
     return attempt(order, Do("e", trial="enter"), "shut")
@@ -71,20 +68,20 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
         memory["behind"] = list(behind)
     behind = tuple(memory["behind"])
     taken = {(f.x, f.y): f.name for f in sight.figures}
-    sides = _open_beside(sight, chart, behind)
+    sides = chart.beside(sight.map_id, {behind}, Transport(sight.craft))
     if here in sides:
         return attempt(order, _talk(sight, _direction(sight, behind), "wizard"))
     if free := sides - taken.keys():
         return Walk(sight.map_id, tuple(sorted(free)), trip="wizard", skips=("wizard",))
     richest = max(sight.living, key=lambda i: sight.living[i].gold)
-    if joining := join_gold(order, sight, richest, sum(m.gold for m in sight.members)):
+    if joining := join_gold(order, sight, richest, sight.gold):
         return joining
     blocking = sorted(at for at in sides if taken[at] == WIZARD)
     if beside := next(filter(None, (_direction(sight, at) for at in blocking)), None):
         if not memory.get("tries", {}).get("blocking"):
             return _talk(sight, beside, "blocking")
         return attempt(order, Do("a", (("attack:direction", beside),), "attack"))
-    goals = set().union(*(_open_beside(sight, chart, at) for at in blocking)) - taken.keys()
+    goals = chart.beside(sight.map_id, blocking, Transport(sight.craft)) - taken.keys()
     return Walk(sight.map_id, tuple(sorted(goals)), trip="blocking", skips=("blocking",))
 
 
@@ -106,17 +103,11 @@ def _walled_in(sight: Sight, chart: Chart) -> Square | None:
     party could stand on."""
     wizards = {(f.x, f.y) for f in sight.figures if f.name == WIZARD}
     for at in sorted(wizards):
-        sides = _open_beside(sight, chart, at)
+        sides = chart.beside(sight.map_id, {at}, Transport(sight.craft))
         known = all(chart.tile(sight.map_id, at[0] + dx, at[1] + dy) for dx, dy in BESIDE)
         if known and sides and sides <= wizards:
             return at
     return None
-
-
-def _open_beside(sight: Sight, chart: Chart, at: Square) -> set[Square]:
-    """The squares beside it that the ground lets the party onto."""
-    around = ((at[0] + dx, at[1] + dy) for dx, dy in BESIDE)
-    return {to for to in around if chart.open_to(sight.map_id, *to, Transport(sight.craft))}
 
 
 def _direction(sight: Sight, at: Square) -> str | None:

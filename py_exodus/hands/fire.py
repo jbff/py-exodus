@@ -41,31 +41,30 @@ from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, 
 SHOT_COST = round(sum(SURFACE_HITS) / ROLLS * FIRES / ROLLS * risk.STEPS_A_HIT_POINT)
 
 
-def toll(sight: Sight, route: tuple[Square, ...], chart: Chart | None = None) -> int:
+def toll(sight: Sight, route: tuple[Square, ...], chart: Chart) -> int:
     """What the shots of walking ``route`` may cost the living, in gold
     (risk.shots): a turn for each square of it in reach."""
     turns = sum(in_reach(sight, at, chart) for at in route)
     return risk.shots([m.hp for m in sight.living.values()], turns)
 
 
-def in_reach(sight: Sight, square: Square, chart: Chart | None = None, but: Collection[Square] = ()) -> bool:
+def in_reach(sight: Sight, square: Square, chart: Chart) -> bool:
     """Whether a shooter in sight could hit the party on ``square``, from
-    where it will stand once it has stepped toward it; or, with a chart, a
-    pirate out of sight behind a forest. With a chart, a square out of sight
-    is judged by the map, as the party will see it when it stands there.
-    A shooter standing on one of ``but`` is left out."""
-    return _shot_at(sight, square, chart, but) or bool(chart) and square in unseen_reach(chart, sight.map_id)
+    where it will stand once it has stepped toward it; or a pirate out of
+    sight behind a forest. A square out of sight is judged by the map, as
+    the party will see it when it stands there."""
+    return _shot_at(sight, square, chart) or square in unseen_reach(chart, sight.map_id)
 
 
-def _shot_at(sight: Sight, square: Square, chart: Chart | None, but: Collection[Square]) -> bool:
-    """``in_reach``, of the shooters in sight alone."""
+def _shot_at(sight: Sight, square: Square, chart: Chart, but: Collection[Square] = ()) -> bool:
+    """``in_reach``, of the shooters in sight alone, but those on ``but``."""
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
     stood = (_stepped(sight, f, square, chart) for f in shooters)
     return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
 def _stepped(
-    sight: Sight, shooter: Figure, party: Square, chart: Chart | None, taken: Collection[Square] | None = None
+    sight: Sight, shooter: Figure, party: Square, chart: Chart, taken: Collection[Square] | None = None
 ) -> Square | None:
     """Where ``shooter`` stands when it may fire at the party on ``party``:
     after its step toward it, onto ground it may enter that nobody holds.
@@ -77,7 +76,7 @@ def _stepped(
     taken = {(f.x, f.y) for f in sight.figures} if taken is None else taken
 
     def may_enter(x: int, y: int) -> bool:
-        tile = sight.seen.get((x, y)) or (chart.tile(sight.map_id, x, y) if chart else None)
+        tile = sight.seen.get((x, y)) or chart.tile(sight.map_id, x, y)
         return (x, y) not in taken and terrain_ok(shooter.name, tile)
 
     at = (shooter.x, shooter.y)
@@ -85,7 +84,7 @@ def _stepped(
     return None if to == "attack" else to or at
 
 
-def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square] = ()) -> frozenset[Square]:
+def under_fire(sight: Sight, chart: Chart, prey: Collection[Square] = ()) -> frozenset[Square]:
     """The squares a shot can reach, as a walk up to the monsters on
     ``prey`` counts them: but for the shots of those, which follow the walk
     whichever way it goes. Those of a shooter in sight are in sight too;
@@ -95,10 +94,10 @@ def under_fire(sight: Sight, chart: Chart | None = None, prey: Collection[Square
     if sight.place != "surface":
         return frozenset()
     seen = frozenset(at for at in sight.seen if _shot_at(sight, at, chart, prey))
-    return seen | unseen_reach(chart, sight.map_id) if chart else seen
+    return seen | unseen_reach(chart, sight.map_id)
 
 
-def chasers(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
+def chasers(sight: Sight, chart: Chart) -> frozenset[Square]:
     """Where the shooters in sight stand that have the party in reach, whose
     step toward it moves them, and that can walk up to it over the ground in
     sight. Each steps toward it at every turn, so it follows the party
@@ -120,7 +119,7 @@ def chasers(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
     )  # fmt: skip
 
 
-def _moving(sight: Sight, party: Square, chart: Chart | None) -> set[Square]:
+def _moving(sight: Sight, party: Square, chart: Chart) -> set[Square]:
     """Where the monsters stand whose step toward the party moves them, now
     or once those in their way have moved: one held only by monsters that
     can never move is held for good."""
@@ -183,7 +182,7 @@ def _behind_forests(land: tuple[str | None, ...]) -> frozenset[Square]:
     return frozenset(found)
 
 
-def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart | None = None) -> bool:
+def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart) -> bool:
     dx, dy = target[0] - shooter[0], target[1] - shooter[1]  # the game does not go round
     far = max(abs(dx), abs(dy))
     if not 0 < far <= SHOT_RANGE or (dx and dy and abs(dx) != abs(dy)):
@@ -191,7 +190,7 @@ def _hits(sight: Sight, shooter: Square, target: Square, chart: Chart | None = N
     sx, sy = (dx > 0) - (dx < 0), (dy > 0) - (dy < 0)
     for k in range(1, far + 1):
         at = ((shooter[0] + k * sx) % SIZE, (shooter[1] + k * sy) % SIZE)
-        tile = sight.seen.get(at) or (chart.tile(sight.map_id, *at) if chart else None)
+        tile = sight.seen.get(at) or chart.tile(sight.map_id, *at)
         if tile is None or tile in BLOCKERS:
             return False
     return True

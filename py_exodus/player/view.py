@@ -22,7 +22,7 @@ from py_exodus.quest.view import SIGNALS, TOLLS, Spot, View, no_trips
 
 
 def view(
-    sight: Sight, party: Any, chart: Chart | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
+    sight: Sight, party: Any, chart: Chart, trips: Callable[[str, Spot | None], float] = no_trips,
     below: Callable[[Spot | None], int | None] = View.below, book: Book | None = None,
     over: Callable[[Spot | None, str | None], int | None] = View.over, isle: bool = False,
     known: frozenset[str] = frozenset(), fed_for_gate: Callable[[], bool] = View.fed_for_gate,
@@ -54,16 +54,16 @@ def view(
     carry the party, if it goes there now, to a number whose site the
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
-    route = to_a_chest(sight, chart) if (surface or dungeon) and chart is not None else None
+    route = to_a_chest(sight, chart) if surface or dungeon else None
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
-    windy = dungeon and chart is not None and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
+    windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     town = book is not None and Spot(sight.map_id, sight.x, sight.y) in book.spots(TOWN)
     chest, in_reach_, shut_in, hunted, dark, at_gate, on_isle, moongate = SIGNALS
-    news = chart is not None and book is not None and gates.in_sight(
+    news = book is not None and gates.in_sight(
         sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA), word(book)
     )
     said = {on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
-            shut_in: chart is not None and _shut_in(sight, chart), hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
+            shut_in: _shut_in(sight, chart), hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)
@@ -77,7 +77,7 @@ def view(
         }
     signals = frozenset(name for name, up in said.items() if up)
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
-    ship = chart is not None and book is not None and sea.has_ship(sight, chart, book)
+    ship = book is not None and sea.has_ship(sight, chart, book)
     return view_of(
         party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known,
         fed_for_gate=fed_for_gate,
@@ -89,8 +89,7 @@ def _shut_in(sight: Sight, chart: Chart) -> bool:
     by a door), with no way out that the keys open."""
     if sight.place != "town" or sight.map_id == MAP_NAME_TO_ID["EXODUS"]:
         return False
-    keys = sum(m.keys for m in sight.members)
-    return not _way_out(chart, sight.map_id, (sight.x, sight.y), sight.craft, keys, chart.changes)
+    return not _way_out(chart, sight.map_id, (sight.x, sight.y), sight.craft, sight.keys, chart.changes)
 
 
 @lru_cache(maxsize=64)

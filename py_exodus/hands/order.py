@@ -131,3 +131,9 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")
     return Walk(SOSARIA, gates)
+
+
+def onto(order: Order, sight: Sight, chart: Chart) -> Walk | Do | Failed | None:
+    """Onto the order's spot, on its map (``enter``). None: the party stands on it."""
+    at = order.spot.x, order.spot.y
+    return enter(order, sight, chart) or (None if (sight.x, sight.y) == at else Walk(order.spot.map_id, (at,)))
