@@ -23,7 +23,7 @@ party learns its square as it lands, and the way is worked out again.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
-from functools import cache
+from functools import cache, partial
 from heapq import heappop, heappush
 from itertools import count as counting, pairwise
 from types import MappingProxyType
@@ -396,6 +396,8 @@ def early(table: Sites, squares: Sequence[Step], phase: int, more: int = 0) -> b
     hop = taken(table, squares)
     if hop is None:
         return False
-    walk = squares.index(hop[0]) + more
-    now, then = (carried(table, hop, p % moons.PHASES, walk) for p in (phase, phase + 1))
-    return None not in (now, then) and then < now
+    walk, (site, to) = squares.index(hop[0]) + more, _numbered(table, hop)
+    turn = partial(_turn, site, frozenset({to}), walk=walk)
+    then = turn(_clock((phase + 1) % moons.PHASES, 0))
+    # Whatever the count the moons don't show: a whole round apart is another gate.
+    return then is not None and all(turn(_clock(phase, count)) == moons.TURNS_PER_PHASE - count + then for count in _COUNTS)

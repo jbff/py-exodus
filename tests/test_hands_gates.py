@@ -331,3 +331,15 @@ def test_a_gate_that_opens_on_a_way_by_land_is_walked_round(play, full):
     play.screen.moon_phase = 4
     end, _, squares = walk(play, go, full)
     assert end == Done() and SNAKE_SITE not in squares
+
+
+@pytest.mark.parametrize("more", range(3))  # steps it can still make while the gate stands
+def test_a_gate_that_stands_open_is_not_early(more):
+    """Discovery seed 10 (2026-12-22): beside site 3 for the gate to site 2,
+    open only while the moons show (3, 2). Just then the wait was taken for
+    early, by the latest turn over the counts the moons don't show, which
+    was a whole round on; the party stepped out of a pirate's fire and
+    missed the gate, round after round, 1,100 turns, till three had starved."""
+    way = ((SITES[3][0], SITES[3][1] + 1), SITES[3], SITES[2])
+    assert not gates.early(SITES, way, moons.celestial(3, 2), more)
+    assert gates.early(SITES, way, moons.celestial(3, 2) - 2, more)  # a phase and more to go
