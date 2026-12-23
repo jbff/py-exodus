@@ -30,7 +30,7 @@ from collections.abc import Collection
 from functools import lru_cache
 
 from py_exodus.entities import risk
-from py_exodus.hands.chart import SIZE, Chart, Square
+from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
@@ -104,11 +104,14 @@ def chasers(sight: Sight, chart: Chart | None = None) -> frozenset[Square]:
     sight. Each steps toward it at every turn, so it follows the party
     wherever it goes, and fires: it is prey on any walk (the user,
     2026-12-21). One whose step leaves it where it stands, land or another
-    monster in its way, follows nobody: its reach is a cost (seed 30)."""
+    monster in its way, follows nobody: its reach is a cost (seed 30). Off
+    Sosaria only a pirate is prey: no other fight is begun on Ambrosia, and a
+    dragon there is a wall, its reach a cost (the user, 2026-12-22)."""
     here = (sight.x, sight.y)
     if sight.place != "surface":
         return frozenset()
-    shooters = (f for f in sight.figures if f.name in SHOOTERS and f.hostile)
+    prey = SHOOTERS if sight.map_id == SOSARIA else {"pirate"}
+    shooters = (f for f in sight.figures if f.name in prey and f.hostile)
     moving = _moving(sight, here, chart)
     return frozenset(
         (f.x, f.y) for f in shooters

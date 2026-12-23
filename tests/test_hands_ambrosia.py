@@ -15,7 +15,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import step_out
-from py_exodus.hands.fire import in_reach, under_fire, unseen_reach
+from py_exodus.hands.fire import chasers, in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, enter
@@ -66,6 +66,17 @@ def test_step_out_on_ambrosia(play, full):
     end = step_out(Order("step_out", "out_of_reach", None), look(play.sm), full)
     assert end.map_id == AMBROSIA and not in_reach(look(play.sm), end.goals[0], full)
     assert all(not in_reach(look(play.sm), g, full) for g in end.goals)
+
+
+@pytest.mark.parametrize("kind, there, prey", [("dragon", (32, 49), False), ("pirate", (31, 56), True)])
+def test_only_a_pirate_that_follows_is_turned_on(play, full, kind, there, prey):  # noqa: F811
+    """No fight is begun on Ambrosia but with pirates (the user, 2026-12-22):
+    a dragon that follows is a wall, and its reach a cost."""
+    on_ambrosia(play, (31, 54) if prey else (32, 52))
+    monsters(play, (kind, *there))
+    sight = look(play.sm)
+    assert in_reach(sight, (sight.x, sight.y), full)
+    assert chasers(sight, full) == (frozenset({there}) if prey else frozenset())
 
 
 def test_a_hunt_with_no_way_out_waits_out_of_reach(play, full):
