@@ -59,11 +59,11 @@ def in_reach(sight: Sight, square: Square, chart: Chart) -> bool:
 def _shot_at(sight: Sight, square: Square, chart: Chart, but: Collection[Square] = ()) -> bool:
     """``in_reach``, of the shooters in sight alone, but those on ``but``."""
     shooters = (f for f in sight.figures if f.name in SHOOTERS and (f.x, f.y) not in but)
-    stood = (_stepped(sight, f, square, chart) for f in shooters)
+    stood = (stepped(sight, f, square, chart) for f in shooters)
     return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
-def _stepped(
+def stepped(
     sight: Sight, shooter: Figure, party: Square, chart: Chart, taken: Collection[Square] | None = None
 ) -> Square | None:
     """Where ``shooter`` stands when it may fire at the party on ``party``:
@@ -119,7 +119,7 @@ def chasers(sight: Sight, chart: Chart) -> frozenset[Square]:
     moving = _moving(sight, here, chart)
     return frozenset(
         (f.x, f.y) for f in shooters
-        if (f.x, f.y) in moving and (at := _stepped(sight, f, here, chart)) and _hits(sight, at, here, chart)
+        if (f.x, f.y) in moving and (at := stepped(sight, f, here, chart)) and _hits(sight, at, here, chart)
         and _walks_up(sight, f, here)
     )  # fmt: skip
 
@@ -133,7 +133,7 @@ def _moving(sight: Sight, party: Square, chart: Chart) -> set[Square]:
         held = {(f.x, f.y) for f in sight.figures} - moving
         new = {
             (f.x, f.y) for f in sight.figures
-            if f.hostile and (f.x, f.y) in held and _stepped(sight, f, party, chart, held - {(f.x, f.y)}) != (f.x, f.y)
+            if f.hostile and (f.x, f.y) in held and stepped(sight, f, party, chart, held - {(f.x, f.y)}) != (f.x, f.y)
         }  # fmt: skip
         if not new:
             return moving

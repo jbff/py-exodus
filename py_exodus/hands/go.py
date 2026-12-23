@@ -170,12 +170,12 @@ class Go:
             if found and found.steps < cost(self._route):
                 self._take(found, quarry, goals, cheaper=True)
         early = partial(gates.early, self.sites, (here, *self._route), phase)
-        out = self._out(sight, chart, here, fire, people) if here in fire and early() else ()
+        out = self._out(sight, chart, here, hit, people) if here in hit and early() else ()
         if out and early(len(out)):  # there is time to go there and back
             self._since += 1
             self._route = (*out, *self._route)
             return Press(self._key(chart, here))
-        if here not in fire and self._route[0] in fire and early():
+        if here not in hit and self._route[0] in hit and early():
             self._since += 1
             return Press("space")
         hop = self._hop(here)

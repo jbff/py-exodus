@@ -54,8 +54,8 @@ SOMETHING = "something"  # on a gem's plan: all it does not tell apart
 @dataclass(frozen=True)
 class Figure:
     """A person, a monster or a craft in sight. ``name`` is its tile's.
-    ``stands`` and ``follows`` are what the looks before told of them: the
-    eyes leave both unset, and the hands' picture has them (known.py), with
+    ``stands``, ``follows`` and ``came`` are what the looks before told of them: the
+    eyes leave them unset, and the hands' picture has them (known.py), with
     those out of sight that the party knows of."""
 
     name: str
@@ -67,6 +67,7 @@ class Figure:
     who: int = -1  # a person of a town: their number there, the same at every visit
     stands: bool = False
     follows: bool = False
+    came: bool = False
 
 
 @dataclass(frozen=True)

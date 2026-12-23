@@ -420,3 +420,24 @@ def test_one_hidden_by_a_wall_on_the_way_to_them_is_still_walked_to(assets):
     assert him.number in {f.who for f in look(play.sm).figures}
     _, keys = run(play, hands, upto=12)
     assert order.memory.get("tries") == {f"talk {him.number}": 1}, keys
+
+
+def test_one_who_walked_off_is_looked_for_where_he_was_first_seen(assets):
+    """Met on this visit at a square looked over then, and gone from where
+    he was last seen: his first square is gone back to, till it has been
+    seen without him (the review, 2026-12-22: it was not, and Yew ended
+    "not there" two talks short)."""
+    play = new_game(assets, seed=0)
+    party(play)
+    into(play, YEW)
+    play.screen.avatar_x, play.screen.avatar_y = 42, 47
+    first, street, sight = (45, 45), streets(assets, YEW), look(play.sm)
+    away = replace(sight, figures=(), seen={at: name for at, name in sight.seen.items() if at != first})
+    order = Order("talk", "learn", None, looked=frozenset(street), looked_now=frozenset(street))
+    for look_there in (True, False):
+        order.unheard = {4: (first, look_there)}
+        assert bool(talk_jobs._unseen(order, away, Chart.full(assets), street, False) & {first, *talk_jobs._around(first)}) == look_there
+    book = Book()
+    book.note_look(YEW, {first}, {4: first})
+    book.note_look(YEW, {(1, 1)}, {})  # lost elsewhere: his first square is not in sight
+    assert book.unheard(YEW) == {4: (first, True)}

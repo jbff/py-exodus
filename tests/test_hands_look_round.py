@@ -254,3 +254,22 @@ def test_whom_it_finds_there_again_stands_and_shuts_the_way_from_then_on(play, f
     assert not look(play.sm).figures
     go._route = ()  # as a new walk
     assert walk(play, go, full, picture=picture, sees=kept_off)[:2] == (Failed("no way"), [])
+
+
+def test_a_new_order_may_go_and_see_again_whoever_stood(play, full, monkeypatch):  # noqa: F811
+    """They stood in the corridor twice, and left while hidden: within the
+    order they are walls still; the next goes by their squares, sees them
+    gone, and through (the user, 2026-12-22)."""
+    goal = (12, 25)
+    monkeypatch.setitem(JOBS, "north", lambda o, s, c: Done() if (s.x, s.y) == goal else Walk(BRITISH, (goal,), off=look_round._standing(s, c)))
+    town(play, BRITISH, (12, 31), [(12, 27), (13, 27)])
+    hands = Hands(full)
+    hands.give(Order("north", "", None))
+    hands.step(play.sm)
+    put(play, (12, 45))
+    assert run(play, hands)[0] == Failed("no way")
+    put(play, (12, 45))
+    play.screen.game_map.npcs = []
+    assert run(play, hands) == (Failed("no way"), [])
+    hands.give(Order("north", "", None))
+    assert run(play, hands)[0] == Done()
