@@ -459,12 +459,12 @@ def test_a_rest_below_ground_walks_out_first_unless_it_is_ordered_here(play, cha
     for member in play.party.members:
         member.mp = 0
     play.party.members[1].hp = play.party.members[1].max_hp - 10
-    amount = 100 if need == "hp" else CHEST_SPELL.cost
+    amount = 100 if need == "hp" else CHEST_SPELL.spell.cost
     end, keys = run(play, given(chart, Order(does, need, None, amount)), quiet(play))
     assert end == Done() and "space" in keys
     if does == "rest_here":
         assert set(keys) <= {"space", "escape"} and at(play) == ROD  # escape: past what the log said
-        assert any(m.mp >= CHEST_SPELL.cost for m in play.party.members)
+        assert any(m.mp >= CHEST_SPELL.spell.cost for m in play.party.members)
     else:
         out = keys.index("k")
         assert "space" not in keys[:out] and set(keys[out + 1 :]) == {"space"} and look(play.sm).place == "surface"

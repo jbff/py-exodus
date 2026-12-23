@@ -323,7 +323,7 @@ def open_by_spell(day: Any) -> list[str]:
     g = _on_a_chest(day)
     for member in g.members:
         member.mp = member.max_mp
-    able = any(CHEST_SPELL.letter in m.prayers and m.mp >= CHEST_SPELL.cost for m in g.sight().members)
+    able = any(CHEST_SPELL.letter in m.prayers and m.mp >= CHEST_SPELL.spell.cost for m in g.sight().members)
     end, keys = g.run(Order("open_cast", "opened", None))
     return wrong(end, Done(), a_caster_with_the_magic=able, one_cast=keys.count("c") == 1)
 

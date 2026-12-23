@@ -18,7 +18,7 @@ from py_exodus.hands.field_jobs import step_out
 from py_exodus.hands.fire import chasers, in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
-from py_exodus.hands.order import Order, enter
+from py_exodus.hands.order import Order, Walk, enter
 from py_exodus.hands.sea import waters_to, way_outs_water
 from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.quest.book import Book
@@ -77,6 +77,21 @@ def test_only_a_pirate_that_follows_is_turned_on(play, full, kind, there, prey):
     sight = look(play.sm)
     assert in_reach(sight, (sight.x, sight.y), full)
     assert chasers(sight, full) == (frozenset({there}) if prey else frozenset())
+
+
+@pytest.mark.parametrize("kind, fights", [("dragon", False), ("pirate", True)])
+def test_a_hunt_there_attacks_only_a_pirate_beside_it(play, full, kind, fights):  # noqa: F811
+    """No fight is begun on Ambrosia but with pirates (the user, 2026-12-22)."""
+    on_ambrosia(play, (32, 52))
+    here = look(play.sm)
+    x, y = next((x, y) for x, y in ((33, 52), (31, 52), (32, 53), (32, 51)) if (x, y) in here.seen)
+    monsters(play, (kind, x, y))
+    order = Order("hunt", "gold", Spot(AMBROSIA, 32, 52))
+    asked = JOBS["hunt"](order, look(play.sm), full)
+    does = [asked]
+    while isinstance(does[-1], Walk):
+        does.append(does[-1].instead)
+    assert any(isinstance(d, Do) and d.key == "a" for d in does) == fights
 
 
 def test_a_hunt_with_no_way_out_waits_out_of_reach(play, full):

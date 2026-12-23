@@ -273,7 +273,7 @@ def test_a_spell_without_effect(play, full, monkeypatch, need, states):
 def test_the_spells_are_the_games():
     names = {("hp", "c"): Spell.SANCTU, ("hp", "k"): Spell.SANCTU_MANI, ("cured", "h"): Spell.ALCORT,
              ("alive", "n"): Spell.SURMANDUM, ("opened", "b"): Spell.APPAR_UNEM}
-    table = {(need, s.letter): s.cost for need, spells in SPELLS.items() for s in spells}
+    table = {(need, s.letter): s.spell.cost for need, spells in SPELLS.items() for s in spells}
     assert table == {key: spell.cost for key, spell in names.items()}
     assert all(s.code.lower() == letter and s.spell_type == "cleric" for (_, letter), s in names.items())
 

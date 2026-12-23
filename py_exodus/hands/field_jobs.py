@@ -15,7 +15,7 @@ from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, foes, in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -37,13 +37,9 @@ class Prayer:
     def letter(self) -> str:
         return self.spell.code.lower()
 
-    @property
-    def cost(self) -> int:
-        return self.spell.cost
-
     def castable_by(self, m: Member, magic: int) -> bool:
         """``m`` may cast it, and ``magic`` pays for it."""
-        return self.letter in m.prayers and magic >= self.cost
+        return self.letter in m.prayers and magic >= self.spell.cost
 
 
 #: The chest spell: it opens the chest under the caster with no trap, and
@@ -178,8 +174,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Sosaria, which stands for the circuit nearest to it. Any fight counts,
     one on the way there too.
 
-    Its prey is every hostile monster in sight, a pirate or a dragon as any
-    other (the user, 2026-12-19). It attacks any beside it, even one in the
+    Its prey is every monster in sight it may fight (fire.foes), on Sosaria a
+    pirate or a dragon as any other (the user, 2026-12-19). It attacks any beside it, even one in the
     water. Else Go walks it beside the nearest prey, all of them its goals in
     one walk, so it keeps the way it chose while they move; to prey a step
     hid, where ``memory`` saw it, till that is seen empty. The shots on the
@@ -192,9 +188,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     (world/grounds.py), from a waypoint to the next and round again, and
     never passes in place. Every monster on Sosaria walks straight at the
     party and stops at the first water or mountains, and the game keeps it
-    until it dies: a circuit goes by where they stop. On the way a step in a
-    pirate's reach counts ``route._WARY``, and one in a shot's reach what the shots may
-    take (fire.py); no step is onto a gate. Where nothing comes, the hunt
+    until it dies: a circuit goes by where they stop. No step is onto a gate. Where nothing comes, the hunt
     does not end by itself: the planner's budget for the errand ends it, and
     the planner sets the hunt aside on that circuit: the next is on another.
 
@@ -209,7 +203,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
-    prey = {(f.x, f.y) for f in sight.figures if f.hostile}
+    prey = {(f.x, f.y) for f in foes(sight)}
     way = enter(order, sight, chart, SOSARIA)
     if way and sight.place == "surface":
         attacked, wait = _attack(sight, chart, prey), _wait(order, sight, chart)

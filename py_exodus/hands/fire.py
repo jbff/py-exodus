@@ -97,20 +97,25 @@ def under_fire(sight: Sight, chart: Chart, prey: Collection[Square] = ()) -> fro
     return seen | unseen_reach(chart, sight.map_id)
 
 
+def foes(sight: Sight) -> list[Figure]:
+    """The monsters in sight that the party may begin a fight with out on the
+    surface: on Sosaria any; elsewhere, on Ambrosia, pirates only, and a
+    dragon there is a wall, its reach a cost (the user, 2026-12-22)."""
+    return [f for f in sight.figures if f.hostile and (sight.map_id == SOSARIA or f.name == "pirate")]
+
+
 def chasers(sight: Sight, chart: Chart) -> frozenset[Square]:
     """Where the shooters in sight stand that have the party in reach, whose
     step toward it moves them, and that can walk up to it over the ground in
     sight. Each steps toward it at every turn, so it follows the party
     wherever it goes, and fires: it is prey on any walk (the user,
     2026-12-21). One whose step leaves it where it stands, land or another
-    monster in its way, follows nobody: its reach is a cost (seed 30). Off
-    Sosaria only a pirate is prey: no other fight is begun on Ambrosia, and a
-    dragon there is a wall, its reach a cost (the user, 2026-12-22)."""
+    monster in its way, follows nobody: its reach is a cost (seed 30). Of
+    ``foes`` alone."""
     here = (sight.x, sight.y)
     if sight.place != "surface":
         return frozenset()
-    prey = SHOOTERS if sight.map_id == SOSARIA else {"pirate"}
-    shooters = (f for f in sight.figures if f.name in prey and f.hostile)
+    shooters = (f for f in foes(sight) if f.name in SHOOTERS)
     moving = _moving(sight, here, chart)
     return frozenset(
         (f.x, f.y) for f in shooters
