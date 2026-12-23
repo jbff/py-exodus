@@ -355,11 +355,16 @@ def test_the_shot_is_the_games_own(play, full):  # noqa: F811
     assert shots and set(shots) == {Direction.EAST}
 
 
-def test_while_the_wind_blows_it_does_not_fire(play, full):  # noqa: F811
+@pytest.mark.parametrize("wind, fires", [(Direction.EAST, True), (Direction.NORTH, False)])
+def test_held_by_a_head_wind_it_fires_too(play, full, wind, fires):  # noqa: F811
+    """Discovery seed 30 (2026-12-23): bound out of its berth against the
+    wind, it passed eight turns while two pirates came up on its line,
+    shooting, and died there. With a wind to sail by it sails."""
     aboard(play, OPEN_SEA)
-    play.party.wind_direction = Direction.EAST
+    play.party.wind_direction = wind
     monsters(play, ("serpent", OPEN_SEA[0], OPEN_SEA[1] - 2))
-    assert isinstance(trip((53, 12), ()).step(look(play.sm), full), Press)
+    answer = trip((53, 12), ()).step(look(play.sm), full)
+    assert answer == (Do("f", (("fire:direction", "up"),)) if fires else Press("right"))
 
 
 def test_against_the_wind_in_a_shots_reach_it_sails_on_another_way(play, full):  # noqa: F811

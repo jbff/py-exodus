@@ -70,7 +70,7 @@ class Go:
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other but by a
     pirate; with none, or in a calm, it waits for the wind, which always turns: those turns do not
-    count against its headway. In a calm nothing else can be done with the
+    count against its headway. Nothing else can be done with such a
     turn, so it fires at a monster its cannon can reach; and so it does
     aboard when someone stands on its next square and there is no way round. Past the Great Earth
     Serpent a yell takes the ship, wind or none, while someone living has the
@@ -196,7 +196,7 @@ class Go:
             return Failed("in the way")
         if self._windbound(sight, chart, here):  # the wind's turns are not the party's
             self._since += 1
-            shot = "" if sight.wind else in_line(sight)
+            shot = in_line(sight)
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
         if not self._headway(sight.turn):
             return Failed("no headway")
