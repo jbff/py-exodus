@@ -107,8 +107,8 @@ def forget_served(order: Order, lacking: Collection[str]) -> None:
 
 def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) -> Walk | Do | Failed | None:
     """Into the order's town, castle or dungeon (or the map ``place``), from
-    Sosaria or from another one (Ambrosia's way out is first: till it is
-    seen, the party looks round); or out to Sosaria. None: the party is there."""
+    Sosaria or from another one, by its way out first (look_round.way_out);
+    or out to Sosaria. None: the party is there."""
     place = order.spot.map_id if place is None else place
     if sight.map_id == place:
         order.memory.get("tries", {}).pop("enter", None)
@@ -118,8 +118,7 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.map_id != SOSARIA:
         from py_exodus.hands import look_round  # it walks by these very orders
 
-        out = chart.ways_out(sight.map_id)
-        return Walk(sight.map_id, out) if out else look_round.way_out(sight, chart)
+        return look_round.way_out(sight, chart)
     gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")

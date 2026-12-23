@@ -81,7 +81,9 @@ class Go:
     attacks it, and goes aboard what is left. It takes the way anew as the
     pirate moves. When the one it went to is gone, the next is a new walk.
 
-    ``goals`` may be changed on the way, for one that moves. With ``meet``
+    ``goals`` may be changed on the way, for one that moves. With the way to
+    one blocked, the way to another that was a goal all along is a new walk,
+    once for each. With ``meet``
     (in a town) it waits at the goal for someone, as long as it may go
     without headway, and whoever asks sees them come. A shot's reach is a
     cost on the way, not a wall (fire.py). Whoever sends it may keep it
@@ -110,6 +112,8 @@ class Go:
         self._map_id = map_id
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
+        self._were: Set[Square] = frozenset()  # the goals when it last took a way
+        self._ends: set[Step] = set()  # those it has gone to
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
 
@@ -161,8 +165,11 @@ class Go:
             if not found:
                 return Failed("no way")
             self._route = found.squares
-            if not _a_step_apart(quarry, self._quarry()):
+            another = self._route[-1] in self._were - self._ends
+            if another or not _a_step_apart(quarry, self._quarry()):
                 self._fewest = None
+            self._ends.add(self._route[-1])
+            self._were = goals
         elif self._route[0] in dear or not shots.isdisjoint(self._route):
             found = way()
             if found and found.steps < cost(self._route):

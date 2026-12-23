@@ -138,11 +138,13 @@ class Hands:
         if isinstance(part, Walk):
             part = chase(part, sight, self._chart) or part
         if isinstance(part, Walk):
+            under_way = self._trip, self._go
             walk, part = part, self._walk(part, sight, order.word)
             if walk.skips and part == Failed("no way"):  # the job may have something else to do
                 order.memory.setdefault("passed", []).extend(walk.skips)
                 return self._do(order, what_next(order, sight, self._chart), sight)
             if walk.instead and part == Failed("no way"):
+                self._trip, self._go = under_way  # it may be on that one already, with its own patience
                 return self._do(order, walk.instead, sight)
         else:
             self._trip = None  # any has got there

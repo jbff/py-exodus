@@ -105,9 +105,11 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
 
 
 def way_out(sight: Sight, chart: Chart) -> Walk | Failed:
-    """With no way out of the map known (Ambrosia's, till its whirlpool is
-    seen): to look round."""
-    return about(sight, chart) or Failed("no way")
+    """The walk out of the map, off Sosaria. With no way out known
+    (Ambrosia's, till its whirlpool is seen), or none known to it (the
+    whirlpool seen in a water no ship is known to get to): to look round."""
+    out, look = chart.ways_out(sight.map_id), about(sight, chart)
+    return Walk(sight.map_id, out, instead=look) if out else look or Failed("no way")
 
 
 def about(sight: Sight, chart: Chart) -> Walk | None:

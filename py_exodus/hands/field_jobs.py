@@ -199,14 +199,17 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     ground by hunting on it. With no frontier square either it waits where
     it stands for a monster to come. So a party whose ship the whirlpool took from an isle has a way
     off it: the frigate of a pirate it beats. On Ambrosia the way out is by
-    such a frigate too. With no pirate known it waits there for one to come
-    into sight, out of every shot's reach if it can (``_wait``)."""
+    such a frigate too. With no pirate known it looks round for one, and with
+    nothing left to look at waits there for one to come into sight, out of
+    every shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
     prey = {(f.x, f.y) for f in sight.figures if f.hostile}
     way = enter(order, sight, chart, SOSARIA)
     if way and sight.place == "surface":
-        return replace(way, instead=_attack(sight, chart, prey) or _wait(order, sight, chart))
+        attacked, wait = _attack(sight, chart, prey), _wait(order, sight, chart)
+        look = way.instead and replace(way.instead, instead=wait)
+        return replace(way, instead=attacked or look or wait)
     if way:
         return way
     off, shore = _land(order, chart)
