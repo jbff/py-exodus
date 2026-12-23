@@ -89,14 +89,16 @@ def stepped(
 def under_fire(sight: Sight, chart: Chart, prey: Collection[Square] = ()) -> frozenset[Square]:
     """The squares a shot can reach, as a walk up to the monsters on
     ``prey`` counts them: but for the shots of those, which follow the walk
-    whichever way it goes. Those of a shooter in sight are in sight too;
-    those behind a forest count on all the land known, or a way would cost
-    more or less as its squares come into sight and go out of it. Shooters
-    fire on the surface: Sosaria's and Ambrosia's."""
+    whichever way it goes. Those of a shooter in sight count whether the
+    party sees them or not, and those behind a forest on all the land known,
+    or a way would cost more or less as its squares come into sight and go
+    out of it. Shooters fire on the surface: Sosaria's and Ambrosia's."""
     if sight.place != "surface":
         return frozenset()
-    seen = frozenset(at for at in sight.seen if _shot_at(sight, at, chart, prey))
-    return seen | unseen_reach(chart, sight.map_id)
+    near = range(-SHOT_RANGE - 1, SHOT_RANGE + 2)  # it steps, and then it fires
+    shooters = [f for f in sight.figures if f.name in SHOOTERS]
+    around = {((f.x + dx) % SIZE, (f.y + dy) % SIZE) for f in shooters for dx in near for dy in near}
+    return frozenset(at for at in around if _shot_at(sight, at, chart, prey)) | unseen_reach(chart, sight.map_id)
 
 
 def foes(sight: Sight) -> list[Figure]:

@@ -410,6 +410,18 @@ def test_a_forest_that_may_hide_a_pirate_costs_the_same_in_sight_and_out(play, f
     assert end == Done() and not returns(squares)
 
 
+def test_a_square_in_a_shooters_reach_costs_the_same_in_sight_and_out(play, full):
+    """Discovery seed 1 (2026-12-23): two pirates held on the river, a ship
+    beside them. The square past the ship was in their reach, and counted
+    only from where the party saw it: a step on the way round looked dearer,
+    a step back cheaper, for 640 turns."""
+    monsters(play, ("pirate", 15, 10), ("pirate", 16, 10))
+    reach = []
+    for play.party.x, play.party.y in ((11, 11), (12, 11)):
+        reach.append(under_fire(look(play.sm), full))
+    assert (17, 10) in reach[0] and reach[0] == reach[1]
+
+
 def test_a_monster_at_its_side_does_not_turn_it_from_a_lane_the_map_marks(play, full):
     """Seed 126 at level 6 (2026-12-21): the lane ahead lies behind forests
     that may hide a pirate, as the map always said, so the way was priced
