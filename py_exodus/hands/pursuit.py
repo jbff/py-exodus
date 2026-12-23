@@ -35,6 +35,9 @@ NEAR = 2
 _LOOKED_AT = 200_000
 #: Steps a fight counts for: more than any way round it.
 _FIGHT = 1_000
+#: Steps a square counts for on which someone else stands: he may move on, so
+#: the way leads round him while there is any way round, else through him.
+_STOOD_ON = _FIGHT // 2
 
 Him = tuple[str, int, int]  # what he looks like, and where he is
 Them = tuple[Square | None, ...]  # where each is, the last in the town's list first; None: gone
@@ -209,7 +212,8 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     that can't be kept out of more than any way round it. When it
     has looked long enough and found none, the best there is so far: it takes
     the party away from them, and is gone on with from there. (Dawn without
-    powders, seeds 0-9: 6 get out so, none by the plain way.) Empty: there is
+    powders, seeds 0-9: 6 get out so, none by the plain way.) One who stands
+    in the only way is waited for: he is no wall. Empty: there is
     none at all."""
     out, here = _steps_out(chart, sight.map_id, chart.land(sight.map_id)), (sight.x, sight.y)
     if here not in out:
@@ -228,9 +232,9 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
             break
         if at not in onto:
             beside = [(at[0] + dx, at[1] + dy) for dx, dy in BESIDE]
-            onto[at] = [at, *(to for to in beside if to not in still and (to in out or chart.takes_away(sight.map_id, *to)))]
+            onto[at] = [at, *(to for to in beside if to in out or chart.takes_away(sight.map_id, *to))]
         for to in onto[at]:
-            party, left, spent = to, after, cost + 1
+            party, left, spent = to, after, cost + (_STOOD_ON if to in still else 1)
             if to in after:
                 i = after.index(to)
                 if not bribes or them[whos[i]][0] != GUARD:

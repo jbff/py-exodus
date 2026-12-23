@@ -447,6 +447,26 @@ def test_with_no_way_past_them_it_takes_the_plain_way_out(play, fights, monkeypa
     assert end == Done() and play.screen.map_id == SOSARIA and searches == [[]]
 
 
+def test_one_who_stands_in_a_passage_does_not_shut_the_way_past_the_guards(play):
+    """Discovery seeds 3, 43 and 51 (2026-12-23): in Grey a townsman stood in
+    the passage from the thief as the guards turned. There was "no way past
+    them", for good, and the party walked the plain way out, into four
+    guards. He moves on: the way is found, and leads through him."""
+    into(play, 6)
+    game_map = play.screen.game_map
+    play.screen.avatar_x, play.screen.avatar_y = 42, 43
+    guards = [n for n in game_map.npcs if n.tile_name == "guard"][:4]
+    for guard, (guard.x, guard.y) in zip(guards, ((17, 32), (17, 33), (32, 39), (34, 39))):
+        guard.movement = "ATTACK_AVATAR"
+    man = next(n for n in game_map.npcs if n.tile_name != "guard" and not n.vendor)
+    man.x, man.y = 42, 41
+    game_map.npcs, game_map.alarmed = [*guards, man], True
+    sight = look(play.sm)
+    them = {i: ("guard", g.x, g.y) for i, g in enumerate(guards, 1)}  # he is number 0
+    way = [tuple(to) for to, *_ in pursuit._way_past(sight, Chart.full(play.asset_mgr), them)]
+    assert (42, 41) in way and (42, 30) in way  # north, not west to the guards
+
+
 def test_the_dead_ones_gold_pays_no_bribe(play, fights):
     """What the search may count on is what one of the living can pay."""
     beside_a_guard(play, (1, 0), (-1, 0), (0, 1), (0, -1))
