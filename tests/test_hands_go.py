@@ -807,4 +807,4 @@ def test_to_another_goal_is_a_new_walk_once(play, full):
     go = Go([near, far], BRITISH)
     end, keys, squares = walk(play, go, full, stands)
     assert end == Done() and squares[-1] == far and (near[0], near[1] + 1) in squares
-    assert go._ends == {near, far}
+    assert [end for end, _ in go._ways] == [near, far]

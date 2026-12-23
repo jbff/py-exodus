@@ -82,12 +82,14 @@ class Go:
     pirate moves. When the one it went to is gone, the next is a new walk.
 
     ``goals`` may be changed on the way, for one that moves. With the way to
-    one blocked, the way to another that was a goal all along is a new walk,
-    once for each. With ``meet``
+    one blocked, the way to another that was a goal all along is a new walk;
+    but one back to a goal it has gone to before gives no headway (``_take``). With ``meet``
     (in a town) it waits at the goal for someone, as long as it may go
     without headway, and whoever asks sees them come. A shot's reach is a
     cost on the way, not a wall (fire.py). Whoever sends it may keep it
-    ``off`` some squares, and make it ``wary`` of others; and name the
+    ``off`` some squares (someone who stood on one is taken to stand there,
+    out of sight, till the square is seen without them, or there is no
+    other way), and make it ``wary`` of others; and name the
     ``prey`` it goes up to, whose shots are no cost on the way: no way goes
     round them.
 
@@ -113,7 +115,8 @@ class Go:
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
         self._were: Set[Square] = frozenset()  # the goals when it last took a way
-        self._ends: set[Step] = set()  # those it has gone to
+        self._ways: list[tuple[Step, Set[Square]]] = []  # those it has taken: each its end, and its quarry
+        self._stood: Set[Square] = frozenset()  # of ``off``: where someone stood when last in sight
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
 
@@ -135,6 +138,7 @@ class Go:
             return self._meet(sight.turn) if self.meet else Done()
 
         people = in_the_way(sight)
+        self._stood = {at for at in self._stood if at not in sight.seen} | self.off & people
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         if self._route and self._route[0] in CHANGES.values() and self._route[0] != CHANGES.get(sight.craft):
@@ -164,16 +168,11 @@ class Go:
             found = way()
             if not found:
                 return Failed("no way")
-            self._route = found.squares
-            another = self._route[-1] in self._were - self._ends
-            if another or not _a_step_apart(quarry, self._quarry()):
-                self._fewest = None
-            self._ends.add(self._route[-1])
-            self._were = goals
+            self._take(found, quarry, goals)
         elif self._route[0] in dear or not shots.isdisjoint(self._route):
             found = way()
             if found and found.steps < cost(self._route):
-                self._route, self._fewest = found.squares, None
+                self._take(found, quarry, goals, cheaper=True)
         early = partial(gates.early, self.sites, (here, *self._route), phase)
         out = self._out(sight, chart, here, fire, people) if here in fire and early() else ()
         if out and early(len(out)):  # there is time to go there and back
@@ -187,7 +186,7 @@ class Go:
         stand = hop and gates.may_stand(self.sites, hop, phase)
         if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
             self._since += 1  # the moons' turns are not the party's
-            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
+            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off | self._stood))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in fire):
@@ -263,7 +262,7 @@ class Go:
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
         ) -> Route | None:
-            walls, how = blocked - goals | self.off | shut | off, {**terms, "ships": ships, "craft": craft}
+            walls, how = blocked - goals | self.off | self._stood | shut | off, {**terms, "ships": ships, "craft": craft}
             through = look_for(start, goals, blocked=walls, **how)
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
             if around and around.steps // DOOR > through.steps // DOOR:
@@ -277,7 +276,11 @@ class Go:
         )  # fmt: skip
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
-        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
+        found = sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
+        if found or not self._stood:
+            return found
+        self._stood = frozenset()  # nothing else is left: it goes to see whether they still stand there
+        return self._way(sight, chart, here, blocked, people, terms)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster."""
@@ -286,6 +289,21 @@ class Go:
             for f in sight.figures if f.hostile
             for dx, dy in AROUND
         }
+
+    def _take(self, found: Route, quarry: Set[Square], goals: Set[Square], cheaper: bool = False) -> None:
+        """The route from now on. It is a new walk, with its own headway, when
+        it is a cheaper one, goes to another that was a goal all along, or to
+        another pirate than ``quarry``: but not when it goes back to an end and
+        a pirate it had left, or two ways could take turns for ever."""
+        self._route = found.squares
+        end, prey = way = self._route[-1], self._quarry()
+        another = end in self._were and all(end != was for was, _ in self._ways)
+        back = way in self._ways[:-1] and way != self._ways[-1]
+        if not back and (cheaper or another or not _a_step_apart(quarry, prey)):
+            self._fewest = None
+        if not self._ways or way != self._ways[-1]:
+            self._ways.append(way)
+        self._were = goals
 
     def _headway(self, turn: int) -> bool:
         """Whether the party got closer, along its route, not too long ago."""
@@ -329,7 +347,7 @@ class Go:
     ) -> tuple[Step, ...]:
         """The way to the nearest square in sight that no shot reaches, to
         wait there for a gate; empty: there is none."""
-        shut = people | self.off | set(self.sites.values())
+        shut = people | self.off | self._stood | set(self.sites.values())
         safe = {at for at in sight.seen if at not in fire | shut and chart.open_to(self._map_id, *at, Transport.FOOT)}
         found = find(chart, self._map_id, here, safe, craft=sight.craft, blocked=shut, fire=fire) if safe else None
         return found.squares if found else ()

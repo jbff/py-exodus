@@ -10,6 +10,7 @@ from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import AROUND, SIZE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
+from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find
 from py_exodus.quest.book import UNSEEN, UNSEEN_SEA
@@ -17,7 +18,8 @@ from py_exodus.quest.view import Spot
 from py_exodus.world.field_of_view import compute_fov
 from py_exodus.world.loader import load_map
 from tests.test_hands_chart_grows import given_at_once
-from tests.test_hands_go import BRITAIN, assets, full, play, town  # noqa: F401 (fixtures)
+from tests.test_hands_go import BRITAIN, BRITISH, SOUTH, assets, full, play, town  # noqa: F401 (fixtures)
+from tests.test_hands_lord_british import run
 
 HOME = Spot(SOSARIA, 40, 24)  # the middle of the region the game begins in: x 32 to 47, y 16 to 31
 SCRIPT = Path(__file__).parent.parent / "scripts" / "watch_explore.py"
@@ -178,3 +180,37 @@ def test_a_chest_on_a_square_never_seen_is_known_as_one(assets, play, full):
     assert full.tile(SOSARIA, *chest) == known  # one known already is left as it is
     chart.note(sight)  # opened: what lies under it is seen
     assert chart.tile(SOSARIA, *chest) == known
+
+
+def test_those_who_cross_the_way_hide_nothing_for_good(play, assets):  # noqa: F811
+    """In Lord British's castle, nothing known: two people shut the
+    way on, and leave as soon as the party has lost sight of them. It takes
+    them to stand there still, looks round elsewhere first, then goes to see:
+    and it sees all it sees with nobody there."""
+
+    def seen(people):
+        someone = town(play, BRITISH, SOUTH, people)
+        chart, met = Chart.blank(assets), []
+
+        def crosses(n):
+            figures = {(f.x, f.y) for f in look(play.sm).figures}
+            if people and figures >= set(people):
+                met.append(n)
+            elif met and figures.isdisjoint(people):
+                for person in someone:  # far off
+                    person.x, person.y = 0, 0
+
+        JOBS["look_about"] = lambda order, sight, chart: look_round.about(sight, chart) or Done()
+        try:
+            hands = Hands(chart)
+            hands._chart._holds = lambda map_id: False  # a place that nobody strolls through
+            hands.give(Order("look_about", "", None))
+            end, _ = run(play, hands, crosses)
+        finally:
+            del JOBS["look_about"]
+        play.sm.pop_screen()
+        assert bool(met) == bool(people)
+        return end, {i for i, name in enumerate(chart.land(BRITISH)) if name}
+
+    alone, met = seen([]), seen([(12, 31), (13, 31)])
+    assert len(alone[1]) > 500 and met[1] >= alone[1]
