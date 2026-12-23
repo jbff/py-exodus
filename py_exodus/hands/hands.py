@@ -47,6 +47,7 @@ class Hands:
         if order.does not in JOBS:
             raise ValueError(f"the hands don't know how to {order.does!r}")
         self._order = order
+        self._known = tuple(replace(f, stands=False) for f in self._known)  # it may go and see again
         self._drop_parts()
 
     def stop(self, sm: Any) -> None:
@@ -188,7 +189,7 @@ class Hands:
         sea.note(sight, self._book)
         sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
-        talk_jobs.note(sight, self._book)
         self._chart.note_sites(gates.sites(self._book, SOSARIA).values())
         self._known = known(self._known, self._last, sight, self._chart)
+        talk_jobs.note(replace(sight, figures=self._known), self._book)
         self._last = sight

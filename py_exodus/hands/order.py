@@ -35,7 +35,7 @@ class Order:
     and so ``no_talk``: who in the town the party is in has been heard, or
     has come at it to fight; ``looked``, the squares of it that have been in
     sight, and ``looked_now``, on this visit; ``unheard``, of each who is still to be talked to there, where
-    they were first seen; and ``guards``, each
+    they were first seen and whether to look there; and ``guards``, each
     guard there it knows of (known.py), as [number, tile, x, y]. These
     six are not saved with it: they are given anew at the next look."""
 
@@ -61,7 +61,7 @@ class Order:
     no_talk: list[int] = field(default_factory=list)
     looked: frozenset[Square] = frozenset()
     looked_now: frozenset[Square] = frozenset()
-    unheard: dict[int, Square] = field(default_factory=dict)
+    unheard: dict[int, tuple[Square, bool]] = field(default_factory=dict)
     lines: frozenset[int] = frozenset()
     guards: list[list] = field(default_factory=list)
 

@@ -354,3 +354,16 @@ def test_under_fire_beside_its_gate_it_steps_on_when_the_gate_opens(play, full, 
     monsters(play, ("pirate", 33, 59), ("squid", 34, 59))
     end, keys, squares = walk(play, trip(full, (18, 31)), full, lambda turn: let_run(play))
     assert end == Done() and SITES[2] in squares and squares.index(SITES[2]) <= 12
+
+
+@pytest.mark.parametrize("to", [3, 4])
+def test_it_waits_for_a_gate_out_of_the_reach_of_one_who_followed_and_is_held(play, full, to):
+    """A pirate that stepped nearer and is held by the shore, his reach on
+    the gate's site, the gate not yet due: where it waits is asked of every
+    shot (the review, 2026-12-22: it stood in his fire till all were dead)."""
+    stand(play, SITES[1], 8)
+    monsters(play, ("pirate", 53, 42))
+    goal = next(at for at in ((SITES[to][0] + dx, SITES[to][1] + dy) for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1))) if full.open_to(SOSARIA, *at, "foot"))
+    shot = []
+    end, _, squares = walk(play, trip(full, goal), full, lambda turn: let_run(play), sees=lambda s: shot.append(in_reach(s, (s.x, s.y), full)))
+    assert end == Done() and sum(shot) <= 6, sum(shot)

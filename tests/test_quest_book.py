@@ -267,7 +267,7 @@ def test_a_town_is_looked_over_once_and_who_waits_there_is_kept():
     book.note_foe(6, 9)
     again = Book.from_dict(json.loads(json.dumps(book.to_dict())))
     for kept in (book, again):
-        assert kept.looked(6) == {(1, 1), (2, 1), (5, 5)} and kept.unheard(6) == {3: (2, 1)}
+        assert kept.looked(6) == {(1, 1), (2, 1), (5, 5)} and kept.unheard(6) == {3: ((2, 1), True)}
         assert not kept.looked(7) and not kept.unheard(7)
 
 
@@ -279,10 +279,14 @@ def test_nobody_met_and_not_heard_is_forgotten():
     book.note_look(6, {first}, {3: first})
     book.note_look(6, {last}, {3: last})
     book.note_look(6, {last, (9, 9)}, {})
-    assert book.unheard(6) == {3: first} and book.looked_now(6) == {first, last, (9, 9)}
+    assert book.unheard(6) == {3: (first, True)} and book.looked_now(6) == {first, last, (9, 9)}
     again = Book.from_dict(json.loads(json.dumps(book.to_dict())))
     book.leave_all_but(0)
     for kept in (book, again):
-        assert kept.unheard(6) == {3: first} and kept.looked(6) == {first, last, (9, 9)} and not kept.looked_now(6)
+        assert kept.unheard(6) == {3: (first, True)} and kept.looked(6) == {first, last, (9, 9)} and not kept.looked_now(6)
         kept.note_look(6, {(4, 4)}, {3: (4, 4)})
-        assert kept.unheard(6) == {3: first} and kept.looked_now(6) == {(4, 4)}
+        assert kept.unheard(6) == {3: (first, True)} and kept.looked_now(6) == {(4, 4)}
+        kept.note_look(6, {first}, {})  # of whom no more is known: the first square, seen without them, is not looked at again
+        assert kept.unheard(6) == {3: (first, False)}
+        kept.note_look(6, {first}, {3: (8, 8)})
+        assert kept.unheard(6) == {3: (first, True)}

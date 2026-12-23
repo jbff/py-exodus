@@ -103,6 +103,7 @@ class Book:
         self._looked: dict[int, set[tuple[int, int]]] = {}
         self._met: dict[int, dict[int, tuple[int, int]]] = {}
         self._looked_now: dict[int, set[tuple[int, int]]] = {}
+        self._sought: dict[int, set[int]] = {}
         #: The lines heard at the pubs and at the oracles, by the price of each. Not among the changes.
         self._lines: dict[str, set[int]] = {}
         #: By fact, the line it was heard in, where and at which turn; and by
@@ -200,19 +201,26 @@ class Book:
         """Those that have been in sight on this visit."""
         return frozenset(self._looked_now.get(map_id, ()))
 
-    def unheard(self, map_id: int) -> dict[int, tuple[int, int]]:
-        """Of each met there who is still to be talked to: where they were first seen."""
-        over = self.heard_in(map_id) | self.foes(map_id)
-        return {who: at for who, at in self._met.get(map_id, {}).items() if who not in over}
+    def unheard(self, map_id: int) -> dict[int, tuple[tuple[int, int], bool]]:
+        """Of each met there who is still to be talked to: where they were
+        first seen, and whether that square is still to be looked at for them."""
+        over, sought = self.heard_in(map_id) | self.foes(map_id), self._sought.get(map_id, ())
+        return {who: (at, who not in sought) for who, at in self._met.get(map_id, {}).items() if who not in over}
 
     def note_look(self, map_id: int, seen: Collection[tuple[int, int]], folk: dict[int, tuple[int, int]]) -> None:
         """The squares in sight in the town, and who stands there to be talked
-        to. Nobody met is forgotten: where each was first seen is kept."""
+        to, in sight or where the party takes them to be (hands/known.py).
+        Nobody met is forgotten: where each was first seen is kept, and one of
+        whom no more is known is looked for there, till it is seen without
+        them; then wherever the party has not looked on this visit."""
         for page in (self._looked, self._looked_now):
             page.setdefault(map_id, set()).update(seen)
         met = self._met.setdefault(map_id, {})
         for who, at in folk.items():
             met.setdefault(who, at)
+        sought = self._sought.setdefault(map_id, set())
+        sought.difference_update(folk)
+        sought.update(who for who, first in met.items() if who not in folk and first in seen)
 
     def ships(self, map_id: int) -> tuple[Spot, ...]:
         """Where the party last saw an empty frigate on that map."""
@@ -242,7 +250,7 @@ class Book:
     def leave_all_but(self, map_id: int) -> None:
         """The party is on that map: any other is as new at its next visit,
         with its pirates back on their squares, nothing looked over, and no ship."""
-        for page in (self._ships, self._pirates, self._looked_now):
+        for page in (self._ships, self._pirates, self._looked_now, self._sought):
             for other in [m for m in page if m != map_id]:
                 del page[other]
 

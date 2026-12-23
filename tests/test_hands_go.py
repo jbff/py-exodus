@@ -10,9 +10,9 @@ from py_exodus.constants import SOSARIA, Status, Transport
 from py_exodus.hands.answers import Do, Done, Failed, Press, Wait
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
-from py_exodus.hands.eyes import MAPS, look
+from py_exodus.hands.eyes import MAPS, Figure, look
 from py_exodus.hands.fire import under_fire
-from py_exodus.hands.go import KEYS, NO_HEADWAY, Go
+from py_exodus.hands.go import KEYS, NO_HEADWAY, Go, in_line
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.known import known
 from py_exodus.hands.route import find
@@ -879,3 +879,11 @@ def test_the_way_round_someone_to_the_same_goal_is_a_new_walk_once(play, full, b
     end, keys, squares = walk(play, Go([goal], BRITISH), full, stands)
     assert (42, 63) in squares
     assert end == (Failed("no headway") if both else Done())
+
+
+def test_the_cannon_is_aimed_only_at_whom_the_party_may_fight(play):
+    """On Ambrosia at pirates alone (fire.foes); on Sosaria at any monster."""
+    sight = look(play.sm)
+    for name, map_id, key in (("dragon", SOSARIA, "right"), ("dragon", SOSARIA + 13, ""), ("pirate", SOSARIA + 13, "right")):
+        there = replace(sight, map_id=map_id, figures=(Figure(name, sight.x + 2, sight.y, hostile=True),))
+        assert in_line(there) == key

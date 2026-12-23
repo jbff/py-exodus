@@ -44,15 +44,17 @@ def test_seen_again_where_he_was_he_stands(full, sight):  # noqa: F811
     *_, again, after = looks(full, sight, ([him], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE), ([him], (), OUR_SQUARE), ([him], (), OUR_SQUARE))
     *_, elsewhere = looks(full, sight, ([him], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE), ([moved], {THERE}, OUR_SQUARE))
     assert not in_sight[0].stands and again[0].stands and after[0].stands
-    assert [f.stands for f in elsewhere] == [False, False] and len(elsewhere) == 2  # the square he left is not seen yet
+    assert [f.stands for f in elsewhere] == [False]  # the same one, a step on
 
 
 @pytest.mark.parametrize("who", [3, -1])  # a person by their number; a monster by its name, a step on
-def test_one_seen_to_step_nearer_follows_from_then_on(full, sight, who):  # noqa: F811
-    far, near, aside = (Figure("cleric", x, 37, who=who) for x in (14, 13, 14))
-    first, came, stayed, back = looks(full, sight, ([far], (), OUR_SQUARE), ([near], (), OUR_SQUARE), ([near], (), OUR_SQUARE), ([aside], (), OUR_SQUARE))
-    assert not first[0].follows and came[0].follows and stayed[0].follows and back[0].follows
-    *_, hidden = looks(full, sight, ([far], (), OUR_SQUARE), ([near], (), OUR_SQUARE), ([], {(13, 37)}, OUR_SQUARE))
+def test_one_who_answers_the_partys_steps_follows_till_he_steps_elsewhere(full, sight, who):  # noqa: F811
+    """Twice running: a wanderer's step may lead to the party once."""
+    one, two, three, four, aside = (Figure("cleric", 14, y, who=who) for y in (33, 34, 35, 36, 36))
+    aside = replace(aside, x=15)
+    steps = [([one], (), (12, 37)), ([two], (), (12, 38)), ([three], (), (12, 39)), ([four], (), (12, 39)), ([aside], (), (12, 39))]
+    assert [p[0].follows for p in looks(full, sight, *steps)] == [False, False, True, True, False]
+    *_, hidden = looks(full, sight, *steps[:3], ([], {(14, 35)}, (12, 39)))
     assert hidden == ()  # he is not where he was: nobody knows where
 
 
@@ -65,3 +67,19 @@ def test_a_new_map_begins_with_those_in_sight(full, sight):  # noqa: F811
 def test_the_book_keeps_the_ships(full, sight):  # noqa: F811
     ship, *_, hidden = Figure("frigate", *THERE), *looks(full, sight, ([Figure("frigate", *THERE)], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE))
     assert ship and hidden == ()
+
+
+def test_twins_seen_one_at_a_time_are_not_taken_for_each_other(full, sight):  # noqa: F811
+    """Two dragons side by side, the nearer hidden at the first look: he has
+    not come nearer from the square the other is still seen on, so he is
+    kept when a step back hides him again (Ambrosia, the review's four places)."""
+    one, other = Figure("dragon", 13, 37), Figure("dragon", 13, 38)
+    first, both, again = looks(full, sight, ([one], {(13, 38)}, OUR_SQUARE), ([one, other], (), OUR_SQUARE), ([one], {(13, 38)}, OUR_SQUARE))
+    assert not any(f.follows for f in both) and again == (one, other)
+
+
+def test_what_is_seen_while_time_stands_still_tells_nothing(full, sight):  # noqa: F811
+    him = Figure("dragon", *THERE)
+    stopped = replace(sight, time_stopped=True, figures=(him,), turn=7)
+    was = known((him,), replace(sight, figures=(), seen={at: name for at, name in sight.seen.items() if at != THERE}, turn=6), stopped, full)
+    assert not was[0].stands

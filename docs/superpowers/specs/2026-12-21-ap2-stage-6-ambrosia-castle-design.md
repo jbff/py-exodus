@@ -312,7 +312,7 @@ Wave 3: **7.** Whole-stage review; measured costs replace the guesses; the READM
 - The sweep in task 1 may merge Sosaria-only twins in `fire.py` and `field_jobs.py`; I can't promise a number before it is done.
 - Or the limit goes up for this stage.
 
-**(user, 2026-12-21)** The hands' limit is **5,800** lines in all (3,600 until the whole-stage review, 3,800 until the speed work's caches, 3,900 until stage 7). Stage 7, discovery, is in, and the fluff was read out of it before the figure was raised (2026-12-22). It is an alarm, not a wall: near it one looks for fluff, and with none to find it goes up; clear code is never squeezed to save lines. This is the one place it is written. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
+**(user, 2026-12-21)** The hands' limit is **5,900** lines in all (3,600 until the whole-stage review, 3,800 until the speed work's caches, 3,900 until stage 7). Stage 7, discovery, is in, and the fluff was read out of it before the figure was raised (2026-12-22). It is an alarm, not a wall: near it one looks for fluff, and with none to find it goes up; clear code is never squeezed to save lines. This is the one place it is written. The new jobs get two new files; `eyes.py` (340) and `field_jobs.py` (355) are near their 400.
 
 ## 11. Risks
 
