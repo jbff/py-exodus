@@ -218,7 +218,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         return attacked
     hidden = {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
     for some in (prey, hidden):
-        goals = chart.beside(sight.map_id, some, Transport(sight.craft)) - off
+        goals = _stands(sight, chart, some) - off
         route = _way(sight, chart, goals, off, shore, frozenset(some))
         if route and risk.worth(toll(sight, route.squares, chart), order.prey):
             order.memory["prey_seen"] = sorted(map(list, some))
@@ -227,6 +227,12 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     edge = look_round.frontier(chart, SOSARIA, Transport.FOOT, sight.seen)
     seek = look_round.walk(sight, chart, edge, towards=leg.goals[0], off=off, wary=shore, instead=leg.instead)
     return replace(leg, instead=seek or leg.instead)
+
+
+def _stands(sight: Sight, chart: Chart, prey: Set[Square]) -> set[Square]:
+    """Where the party can fight ``prey`` from as it goes now, on foot or
+    aboard: beside it, but not where another ship lies, which none sails onto."""
+    return chart.beside(sight.map_id, prey, Transport(sight.craft)) - {(f.x, f.y) for f in sight.figures if f.name == "frigate"}
 
 
 def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
@@ -243,7 +249,7 @@ def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
         return None
     if attacked := _attack(sight, chart, set(prey)) or _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}):
         return attacked
-    goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - walk.off
+    goals = _stands(sight, chart, prey) - walk.off
     route = _way(sight, chart, goals, walk.off, walk.wary, prey)
     own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
     hps = [m.hp for m in sight.living.values()]

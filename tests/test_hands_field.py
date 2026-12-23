@@ -6,7 +6,7 @@ import random
 import pytest
 
 from py_exodus.combat import magic
-from py_exodus.constants import SOSARIA, Profession, Spell, Status, Transport, sosaria_steps
+from py_exodus.constants import SOSARIA, Direction, Profession, Spell, Status, Transport, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
@@ -920,6 +920,20 @@ def test_where_prey_was_seen_is_forgotten_once_seen_empty(play, full):
     monsters(play)  # it went: the square is in sight, and nobody on it
     walk = hunting(order, look(play.sm), full)
     assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+def test_where_another_ship_lies_is_no_place_to_fight_from(play, full):
+    """Discovery seed 36 (2026-12-23): aboard, orcs on the shore, an empty
+    frigate beside them: the party left its ship to step over to that one,
+    on foot saw no place to fight from, went aboard again, and so on for 640
+    turns. Its own ship lies beside them as well."""
+    play.party.dynamic_objects = [{"tile": "frigate", "x": x, "y": 49} for x in (58, 59)]
+    at(play, 59, 49)
+    monsters(play, ("giant", 55, 49), ("orc", 56, 49), ("orc", 57, 49))
+    play.screen._update_creatures = lambda: None
+    fair = lambda n: setattr(play.party, "wind_direction", Direction.EAST)  # noqa: E731
+    end, keys = run(play, ordered(full, hunt()), before_each=fair, upto=12)
+    assert keys.count("x") == 0 and "a" in keys, keys
 
 
 def test_one_it_cannot_get_at_does_not_hide_the_prey_it_was_after(play, full):
