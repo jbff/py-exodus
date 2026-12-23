@@ -18,7 +18,7 @@ from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, rest_turns
+from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, poison_takes, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -41,6 +41,10 @@ UNMAPPED = "unmapped"
 LINE = "line"
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
+#: A pack's bar of HP for a poisoned party's way to its cure: what the poison
+#: takes till there, over the line of near death; one with no magic in hand
+#: for a heal goes with what it has.
+POISON_TOLL = "poison"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
 PER_ASK = (REST, HEALS)
 INDOORS = "indoors"  # the need of a rest in a town, where one turn in four counts
@@ -53,13 +57,13 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, UNMAPPED, LINE (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, LINE (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
         """The way sets out without it if nothing but its like leads to it:
         an outing by a town eats what there is."""
-        return self.outing == STEPS
+        return self.outing in (STEPS, POISON_TOLL)
 
 
 @dataclass(frozen=True)
@@ -192,6 +196,8 @@ class Tree:
             return replace(ask, at_least=view.unmapped(spot, depth))
         if ask.outing == LINE:
             return replace(ask, at_least=line)
+        if ask.outing == POISON_TOLL:
+            return replace(ask, at_least=min(100, self.near_death + poison_takes(view, walk, steps)))
         if ask.outing not in (STEPS, TRIP):
             return ask
         if ask.outing == TRIP:
@@ -269,7 +275,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, UNMAPPED, LINE, *PER_ASK):
+    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, LINE, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 

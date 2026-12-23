@@ -330,7 +330,8 @@ def test_the_fountains_must_be_near_and_want_a_light(t):
     is bought for it, as the guild may be far, and the party is hurt or
     poisoned all the way there."""
     for w, fed in (("fountain", (Ask("shared"),)), ("cure_fountain", ())):
-        gates = (t.fountain_near, (Ask("dungeon_open"), *fed, Ask("torch")), ())
+        lasting = (Ask("lasting", outing=tree.POISON_TOLL),) if w == "cure_fountain" else ()
+        gates = (t.fountain_near, (Ask("dungeon_open"), *fed, Ask("torch")), lasting)
         assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == gates
     assert t.needs["torch"].ways == ()  # no way to one: the way is closed without
     assert [w.id for w in t.ways.values() if w.near not in (None, tree.NOWHERE)] == ["fountain", "cure_fountain"]
@@ -472,7 +473,7 @@ def test_no_spell_is_cast_in_a_shots_reach(t):
     back into the town at whose gate it stands (seeds 23 and 96), which takes
     no turn on Sosaria. No rest does: in a town it would walk out again."""
     casts = [w for w in t.ways.values() if w.does == "cast"]
-    assert {w.id for w in casts} == {"cast_heal", "cast_cure", "cast_raise"}
+    assert {w.id for w in casts} == {"cast_heal", "heal_to_last", "cast_cure", "cast_raise"}
     assert all(w.pack[-1] == Ask("in_shelter") for w in casts)
     assert t.needs["in_shelter"].test == t.needs["out_of_reach"].test
     assert t.needs["in_shelter"].ways == ("go_back_in", "step_out") and t.needs["out_of_reach"].ways == ("step_out",)
@@ -517,7 +518,7 @@ def _open(t, v, book, way_id, path=()):
     if way_id in path or w.near is not None:
         return None
     path = (*path, way_id)
-    short = [a for a in w.needs + w.pack if not measure(v, t.test_of(a))]
+    short = [a for a in w.needs + w.pack if not a.may_lack and not measure(v, t.test_of(a))]
     if not book.knows(*w.knows) or (w.spot and not book.spots(w.spot)):
         short.insert(0, Ask("learn"))
     first = None
@@ -539,7 +540,10 @@ def _reach(t, v, book, need, path=()):
 
 def _nothing_to_share(t, v, need):
     """The one need whose way is closed just because it is met; and a chest
-    to open, with none in sight."""
+    to open, with none in sight; and the heal before a cure, which wants the
+    magic in hand."""
+    if need.id == "lasting":
+        return not measure(v, t.needs["heal_ready"].test)
     if need.id == "opened":
         return not measure(v, t.needs["chest_seen"].test)
     return need.id == "shared" and measure(v, need.test)
@@ -569,7 +573,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "no_chest_spell", "ship_at_hand")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "no_chest_spell", "ship_at_hand", "heal_ready")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id

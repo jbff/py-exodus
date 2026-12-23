@@ -20,7 +20,7 @@ from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import LINE_SELLERS, bill
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
-from py_exodus.quest.tree import LAST_RESORT, PER_ASK, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept, measure, shortfall, unmet, worth
 
 GOLD = "gold"
@@ -466,7 +466,7 @@ class Planner:
             if plan is None:
                 return None
             cost += plan.cost
-            shop.insert(0, (lack, plan))
+            shop.insert(sum(a.outing == POISON_TOLL for a, _ in shop), (lack, plan))  # to live comes before the gold
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:

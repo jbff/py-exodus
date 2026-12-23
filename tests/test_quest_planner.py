@@ -90,6 +90,33 @@ def poisoned(v):
     return replace(v, members=(replace(v.members[0], poisoned=True), *v.members[1:]))
 
 
+def far_from_the_healer(hp, mp, gold):
+    """Poisoned, a walk from a healer; the third can cast the small heal."""
+    v = view(gold=gold, at=Spot(0, 46, 19), mp=(0, 0, mp, 0), max_mp=(0, 0, 25, 0))
+    v = everyone(v, armed=True, armoured=True)
+    sick = replace(v.members[2], hp=hp, poisoned=True, can_heal=True)
+    return replace(v, members=(*v.members[:2], sick, v.members[3]))
+
+
+@pytest.mark.parametrize("hp, mp, gold, first", [
+    (14, 25, 395, ("heal_to_last", "poisoned")),  # seed 28, turn 5,527: dead 51 turns on, with the magic for two heals
+    (60, 25, 0, ("heal_to_last", "poisoned")),  # and before the gold for the cure is earned
+    (14, 25, 0, ("cast_heal", "dying")),  # nobody hunts near death for the gold: as before
+    (14, 9, 395, ("pay_cure", "poisoned")),  # no magic for it: straight to the cure, and no rest while poisoned
+    (150, 25, 395, ("pay_cure", "poisoned")),  # lives to get there
+])
+def test_who_would_not_live_to_the_cure_is_healed_first(p, full, hp, mp, gold, first):
+    """The user, 2026-12-23: heal first so nobody dies on the way to a cure."""
+    e = p.now(far_from_the_healer(hp, mp, gold), full)
+    assert (e.way, e.emergency) == first, ways(p)
+
+
+def test_only_the_poisoned_are_healed_for_the_way_to_the_cure(p, full):
+    v = far_from_the_healer(150, 25, 395)
+    v = replace(v, members=(replace(v.members[0], hp=20), *v.members[1:]))
+    assert p.now(v, full).way == "pay_cure"
+
+
 # --- which need, and which way ------------------------------------------------
 
 

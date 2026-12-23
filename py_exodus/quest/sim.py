@@ -843,7 +843,7 @@ class Game:
             wants = [
                 m for m in self._by_turns(e, lambda m: m.hp / m.max_hp)
                 if (m.is_dead() if e.need == "alive" else m.status == Status.POISONED if e.need == "cured"
-                    else _short_of(m, e.amount))
+                    else _short_of(m, e.amount) and (e.need != "lasting" or m.status == Status.POISONED))
             ]  # fmt: skip
             if not wants:
                 return cast > 0

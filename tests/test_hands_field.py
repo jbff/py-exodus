@@ -276,6 +276,7 @@ def test_a_spell_without_effect(play, full, monkeypatch, need, states):
 def test_the_spells_are_the_games():
     names = {("hp", "c"): Spell.SANCTU, ("hp", "k"): Spell.SANCTU_MANI, ("cured", "h"): Spell.ALCORT,
              ("alive", "n"): Spell.SURMANDUM, ("opened", "b"): Spell.APPAR_UNEM}
+    names |= {("lasting", key): names["hp", key] for key in "ck"}  # the heal before a cure
     table = {(need, s.letter): s.spell.cost for need, spells in SPELLS.items() for s in spells}
     assert table == {key: spell.cost for key, spell in names.items()}
     assert all(s.code.lower() == letter and s.spell_type == "cleric" for (_, letter), s in names.items())
@@ -1066,3 +1067,15 @@ def test_set_down_on_land_never_seen_it_has_a_goal_after_one_look(assets, play):
     assert isinstance(hunting(hunt(), sight, chart).instead, Walk)
     order = Order("explore", "learn", Spot(SOSARIA, 56, 40), shop="unseen", region=16)
     assert isinstance(look_round.explore(order, sight, chart), Walk)
+
+
+def test_the_heal_before_a_cure_goes_to_the_poisoned_alone(play, full):
+    """The worst off is not poisoned: the magic in hand is for who would not live to the cure."""
+    for i, hp in enumerate((100, 20, 100, 100)):
+        member(play, i).character.max_hp = 150
+        member(play, i).hp = hp
+    struck(play, Status.GOOD, Status.GOOD, Status.GOOD, Status.POISONED)
+    member(play, 3).hp = 30
+    magic_of(play, CLERIC, Spell.SANCTU.cost)
+    turn = jobs.JOBS["cast"](Order("cast", "lasting", None, 80), look(play.sm), full)
+    assert isinstance(turn, Do) and ("cast:target", "4") in turn.answers

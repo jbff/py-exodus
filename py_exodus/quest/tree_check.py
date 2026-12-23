@@ -136,11 +136,11 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
 def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:
     """It has the last resort, which is taken whatever it needs or packs (it
     settles needs that go in a circle), or a way with no ``needs`` whose
-    every packed need is itself sound, without going round in a circle
+    every packed need is itself sound (or may be lacking), without going round in a circle
     (``asked``: the needs above)."""
     asked = (*asked, need.id)
     return any(
         way.id == LAST_RESORT
-        or (not way.needs and all(a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack))
+        or (not way.needs and all(a.may_lack or a.need not in asked and _sound(tree, tree.needs[a.need], asked) for a in way.pack))
         for way in (tree.ways[w] for w in need.ways)
     )

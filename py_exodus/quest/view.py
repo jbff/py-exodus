@@ -16,7 +16,7 @@ from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS, max_hp_at
 from py_exodus.entities.gear import SMITH_KINDS
-from py_exodus.entities.party import HEAL_EVERY
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY, POISON_HURT
 from py_exodus.entities.upkeep import POISON, STATUS_WORDS, equal_share, fee, hp_at, kept_for_the_dead, lacking, time_stops
 
 MARKS = MARK_SLOTS  # their names
@@ -160,6 +160,7 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "max_hp": lambda m, n: m.max_hp,
     "hp_pct": lambda m, n: _pct(m.hp, m.max_hp),
     "heal_pct": lambda m, n: _pct(m.hp, m.max_hp) + POISON * m.poisoned,
+    "lasts": lambda m, n: _pct(m.hp, m.max_hp) + POISON if m.poisoned else 100,
     "mp": lambda m, n: m.mp,
     "food": lambda m, n: m.food,
     "alive": lambda m, n: int(m.alive),
@@ -410,6 +411,15 @@ def heal_magic(view: View, test: Test) -> int:
     some = range(Spell.SANCTU.cost, top, Spell.SANCTU.cost)
     bar = next((magic for magic in some if _healed(lacks, magic, healers[-1].can_heal_well)), top)
     return max(Spell.SANCTU.cost, min(bar, now) if now >= Spell.SANCTU.cost else bar)
+
+
+def poison_takes(view: View, outside: int, inside: int) -> int:
+    """The percent of their most HP the poison takes from the poisoned, the
+    most any of them loses, in ``outside`` turns on Sosaria and ``inside``
+    anywhere else, at the game's rates (Party.age_chars); and ``POISON``,
+    which every bar of a heal takes off for them (entities/upkeep ``hp_at``)."""
+    hurt = POISON_HURT * (outside + -(-inside // AGE_EVERY_OFF_SOSARIA))
+    return max((-(-100 * hurt // m.max_hp) + POISON for m in view.members if m.alive and m.poisoned), default=0)
 
 
 def check(test: Test) -> None:

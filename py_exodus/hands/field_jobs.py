@@ -54,10 +54,13 @@ def _heals(spell: Spell) -> Prayer:
     return Prayer(spell, lambda m, percent: hurt(m, percent) * (spell in healing_spells(m.max_hp - m.hp)))
 
 
+_HEALS = tuple(map(_heals, sorted(PRAYER_HEALS, key=lambda spell: -spell.cost)))
+
 #: By need; of two that would do, the first is cast (combat/magic
 #: ``healing_spells``: the dear one, where it is one of them).
 SPELLS = {
-    "hp": tuple(map(_heals, sorted(PRAYER_HEALS, key=lambda spell: -spell.cost))),
+    "hp": _HEALS,
+    "lasting": tuple(Prayer(s.spell, lambda m, percent, s=s: s.lack(m, percent) * poisoned(m)) for s in _HEALS),
     "cured": (Prayer(Spell.ALCORT, poisoned),),
     "alive": (Prayer(Spell.SURMANDUM, LACKS["alive"]),),
     "opened": (CHEST_SPELL,),  # cast on no member: open_cast
