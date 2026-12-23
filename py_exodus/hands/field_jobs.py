@@ -15,7 +15,7 @@ from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import chasers, foes, in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, foes, in_reach, meeting, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -231,21 +231,28 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
 def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
     """Instead of ``walk``, on any walk but one up to prey: the shooters
     that follow the party, firing (fire.chasers), are prey it turns on. It
-    attacks one beside it; else walks up to them as the hunt does, if the
-    shots on that way are worth what theirs would cost the walk it is on,
+    attacks one beside it, or whoever stands beside it with them; else walks
+    up to them as the hunt does, or with no way there, as to a pirate on the
+    water, goes where they come up to it and waits (fire.meeting): if the
+    shots till then are worth what theirs would cost the walk it is on,
     every step of it in their reach as they follow (entities/risk.py). With
     no way of its own by land to weigh, it turns on them. None: it walks on."""
     prey = frozenset() if walk.prey or walk.map_id != sight.map_id else chasers(sight, chart)
     if not prey:
         return None
-    if attacked := _attack(sight, chart, set(prey)):
+    if attacked := _attack(sight, chart, set(prey)) or _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}):
         return attacked
     goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - walk.off
     route = _way(sight, chart, goals, walk.off, walk.wary, prey)
     own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
-    followed = risk.shots([m.hp for m in sight.living.values()], len(own.squares)) if own else None
+    hps = [m.hp for m in sight.living.values()]
+    followed = risk.shots(hps, len(own.squares)) if own else None
     if route and (followed is None or risk.worth(toll(sight, route.squares, chart), followed)):
         return Walk(sight.map_id, tuple(sorted(goals)), off=walk.off, wary=walk.wary, prey=prey, trip="chaser")
+    met = None if route else meeting(sight, chart, prey, walk.off)
+    if met and (followed is None or risk.worth(risk.shots(hps, met[1]), followed)):
+        stand = met[0] == (sight.x, sight.y)
+        return Do("space") if stand else Walk(sight.map_id, (met[0],), off=walk.off, prey=prey, trip="chaser")
     return None
 
 

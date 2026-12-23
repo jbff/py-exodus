@@ -16,7 +16,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS, chase
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, in_reach, meeting, toll, under_fire
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
@@ -938,16 +938,45 @@ def errand(monkeypatch, walk=SOUTH):
 def test_a_shooter_that_follows_the_party_is_turned_on(play, full, monkeypatch, them):
     """A shooter that can walk up to the party and has it in reach follows
     it wherever it goes, firing: it is prey on any walk (the user,
-    2026-12-21). The party turns on it, round the orc's side as any walk
-    goes, and the dragon is fought within a few keys."""
+    2026-12-21). The party turns on it, and it is fought within a few
+    keys; an orc beside the party first, whose chest then holds the dragon."""
     at(play, *ON_THE_ERRAND)
     monsters(play, *them)
     sight = look(play.sm)
     assert chasers(sight, full) == {(38, 32)}
     walk = chase(SOUTH, sight, full)
-    assert isinstance(walk, Walk) and walk.prey == {(38, 32)}
+    if len(them) == 1:
+        assert isinstance(walk, Walk) and walk.prey == {(38, 32)}
+    else:
+        assert walk == Do("a", (("attack:direction", "up"),))
     run(play, ordered(full, errand(monkeypatch)), upto=6)
-    assert not any(c["name"] == "dragon" for c in play.screen.creatures)
+    assert not any(c["name"] == them[-1][0] for c in play.screen.creatures)
+
+
+#: Discovery seed 52 (2026-12-23): on the coast road, a pirate four squares
+#: off. The party stepped to and fro before it, shot at till all were dead.
+COAST, PIRATE, ALONG = (54, 60), (50, 60), Walk(0, ((56, 40),))
+
+
+def test_a_pirate_that_follows_along_the_shore_is_met_there(play, full, monkeypatch):
+    """No land lies beside it out on the water, but it comes up to the party:
+    that goes to the shore, stands there for it, and fights."""
+    at(play, *COAST)
+    monsters(play, ("pirate", *PIRATE))
+    play.party.members[2].hp = 130
+    sight = look(play.sm)
+    assert chasers(sight, full) == {PIRATE}
+    square, turns = meeting(sight, full, {PIRATE})
+    assert square == (53, 60) and turns == 2
+    run(play, ordered(full, errand(monkeypatch, ALONG)), upto=6)
+    assert not any(c["name"] == "pirate" for c in play.screen.creatures)
+
+
+def test_a_shooter_beside_the_party_is_attacked_not_walked_away_from(play, full):
+    at(play, 53, 60)
+    monsters(play, ("pirate", 52, 60))
+    turn = chase(ALONG, look(play.sm), full)
+    assert isinstance(turn, Do) and turn.key == "a"
 
 
 def test_a_shooter_that_cannot_walk_up_is_no_prey_of_an_errand(play, full):
