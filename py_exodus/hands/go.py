@@ -115,7 +115,8 @@ class Go:
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
         self._were: Set[Square] = frozenset()  # the goals when it last took a way
-        self._ways: list[tuple[Step, Set[Square]]] = []  # those it has taken: each its end, and its quarry
+        #: The ways it has taken: each its end, its quarry, and the last square that shut one.
+        self._ways: list[tuple[Step, Set[Square], Step | None]] = []
         self._stood: Set[Square] = frozenset()  # of ``off``: where someone stood when last in sight
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
@@ -168,7 +169,9 @@ class Go:
             found = way()
             if not found:
                 return Failed("no way")
-            self._take(found, quarry, goals)
+            next_ = self._route[0] if self._route else None
+            shut = next_ if next_ in people | opened or next_ and self._locked(chart) else None
+            self._take(found, quarry, goals, shut=shut)
         elif self._route[0] in dear or not shots.isdisjoint(self._route):
             found = way()
             if found and found.steps < cost(self._route):
@@ -290,16 +293,19 @@ class Go:
             for dx, dy in AROUND
         }
 
-    def _take(self, found: Route, quarry: Set[Square], goals: Set[Square], cheaper: bool = False) -> None:
+    def _take(self, found: Route, quarry: Set[Square], goals: Set[Square], *, cheaper: bool = False, shut: Step | None = None) -> None:
         """The route from now on. It is a new walk, with its own headway, when
-        it is a cheaper one, goes to another that was a goal all along, or to
-        another pirate than ``quarry``: but not when it goes back to an end and
-        a pirate it had left, or two ways could take turns for ever."""
+        it is a cheaper one, goes to another that was a goal all along, to
+        another pirate than ``quarry``, or round the square that ``shut`` the
+        way: but not when it goes back to a way it had left (the same end,
+        pirate and shut square), or two ways could take turns for ever."""
         self._route = found.squares
-        end, prey = way = self._route[-1], self._quarry()
-        another = end in self._were and all(end != was for was, _ in self._ways)
+        round_ = shut is not None and shut not in self._route  # else it waits for them
+        shut = shut if round_ else self._ways[-1][2] if self._ways else None
+        end, prey, _ = way = self._route[-1], self._quarry(), shut
+        another = end in self._were and all(end != was for was, *_ in self._ways)
         back = way in self._ways[:-1] and way != self._ways[-1]
-        if not back and (cheaper or another or not _a_step_apart(quarry, prey)):
+        if not back and (cheaper or another or round_ and way not in self._ways or not _a_step_apart(quarry, prey)):
             self._fewest = None
         if not self._ways or way != self._ways[-1]:
             self._ways.append(way)

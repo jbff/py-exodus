@@ -257,13 +257,14 @@ def test_one_in_sight_from_the_start_it_goes_around_at_once_however_long(play, f
     assert end == Done() and "space" not in keys and len(keys) > 60 and (30, 57) not in squares
 
 
-def test_a_way_round_longer_than_its_headway_from_the_next_square_fails(play, full):
+def test_a_way_round_longer_than_its_headway_from_the_next_square_is_walked(play, full):
     """Met only on the next square, the same one: the way round leads away
-    for longer than its headway (controller, 2026-12-19: headway is the
-    fewest steps left so far, one meaning)."""
+    for longer than its headway, and is a new walk with its own (until
+    2026-12-22 it was given up half way)."""
     town(play, MONTOR, (24, 57), [(30, 57)])
-    end, keys, _ = walk(play, Go([(31, 57)], MONTOR), full)
-    assert end == Failed("no headway") and keys[:5] == ["right"] * 5 and "space" not in keys
+    end, keys, squares = walk(play, Go([(31, 57)], MONTOR), full)
+    assert end == Done() and squares[-1] == (31, 57)
+    assert keys[:5] == ["right"] * 5 and "space" not in keys and len(keys) > 5 + NO_HEADWAY
 
 
 @pytest.mark.parametrize("map_id, start, around", [(BRITAIN, (16, 12), 10), (YEW, (15, 46), 12)])
@@ -807,7 +808,7 @@ def test_to_another_goal_is_a_new_walk_once(play, full):
     go = Go([near, far], BRITISH)
     end, keys, squares = walk(play, go, full, stands)
     assert end == Done() and squares[-1] == far and (near[0], near[1] + 1) in squares
-    assert [end for end, _ in go._ways] == [near, far]
+    assert [way[0] for way in go._ways] == [near, far]
 
 
 def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, full):
@@ -819,3 +820,24 @@ def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, f
     assert not any(at in look(play.sm).seen for at in go._stood)
     end, _, squares = walk(play, go, full)
     assert end == Done() and squares[-1] == NORTH
+
+
+@pytest.mark.parametrize("both", [False, True])
+def test_the_way_round_someone_to_the_same_goal_is_a_new_walk_once(play, full, both):
+    """In the castle's meadow 107 steps are left when someone stands on the
+    next square, and the way round is 141: a new walk, once for that square.
+    With somebody who shuts the way round too, as soon as it is taken, and
+    then the first again, the party doesn't pace between them for ever."""
+    lane, goal, back = (43, 63), (39, 1), (40, 63)
+    guard = town(play, BRITISH, (39, 63), [(0, 0)])[0]
+
+    def stands(turn):
+        x = look(play.sm).x
+        if (x, look(play.sm).y) == (42, 63):
+            guard.x, guard.y = lane
+        elif both and guard.x == lane[0] and x == 41:
+            guard.x, guard.y = back
+
+    end, keys, squares = walk(play, Go([goal], BRITISH), full, stands)
+    assert (42, 63) in squares
+    assert end == (Failed("no headway") if both else Done())
