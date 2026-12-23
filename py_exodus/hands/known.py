@@ -31,7 +31,7 @@ def known(was: tuple[Figure, ...], last: Sight | None, sight: Sight, chart: Char
     name, on a square beside its last):
 
     ``stands``: he is seen again where he was last seen, after being out of
-    sight. Whoever is only remembered may have gone; what is seen while time
+    sight, till he is seen to step. Whoever is only remembered may have gone; what is seen while time
     stands still tells nothing of it; and a new order may go and see again
     (Hands.give).
 
@@ -67,7 +67,7 @@ def known(was: tuple[Figure, ...], last: Sight | None, sight: Sight, chart: Char
             came = nearer and here != (last.x, last.y)  # he answered the party's step
             kept = not (seen and still) or held or nearer
             follows = came and old.came or kept and old.follows  # twice running: a wanderer's step may lead to it once
-            f = replace(f, stands=old.stands or still and stayed and not seen, follows=follows, came=came or kept and old.came)
+            f = replace(f, stands=stayed and (old.stands or still and not seen), follows=follows, came=came or kept and old.came)
         now.append(f)
     whos = {f.who for f in now if f.who >= 0}
     kept = (p for p in left if p.name == GUARD or not (p.follows or p.name in _ELSEWHERE or sight.map_id == SOSARIA))

@@ -45,6 +45,8 @@ def test_seen_again_where_he_was_he_stands(full, sight):  # noqa: F811
     *_, elsewhere = looks(full, sight, ([him], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE), ([moved], {THERE}, OUR_SQUARE))
     assert not in_sight[0].stands and again[0].stands and after[0].stands
     assert [f.stands for f in elsewhere] == [False]  # the same one, a step on
+    *_, left = looks(full, sight, ([him], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE), ([him], (), OUR_SQUARE), ([moved], (), OUR_SQUARE))
+    assert [f.stands for f in left] == [False]  # he stood, and was seen to step away: he may walk on out of sight
 
 
 @pytest.mark.parametrize("who", [3, -1])  # a person by their number; a monster by its name, a step on
