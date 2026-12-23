@@ -43,6 +43,11 @@ def _dig(order: Order, who: int) -> Do | Failed:
     return attempt(order, Do("o", (("other:word", "dig"), ("dig:member", str(who))), f"dig for {who}"))
 
 
+def lacks(m: Member) -> list[str]:
+    """The Exotics the member has not, in use or in the pack."""
+    return [piece for piece in _LETTERS if not _has(m, piece)]
+
+
 def _has(m: Member, piece: str) -> bool:
     return _LETTERS[piece] in getattr(m, piece) + getattr(m, f"{piece}s")
 
@@ -69,7 +74,7 @@ def dig_isle(order: Order, sight: Sight, chart: Chart) -> Next:
     site = order.spot.x, order.spot.y
     if (sight.x, sight.y) != site:
         return Walk(SOSARIA, (site,))
-    lacking = {i: [p for p in _LETTERS if not _has(m, p)] for i, m in sight.living.items()}
+    lacking = {i: lacks(m) for i, m in sight.living.items()}
     who = max((i for i in lacking if lacking[i]), key=lambda i: (len(lacking[i]), -i), default=None)
     if who is None:
         return Done()  # nobody could tell what was found
