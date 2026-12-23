@@ -180,7 +180,6 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
 | 2 | `hands/pursuit.NEAR` | squares off at which a guard who hunts the party has time stopped | a chest's trap odds |
 | 1000 | `hands/pursuit._FIGHT` | steps a fight that can't be kept out of counts for on the way out of a town | what a square by the whirlpool costs |
-| half of it | `hands/pursuit._STOOD_ON` | steps a square on which someone stands counts for there: round him while there is any way, else through him once he moves | - |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |

@@ -14,12 +14,13 @@ from py_exodus.hands import jobs, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import SPELLS, chase
+from py_exodus.hands.field_jobs import SPELLS
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import chasers, in_reach, meeting, toll, under_fire
+from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
+from py_exodus.player.view import view as view_at
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import load
@@ -936,97 +937,36 @@ def test_where_another_ship_lies_is_no_place_to_fight_from(play, full):
     assert keys.count("x") == 0 and "a" in keys, keys
 
 
-#: Seed 10 (2026-12-21): walking south down (38, y) on an errand, a dragon
-#: two squares behind and an orc between, the dragon firing most turns; the
-#: party never turned, and died.
-ON_THE_ERRAND, SOUTH = (38, 34), Walk(0, ((38, 50),))
+# --- the shooter in sight (the user, 2026-12-23) ------------------------------
+# "Reachable, firing monster in sight, ENGAGE [if no emergency]": it is no
+# hazard, and once it is fought nobody has to think of it again. Which errands
+# it interrupts is the quest tree's (tests/test_quest_planner.py).
 
 
-def errand(monkeypatch, walk=SOUTH):
-    """An order whose job is a walk: the planner's errand, as the hands get it."""
-    monkeypatch.setitem(jobs.JOBS, "errand", lambda order, sight, chart: walk)
-    return Order("errand", "test", None)
+@pytest.mark.parametrize("stand, them", [
+    ((38, 34), ("dragon", 38, 32)),  # discovery seed 10: it followed the party south, firing, till all were dead
+    ((38, 34), ("dragon", 38, 30)),  # not in reach yet: in sight is enough
+    ((53, 60), ("pirate", 52, 60)),  # beside the party
+    ((56, 60), ("pirate", 52, 60)),  # by the coast: reached from the shore
+])  # fmt: skip
+def test_a_shooter_it_can_get_at_is_fought(play, full, stand, them):
+    at(play, *stand)
+    monsters(play, them)
+    assert "shooter" in view_at(look(play.sm), play.party, full).signals
+    run(play, ordered(full, Order("engage", "shooter", None)), upto=16)
+    assert not any(c["name"] == them[0] for c in play.screen.creatures)
 
 
-@pytest.mark.parametrize("them", [[("dragon", 38, 32)], [("dragon", 38, 32), ("orc", 38, 33)]])
-def test_a_shooter_that_follows_the_party_is_turned_on(play, full, monkeypatch, them):
-    """A shooter that can walk up to the party and has it in reach follows
-    it wherever it goes, firing: it is prey on any walk (the user,
-    2026-12-21). The party turns on it, and it is fought within a few
-    keys; an orc beside the party first, whose chest then holds the dragon."""
-    at(play, *ON_THE_ERRAND)
-    monsters(play, *them)
+@pytest.mark.parametrize("stand, them", [
+    ((38, 34), ("orc", 38, 32)),  # no shooter: the errand goes on
+    ((56, 60), ("pirate", 52, 62)),  # out on the water, no land beside it
+])  # fmt: skip
+def test_no_other_monster_is_gone_for(play, full, stand, them):
+    at(play, *stand)
+    monsters(play, them)
     sight = look(play.sm)
-    assert chasers(sight, full) == {(38, 32)}
-    walk = chase(SOUTH, sight, full)
-    if len(them) == 1:
-        assert isinstance(walk, Walk) and walk.prey == {(38, 32)}
-    else:
-        assert walk == Do("a", (("attack:direction", "up"),))
-    run(play, ordered(full, errand(monkeypatch)), upto=6)
-    assert not any(c["name"] == them[-1][0] for c in play.screen.creatures)
-
-
-#: Discovery seed 52 (2026-12-23): on the coast road, a pirate four squares
-#: off. The party stepped to and fro before it, shot at till all were dead.
-COAST, ONE_PIRATE, ALONG = (54, 60), (50, 60), Walk(0, ((56, 40),))
-
-
-def test_a_pirate_that_follows_along_the_shore_is_met_there(play, full, monkeypatch):
-    """No land lies beside it out on the water, but it comes up to the party:
-    that goes to the shore, stands there for it, and fights."""
-    at(play, *COAST)
-    monsters(play, ("pirate", *ONE_PIRATE))
-    play.party.members[2].hp = 130
-    sight = look(play.sm)
-    assert chasers(sight, full) == {ONE_PIRATE}
-    square, turns = meeting(sight, full, {ONE_PIRATE})
-    assert square == (53, 60) and turns == 2
-    run(play, ordered(full, errand(monkeypatch, ALONG)), upto=6)
-    assert not any(c["name"] == "pirate" for c in play.screen.creatures)
-
-
-def test_a_shooter_beside_the_party_is_attacked_not_walked_away_from(play, full):
-    at(play, 53, 60)
-    monsters(play, ("pirate", 52, 60))
-    turn = chase(ALONG, look(play.sm), full)
-    assert isinstance(turn, Do) and turn.key == "a"
-
-
-def test_a_shooter_that_cannot_walk_up_is_no_prey_of_an_errand(play, full):
-    """A pirate on the water three squares off has the party in reach, but
-    can come no closer: the walk goes on, its reach a cost (fire.py)."""
-    at(play, 39, 40)
-    monsters(play, ("pirate", 42, 40))
-    sight = look(play.sm)
-    assert in_reach(sight, (39, 40), full) and not chasers(sight, full)
-    assert chase(Walk(0, ((38, 50),)), sight, full) is None
-
-
-def test_a_shooter_whose_step_leaves_it_in_place_is_no_prey_of_an_errand(play, full):
-    """Seed 30, by Grey: pirates on the water, one with the party in reach,
-    and water round to the party, but land or another pirate in the way of
-    the one step the game gives each toward the party. It never follows, so the party does not
-    turn on it, to swing in and out of its reach (the walk prices it)."""
-    at(play, 9, 44)
-    monsters(play, ("pirate", 7, 40), ("pirate", 6, 41), ("pirate", 6, 42))
-    sight = look(play.sm)
-    assert in_reach(sight, (9, 44), full) and not chasers(sight, full)
-    assert chase(Walk(0, ((6, 13),)), sight, full) is None
-
-
-def test_a_shooter_out_of_reach_is_no_prey_of_an_errand(play, full):
-    at(play, *ON_THE_ERRAND)
-    monsters(play, ("dragon", 33, 28))
-    sight = look(play.sm)
-    assert not chasers(sight, full) and chase(SOUTH, sight, full) is None
-
-
-def test_a_walk_up_to_prey_is_left_as_it_is(play, full):
-    at(play, *ON_THE_ERRAND)
-    monsters(play, ("dragon", 38, 32))
-    hunting_walk = Walk(0, ((40, 40),), prey=frozenset({(40, 41)}))
-    assert chase(hunting_walk, look(play.sm), full) is None
+    assert "shooter" not in view_at(sight, play.party, full).signals
+    assert jobs.JOBS["engage"](Order("engage", "shooter", None), sight, full) == Done()
 
 
 # --- the hunt on a map that grows (stage 7) -----------------------------------

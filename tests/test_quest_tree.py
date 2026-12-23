@@ -385,16 +385,16 @@ def test_the_gear_bought_is_the_cheapest_there_is(t):
 
 def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
-    before wounds: starving before dying (the user, 2026-12-18). A shooter is
-    no emergency: the hunt's prey, and its reach a cost (the user,
-    2026-12-19). A chest in sight is opened last (round 4). A torch in hand
+    before wounds: starving before dying (the user, 2026-12-18). A shooter it
+    can get at is fought before anything but a danger (the user, 2026-12-23:
+    "ENGAGE [if no emergency]"): no bar of health of its own. A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
     food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
         "shut_in", "hunted", "unlit", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
-        "dying", "dying_held_in", "no_light", "death", "chest", "gate",
+        "dying", "dying_held_in", "no_light", "death", "shooter", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
@@ -406,7 +406,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].ways == ("light_torch",) and by_id["no_light"].ways == ("leave",)
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
-    assert "shooter" not in by_id  # cannon fire is a cost, never an emergency (user, 2026-12-19)
+    assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == ("shooter", ("engage",), ())
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]

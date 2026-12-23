@@ -4,7 +4,7 @@ a moongate to see where it leads; and the turn on a shooter that follows the
 party, on any walk."""
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Set
 from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
@@ -15,13 +15,14 @@ from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import chasers, foes, in_reach, meeting, toll, under_fire
+from py_exodus.hands.fire import foes, in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
+from py_exodus.world.shots import SHOOTERS
 
 
 @dataclass(frozen=True)
@@ -234,32 +235,26 @@ def _stands(sight: Sight, chart: Chart, prey: Set[Square]) -> set[Square]:
     return chart.beside(sight.map_id, prey, Transport(sight.craft)) - {(f.x, f.y) for f in sight.figures if f.name == "frigate"}
 
 
-def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
-    """Instead of ``walk``, on any walk but one up to prey: the shooters
-    that follow the party, firing (fire.chasers), are prey it turns on. It
-    attacks one beside it, or whoever stands beside it with them; else walks
-    up to them as the hunt does, or with no way there, as to a pirate on the
-    water, goes where they come up to it and waits (fire.meeting): if the
-    shots till then are worth what theirs would cost the walk it is on,
-    every step of it in their reach as they follow (entities/risk.py). With
-    no way of its own by land to weigh, it turns on them. None: it walks on."""
-    prey = frozenset() if walk.prey or walk.map_id != sight.map_id else chasers(sight, chart)
-    if not prey:
-        return None
-    if attacked := _attack(sight, chart, set(prey)) or _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}):
+def engage(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The shooter in sight the party can get at is fought, so that it is gone
+    (the user, 2026-12-23): one fight, or none if it can't be got at any more."""
+    off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
+    return Done() if order.memory.get("fought") else to_a_shooter(sight, chart, off) or Done()
+
+
+def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square]) -> Walk | Do | None:
+    """The attack on a pirate or a dragon in sight, or the walk up to one,
+    as the party goes now: ashore to a pirate that lies by the coast. Never
+    onto ``off``, the moongates' sites. Its shots are no reason against it:
+    it is no hazard, but prey (the user, 2026-12-23). None: there is none it can
+    get at, or it is on no surface."""
+    prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) if sight.place == "surface" else frozenset()
+    if attacked := _attack(sight, chart, set(prey)):
         return attacked
-    goals = _stands(sight, chart, prey) - walk.off
-    route = _way(sight, chart, goals, walk.off, walk.wary, prey)
-    own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
-    hps = [m.hp for m in sight.living.values()]
-    followed = risk.shots(hps, len(own.squares)) if own else None
-    if route and (followed is None or risk.worth(toll(sight, route.squares, chart), followed)):
-        return Walk(sight.map_id, tuple(sorted(goals)), off=walk.off, wary=walk.wary, prey=prey, trip="chaser")
-    met = None if route else meeting(sight, chart, prey, walk.off)
-    if met and (followed is None or risk.worth(risk.shots(hps, met[1]), followed)):
-        stand = met[0] == (sight.x, sight.y)
-        return Do("space") if stand else Walk(sight.map_id, (met[0],), off=walk.off, prey=prey, trip="chaser")
-    return None
+    goals = _stands(sight, chart, prey) - off
+    if not _way(sight, chart, goals, off, prey=prey):
+        return None
+    return Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
 
 
 def _or_else(walk: Walk, last: Walk | Do) -> Walk:
@@ -420,9 +415,7 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     ``order.spot``, one of that site's, waited for as long as it takes; with
     none, the one that stands open in sight. The party walks beside the site,
     and steps onto it only when the next turn carries it to no site it knows
-    (gates.may_try). While the gate is not due it fights a shooter that
-    follows it, so that it goes away (the user, 2026-12-22): ``chase``, with
-    nothing to weigh, as a wait goes nowhere. From one it can't get at it
+    (gates.may_try). From a shooter it can't get at (another is fought first: ``engage``) it
     waits on or beside the site where no shot reaches, if anywhere: cover
     further off costs the reach twice. Done once it knows more of where the site's gates lead than when it
     set out, whoever stepped through. It fails "shut" when the gate in sight
@@ -447,8 +440,6 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     on = far <= 1 and gates.may_try(known, number, phase)
     spots = {at} if on else stands
     if min(turn for turn, _ in news) > max(far, 1):  # not due yet, if it goes on
-        if fight := chase(Walk(SOSARIA, (), off=frozenset(known.values())), sight, chart):
-            return fight
         safe = (stands | spots) - under_fire(sight, chart)
         spots = {here} if here in safe else safe or spots
     return Do("space") if here in spots else Walk(SOSARIA, tuple(sorted(spots)), trip="on" if on else "beside")

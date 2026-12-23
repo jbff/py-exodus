@@ -1413,6 +1413,37 @@ def trap(v, disarm=20):
     return {"chest_trap": risk.trap([m.hp for m in v.members if m.alive], 0, disarm)}
 
 
+SHOOTER = frozenset({"shooter"})
+
+
+@pytest.mark.parametrize("kw", [{}, {"gold": 600}, {"levels": (20,) * 4, "gold": 3000}, {"hp": (40,) * 4}])
+def test_a_shooter_it_can_get_at_is_engaged_whatever_the_errand(p, full, kw):
+    """THE USER'S RULE (2026-12-23): "reachable, firing monster in sight,
+    ENGAGE [if no emergency]". It is prey, no hazard: never go back to
+    walking round it, or to looking ahead at its shots. The errand goes on after."""
+    p.now(view(**kw), full)
+    were = ways(p)
+    e = p.now(view(**kw, signals=SHOOTER), full)
+    assert (e.way, e.emergency) == ("engage", "shooter") and ways(p) == [*were, "engage"]
+    p.over("done", view(**kw), full, 5)
+    p.now(view(**kw), full)
+    assert ways(p) == were
+
+
+@pytest.mark.parametrize("other", ["chest", "gate"])
+def test_the_shooter_comes_before_the_chest_and_the_gate(p, full, other):
+    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({other, "shooter"}))
+    assert p.now(v, full).way == "engage"
+
+
+@pytest.mark.parametrize("kw, emergency", [
+    ({"hp": (150, 10, 150, 150)}, "dying"), ({"food": (5,) * 4}, "starving"), ({"dead": (1,)}, "death"),
+])  # fmt: skip
+def test_an_emergency_comes_before_the_shooter(p, full, kw, emergency):
+    p.now(view(**kw, gold=2000, signals=SHOOTER), full)
+    assert "engage" not in ways(p) and p.errands[0].emergency == emergency
+
+
 def test_a_chest_in_sight_is_opened_with_the_spell(p, full):
     v = chest_in_sight(can_open=True, mp=5, max_mp=20)
     e = p.now(v, full)
@@ -1428,7 +1459,7 @@ def test_for_the_spell_the_party_rests_first(p, full):
 
 
 def test_never_a_rest_for_it_in_a_shots_reach(p, full):
-    """No emergency for the shooter: the rest for the spell steps out of
+    """The shooter can't be got at (it would be fought first): the rest for the spell steps out of
     reach first."""
     v = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), signals=frozenset({"chest", "in_reach"}))
     p.now(v, full)

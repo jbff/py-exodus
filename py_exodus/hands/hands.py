@@ -9,7 +9,6 @@ from py_exodus.hands import gates, pursuit, sea, talk_jobs
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Figure, Sight, look
-from py_exodus.hands.field_jobs import chase
 from py_exodus.hands.go import Go
 from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
@@ -139,10 +138,7 @@ class Hands:
         return answer
 
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
-        """The first or next key of a part. A shooter that follows the party
-        is turned on, whatever the walk is for (field_jobs.chase)."""
-        if isinstance(part, Walk):
-            part = chase(part, sight, self._chart) or part
+        """The first or next key of a part."""
         if isinstance(part, Walk):
             under_way = self._trip, self._go
             walk, part = part, self._walk(part, sight, order.word)

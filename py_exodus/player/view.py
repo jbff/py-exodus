@@ -12,7 +12,7 @@ from py_exodus.entities import risk
 from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.field_jobs import opener_of, to_a_chest
+from py_exodus.hands.field_jobs import opener_of, to_a_chest, to_a_shooter
 from py_exodus.hands.fire import in_reach, toll
 from py_exodus.hands.route import find
 from py_exodus.player.orders import word
@@ -36,8 +36,8 @@ def view(
     is Dawn's forest); ``on_isle``, no way by land to the hunting grounds, but
     one by ship or gate (``isle``, trips.on_isle); and ``dark``, the party below ground with no light,
     on a square where a light would last: on a strange wind the dark is the
-    wind's, and ends a step on. A shooter is no emergency: the hunt fights
-    it as any monster, and its reach is a cost on every walk. The tolls,
+    wind's, and ends a step on; ``shooter``, a pirate or a dragon in sight
+    that it can get at, to be fought (field_jobs.to_a_shooter). The tolls,
     for the planner to weigh (entities/risk.py): what the shots on the way
     to that chest and while it is opened may cost, and its trap, opened by hand by whoever the
     hands would have open it, with the bomb of the level the party is on.
@@ -58,11 +58,13 @@ def view(
     reach = surface and in_reach(sight, (sight.x, sight.y), chart)
     windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     town = book is not None and Spot(sight.map_id, sight.x, sight.y) in book.spots(TOWN)
-    chest, in_reach_, shut_in, hunted, dark, at_gate, on_isle, moongate = SIGNALS
+    chest, in_reach_, shut_in, hunted, dark, at_gate, on_isle, moongate, shooter = SIGNALS
+    sites = gates.sites(book, SOSARIA) if book is not None else {}
     news = book is not None and gates.in_sight(
-        sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA), word(book)
+        sight, chart, sites, sea.ships(book, SOSARIA), word(book)
     )
-    said = {on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
+    off = frozenset(sites.values()) if sight.map_id == SOSARIA else frozenset()
+    said = {shooter: to_a_shooter(sight, chart, off), on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
             shut_in: _shut_in(sight, chart), hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:

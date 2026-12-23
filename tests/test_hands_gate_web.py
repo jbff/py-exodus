@@ -16,7 +16,7 @@ from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import step_out, step_through
-from py_exodus.hands.fire import chasers, in_reach
+from py_exodus.hands.fire import in_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
 from py_exodus.player.player import Player
@@ -352,19 +352,6 @@ def test_a_party_that_waits_for_a_gate_fights_a_shooter_near(play, full, number,
     assert fights == 1 and not play.screen.creatures and reach <= 8
 
 
-@pytest.mark.parametrize("number, start, dragon", [(0, (7, 8), (5, 6)), (0, (8, 7), (10, 5)), (0, (12, 10), (10, 9))])
-def test_the_wait_turns_on_a_shooter_that_follows(play, full, number, start, dragon):  # noqa: F811
-    """With nothing to weigh: a wait goes nowhere the shots would follow it."""
-    stand(play, start, 10)
-    monsters(play, ("dragon", *dragon))
-    sight = look(play.sm)
-    assert chasers(sight, full) == {dragon}
-    order = Order("step_through", "learn", Spot(SOSARIA, *SITES[number]), shop=UNSTEPPED)
-    order.sites = [[number, *SITES[number]]]
-    turn = step_through(order, sight, full)
-    assert turn.key == "a" if isinstance(turn, Do) else turn.prey == {dragon}
-
-
 def test_out_of_reach_is_never_on_a_gates_site(play, full):  # noqa: F811
     """Or the rest there would end in another land."""
     stand(play, (7, 8), 10)
@@ -454,12 +441,11 @@ PIRATES = [(0, (4, 8)), (0, (3, 7)), (1, (54, 46)), (1, (56, 48)), (1, (53, 45))
 @pytest.mark.parametrize("number, pirate", PIRATES)
 @pytest.mark.parametrize("phase", [4, 12, 20])
 @pytest.mark.parametrize("nth", [0, 1])
-def test_from_a_shooter_it_cannot_get_at_it_waits_on_one_square(play, full, monkeypatch, number, pirate, phase, nth):  # noqa: F811
+def test_from_a_shooter_it_cannot_get_at_it_waits_on_one_square(play, full, number, pirate, phase, nth):  # noqa: F811
     """It goes to one square out of its reach and comes back once. In reach
     it is only while it steps out, and for the turns the moons don't show
     before the gate opens; or, with the one square beside in reach (3), a
     phase more, while the site might carry it to where it was."""
-    monkeypatch.setattr("py_exodus.hands.field_jobs.chasers", lambda sight, chart: frozenset())  # held where it lies
     stand(play, SITES[number], phase)
     monsters(play, ("pirate", *pirate))
     play.screen._update_creatures = lambda: None

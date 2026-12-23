@@ -15,7 +15,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import step_out
-from py_exodus.hands.fire import chasers, in_reach, under_fire, unseen_reach
+from py_exodus.hands.fire import in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk, enter
@@ -24,6 +24,7 @@ from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
 from py_exodus.quest.tree import Ask
+from py_exodus.player.view import view as view_at
 from py_exodus.quest.view import Spot
 from tests.play_driver import PlaySession
 from tests.quest_helpers import view
@@ -68,15 +69,14 @@ def test_step_out_on_ambrosia(play, full):
     assert all(not in_reach(look(play.sm), g, full) for g in end.goals)
 
 
-@pytest.mark.parametrize("kind, there, prey", [("dragon", (32, 49), False), ("pirate", (31, 56), True)])
-def test_only_a_pirate_that_follows_is_turned_on(play, full, kind, there, prey):  # noqa: F811
+@pytest.mark.parametrize("kind, there, prey", [("dragon", (32, 49), False), ("pirate", (31, 55), True)])
+def test_only_a_pirate_is_engaged_there(play, full, kind, there, prey):  # noqa: F811
     """No fight is begun on Ambrosia but with pirates (the user, 2026-12-22):
-    a dragon that follows is a wall, and its reach a cost."""
+    a dragon is a wall, and its reach a cost."""
     on_ambrosia(play, (31, 54) if prey else (32, 52))
     monsters(play, (kind, *there))
     sight = look(play.sm)
-    assert in_reach(sight, (sight.x, sight.y), full)
-    assert chasers(sight, full) == (frozenset({there}) if prey else frozenset())
+    assert ("shooter" in view_at(sight, play.party, full).signals) == prey
 
 
 @pytest.mark.parametrize("kind, fights", [("dragon", False), ("pirate", True)])
@@ -301,7 +301,7 @@ def test_who_stands_on_the_only_way_is_known_to_the_whole_errand(play, assets, f
     had the two take turns for ever. The party has seen him there: no way."""
     monkeypatch.setattr(type(play.screen), "_update_creatures", lambda *a, **k: None)
     on_ambrosia(play, (37, 5))
-    monsters(play, ("skeleton", 49, 6))  # no shooter: one of those would be gone for (field_jobs.chase)
+    monsters(play, ("skeleton", 49, 6))  # no shooter: one of those would be gone for (field_jobs.engage)
     play.party.members[0].keys = 2
     chart = Chart.blank(assets)
     for i, name in enumerate(full.land(AMBROSIA)):

@@ -26,11 +26,9 @@ sends the walk weighs it (entities/risk.py).
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
-from dataclasses import replace
+from collections.abc import Collection
 from functools import lru_cache
 
-from py_exodus.constants import Transport
 from py_exodus.entities import risk
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
@@ -106,103 +104,6 @@ def foes(sight: Sight) -> list[Figure]:
     surface: on Sosaria any; elsewhere, on Ambrosia, pirates only, and a
     dragon there is a wall, its reach a cost (the user, 2026-12-22)."""
     return [f for f in sight.figures if f.hostile and (sight.map_id == SOSARIA or f.name == "pirate")]
-
-
-def chasers(sight: Sight, chart: Chart) -> frozenset[Square]:
-    """Where the shooters in sight stand that are near enough to fire at the
-    party, in line with it or not, whose step toward it moves them or meets
-    it, and that can walk up to it over the ground in sight. Each steps toward it at every turn, so it follows the party
-    wherever it goes, and fires: it is prey on any walk (the user,
-    2026-12-21). One whose step leaves it where it stands, land or another
-    monster in its way, follows nobody: its reach is a cost (seed 30). Of
-    ``foes`` alone."""
-    here = (sight.x, sight.y)
-    if sight.place != "surface":
-        return frozenset()
-    shooters = (f for f in foes(sight) if f.name in SHOOTERS)
-    moving = _moving(sight, here, chart)
-    return frozenset(
-        (f.x, f.y) for f in shooters
-        if (f.x, f.y) in moving and _apart(stepped(sight, f, here, chart) or here, here) <= SHOT_RANGE
-        and _walks_up(sight, f, here)
-    )  # fmt: skip
-
-
-def meeting(sight: Sight, chart: Chart, prey: Collection[Square], off: Collection[Square] = ()) -> tuple[Square, int] | None:
-    """Where the party can stand for one of the shooters on ``prey`` to come
-    up to it, a pirate from the water most of all, and the turns till it is
-    there: the square, no more than ``SHOT_RANGE`` steps off, where that is
-    soonest, by the step the game gives it at each of them. None: the land
-    keeps it off everywhere near."""
-    here, craft = (sight.x, sight.y), Transport(sight.craft)
-    shut = {(f.x, f.y) for f in sight.figures} | set(off)
-    ways, todo = {here: (here,)}, [here]  # by square: where the party is at the end of each turn, from now on
-    for at in todo:
-        if len(ways[at]) <= SHOT_RANGE:
-            new = sorted(n for n in chart.beside(sight.map_id, {at}, craft) if n not in shut and n not in ways)
-            ways |= {n: (*ways[at], n) for n in new}
-            todo += new
-    shooters = [f for f in sight.figures if (f.x, f.y) in prey]
-    found = (
-        (turns, len(way), at) for at, way in ways.items() for f in shooters
-        if (turns := _comes_up(sight, chart, f, way[1:] or way))
-    )  # fmt: skip
-    turns, _, at = min(found, default=(0, 0, None))
-    return at and (at, turns)
-
-
-def _comes_up(sight: Sight, chart: Chart, shooter: Figure, way: tuple[Square, ...]) -> int:
-    """The turns till ``shooter`` meets a party that walks ``way`` and stays
-    at its end, or lies on a side of it there; 0: it never does."""
-    for turn in range(1, len(way) + SHOT_RANGE + 1):
-        party = way[min(turn, len(way)) - 1]
-        at = stepped(sight, shooter, party, chart, () if turn > 1 else None)
-        if at is None or (turn >= len(way) and _apart(at, party, sum) == 1):
-            return turn
-        if at == (shooter.x, shooter.y) and turn > len(way):
-            return 0
-        shooter = replace(shooter, x=at[0], y=at[1])
-    return 0
-
-
-def _apart(one: Square, other: Square, of: Callable = max) -> int:
-    """The steps from one to the other on a map that goes round (``sum``: with none askew)."""
-    return of(min((a - b) % SIZE, (b - a) % SIZE) for a, b in zip(one, other))
-
-
-def _moving(sight: Sight, party: Square, chart: Chart) -> set[Square]:
-    """Where the monsters stand whose step toward the party moves them, now
-    or once those in their way have moved: one held only by monsters that
-    can never move is held for good."""
-    moving: set[Square] = set()
-    while True:
-        held = {(f.x, f.y) for f in sight.figures} - moving
-        new = {
-            (f.x, f.y) for f in sight.figures
-            if f.hostile and (f.x, f.y) in held and stepped(sight, f, party, chart, held - {(f.x, f.y)}) != (f.x, f.y)
-        }  # fmt: skip
-        if not new:
-            return moving
-        moving |= new
-
-
-def _walks_up(sight: Sight, shooter: Figure, party: Square) -> bool:
-    """Whether ``shooter`` has a way, over ground in sight it may enter, to a
-    square beside the party: whoever stands in it now moves too."""
-
-    def around(x: int, y: int) -> set[Square]:
-        return {((x + dx) % SIZE, (y + dy) % SIZE) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
-
-    beside, todo = around(*party), [(shooter.x, shooter.y)]
-    been = set(todo)
-    while todo:
-        at = todo.pop()
-        if at in beside:
-            return True
-        ahead = {n for n in around(*at) - been if terrain_ok(shooter.name, sight.seen.get(n))}
-        been |= ahead
-        todo.extend(ahead)
-    return False
 
 
 def unseen_reach(chart: Chart, map_id: int) -> frozenset[Square]:

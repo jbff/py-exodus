@@ -23,7 +23,7 @@ MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
 EXOTIC_KINDS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("chest", "in_reach", "shut_in", "hunted", "dark", "at_gate", "on_isle", "gate")
+SIGNALS = ("chest", "in_reach", "shut_in", "hunted", "dark", "at_gate", "on_isle", "gate", "shooter")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
 #: the walk to the chest in sight and in the turn that opens it, and the trap of that chest opened by hand.
 TOLLS = ("chest_walk", "chest_trap")
