@@ -46,7 +46,7 @@ def _member(c: Any, short: dict[str, int]) -> Member:
         alive=not c.is_disabled(),
         ashes=c.is_disabled() and not c.is_dead(),
         poisoned=c.status.name == "POISONED",
-        ready_to_rise=not c.is_disabled() and c.lord_british_refusal() is None,
+        ready_to_rise=0 if c.is_disabled() else c.levels_due(),
         held_back=not c.is_disabled() and c.lord_british_refusal() == "mark",
         gold=int(c.gold),
         armed=c.weapon != WeaponType.NONE,

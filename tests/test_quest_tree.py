@@ -670,8 +670,10 @@ def test_the_highest_level_waits_for_the_mark_of_kings(t):
 
 def test_levels_earned_are_fetched(t):
     test = t.needs["risen"].test
-    for n, met in ((0, True), (1, True), (2, False)):  # one alone is not worth the walk
-        members = tuple(replace(m, ready_to_rise=i < n) for i, m in enumerate(view().members))
+    # One alone is not worth the walk; two are, and one member may have both:
+    # the slowest to earn them, a Cleric, stayed at level 10 with experience for 39.
+    for due, met in (((0, 0, 0, 0), True), ((0, 0, 1, 0), True), ((1, 0, 1, 0), False), ((0, 0, 2, 0), False)):
+        members = tuple(replace(m, ready_to_rise=n) for m, n in zip(view().members, due, strict=True))
         assert measure(replace(view(), members=members), test) == met
 
 

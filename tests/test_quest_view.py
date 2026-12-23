@@ -179,7 +179,11 @@ def test_view_of_gear_rise_and_the_dead():
     assert has() == (True, True)
     assert not v.members[1].alive
     a.exp = 100 * int(a.level)
-    assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise
+    assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise == 1
+    a.exp = 100 * int(a.level) + 200
+    assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise == 3
+    a.exp = 2000  # he stops at 5 without the Mark
+    assert view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise == 5 - a.level
     a.level = 5
     a.exp = 900
     assert not view_of(party, Spot(0, 1, 1)).members[0].ready_to_rise  # needs the Mark of Kings

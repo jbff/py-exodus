@@ -57,7 +57,7 @@ class Member:
     alive: bool = True
     ashes: bool = False  # not alive, and past a resurrection
     poisoned: bool = False
-    ready_to_rise: bool = False
+    ready_to_rise: int = 0  # the levels Lord British would raise them now
     held_back: bool = False  # has earned a level, and wants the Mark of Kings for it
     gold: int = 0
     armed: bool = False  # holds a weapon
@@ -163,9 +163,8 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "armoured": lambda m, n: int(m.armoured),
     "purse": lambda m, n: m.gold if m.alive else 0,
     "stats": lambda m, n: int(m.stats_short == 0),
-    "rise_seen": lambda m, n: int(m.ready_to_rise),
+    "rise_seen": lambda m, n: m.ready_to_rise,
     "held_back": lambda m, n: int(m.held_back),
-    "risen": lambda m, n: int(not m.ready_to_rise),
     "can_heal": lambda m, n: int(m.alive and m.can_heal),
     "can_cure": lambda m, n: int(m.alive and m.can_cure),
     "can_raise": lambda m, n: int(m.alive and m.can_raise),
@@ -254,6 +253,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "near_death": lambda v, n: n * any(m.alive and _pct(m.hp, m.max_hp) < n for m in v.members),
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),
+    # The bar is the levels that are worth the walk, whoever has earned them.
+    "risen": lambda v, n: n * (sum(m.ready_to_rise for m in v.members) < n),
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
     "ashore": lambda v, n: int("on_isle" not in v.signals),

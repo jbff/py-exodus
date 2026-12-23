@@ -370,6 +370,15 @@ class Character(metaclass=CharacterMeta):
             return "mark"
         return None
 
+    def levels_due(self) -> _builtin_int:
+        """How many levels Lord British would raise this member now, one
+        after another: those the experience is there for, up to the level he
+        stops at."""
+        if self.lord_british_refusal():
+            return 0
+        stops = TOP_LEVEL if self.marks and self.marks[0] else MARK_LEVEL
+        return min(self.exp // EXP_A_LEVEL + 1, stops) - _builtin_int(self.level)
+
     def meet_lord_british(self) -> bool:
         """LairWare Transact, Lord British (UltimaMain.c:2345-2386).
 
