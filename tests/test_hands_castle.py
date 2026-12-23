@@ -1,6 +1,9 @@
 """The end of the game: past the serpent, into the Castle of Death, and the
 four Cards into its machine (py_exodus/hands/castle_jobs.py, go.py, route.py),
 in the real game."""
+import random
+from dataclasses import replace
+
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -10,7 +13,7 @@ from py_exodus.entities.gear import ArmorType, WeaponType
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.castle_jobs import insert_cards, machine, plan_known
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.eyes import look
+from py_exodus.hands.eyes import Figure, look
 from py_exodus.hands.go import Go
 from py_exodus.hands.look_round import about
 from py_exodus.hands.jobs import JOBS
@@ -389,6 +392,53 @@ def test_the_castle_is_looked_over_until_its_plan_is_known(ready, assets, calm):
     end, _ = run(ready, hands)
     assert end == Done() and plan_known(blank, ALL)
     assert JOBS["explore_castle"](order, look(ready.sm), Chart.full(assets)) == Done()
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_the_unknown_castle_is_looked_over_with_everybody_in_it(ready, assets, full, seed):  # noqa: F811
+    """As the game has it, not emptied; the inner court is not known. A cleric follows the party and stands
+    in the gate of the inner court, always on its next square: forgotten on
+    each square they had left, they had the party step to and fro before
+    them till it failed, and no whole game got past it (2026-12-22). There
+    are other ways in."""
+    random.seed(seed)
+    castle = TownScreen(party=ready.party, map_id=CASTLE, asset_mgr=assets, start_x=36, start_y=40)
+    assert any(n.movement == "FOLLOW_AVATAR" for n in castle.game_map.npcs)
+    ready.sm.push_screen(castle)
+
+    def well(_):
+        for m in ready.party.members:
+            m.hp = 2000
+
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(CASTLE)):
+        if not (21 <= i % 64 <= 43 and 8 <= i // 64 <= 27):
+            chart._put(CASTLE, i % 64, i // 64, name)
+    end, _ = run(ready, ordered(chart, Order("explore_castle", "castle_plan", SPOT)), well)
+    assert end == Done() and plan_known(chart, ALL)
+
+
+def test_one_who_follows_shuts_the_court_whichever_square_of_the_gate_the_party_is_on(ready, assets, full):  # noqa: F811
+    """The gate's screen (2026-12-22): the party on (35..37,28), the cleric
+    before it on row 27 at each. From one square the way led west of him,
+    from the next east, with nothing learnt. He follows: wherever he is
+    nearer than the party is no way, so from each square it goes to the same
+    one, and not past him."""
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(CASTLE)):
+        if not (21 <= i % 64 <= 43 and 8 <= i // 64 <= 26):
+            chart._put(CASTLE, i % 64, i // 64, name)
+    ends = {False: [], True: []}
+    for x in (35, 36, 37):
+        inside(ready, (x, 28))
+        sight = look(ready.sm)
+        for follows in ends:
+            seen = replace(sight, figures=(Figure("cleric", x, 27, who=5, follows=follows),))
+            walk_ = about(Order("explore_castle", "", None), seen, chart)
+            way = walk_ and find(chart, CASTLE, (x, 28), walk_.goals, blocked=walk_.off, marks=sight.marks)
+            ends[follows].append(way.squares[-1] if way else None)
+    assert len(set(ends[False])) > 1 and all(end[1] == 27 for end in ends[False]), ends  # to and fro, were he taken to stand
+    assert len(set(ends[True])) == 1 and not 21 <= ends[True][0][0] <= 43, ends  # by another way in
 
 
 def test_looking_round_never_steps_on_anyone(ready, assets):  # noqa: F811

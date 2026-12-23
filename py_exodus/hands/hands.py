@@ -1,17 +1,19 @@
 """The hands: look, ask the job what is next, press at most one key."""
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands import gates, pursuit, sea, talk_jobs
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
-from py_exodus.hands.eyes import Sight, look
+from py_exodus.hands.eyes import Figure, Sight, look
 from py_exodus.hands.field_jobs import chase
-from py_exodus.hands.go import Go, Stood
+from py_exodus.hands.go import Go
 from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.known import known
 from py_exodus.hands.order import Next, Order, Walk
 from py_exodus.quest.book import Book
 
@@ -32,13 +34,12 @@ class Hands:
         self._doing: Do | None = None  # what the command is, until its last key
         self._go: Go | None = None
         self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
-        self._stood = Stood()  # who stood in its way on this map: for every walk of the order
         # What has changed since the last look at a map.
         self._map_id: int | None = None  # None: no look yet
         self._heard: int | None = None  # the log's lines before the last key
         self._key = ""  # that key
         self._last: Sight | None = None  # the last look at a map
-        self._guards: dict[int, pursuit.Him] = {}  # of the town the party is in, those it knows of
+        self._known: tuple[Figure, ...] = ()  # everyone it knows of on the map it is on (known.py)
 
     def give(self, order: Order) -> None:
         """Do this now, instead of any order before it. ValueError for an
@@ -90,7 +91,6 @@ class Hands:
 
     def _drop_parts(self) -> None:
         self._command = self._doing = self._go = self._trip = None
-        self._stood = Stood()
 
     def _turn_on(self, owner: Any, switch: str) -> None:
         if not any(o is owner and s == switch for o, s, _ in self._found):
@@ -107,11 +107,12 @@ class Hands:
             order.memory["fought"] = True
         else:
             self.note(sight)
+            sight = replace(sight, figures=self._known)  # the picture the jobs choose by
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
             order.looked, order.looked_now = self._book.looked(sight.map_id), self._book.looked_now(sight.map_id)
             order.unheard = self._book.unheard(sight.map_id)
-            order.guards = [[who, *him] for who, him in sorted(self._guards.items())]
+            order.guards = pursuit.guards(sight)
         if self._command:
             answer = self._carry_on(order, self._command, sight)
             if not isinstance(answer, (Done, Failed)):
@@ -131,7 +132,7 @@ class Hands:
     def _carry_on(self, order: Order, command: Command, sight: Sight) -> Answer:
         answer = command.step(sight)
         if self._doing and command.given:
-            self._guards = pursuit.paid(self._guards, self._doing, sight)
+            self._known = pursuit.paid(self._known, self._doing, sight)
             count(order, self._doing, sight, self._chart)
             self._doing = None
         return answer
@@ -164,7 +165,6 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
-        self._go.stood = self._stood
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
@@ -184,12 +184,11 @@ class Hands:
         if sight.map_id != self._map_id:
             self._chart.enter(sight.map_id)
             self._map_id = sight.map_id
-            self._stood = Stood()
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
         sea.note_pirates(sight, self._book, self._chart, self._last)
         gates.note(sight, self._book, self._last)
         talk_jobs.note(sight, self._book)
         self._chart.note_sites(gates.sites(self._book, SOSARIA).values())
-        self._guards = pursuit.known(self._guards, self._last, sight, self._chart)
+        self._known = known(self._known, self._last, sight, self._chart)
         self._last = sight

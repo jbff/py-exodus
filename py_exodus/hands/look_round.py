@@ -19,7 +19,7 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import AROUND, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.go import in_the_way
+from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, enter
 from py_exodus.hands.route import find
 from py_exodus.quest.book import Book
@@ -118,6 +118,20 @@ def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
     return Walk(sight.map_id, out, instead=on) if out else on or Failed("no way")
 
 
+def _standing(sight: Sight, chart: Chart) -> frozenset[Square]:
+    """Whom a look round is kept off, as it waits for nobody: everyone in
+    sight; one out of sight who stands (known.py: another may have gone, so
+    the walk goes by his square and sees); and with one beside the party who
+    follows it and does not attack, every square he is nearer to than it is.
+    He is before it there whichever way it turns, so no way leads past him."""
+    here = (sight.x, sight.y)
+    off = in_the_way(sight) | {(f.x, f.y) for f in sight.figures if f.stands}
+    for his in ((f.x, f.y) for f in sight.figures if f.follows and not f.hostile and (f.x - here[0], f.y - here[1]) in KEYS):
+        ours, theirs = (chart._steps(sight.map_id, {at}) for at in (here, his))
+        off |= {at for at, steps in theirs.items() if steps < ours.get(at, steps + 1)}
+    return frozenset(off)
+
+
 def _in_turn(first: Walk | None, then: Walk | None) -> Walk | None:
     """The first walk, and with no way there the other (which may have one of its own)."""
     return replace(first, instead=then) if first else then
@@ -132,7 +146,7 @@ def along_the_water(order: Order, sight: Sight, chart: Chart, water: Set[Square]
         return None
     seen = {tuple(at) for at in order.memory.get("water", ())} | water.intersection(sight.seen)
     order.memory["water"] = sorted(map(list, seen))
-    standing = frozenset(in_the_way(sight))
+    standing = _standing(sight, chart)
     shore = sea.beside(chart, sight.map_id, water - seen) - standing
     return Walk(sight.map_id, tuple(sorted(shore)), off=standing, trip=trip) if shore else None
 
@@ -144,7 +158,7 @@ def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     and keeps to it while nothing new is known (a trip of its own for each
     state of the Chart): so a monster that never moves is not gone round
     one way and then the other, and each new sight gives a new headway.
-    Whoever stands in the way (go.in_the_way: not an empty ship, which it
+    Whoever stands in the way (``_standing``: not an empty ship, which it
     goes aboard) is never stepped on: in a town, a castle or on
     Ambrosia the party fights nobody who does not attack it, nor waits for
     them (user, 2026-12-22), so what lies only past them is not looked at.
@@ -154,7 +168,7 @@ def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     his ship is the way. None: no square."""
     doors = any(m.keys for m in sight.members)
     crafts = (Transport.FOOT, Transport.SHIP)
-    standing = frozenset(in_the_way(sight))
+    standing = _standing(sight, chart)
     edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))
     edge -= standing
     if not edge:

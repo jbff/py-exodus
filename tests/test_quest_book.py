@@ -259,8 +259,7 @@ def test_the_walkthrough_knows_from_the_start_who_attacks_in_a_town():
 
 
 def test_a_town_is_looked_over_once_and_who_waits_there_is_kept():
-    """Over visits and saves: where each who is still to be talked to was
-    first seen, and where to look for them now."""
+    """Over visits and saves: where each who is still to be talked to was first seen."""
     book = Book()
     book.note_look(6, {(1, 1), (2, 1)}, {3: (2, 1), 4: (1, 1)})
     book.note_look(6, {(5, 5)}, {9: (5, 5)})
@@ -268,28 +267,22 @@ def test_a_town_is_looked_over_once_and_who_waits_there_is_kept():
     book.note_foe(6, 9)
     again = Book.from_dict(json.loads(json.dumps(book.to_dict())))
     for kept in (book, again):
-        assert kept.looked(6) == {(1, 1), (2, 1), (5, 5)} and kept.unheard(6) == {3: ((2, 1), (2, 1))}
+        assert kept.looked(6) == {(1, 1), (2, 1), (5, 5)} and kept.unheard(6) == {3: (2, 1)}
         assert not kept.looked(7) and not kept.unheard(7)
 
 
 def test_nobody_met_and_not_heard_is_forgotten():
-    """One who has walked off is looked for where they were last seen, then
-    where they were first, then wherever the party has not looked on this
-    visit; and on the next all over again."""
+    """Where one was first seen is kept, wherever they are seen later (where
+    they are now is the hands' to know, known.py); and what was looked over
+    on this visit begins anew at the next, and after a save."""
     book, first, last = Book(), (2, 1), (7, 7)
     book.note_look(6, {first}, {3: first})
     book.note_look(6, {last}, {3: last})
-    assert book.unheard(6) == {3: (first, last)}
-    book.note_look(6, {last}, {})
-    assert book.unheard(6) == {3: (first, first)}
-    book.note_look(6, {first}, {})
-    book.note_look(6, {(9, 9)}, {})
-    assert book.unheard(6) == {3: (first, None)}
+    book.note_look(6, {last, (9, 9)}, {})
+    assert book.unheard(6) == {3: first} and book.looked_now(6) == {first, last, (9, 9)}
     again = Book.from_dict(json.loads(json.dumps(book.to_dict())))
     book.leave_all_but(0)
     for kept in (book, again):
-        assert kept.unheard(6) == {3: (first, first)} and kept.looked(6) == {first, last, (9, 9)} and not kept.looked_now(6)
-        kept.note_look(6, {first}, {})
-        assert kept.unheard(6) == {3: (first, None)} and kept.looked_now(6) == {first}
+        assert kept.unheard(6) == {3: first} and kept.looked(6) == {first, last, (9, 9)} and not kept.looked_now(6)
         kept.note_look(6, {(4, 4)}, {3: (4, 4)})
-        assert kept.unheard(6) == {3: (first, (4, 4))} and last in kept.looked(6)
+        assert kept.unheard(6) == {3: first} and kept.looked_now(6) == {(4, 4)}

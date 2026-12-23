@@ -311,15 +311,22 @@ def test_he_is_nowhere(play, full):
 
 
 def test_where_he_was_last_seen(play, full):
-    """He is shown once, elsewhere than the order says, and then is gone."""
+    """He is seen once, elsewhere than the order says, and is walked to there
+    when a wall hides him (the picture, known.py). Seen gone from there, he is
+    looked for where the order says."""
     castle(play)
     he(play).x, he(play).y = 34, 20
     hands = ordered(full)
     hands.step(play.sm)
+    assert [(f.x, f.y) for f in hands._known if f.lord_british] == [(34, 20)]
+    play.screen.avatar_x, play.screen.avatar_y = 32, 30  # out of his sight
+    assert not any(f.lord_british for f in look(play.sm).figures)
+    run(play, hands, upto=6)
+    assert any(f.lord_british for f in look(play.sm).figures)  # it went to him, not to the order's square
     play.screen.game_map.npcs.remove(he(play))
     end, _ = run(play, hands)
     here = look(play.sm)
-    assert end == Failed("not there") and abs(here.x - 34) + abs(here.y - 20) == 1
+    assert end == Failed("not there") and (here.x, here.y) == (SPOT.x, SPOT.y)
 
 
 def test_outside_the_castle_it_forgets_where_he_was(play, full):

@@ -1,6 +1,7 @@
 """Going somewhere (py_exodus/hands/go.py): one key at a time, in the real
 game, until the party is there or can't be."""
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -9,10 +10,11 @@ from py_exodus.constants import SOSARIA, Status, Transport
 from py_exodus.hands.answers import Do, Done, Failed, Press, Wait
 from py_exodus.hands.chart import SIZE, Chart
 from py_exodus.hands.command import Command
-from py_exodus.hands.eyes import look
+from py_exodus.hands.eyes import MAPS, look
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.go import KEYS, NO_HEADWAY, Go
 from py_exodus.hands.keyboard import press
+from py_exodus.hands.known import known
 from py_exodus.hands.route import find
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
@@ -66,12 +68,28 @@ def put(play, at):
     play.screen.avatar_x, play.screen.avatar_y = at
 
 
-def walk(play, go, chart, before_each=lambda turn: None, limit=400):
-    """Ask and press until it ends: the end, the keys, and every square stood on."""
-    keys, squares, command = [], [], None
+class Picture:
+    """Who is where, as the hands keep it from look to look (known.py)."""
+
+    def __init__(self, chart):
+        self.chart, self.last, self.figures = chart, None, ()
+
+    def of(self, sight):
+        if sight.place not in MAPS:
+            return sight
+        self.figures = known(self.figures, self.last, sight, self.chart)
+        self.last = sight
+        return replace(sight, figures=self.figures)
+
+
+def walk(play, go, chart, before_each=lambda turn: None, limit=400, picture=None, sees=lambda sight: None):
+    """Ask and press until it ends: the end, the keys, and every square stood
+    on. ``sees``: called with each picture before Go is asked."""
+    keys, squares, command, picture = [], [], None, picture or Picture(chart)
     for turn in range(limit):
         before_each(turn)
-        sight = look(play.sm)
+        sight = picture.of(look(play.sm))
+        sees(sight)
         squares.append((sight.x, sight.y))
         answer = command.step(sight) if command else Done()
         if isinstance(answer, (Done, Failed)):
@@ -840,39 +858,6 @@ def test_to_another_goal_is_a_new_walk_once(play, full):
     end, keys, squares = walk(play, go, full, stands)
     assert end == Done() and squares[-1] == far and (near[0], near[1] + 1) in squares
     assert [way[0] for way in go._ways] == [near, far]
-
-
-def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, full):
-    """Two it was kept off stood in the corridor, the one way, when it lost
-    sight of them; they have left."""
-    town(play, BRITISH, (12, 45))
-    go = Go([NORTH], BRITISH)
-    go.stood.there = {(12, 27), (13, 27)}
-    assert not any(at in look(play.sm).seen for at in go.stood.there)
-    end, _, squares = walk(play, go, full)
-    assert end == Done() and squares[-1] == NORTH
-
-
-def test_it_goes_to_see_once_and_whom_it_finds_there_shuts_the_way(play, full):
-    """They still stand in the corridor: from then on it is no way, to this
-    walk and, out of sight again, to the errand's next one."""
-    there = {(12, 27), (13, 27)}
-    guards = town(play, BRITISH, (12, 45), [(0, 0), (1, 0)])
-
-    def stand(_):
-        for guard, at in zip(guards, sorted(there)):
-            guard.x, guard.y = at
-        go.off = there & look(play.sm).seen.keys()  # as whoever sends it says it: of those in sight
-
-    go = Go([NORTH], BRITISH)
-    stand(0)
-    go.stood.there = set(there)
-    end, keys, squares = walk(play, go, full, stand)
-    assert end == Failed("no way") and len(keys) > 10 and there <= go.stood.there
-    play.party.x, play.party.y = 12, 45
-    stood, go = go.stood, Go([NORTH], BRITISH)
-    go.stood = stood
-    assert walk(play, go, full, stand)[:2] == (Failed("no way"), [])
 
 
 @pytest.mark.parametrize("both", [False, True])

@@ -21,7 +21,7 @@ from py_exodus.world import moons
 from tests.play_driver import PlaySession
 from tests.quest_helpers import gate
 from tests.test_game_loop import _build_test_party
-from tests.test_hands_go import monsters, walk
+from tests.test_hands_go import let_run, monsters, walk
 
 PHASES = range(24)
 SITES = gates.sites(everything(), SOSARIA)
@@ -331,3 +331,26 @@ def test_a_gate_that_opens_on_a_way_by_land_is_walked_round(play, full):
     play.screen.moon_phase = 4
     end, _, squares = walk(play, go, full)
     assert end == Done() and SNAKE_SITE not in squares
+
+
+@pytest.mark.parametrize("more", range(3))  # steps it can still make while the gate stands
+def test_a_gate_that_stands_open_is_not_early(more):
+    """Discovery seed 10 (2026-12-22): beside site 3 for the gate to site 2,
+    open only while the moons show (3, 2). Just then the wait was taken for
+    early, by the latest turn over the counts the moons don't show, which
+    was a whole round on; the party stepped out of a pirate's fire and
+    missed the gate, round after round, 1,100 turns, till three had starved."""
+    way = ((SITES[3][0], SITES[3][1] + 1), SITES[3], SITES[2])
+    assert not gates.early(SITES, way, moons.celestial(3, 2), more)
+    assert gates.early(SITES, way, moons.celestial(3, 2) - 2, more)  # a phase and more to go
+
+
+@pytest.mark.parametrize("count", range(4))
+def test_under_fire_beside_its_gate_it_steps_on_when_the_gate_opens(play, full, count):
+    """Seed 10's spot: on the isle of site 3, a pirate's fire on the square
+    beside it, the gate to site 2 next. It went through at the first opening
+    it could not miss, and never to a way that only looked cheaper."""
+    stand(play, (SITES[3][0] + 1, SITES[3][1] + 1), moons.celestial(3, 1), count)
+    monsters(play, ("pirate", 33, 59), ("squid", 34, 59))
+    end, keys, squares = walk(play, trip(full, (18, 31)), full, lambda turn: let_run(play))
+    assert end == Done() and SITES[2] in squares and squares.index(SITES[2]) <= 12

@@ -129,16 +129,19 @@ def test_who_was_heard_is_heard_over_a_save(assets):
 
 def test_a_guard_out_of_sight_is_mostly_where_the_party_takes_him_to_be(assets, monkeypatch):
     """While the guards hunt it, the party keeps in mind those it has seen,
-    and works out their steps (someone it can't see may hold one up); never
-    on a square in sight without them. Outside the town nobody is kept."""
+    and works out their steps (someone it can't see may hold one up: he is
+    a step behind from then on, which counts as there); never on a square in
+    sight without them. Outside the town nobody is kept."""
     minded, note, games = Counter(), Hands.note, []
 
     def noted(hands, sight):
         note(hands, sight)
         if sight.place == "town" and sight.hunted:
             people = {n.number: (n.x, n.y) for n in games[0].screen.game_map.npcs}
-            for who, (_, *at) in hands._guards.items():
-                minded[tuple(at) in sight.seen, tuple(at) == people.get(who)] += 1
+            for guard in (f for f in hands._known if f.name == "guard"):
+                at = (guard.x, guard.y)
+                real = people.get(guard.who, (99, 99))
+                minded[at in sight.seen, max(abs(at[0] - real[0]), abs(at[1] - real[1])) <= 1] += 1
 
     def stop(seen):
         games[:] = [seen.game]
@@ -148,4 +151,4 @@ def test_a_guard_out_of_sight_is_mostly_where_the_party_takes_him_to_be(assets, 
     seen = visits(assets, "GREY", 0, stop=stop)
     assert minded[False, True] > max(20, minded[False, False]) and not minded[True, False], minded
     seen.player.step(seen.game.sm)
-    assert not seen.player.hands._guards
+    assert not [f for f in seen.player.hands._known if f.name == "guard"]
