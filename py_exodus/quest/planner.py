@@ -26,7 +26,6 @@ from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept,
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
-_GOES_OUT = ("hunt", "raid")  # what a way that goes out to fight for its gold does
 
 #: A way that failed is set aside this many times the errand's estimate, and
 #: never more than these steps, or until this much more gold (500: the
@@ -453,7 +452,8 @@ class Planner:
             plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
             earner = plan and self.tree.ways[plan.way]  # no way to the rest, or one that risks more than it brings:
             staked = earner is None or at_stake(self._view, earner) > (earner.brings or {}).get(GOLD, 0)
-            if urgent and way.stock and (staked or earner.does in _GOES_OUT):  # what the gold reaches is bought
+            wants = earner and any(a.need in way.yields for a in earner.pack)  # it packs itself what this one sells: a hunt, food
+            if urgent and way.stock and (staked or wants):  # what the gold reaches is bought
                 test, rest = self.tree.test_of(ask), total - price
                 bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)
                 short = shortfall(self._view, replace(test, at_least=bar))
