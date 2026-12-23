@@ -337,6 +337,23 @@ def test_a_pirate_by_the_road_does_not_stop_the_trip(play, full, start, gate, pi
     assert end == Done() and taken and "space" not in taken
 
 
+@pytest.mark.parametrize("x", [8, 9])
+@pytest.mark.parametrize("seed", range(3))
+def test_a_pirate_that_follows_from_way_to_way_does_not_make_it_pace(play, full, x, seed):
+    """Two ways to the castle, one past each side of the pirate, who steps
+    into line with either: from the one the other always looked cheaper, and
+    the party went to and fro on two squares for 830 turns, till all were
+    dead of hunger (discovery seed 6, 2026-12-22)."""
+    monsters(play, ("pirate", x, 3))
+    random.seed(seed)
+    play.party.x, play.party.y = x, 7
+    for m in play.party.members:
+        m.hp = 300
+    end, keys, squares = walk(play, Go([BRITISH_GATE], SOSARIA), full, lambda turn: let_run(play))
+    assert end == Done() and "space" not in keys
+    assert max(map(squares.count, squares)) <= 3  # it may turn back once, and a fight's end is a look more
+
+
 def comes_into_sight(play, chart, start, goal, pirate):
     """A trip that has chosen its route with nobody in sight, and then a
     pirate: the trip, its route till then, and what the pirate can hit."""

@@ -60,7 +60,9 @@ class Go:
     says of unseen ones was known when it chose. Under fire it prices the
     ways again, by the rule it chose the route by, and changes only to one
     cheaper than what is left of its own: so it does not swing between two as
-    good as each other. That is a new walk, with its own headway.
+    good as each other. That is a new walk, with its own headway. A way back
+    over a square where it changed so before is none: the shooter follows, and
+    would make each of two ways the dearer in turn, for ever.
 
     It takes any way around the people in sight, however long, and a way
     through them only when there is none: then it walks up to them, as they
@@ -140,6 +142,7 @@ class Go:
         self._were: Set[Square] = frozenset()  # the goals when it last took a way
         #: The ways it has taken: each its end, its quarry, and the last square that shut one.
         self._ways: list[tuple[Step, Set[Square], Step | None]] = []
+        self._turned: set[Square] = set()  # where it left its way for a cheaper one
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
 
@@ -196,7 +199,9 @@ class Go:
             self._take(found, quarry, goals, shut=shut)
         elif self._route[0] in dear or not shots.isdisjoint(self._route):
             found = way()
-            if found and found.steps < cost(self._route):
+            back = self._route[0] not in dear and not self._turned.isdisjoint(found.squares if found else ())
+            if found and not back and found.steps < cost(self._route):
+                self._turned.add(here)
                 self._take(found, quarry, goals, cheaper=True)
         early = partial(gates.early, self.sites, (here, *self._route), phase)
         out = self._out(sight, chart, here, fire, people) if here in fire and early() else ()
