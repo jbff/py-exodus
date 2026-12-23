@@ -25,7 +25,7 @@ from py_exodus.quest.clues import FACTS
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
-from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, measure, rest_turns, shortfall, unmet
+from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, kept, measure, rest_turns, shortfall, unmet
 from py_exodus.world.grounds import circuits
 from tests.quest_helpers import (
     AMBROSIA_GOLD, ARMS, BRITAIN_GATE, BRITISH_GATE, DEPTHS_LEVEL, DEPTHS_TORCHES, FED, KEYS, STARVING, TORCHES, YEW_GATE,
@@ -2935,3 +2935,49 @@ def test_a_healer_short_of_the_cure_rests_for_it_poisoned(t, c, level):
     v = replace(v, members=(replace(v.members[0], mp=5, can_heal=True, can_cure=True), *v.members[1:]))
     e = Planner(t, c).now(poisoned(v), no_fountains())
     assert (e.way, e.need) == ("rest_to_cure", "cure_mp")
+
+
+# --- powders, when at the guild anyway ----------------------------------------------------------
+
+
+def at_the_guild(p, full, gold, need="torches", waits=(), **kw):
+    """What else is bought by a party sent to a guild for ``need``, with ``waits`` below it on the stack."""
+    v = everyone(view(gold=gold, **kw), armed=True, armoured=True)
+    p.now(v, full)
+    p.errands[:] = [Errand(way, need_, None, 10, reserved=reserved) for way, need_, reserved in waits]
+    p._served.clear()
+    p._look(v, full)
+    ask = Ask(need)
+    p._send(ask, p._choose(ask, frozenset(), gold, None))
+    assert p.errands[-1].out and p.tree.ways[p.errands[-1].way].spot == "guild"
+    return p.errands[-1]
+
+
+@pytest.mark.parametrize("spare, powders, bought", [
+    (89, 0, []), (90, 0, [["time_stops", 1]]), (180, 0, [["time_stops", 2]]), (900, 0, [["time_stops", 2]]),
+    (900, 1, [["time_stops", 2]]), (900, 2, []), (900, 3, []),
+])
+def test_a_party_at_a_guild_tops_up_its_powders_with_gold_to_spare(p, c, full, spare, powders, bought):
+    """The user, 2026-12-23: "do i have extra money? great, let me pick up a powder or two"."""
+    bill = p.tree.needs["gems"].test.at_least * c.price("gem")
+    e = at_the_guild(p, full, bill + spare, need="gems", powders=powders)
+    assert (e.way, e.reserved, e.also) == ("buy_gems", bill, bought)
+    assert saved(p).errands[-1] == e
+
+
+def test_powders_are_not_paid_from_another_errands_gold(p, c, full):
+    """A trip to Ambrosia that is chosen keeps its gold; what is beyond it is to spare."""
+    bill, trip = p.tree.needs["gems"].test.at_least * c.price("gem"), [("ambrosia_stats", "stats", 4500)]
+    assert not at_the_guild(p, full, 4500 + bill + 89, need="gems", waits=trip).also
+    assert at_the_guild(p, full, 4500 + bill + 90, need="gems", waits=trip).also == [["time_stops", 1]]
+
+
+def test_no_powders_in_an_emergency_nor_from_the_gold_for_a_raising(p, full):
+    e = at_the_guild(p, full, 1000, need="gems")
+    p._served.append((p.tree.emergencies[0], 0))
+    assert e.also and not p._beside(p.tree.ways[e.way], 1000)
+    p._served.clear()
+    mourning = view(dead=(0,), gold=0)
+    p._view = mourning
+    assert not p._beside(p.tree.ways[e.way], kept(mourning.members) + 89)
+    assert p._beside(p.tree.ways[e.way], kept(mourning.members) + 90)

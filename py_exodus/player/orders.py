@@ -58,7 +58,7 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book | None = None) ->
     spare = need.spare if need else 0
     return replace(
         order, starving=tree.starving, spare=spare, prey=way.prey, region=tree.region, taster=tree.taster_pct,
-        **from_the_book(book or Book()),
+        also=errand.also, **from_the_book(book or Book()),
     )
 
 

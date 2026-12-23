@@ -3,6 +3,7 @@ does with its own food and gear, and bribing a guard."""
 from __future__ import annotations
 
 from collections.abc import Collection
+from dataclasses import replace
 from functools import partial
 
 from py_exodus.entities.gear import to_buy
@@ -21,9 +22,16 @@ GUARD = "guard"  # a guard's tile
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
-    """``order.need`` from the shop at ``order.spot``."""
+    """``order.need`` from the shop at ``order.spot``; and, while the party
+    is in that town, what else it is to buy there, as far as that goes."""
     row = _BUYING.get((order.shop, order.need))
-    return row(order, sight, chart) if row else Failed("not built")
+    turn = row(order, sight, chart) if row else Failed("not built")
+    if turn == Done() and sight.map_id == order.spot.map_id:
+        for need, amount in order.also:
+            more = _BUYING[order.shop, need](replace(order, need=need, amount=amount), sight, chart)
+            if not isinstance(more, (Done, Failed)):
+                return more
+    return turn
 
 
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:

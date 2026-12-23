@@ -210,6 +210,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 
 - **Food is packed only for outings that leave a town for a while** (raids, hunts, the rods, digging, exploring, searching), never for a shop errand (user, 2026-12-19).
 - **A way's gold is reserved from the moment it is chosen,** also while its gates are seen to (the rule that gold reserved for one errand is never counted on by another): a grocer's stock-up only uses gold beyond it. Its gates are still planned with the gold they were chosen with.
+- **At a guild for anything else, the party tops up its powders to 2** (user, 2026-12-23: "I'm at a guild, do i have extra money? i do? great, let me pick up a powder or two"), against guards in any town. It is the shop's `stock` in the tree, as the grocer's food is, paid with the gold no errand has reserved: an Ambrosia trip that is chosen keeps its 4,500. ALTAIR counts as one, as it does for Dawn. No trip is made for them, nothing is reserved or remembered, and in an emergency none are bought.
 - **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
 - **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.

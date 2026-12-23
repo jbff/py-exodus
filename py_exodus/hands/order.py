@@ -46,6 +46,7 @@ class Order:
     amount: int = 0
     shop: str = ""  # its kind: "grocer", "guild", "weapons", "armour", "healer"
     memory: dict[str, Any] = field(default_factory=dict)
+    also: list[list] = field(default_factory=list)  # [need, amount] of what else is bought there, once in the town
     starving: int = 0  # food each: under it the living starve
     spare: int = 0  # percent bought beyond the amount, to be eaten on the way
     depth: int = DungeonMap.levels  # the levels of a dungeon a raid or an exploration walks, from the top

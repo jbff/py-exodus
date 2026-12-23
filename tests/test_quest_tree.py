@@ -260,9 +260,10 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert {a.need for a in w.pack} == {a.need for a in full.pack}
 
 
-def test_only_the_grocer_has_a_stock(t):
-    """More than ends starving, for a party that is there with gold to spare."""
-    assert [w.id for w in t.ways.values() if w.stock] == ["grocer"] and t.ways["grocer"].stock > t.fed
+def test_what_is_bought_to_stock(t):
+    """Food, more than ends starving; and, the user's word (2026-12-23), 2
+    powders: for a party that is there with gold to spare."""
+    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 150, "powder": 2} and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):

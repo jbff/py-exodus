@@ -13,7 +13,7 @@ resort, gold, and finding out.
 from __future__ import annotations
 
 import math
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
@@ -47,6 +47,7 @@ class Errand:
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
     inside: int | None = None  # the map it was interrupted in
+    also: list[list] = field(default_factory=list)  # [need, bar] of each thing the same shop sells to stock
 
     @property
     def budget(self) -> int:
@@ -279,6 +280,7 @@ class Planner:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
                 errand.amount = self._stocked(way, ask, plan.spot, free, plan.gold)  # the shop its gold was figured for
+                errand.also = self._beside(way, free - plan.gold)
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
@@ -475,6 +477,20 @@ class Planner:
         bar = bar_reached(self._view, test, 0, test.at_least, paid // unit - used)
         top = max(bar, way.stock or 0) if bar == test.at_least else bar
         return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
+
+    def _beside(self, way: Way, gold: int) -> list[list]:
+        """What else the shop sells to stock, each with the bar it buys up to
+        with ``gold`` to spare, a raising for each of the dead kept back;
+        none in an emergency."""
+        gold, also = gold - kept(self._view.members), []
+        for other in self.tree.ways.values() if way.spot and not self._served else ():
+            if other.stock and other.spot == way.spot and other is not way:
+                test, unit = self.tree.test_of(Ask(other.yields[0])), self.costs.price(other.buys)
+                test = replace(test, at_least=bar_reached(self._view, test, 0, other.stock, max(0, gold) // unit))
+                if short := shortfall(self._view, test):
+                    also.append([other.yields[0], test.at_least])
+                    gold -= short * unit
+        return also
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
         return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, self._travel(spot, way.spot))

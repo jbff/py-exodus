@@ -413,7 +413,7 @@
   },
   "buy_powders": {
    "label": "Buying powders", "does": "buy", "cost": "town", "spot": "guild",
-   "pack": [["gold"]], "buys": "powder",
+   "pack": [["gold"]], "buys": "powder", "stock": 2,
    "yields": ["time_stops"]
   },
   "buy_keys": {

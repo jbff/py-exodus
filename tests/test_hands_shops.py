@@ -2,6 +2,7 @@
 (town_jobs.py), in the real game."""
 import json
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -1158,3 +1159,22 @@ def test_the_books_kind_of_each_vendor_type_has_one_home():
     from py_exodus.quest import fill
 
     assert set(KINDS) == set(services._STANDS) - {"HORSE"} and set(KINDS.values()) == set(fill.SHOPS)  # no horses
+
+
+def test_powders_are_bought_too_at_the_same_counter(play, full):
+    """At the guild for gems, with gold to spare (the user, 2026-12-23)."""
+    rich(play, 1000, 0, 0, 0)
+    carry(play, "gems", 0, 0, 0, 0)
+    carry(play, "powder", 1, 0, 0, 0)
+    end, _ = run(play, ordered(full, replace(supplies("gems", 1), also=[["time_stops", 2]])))
+    assert end == Done() and holds(play, "gems") == 1 and holds(play, "powder") == 2
+    assert play.party.gold == 1000 - PIECE["gem"] - PIECE["powder"]
+
+
+def test_no_trip_is_made_for_powders_alone(play, full):
+    """What it was sent for came to hand on the way: it does not go on to the guild."""
+    rich(play, 1000, 0, 0, 0)
+    carry(play, "gems", 1, 0, 0, 0)
+    carry(play, "powder", 0, 0, 0, 0)
+    end, keys = run(play, ordered(full, replace(supplies("gems", 1), also=[["time_stops", 2]])))
+    assert end == Done() and not keys and not holds(play, "powder")

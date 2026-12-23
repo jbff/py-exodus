@@ -105,6 +105,7 @@ class Way:
     # with gold to spare buys on, up to this, keeping the gold for the dead
     # (entities/upkeep.py); in an emergency one with too little, and no way
     # to earn the rest, buys what its gold reaches.
+    # A party that buys anything else in that shop stocks up on it too.
     stock: int | None = None
     each: bool = False  # one outing does, at its price for every member short
     #: It meets an ask no further than this bar: the healer of a party that

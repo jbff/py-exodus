@@ -701,6 +701,11 @@ class Game:
             has = "powder" if e.need == "time_stops" else e.need
             setattr(self.party, has, getattr(self.party, has) + n)
         self.party.gold -= n * price
+        for need, bar in e.also:
+            other = self.planner.tree.ways[self.planner.tree.needs[need].ways[0]]
+            more = units(self.view(), self.planner.tree.test_of(Ask(need, bar)), self.costs.price(other.buys))
+            self.party.powder += more
+            self.party.gold -= more * self.costs.price(other.buys)
         self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == FOOD else e.need}")
         return n > 0
 
