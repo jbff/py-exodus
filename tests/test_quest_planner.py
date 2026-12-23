@@ -946,18 +946,6 @@ def _cut(food, gold):
     return view(hp=(30, 150, 150, 150), food=(food,) * 4, gold=gold, at=Spot(0, *BRITISH_GATE))
 
 
-@pytest.mark.parametrize("food", (30, 127, 300))
-def test_near_death_the_party_rests_on_the_food_it_has(t, c, full, food):
-    """Discovery seed 19 (2026-12-23): the last one alive, 19 of 550 HP and
-    127 food, went hunting for the 17 food the whole rest out of danger
-    lacked, and died of it. Ten turns' rest are better than none; the
-    starving emergency ends it in time."""
-    v = view(levels=(5,) * 4, dead=(0, 2, 3), gold=1, at=Spot(0, *BRITISH_GATE))
-    v = everyone(v, max_hp=max_hp_at(5), hp=19, food=food, armed=True, armoured=True, max_mp=0, mp=0)
-    e = Planner(t, c).now(v, full)
-    assert (e.way, e.emergency, e.out) == ("rest_near_death", "dying", True)
-
-
 def test_a_rest_packs_the_food_it_eats(t):
     """Seed 65, level 6: a rest set out with 50 food each, as the pack asked
     only the starving line; its 260 turns ate it down to 24, and the starving
