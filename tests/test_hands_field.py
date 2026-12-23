@@ -998,18 +998,18 @@ def test_a_shooter_that_follows_the_party_is_turned_on(play, full, monkeypatch, 
 
 #: Discovery seed 52 (2026-12-23): on the coast road, a pirate four squares
 #: off. The party stepped to and fro before it, shot at till all were dead.
-COAST, PIRATE, ALONG = (54, 60), (50, 60), Walk(0, ((56, 40),))
+COAST, ONE_PIRATE, ALONG = (54, 60), (50, 60), Walk(0, ((56, 40),))
 
 
 def test_a_pirate_that_follows_along_the_shore_is_met_there(play, full, monkeypatch):
     """No land lies beside it out on the water, but it comes up to the party:
     that goes to the shore, stands there for it, and fights."""
     at(play, *COAST)
-    monsters(play, ("pirate", *PIRATE))
+    monsters(play, ("pirate", *ONE_PIRATE))
     play.party.members[2].hp = 130
     sight = look(play.sm)
-    assert chasers(sight, full) == {PIRATE}
-    square, turns = meeting(sight, full, {PIRATE})
+    assert chasers(sight, full) == {ONE_PIRATE}
+    square, turns = meeting(sight, full, {ONE_PIRATE})
     assert square == (53, 60) and turns == 2
     run(play, ordered(full, errand(monkeypatch, ALONG)), upto=6)
     assert not any(c["name"] == "pirate" for c in play.screen.creatures)

@@ -23,6 +23,8 @@
 | How far short of full health a poisoned member may be | `entities/upkeep.POISON` | quest/view, entities/upkeep (`hp_at`), and through it hands/shops |
 | How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/tree (how long a rest off Sosaria is), hands/levels (step_cost), quest/sim (`_age`, `_eat`) |
 | How fast the party heals at rest: a point of HP every 10th turn of aging | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food, budget and planner cost), quest/sim |
+| The levels a member has earned and not yet got from Lord British | `entities/character.Character` (levels_due) | quest/from_game, and through the view the planner |
+| The steps to Lord British a percent more of greatest HP is worth | quest_tree.json `rise_early` "gain_steps" | quest/planner |
 | What one member lacks of a bar of their own ("this member has the food"): each eats and starves on what they hold | `entities/upkeep.lacking` | quest/view (`gap`, summed by `shortfall`), hands/town_jobs (the grocer buys it for each who is short) |
 | Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), quest/sim (`_age`), scripts/costs_figures (what cast_heal waits for) |
 | The food an outing packs: what its steps eat and the starving line, to come back over it; by a party under the line already, what the steps of a hunt eat | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
@@ -178,6 +180,7 @@ These equal a listed value's number or name by chance. Each means something else
 | 2 | `hands/order.TRIES` | tries at what the game may refuse silently | a chest's trap odds |
 | 2 | `hands/pursuit.NEAR` | squares off at which a guard who hunts the party has time stopped | a chest's trap odds |
 | 1000 | `hands/pursuit._FIGHT` | steps a fight that can't be kept out of counts for on the way out of a town | what a square by the whirlpool costs |
+| half of it | `hands/pursuit._STOOD_ON` | steps a square on which someone stands counts for there: round him while there is any way, else through him once he moves | - |
 | 2 | `title_dissolve.SOLID_PASSES` | the solid passes that end the title's dissolve | a chest's trap odds |
 | 60 | `title_dissolve.ROW_HEAD` | cycles each row of the title's dissolve costs before and after its strips | the second stat target's dexterity |
 | 4 | `quest/sim.PARTS` | looks at the party an outing | members in a party |
