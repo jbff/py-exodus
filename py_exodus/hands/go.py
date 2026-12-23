@@ -36,6 +36,10 @@ class Stood:
 
     there: set[Square] = field(default_factory=set)  # someone stands there: a wall, in sight or not
     gone_to_see: set[Square] = field(default_factory=set)  # with no other way, whether they still do: once
+    #: By a town's person, the squares they stood on when that shut the way.
+    #: One who has shut two follows the party, and is on either again as soon
+    #: as it turns to it: both are walls, whether they stand there now or not.
+    shut: dict[int, set[Square]] = field(default_factory=dict)
 
     def look(self, sight: Sight, off: Set[Square]) -> None:
         """A square is forgotten once it has been in sight without anybody."""
@@ -44,9 +48,22 @@ class Stood:
         self.there = self.there - empty | off & people
         self.gone_to_see -= empty
 
-    def out_of_sight(self, sight: Sight) -> set[Square]:
-        """Those that are walls now. Of one in sight ``off`` says it."""
-        return self.there - sight.seen.keys()
+    def shuts(self, sight: Sight, at: Square) -> None:
+        """Whoever stands on ``at`` has turned the party back."""
+        for figure in sight.figures:
+            if (figure.x, figure.y) == at and figure.who >= 0:
+                self.shut.setdefault(figure.who, set()).add(at)
+
+    def walls(self, sight: Sight) -> set[Square]:
+        """Those that are walls now. Of one in sight who doesn't follow ``off`` says it."""
+        return self.there - sight.seen.keys() | self._followed()
+
+    def unsure(self, sight: Sight) -> set[Square]:
+        """Of the walls, those it may go to see."""
+        return self.there - sight.seen.keys() - self.gone_to_see - self._followed()
+
+    def _followed(self) -> set[Square]:
+        return set().union(*(at for at in self.shut.values() if len(at) > 1))
 
 
 class Go:
@@ -189,6 +206,8 @@ class Go:
         # way, and a key?), someone on the next square, a moongate that has
         # opened there, or the ship it goes to gone; or, with a shot's reach
         # on it or the whirlpool at the next square, for one that is cheaper now.
+        if self._route and self._route[0] in self.off & people:
+            self.stood.shuts(sight, self._route[0])
         off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here)
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
@@ -216,7 +235,7 @@ class Go:
         stand = hop and gates.may_stand(self.sites, hop, phase)
         if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
             self._since += 1  # the moons' turns are not the party's
-            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off | self.stood.out_of_sight(sight)))
+            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off | self.stood.walls(sight)))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in fire):
@@ -293,7 +312,7 @@ class Go:
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
 
-        stood = self.stood.out_of_sight(sight) - to_see
+        stood = self.stood.walls(sight) - to_see
 
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
@@ -313,7 +332,7 @@ class Go:
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
         found = sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
-        unsure = stood - self.stood.gone_to_see
+        unsure = self.stood.unsure(sight) - to_see
         if not found and unsure:
             found = self._way(sight, chart, here, blocked, people, terms, to_see=unsure)
             if found:
@@ -390,7 +409,7 @@ class Go:
     ) -> tuple[Step, ...]:
         """The way to the nearest square in sight that no shot reaches, to
         wait there for a gate; empty: there is none."""
-        shut = people | self.off | self.stood.out_of_sight(sight) | set(self.sites.values())
+        shut = people | self.off | self.stood.walls(sight) | set(self.sites.values())
         safe = {at for at in sight.seen if at not in fire | shut and chart.open_to(self._map_id, *at, Transport.FOOT)}
         found = find(chart, self._map_id, here, safe, craft=sight.craft, blocked=shut, fire=fire) if safe else None
         return found.squares if found else ()
