@@ -1023,3 +1023,19 @@ def test_set_down_on_land_never_seen_it_has_a_goal_after_one_look(assets, play):
     assert isinstance(hunting(hunt(), sight, chart).instead, Walk)
     order = Order("explore", "learn", Spot(SOSARIA, 56, 40), shop="unseen", region=16)
     assert isinstance(look_round.explore(order, sight, chart), Walk)
+
+
+def test_no_turn_is_passed_beside_a_forest_with_the_unseen_behind_it(play, assets, full):
+    """Discovery seed 35 (2026-12-23): a pirate two squares east, behind the
+    forest beside the party, on a square it had never seen. The spot passed
+    for safe, and the party rested there till three were dead. Design 4.6: a
+    rest is out of every shot's reach, and what it has not seen may be water."""
+    from tests.test_hands_look_round import patch
+
+    at(play, 38, 59)
+    sight = look(play.sm)
+    assert full.tile(SOSARIA, 39, 59) == "forest" and full.tile(SOSARIA, 40, 59) == "water"
+    chart = patch(assets, full, set(sight.seen))
+    assert chart.tile(SOSARIA, 40, 59) is None and in_reach(sight, (38, 59), full)
+    assert in_reach(sight, (38, 59), chart)
+    assert jobs.JOBS["rest"](Order("rest", "hp", 100), sight, chart) == Failed("in reach")
