@@ -15,9 +15,11 @@ Its rules, and there are no others:
 - An errand the planner keeps when its order ends (an emergency
   interrupted it) keeps its order.
 - What the hands can't do yet is closed to the planner (orders.py).
-- A fight, a closing screen and the ships, pirates and moongates in the
-  Book are the hands' business; the rest of the Book is the pen's (pen.py),
-  written once a step, after the hands have looked.
+- A fight, a closing screen and, in the Book, the ships, pirates and
+  moongates and the page of the town the party is in (what was looked over,
+  who was met: the talk needs it in the same look) are the hands' business;
+  the rest of the Book is the pen's (pen.py), written once a step, after the
+  hands have looked.
 
 Each order that ends is written down as a ``Choice``.
 """

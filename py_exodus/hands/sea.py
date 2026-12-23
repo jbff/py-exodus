@@ -141,19 +141,15 @@ def beside(chart: Chart, map_id: int, water: Set[Square]) -> set[Square]:
 def _shore(chart: Chart, map_id: int, pirate: Square) -> dict[int, set[Square]]:
     """The land around the pirate's water, by how far it is from the pirate."""
     shore: dict[int, set[Square]] = {}
-    for at in beside(chart, map_id, chart.walks(map_id, {pirate}, Transport.SHIP)):
-        shore.setdefault(_far(at, pirate), set()).add(at)
+    for x, y in chart.beside(map_id, chart.walks(map_id, {pirate}, Transport.SHIP)):
+        shore.setdefault(abs(x - pirate[0]) + abs(y - pirate[1]), set()).add((x, y))
     return shore
-
-
-def _far(one: Square, other: Square) -> int:
-    return abs(one[0] - other[0]) + abs(one[1] - other[1])
 
 
 def has_ship(sight: Sight, chart: Chart, book: Book) -> bool:
     """The party is aboard, or knows of a ship it can walk to, without a key,
-    and step onto. From a town or a dungeon the walk begins at its gate. The
-    one answer, for the hands and the planner both; asked at every look."""
+    and step onto. From a town or a dungeon the walk begins at its gate. For
+    the planner (player/view.py); asked at every look."""
     if sight.craft != Transport.FOOT:
         return sight.craft == Transport.SHIP
     gates = chart.ways_in(sight.map_id)

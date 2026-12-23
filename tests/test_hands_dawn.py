@@ -6,7 +6,7 @@ from dataclasses import replace
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA, Profession, Spell
+from py_exodus.constants import SOSARIA, Profession, Spell, Status
 from py_exodus.entities.upkeep import guild_lots, piece_prices
 from py_exodus.hands import hands as hands_module, pursuit
 from py_exodus.hands.answers import Done, Failed, Press
@@ -445,6 +445,26 @@ def test_with_no_way_past_them_it_takes_the_plain_way_out(play, fights, monkeypa
     monkeypatch.setattr(pursuit, "_way_past", lambda *a: searches.append(way_past(*a)) or searches[-1])
     end, _ = run(play, given(play, order))
     assert end == Done() and play.screen.map_id == SOSARIA and searches == [[]]
+
+
+def test_the_dead_ones_gold_pays_no_bribe(play, fights):
+    """What the search may count on is what one of the living can pay."""
+    beside_a_guard(play, (1, 0), (-1, 0), (0, 1), (0, -1))
+    rich = play.party.members[0]
+    for m in play.party.members:
+        m.gold = 5 * BRIBE * (m is rich)
+
+    def way():
+        sight = look(play.sm)
+        them = {f.who: (f.name, f.x, f.y) for f in sight.figures if f.name == "guard"}
+        return pursuit._way_past(sight, Chart.full(play.asset_mgr), them)
+
+    def bribed():
+        return any(list(to) in [list(him[2:]) for him in them] for to, _, them in way())  # a step at a guard
+
+    assert bribed()  # they stand all round the party
+    rich.hp, rich.status = 0, Status.DEAD
+    assert not look(play.sm).members[0].alive and way() and not bribed()
 
 
 def test_a_search_cut_short_gives_part_of_a_way_and_is_gone_on_with(play, fights, monkeypatch):

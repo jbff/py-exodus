@@ -231,7 +231,7 @@ def test_an_errand_packed_again_never_gets_its_old_order_back(assets):
     left = player._now
     old = player.to_dict()
     old["outs"][0]["map_id"] = SOSARIA
-    assert Player.from_dict(json.loads(json.dumps(old)), assets)._now.order == left.order
+    assert Player.from_dict(json.loads(json.dumps(old)), assets)._now.order.to_dict() == left.order.to_dict()
     left.errand.inside = MAP_NAME_TO_ID["MOON"]  # interrupted there, and relieved here
     play(sm, player, 1)
     assert player.choices[0].result == "dropped" and player._now.errand.way == left.errand.way
@@ -443,7 +443,7 @@ def test_a_failure_where_the_party_stands_is_told_as_such(assets, why, here):
 
 def test_kitted_agrees_with_the_hands_ready(assets):
     """The planner orders "ready" exactly while the hands would do something."""
-    r, met = random.Random(5), 0
+    r, met, chart = random.Random(5), 0, Chart.full(assets)
     weapons, armours = list(WeaponType), list(ArmorType)
     for _ in range(60):
         game = new_game(assets, 1, exp=0)
@@ -460,7 +460,7 @@ def test_kitted_agrees_with_the_hands_ready(assets):
                 c.armors[r.choice(armours[1:])] = 1
         sight = look(game.sm)
         done = ready(Order("ready", "kitted", None), sight, None) == Done()
-        assert view(sight, game.party).kitted == done
+        assert view(sight, game.party, chart).kitted == done
         met += done
     assert 5 < met < 55
 
@@ -780,7 +780,7 @@ def test_the_figures_of_the_opening(short_game):
     ((0, 3), {(0, 1): "mountains"}, False),  # the mountain stops it
     ((3, 3), {(1, 1): None}, False),  # a square the party does not see stops it
 ])
-def test_what_a_shot_can_reach(shooter, tiles, hits):
+def test_what_a_shot_can_reach(assets, shooter, tiles, hits):
     from py_exodus.hands.eyes import Figure
     from py_exodus.hands.fire import in_reach
 
@@ -792,8 +792,8 @@ def test_what_a_shot_can_reach(shooter, tiles, hits):
         else:
             seen[here[0] + dx, here[1] + dy] = tile
     pirate = Figure("pirate", here[0] + shooter[0], here[1] + shooter[1], hostile=True)
-    sight = SimpleNamespace(figures=(pirate, Figure("orc", 41, 41, hostile=True)), seen=seen)
-    assert in_reach(sight, here) == hits
+    sight = SimpleNamespace(figures=(pirate, Figure("orc", 41, 41, hostile=True)), seen=seen, map_id=SOSARIA)
+    assert in_reach(sight, here, Chart.blank(assets)) == hits
 
 
 @pytest.mark.parametrize("shooter, hits", [
@@ -804,7 +804,7 @@ def test_what_a_shot_can_reach(shooter, tiles, hits):
     ((1, -1), False),  # beside the party, it fights instead
     ((0, -1), False),
 ])
-def test_a_shooter_steps_before_it_fires(shooter, hits):
+def test_a_shooter_steps_before_it_fires(assets, shooter, hits):
     """The game moves each monster toward the party before a pirate fires
     (``_update_creatures``), a pass included: the shore runs east and west
     through the party's square, the sea to the north."""
@@ -814,8 +814,8 @@ def test_a_shooter_steps_before_it_fires(shooter, hits):
     here = (40, 40)
     seen = {(here[0] + dx, here[1] + dy): "water" if dy < 0 else "grass" for dx in range(-5, 6) for dy in range(-5, 6)}
     pirate = Figure("pirate", here[0] + shooter[0], here[1] + shooter[1], hostile=True)
-    sight = SimpleNamespace(figures=(pirate,), seen=seen)
-    assert in_reach(sight, here) == hits
+    sight = SimpleNamespace(figures=(pirate,), seen=seen, map_id=SOSARIA)
+    assert in_reach(sight, here, Chart.blank(assets)) == hits
 
 
 def _shooter_by(assets, seed, at, shooter, hp, mp=None):

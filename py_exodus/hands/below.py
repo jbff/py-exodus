@@ -17,7 +17,7 @@ from py_exodus.hands.eyes import Member
 from py_exodus.hands.levels import LADDER_KEYS, STEP_KEYS, Levels
 from py_exodus.hands.route import Route
 from py_exodus.world.dungeon import turn_left_dir, turn_right_dir
-from py_exodus.world.map import DungeonMap, DungeonTile
+from py_exodus.world.map import DungeonMap
 
 Goal = tuple[int, int, int]  # x, y, level from 0: a goal
 Place = tuple[int, int, int, str]  # x, y, level, facing as the eyes name it
@@ -100,7 +100,7 @@ def _toll(levels: Levels, map_id: int, at: Place, to: Place, members: tuple[Memb
     if to[:2] == at[:2]:  # a turn, a ladder
         return 1
     x, y, z, _ = to
-    into_wind = levels.tile(map_id, z, x, y) == DungeonTile.WIND_TRAP != levels.tile(map_id, z, *at[:2])
+    into_wind = levels.windy(map_id, z, x, y) and not levels.windy(map_id, z, *at[:2])
     return levels.step_cost(map_id, z, x, y, members) + WIND * into_wind
 
 

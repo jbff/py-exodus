@@ -163,6 +163,11 @@ class Chart:
             return False
         return craft == Transport.FOOT and ground.rule == "energy" and "force" in marks or lets_in(ground, craft)
 
+    def beside(self, map_id: int, squares: Iterable[Square], craft: Transport = Transport.FOOT) -> set[Square]:
+        """The squares a step from any of ``squares`` that are ``open_to`` it."""
+        near = {self.on_map(map_id, x + dx, y + dy) for x, y in squares for dx, dy in BESIDE}
+        return {at for at in near if self.open_to(map_id, *at, craft)}
+
     def yells(self, map_id: int) -> dict[Square, Square]:
         """By each square beside the Great Earth Serpent, where a yell there
         carries the party: past it (OverworldScreen._yell)."""

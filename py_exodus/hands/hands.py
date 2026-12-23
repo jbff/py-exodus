@@ -173,7 +173,9 @@ class Hands:
         return Failed("not there") if answer == Done() else answer
 
     def note(self, sight: Sight) -> None:
-        """What a look on a map shows is known from then on: once for each look."""
+        """What a look on a map shows is known from then on: once for each look.
+        In the Book: ships, pirates, moongates and the town's page of who was
+        met and what was looked over; the rest there is the pen's (player/pen.py)."""
         if sight is not self._last:
             self._notice(sight)
 

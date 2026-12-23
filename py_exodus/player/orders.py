@@ -8,7 +8,7 @@ from dataclasses import replace
 from typing import Any
 
 from py_exodus.entities.character import CARD_SLOTS
-from py_exodus.hands.jobs import JOBS, NOT_BUILT
+from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues
 from py_exodus.quest import tree as quest_tree
@@ -65,11 +65,5 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book | None = None) ->
 def opened(tree: Tree) -> Tree:
     """The tree with every way the hands can't do yet closed: no place is
     near enough for it."""
-    ways = {i: replace(w, near=NOWHERE) if _closed(w) else w for i, w in tree.ways.items()}
+    ways = {i: replace(w, near=NOWHERE) if w.does in CLOSED else w for i, w in tree.ways.items()}
     return replace(tree, ways=ways)
-
-
-def _closed(way: Way) -> bool:
-    """The hands have no job for it, or none for anything it yields."""
-    asked = {(way.does, need) for need in way.yields}
-    return way.does in CLOSED or bool(asked) and asked <= NOT_BUILT

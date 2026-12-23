@@ -127,7 +127,7 @@ SERVICES = {
 def join_gold(order: Order, sight: Sight, speaker: int, cost: int) -> Do | Failed | None:
     """Everyone's gold to the speaker, a member's number. None: they have
     ``cost``, or all there is."""
-    purse, gold = sight.members[speaker - 1].gold, sum(m.gold for m in sight.members)
+    purse, gold = sight.members[speaker - 1].gold, sight.gold
     if purse >= min(cost, gold):
         return None
     trial = f"{cost} of {gold} gold to {speaker}"

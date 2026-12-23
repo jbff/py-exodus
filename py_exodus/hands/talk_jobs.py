@@ -27,7 +27,7 @@ from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import REACH, Figure, Sight
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.look_round import frontier
-from py_exodus.hands.order import Next, Order, Walk, attempt, enter
+from py_exodus.hands.order import Next, Order, Walk, attempt, enter, onto
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import visit
 from py_exodus.hands.town_jobs import GUARD, forget_paid, in_our_way, pay_off, spendable
@@ -64,7 +64,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         if memory["out"] == "done":
             memory["no_more"] = True
             return Done()
-        if not _keys(sight):
+        if not sight.keys:
             return Failed("no way")
         del memory["out"]
     town = chart.leads_to(order.spot.x, order.spot.y)
@@ -94,7 +94,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
         if through and looks:
             return _bribing(order, sight, chart, looks, shut) or Walk(sight.map_id, tuple(sorted(looks)), off=shut, trip="doors")
-        near = partial(nearest, sight, chart, keys=_keys(sight) if through else 0, blocked=guards | shut)
+        near = partial(nearest, sight, chart, keys=sight.keys if through else 0, blocked=guards | shut)
         person = near({i: set(_beside(f)) & street for i, f in waiting.items()})
         if person is not None:
             goals = tuple(sorted(set(_beside(waiting[person])) & street))
@@ -117,10 +117,6 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
     return Done()
-
-
-def _keys(sight: Sight) -> int:
-    return sum(m.keys for m in sight.members)
 
 
 def note(sight: Sight, book: Book) -> None:
@@ -297,7 +293,7 @@ def _leave(order: Order, loose: int, sight: Sight, chart: Chart, plain: set[Squa
     }  # fmt: skip
     if not (others or ground):
         memory["heard"] = sorted([*memory.get("heard", ()), *map(list, doors)])
-    left = others or ground or judged.calls & street or _keys(sight) and unseen & street
+    left = others or ground or judged.calls & street or sight.keys and unseen & street
     memory["out"] = "again" if left else "done"
 
 
@@ -340,7 +336,7 @@ def _bribing(
     forget_paid(order, guards)
     if not guards:
         return None
-    here, keys = (sight.x, sight.y), sum(m.keys for m in sight.members)
+    here, keys = (sight.x, sight.y), sight.keys
     if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=in_the_way(sight) | shut, keys=keys):
         return None
     guard = in_our_way(guards, list(goals), sight, chart)
@@ -399,9 +395,4 @@ def pray(order: Order, sight: Sight, chart: Chart) -> Next:
     seen. The game asks nobody to pray: the party does."""
     if any(VISION in line for line in sight.said):
         return Done()
-    if way := enter(order, sight, chart):
-        return way
-    spot = (order.spot.x, order.spot.y)
-    if (sight.x, sight.y) != spot:
-        return Walk(sight.map_id, (spot,), trip="pray")
-    return attempt(order, Do("o", (("other:word", "pray"),), "pray"))
+    return onto(order, sight, chart) or attempt(order, Do("o", (("other:word", "pray"),), "pray"))

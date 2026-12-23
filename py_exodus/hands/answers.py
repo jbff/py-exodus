@@ -49,6 +49,7 @@ class Failed:
       "strange wind"  a torch lit on one would not last the turn
       "no torch"      nobody holds one to light
       "no gem"        nobody holds one to peer at
+      "no plan"       the Castle's machine is not known, so nor are its panels
       "too hurt"      only members the rod would kill are left to touch it
       "dark"          below ground with no light, a chest underfoot can't be seen
       "not built"     the hands can't do this yet

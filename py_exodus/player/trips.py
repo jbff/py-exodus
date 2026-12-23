@@ -218,7 +218,7 @@ class Trips:
         the view's ``done``: ``castle_plan``, the machine and a way to each
         of its panels that is left (hands/castle_jobs.plan_known), worked
         out once for the chart as it is."""
-        asked = self._chart.changes, sight.marks, sum(m.keys for m in sight.members)
+        asked = self._chart.changes, sight.marks, sight.keys
         if self._plan[0] != asked:
             self._plan = asked, castle_jobs.plan_known(self._chart, sight.marks, asked[2])
         return frozenset(("castle_plan",)) if self._plan[1] else frozenset()
@@ -263,13 +263,13 @@ class Trips:
         """``gates.news`` of a site the Book has, for a party ``walk`` turns away."""
         sites = gates.sites(self._book, SOSARIA)
         number = next(n for n, at in sites.items() if at == site)
-        return gates.news(sites, number, moons.celestial(*sight.moons), walk)
+        return gates.news(sites, number, sight.phase, walk)
 
     def _length(self, sight: Sight, goals: tuple[Square, ...]) -> int | None:
         """The turns of the hands' way over Sosaria (``_walk``), its waits
         for gates too. None: no way is known."""
         walk, sites = self._walk(sight, goals), gates.sites(self._book, SOSARIA)
-        return gates.length(sites, self._start(sight), walk, moons.celestial(*sight.moons)) if walk else None
+        return gates.length(sites, self._start(sight), walk, sight.phase) if walk else None
 
     def over(self, sight: Sight, spot: Spot | None, kind: str | None = None) -> int | None:
         """The turns of the walk over Sosaria to ``spot`` (one of that

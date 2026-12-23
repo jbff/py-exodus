@@ -227,7 +227,7 @@ class Game:
         if not sight.lit:
             does = "ignite" if any(m.torches for m in sight.members) else ""
         elif sight.underfoot == "chest":
-            able = any(CHEST_SPELL.letter in m.prayers and m.mp >= CHEST_SPELL.cost for m in sight.living.values())
+            able = any(CHEST_SPELL.letter in m.prayers and m.mp >= CHEST_SPELL.spell.cost for m in sight.living.values())
             does = "open_cast" if able else "open_hand"
         else:
             return None

@@ -59,7 +59,7 @@ def explore_castle(order: Order, sight: Sight, chart: Chart) -> Next:
     way = enter(order, sight, chart, EXODUS_MAP_ID)
     if way:
         return way
-    if plan_known(chart, sight.marks, sum(m.keys for m in sight.members)):
+    if plan_known(chart, sight.marks, sight.keys):
         return Done()
     return look_round.about(order, sight, chart) or Failed("no way")
 

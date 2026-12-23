@@ -66,7 +66,7 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
         return hold_off(order, sight) or out
     if not sight.hunted or sight.time_stopped or sight.time_stops:
         return out
-    living, all_of_it = sight.living, sum(m.gold for m in sight.members)
+    living, all_of_it = sight.living, sight.gold
     richest = max(living, key=lambda i: living[i].gold)
     if all_of_it >= BRIBE and not _near(sight) and isinstance(joining := join_gold(order, sight, richest, all_of_it), Do):
         return joining
@@ -216,7 +216,7 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
         return []
     whos, ground, wants = sorted(them, reverse=True), _ground(sight, chart, them), {}
     still = _others(sight, them)
-    begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.members) // BRIBE
+    begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.living.values()) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
     # Of ways that look as dear, the one with the fewest steps still to go.
     ahead, nth = [(out[here], out[here], 0, 0, begin)], count(1)

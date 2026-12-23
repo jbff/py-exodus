@@ -12,7 +12,7 @@ from py_exodus.hands import below
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.dungeon_jobs import VISITS
+from py_exodus.hands.dungeon_jobs import VISITS, _learn
 from py_exodus.hands.field_jobs import CHEST_SPELL
 from py_exodus.hands.go import KEYS, NO_HEADWAY
 from py_exodus.hands.hands import Hands
@@ -459,12 +459,12 @@ def test_a_rest_below_ground_walks_out_first_unless_it_is_ordered_here(play, cha
     for member in play.party.members:
         member.mp = 0
     play.party.members[1].hp = play.party.members[1].max_hp - 10
-    amount = 100 if need == "hp" else CHEST_SPELL.cost
+    amount = 100 if need == "hp" else CHEST_SPELL.spell.cost
     end, keys = run(play, given(chart, Order(does, need, None, amount)), quiet(play))
     assert end == Done() and "space" in keys
     if does == "rest_here":
         assert set(keys) <= {"space", "escape"} and at(play) == ROD  # escape: past what the log said
-        assert any(m.mp >= CHEST_SPELL.cost for m in play.party.members)
+        assert any(m.mp >= CHEST_SPELL.spell.cost for m in play.party.members)
     else:
         out = keys.index("k")
         assert "space" not in keys[:out] and set(keys[out + 1 :]) == {"space"} and look(play.sm).place == "surface"
@@ -513,6 +513,18 @@ def test_a_member_peers_first_on_a_level_not_mapped(play, assets):
     stand(play, (ENTRY[0], ENTRY[1], 2))
     end, keys = run(play, given(chart, order), quiet(play), upto=3)
     assert keys == ["p", "3", "return"] and chart.levels.plan_known(PERINIAN, 2)
+
+
+def test_a_gem_that_shows_nothing_shuts_out_no_tasting(play, assets):
+    """Peered as often as it is tried, and still no plan: it goes on to the fountain."""
+    chart = unmapped(assets)
+    stand(play, POISONS)
+    play.party.members[2].gems = 2
+    order = explore(chart)
+    order.memory["tries"] = {f"peer {PERINIAN},0": 2}
+    chart.levels._learn((PERINIAN, 0, *POISONS[:2]), DungeonTile.FOUNTAIN_UNTYPED)
+    part = _learn(order, look(play.sm), chart)
+    assert part and part.key == "space" and part.trial.startswith("taste")
 
 
 def test_no_gem_is_peered_on_a_level_whose_plan_is_known(play, chart):

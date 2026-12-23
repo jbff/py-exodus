@@ -29,9 +29,6 @@ from py_exodus.world.dungeon import (
 )
 from py_exodus.world.map import DungeonMap, DungeonTile
 
-#: Where nothing is seen from: a wall, and a strange wind, on which no light lasts.
-_NO_LOOKOUT = frozenset({DungeonTile.WALL, DungeonTile.WIND_TRAP})
-
 
 def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
     """The view is lit: by a torch of whoever holds the most, dead or alive
@@ -149,8 +146,8 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     over the order's ``taster`` percent of their most HP. On a rod of no
     known Mark one member touches it whom it would not kill and who lacks a
     Mark it can be (``_rod_tells``): of those, the one with the fewest Marks,
-    whom any Mark tells most, and of them the one with the most HP. None:
-    nothing, or tried often enough."""
+    whom any Mark tells most, and of them the one with the most HP. What was
+    tried often enough shuts out none of the others. None: nothing."""
     levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
     tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
     living = sight.living
@@ -158,15 +155,14 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     taster = max(fit, key=lambda i: living[i].hp, default=None)
     able = [i for i, m in living.items() if m.hp > ROD_HURT and _rod_tells(levels, at, [m])]
     toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
+    parts: list[Next] = []
     if not levels.plan_known(*at[:2]) and sight.holder("gems"):
-        part = peer(order, sight, chart)
-    elif tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
-        part = attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}"))
-    elif tile == DungeonTile.MARK and toucher:
-        part = attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}"))
-    else:
-        return None
-    return part if isinstance(part, Do) else None
+        parts.append(peer(order, sight, chart))
+    if tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
+        parts.append(attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}")))
+    if tile == DungeonTile.MARK and toucher:
+        parts.append(attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}")))
+    return next((part for part in parts if isinstance(part, Do)), None)
 
 
 def _visit(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -219,7 +215,8 @@ def _to_see(levels: Levels, map_id: int, depth: int, members: tuple[Member, ...]
     for (x, y, z), tile in _known(levels, map_id, depth):
         unheard = tile == DungeonTile.TIME_LORD and (map_id, z, x, y) not in levels.words
         rod = tile == DungeonTile.MARK and _rod_tells(levels, (map_id, z, x, y), members)
-        if rod or tile == DungeonTile.FOUNTAIN_UNTYPED or unheard or (tile not in _NO_LOOKOUT and _unseen_beside(levels, map_id, x, y, z)):
+        lookout = tile != DungeonTile.WALL and not levels.windy(map_id, z, x, y)  # on a wind no light lasts
+        if rod or tile == DungeonTile.FOUNTAIN_UNTYPED or unheard or (lookout and _unseen_beside(levels, map_id, x, y, z)):
             yield x, y, z
         if z == 0 and tile in LADDERS_UP and not levels.plan_known(map_id, 0):
             yield x, y, 0

@@ -1,6 +1,6 @@
 """The moongates: a way over the land that takes one or several, when the party
-may stand on a site, and what a gate in sight may show it. Pure: it remembers
-nothing and presses nothing.
+may stand on a site, and what a gate in sight may show it. It presses
+nothing, and what it learns of the sites is the Book's (``note``).
 
 What the moons say. The two moons on the panel fix the phase (world/moons).
 They do not show how many turns of it have gone, so after the next turn it
@@ -30,7 +30,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from py_exodus.constants import MOON_FACES, SOSARIA, Transport, sosaria_offset
-from py_exodus.hands.chart import BESIDE, Chart, Square
+from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, Ways
 from py_exodus.hands.sea import lands
@@ -196,12 +196,6 @@ def opened(sight: Sight) -> Square | None:
     return next((at for at, name in sight.seen.items() if name == "moongate"), None)
 
 
-def beside(chart: Chart, site: Square) -> frozenset[Square]:
-    """The squares a step from the site that the party can stand on."""
-    around = (chart.on_map(SOSARIA, site[0] + dx, site[1] + dy) for dx, dy in BESIDE)
-    return frozenset(at for at in around if chart.open_to(SOSARIA, *at, Transport.FOOT))
-
-
 def in_sight(
     sight: Sight, chart: Chart, table: Sites, ships: Set[Square] = frozenset(), word: str = ""
 ) -> frozenset[tuple[int, int]]:
@@ -211,11 +205,11 @@ def in_sight(
     site, here = opened(sight), (sight.x, sight.y)
     if site is None:
         return frozenset()
-    way = _HERE if site == here else way_over(sight, chart, here, beside(chart, site), ships=ships, word=word)
+    way = _HERE if site == here else way_over(sight, chart, here, chart.beside(SOSARIA, {site}), ships=ships, word=word)
     if way is None:
         return frozenset()
     trammel, _ = sight.moons
-    return news(table, trammel, moons.celestial(*sight.moons), len(way.squares) + (site != here), OPEN)
+    return news(table, trammel, sight.phase, len(way.squares) + (site != here), OPEN)
 
 
 # --- the ways ----------------------------------------------------------------------
@@ -318,7 +312,7 @@ def way_over(
         return begun[start, off, ships].to(goals)
 
     on = lands(chart, SOSARIA)
-    aboard, phase = sight.craft == Transport.SHIP, moons.celestial(*sight.moons)
+    aboard, phase = sight.craft == Transport.SHIP, sight.phase
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
 
 

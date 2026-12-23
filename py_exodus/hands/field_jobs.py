@@ -11,17 +11,17 @@ from functools import lru_cache, partial
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport, sosaria_steps
 from py_exodus.entities import risk
-from py_exodus.hands import below, gates, look_round
+from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import chasers, in_reach, toll, under_fire
+from py_exodus.hands.fire import chasers, foes, in_reach, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
-from py_exodus.world import grounds, moons
+from py_exodus.world import grounds
 
 
 @dataclass(frozen=True)
@@ -37,13 +37,9 @@ class Prayer:
     def letter(self) -> str:
         return self.spell.code.lower()
 
-    @property
-    def cost(self) -> int:
-        return self.spell.cost
-
     def castable_by(self, m: Member, magic: int) -> bool:
         """``m`` may cast it, and ``magic`` pays for it."""
-        return self.letter in m.prayers and magic >= self.cost
+        return self.letter in m.prayers and magic >= self.spell.cost
 
 
 #: The chest spell: it opens the chest under the caster with no trap, and
@@ -91,9 +87,14 @@ def cast(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done() if order.memory.get("cast") else Failed("no magic")
     who, spell = max(casts, key=lacks.__getitem__)
     caster = _caster(sight, spell)
-    book = (("cast:discipline", "c"),) if len(members[caster].books) > 1 else ()
-    asked = ("cast:member", str(caster)), *book, ("cast:letter", spell.letter), ("cast:target", str(who))
+    asked = *_casting(sight, caster, spell), ("cast:target", str(who))
     return shot_at(sight, chart) or fed_first(order, sight) or attempt(order, Do("c", asked, trials[who, spell]))
+
+
+def _casting(sight: Sight, caster: int, spell: Prayer) -> tuple[tuple[str, str], ...]:
+    """What the game asks of whoever casts it: who, from which book if they have two, and which."""
+    book = (("cast:discipline", "c"),) if len(sight.members[caster - 1].books) > 1 else ()
+    return ("cast:member", str(caster)), *book, ("cast:letter", spell.letter)
 
 
 def _caster(sight: Sight, spell: Prayer) -> int | None:
@@ -107,9 +108,8 @@ def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     at every turn on Sosaria and only at every 4th anywhere else. Never a
     turn passed in a shot's reach (``shot_at``)."""
     end = rest_here(order, sight, chart)
-    if isinstance(end, Do) and sight.place == "dungeon":
-        return Walk(sight.map_id, below.way_out(chart.levels, sight.map_id))
-    return Walk(sight.map_id, chart.ways_out(sight.map_id)) if isinstance(end, Do) and sight.place == "town" else end
+    out = isinstance(end, Do) and sight.place in ("dungeon", "town")
+    return out and enter(order, sight, chart, SOSARIA) or end
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -174,8 +174,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     Sosaria, which stands for the circuit nearest to it. Any fight counts,
     one on the way there too.
 
-    Its prey is every hostile monster in sight, a pirate or a dragon as any
-    other (the user, 2026-12-19). It attacks any beside it, even one in the
+    Its prey is every monster in sight it may fight (fire.foes), on Sosaria a
+    pirate or a dragon as any other (the user, 2026-12-19). It attacks any beside it, even one in the
     water. Else Go walks it beside the nearest prey, all of them its goals in
     one walk, so it keeps the way it chose while they move; to prey a step
     hid, where ``memory`` saw it, till that is seen empty. The shots on the
@@ -188,9 +188,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     (world/grounds.py), from a waypoint to the next and round again, and
     never passes in place. Every monster on Sosaria walks straight at the
     party and stops at the first water or mountains, and the game keeps it
-    until it dies: a circuit goes by where they stop. On the way a step in a
-    pirate's reach counts ``route._WARY``, and one in a shot's reach what the shots may
-    take (fire.py); no step is onto a gate. Where nothing comes, the hunt
+    until it dies: a circuit goes by where they stop. No step is onto a gate. Where nothing comes, the hunt
     does not end by itself: the planner's budget for the errand ends it, and
     the planner sets the hunt aside on that circuit: the next is on another.
 
@@ -205,7 +203,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
-    prey = {(f.x, f.y) for f in sight.figures if f.hostile}
+    prey = {(f.x, f.y) for f in foes(sight)}
     way = enter(order, sight, chart, SOSARIA)
     if way and sight.place == "surface":
         attacked, wait = _attack(sight, chart, prey), _wait(order, sight, chart)
@@ -219,7 +217,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     if attacked:
         return attacked
     prey = prey or {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
-    goals = _beside(sight, chart, prey) - off
+    goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         order.memory["prey_seen"] = sorted(map(list, prey))
@@ -242,7 +240,7 @@ def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
         return None
     if attacked := _attack(sight, chart, set(prey)):
         return attacked
-    goals = _beside(sight, chart, set(prey)) - walk.off
+    goals = chart.beside(sight.map_id, prey, Transport(sight.craft)) - walk.off
     route = _way(sight, chart, goals, walk.off, walk.wary, prey)
     own = _way(sight, chart, set(walk.goals), walk.off, walk.wary)
     followed = risk.shots([m.hp for m in sight.living.values()], len(own.squares)) if own else None
@@ -292,12 +290,15 @@ def _gates_and_shore(
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
-    the party can stand on, where a rest may pass turns. No shot flies but
-    on the surface."""
+    the party can stand on, where a rest may pass turns, and never a
+    moongate's site: it would be carried off. No shot flies but on the
+    surface."""
     if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
-    out = tuple(at for at in sight.seen if chart.open_to(sight.map_id, *at, craft) and not in_reach(sight, at, chart))
+    sites = {(x, y) for _, x, y in order.sites} if sight.map_id == SOSARIA else set()
+    stands = (at for at in sight.seen if at not in sites and chart.open_to(sight.map_id, *at, craft))
+    out = tuple(at for at in stands if not in_reach(sight, at, chart))
     return Walk(sight.map_id, out) if out else Failed("no way")
 
 
@@ -324,15 +325,6 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     beside = {chart.on_map(sight.map_id, here[0] + dx, here[1] + dy): key for (dx, dy), key in KEYS.items()}
     attacked = next((key for at, key in beside.items() if at in prey), None)
     return Do("a", (("attack:direction", attacked),)) if attacked else None
-
-
-def _beside(sight: Sight, chart: Chart, prey: set[Square]) -> set[Square]:
-    """The squares the party can stand on to attack any of ``prey``."""
-    craft = Transport(sight.craft)
-    return {
-        at for x, y in prey for dx, dy in KEYS
-        if chart.open_to(sight.map_id, *(at := chart.on_map(sight.map_id, x + dx, y + dy)), craft)
-    }  # fmt: skip
 
 
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
@@ -373,9 +365,7 @@ def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, CHEST_SPELL)
     if caster is None:
         return _open(order, sight, chart, Failed("no magic"))
-    book = (("cast:discipline", "c"),) if len(sight.members[caster - 1].books) > 1 else ()
-    asked = ("cast:member", str(caster)), *book, ("cast:letter", CHEST_SPELL.letter)
-    return _open(order, sight, chart, Do("c", asked, _OPEN))
+    return _open(order, sight, chart, Do("c", _casting(sight, caster, CHEST_SPELL), _OPEN))
 
 
 def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -420,9 +410,8 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     (gates.may_try). While the gate is not due it fights a shooter that
     follows it, so that it goes away (the user, 2026-12-22): ``chase``, with
     nothing to weigh, as a wait goes nowhere. From one it can't get at it
-    waits on or beside the site where no shot reaches, and stays there; with
-    no such square, as if nobody were there: cover further off costs the reach
-    twice. Done once it knows more of where the site's gates lead than when it
+    waits on or beside the site where no shot reaches, if anywhere: cover
+    further off costs the reach twice. Done once it knows more of where the site's gates lead than when it
     set out, whoever stepped through. It fails "shut" when the gate in sight
     will lead nowhere new any more, or "no way"."""
     if way := enter(order, sight, chart, SOSARIA):
@@ -434,7 +423,7 @@ def step_through(order: Order, sight: Sight, chart: Chart) -> Next:
     number, at = site
     if not known.keys().isdisjoint(set(gates.web()[number]).difference(knew)):
         return Done()
-    phase, stands = moons.celestial(*sight.moons), gates.beside(chart, at)
+    phase, stands = sight.phase, chart.beside(SOSARIA, {at})
     way = None if here == at else gates.way_over(sight, chart, here, stands, under_fire(sight, chart), sites=known, word=order.word)
     far = gates.length(known, here, way, phase) + 1 if way else sosaria_steps(here, at)  # none by land or gate: a ship's
     if order.spot is None and gates.opened(sight) != at:

@@ -27,7 +27,7 @@ from py_exodus.player.player import Player
 from py_exodus.quest.view import Spot, Test, measure
 from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
-from tests.test_hands_go import monsters
+from tests.test_hands_go import BRITISH, SOUTH as SOUTH_GATE, monsters, town as in_town
 from tests.test_player import opening
 from tests.test_player import play as played
 from tests.test_hands_lord_british import GATE, castle, new_game, run
@@ -273,7 +273,7 @@ def test_a_spell_without_effect(play, full, monkeypatch, need, states):
 def test_the_spells_are_the_games():
     names = {("hp", "c"): Spell.SANCTU, ("hp", "k"): Spell.SANCTU_MANI, ("cured", "h"): Spell.ALCORT,
              ("alive", "n"): Spell.SURMANDUM, ("opened", "b"): Spell.APPAR_UNEM}
-    table = {(need, s.letter): s.cost for need, spells in SPELLS.items() for s in spells}
+    table = {(need, s.letter): s.spell.cost for need, spells in SPELLS.items() for s in spells}
     assert table == {key: spell.cost for key, spell in names.items()}
     assert all(s.code.lower() == letter and s.spell_type == "cleric" for (_, letter), s in names.items())
 
@@ -756,6 +756,18 @@ def test_a_saved_and_loaded_hunt_goes_on(play, full):
     assert loaded == run(play, ordered(full, hunt()), upto=WALKS)  # the round goes on as it was
 
 
+def test_a_rest_in_a_town_with_no_way_out_known_looks_round_for_one(play, assets):  # noqa: F811
+    """As every job that has to be outside does (order.enter)."""
+    in_town(play, BRITISH, SOUTH_GATE)
+    for m in play.party.members:
+        m.hp, m.max_hp, m.food = 500, 1000, 50
+    chart, sight = Chart.blank(assets), look(play.sm)
+    chart.enter(BRITISH)
+    chart.note(sight)
+    walk = jobs.JOBS["rest"](rest("hp", 100), sight, chart)
+    assert walk.goals == chart.ways_out(BRITISH) and walk.instead.trip.startswith("look")
+
+
 # --- every order ---------------------------------------------------------------
 
 
@@ -765,6 +777,13 @@ def test_what_they_cannot_do(play, full, order):
 
 
 def test_an_order_for_where_the_party_stands_is_saved_and_loaded():
+    order = rest("heal_mp", 20)
+    saved = order.to_dict()
+    # The Book's, given anew at each look: never saved with it.
+    order.sites, order.no_talk, order.guards = [[0, 8, 8]], [3], [[1, "guard", 2, 2]]
+    order.looked = order.looked_now = frozenset({(1, 1)})
+    order.unheard = {4: ((1, 1), None)}
+    assert order.to_dict() == saved and not {"sites", "no_talk", "looked", "looked_now", "unheard", "guards"} & set(saved)
     order = rest("heal_mp", 20)
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 

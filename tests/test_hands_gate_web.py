@@ -15,7 +15,7 @@ from py_exodus.hands import gates
 from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import step_through
+from py_exodus.hands.field_jobs import step_out, step_through
 from py_exodus.hands.fire import chasers, in_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
@@ -53,7 +53,7 @@ def knowing(*numbers, kinds=("grocer", "ground")):
 
 def near(full, number):
     """A square beside the site."""
-    return min(gates.beside(full, SITES[number]))
+    return min(full.beside(SOSARIA, {SITES[number]}))
 
 
 def signals(play, full, book):
@@ -365,6 +365,16 @@ def test_the_wait_turns_on_a_shooter_that_follows(play, full, number, start, dra
     assert turn.key == "a" if isinstance(turn, Do) else turn.prey == {dragon}
 
 
+def test_out_of_reach_is_never_on_a_gates_site(play, full):  # noqa: F811
+    """Or the rest there would end in another land."""
+    stand(play, (7, 8), 10)
+    monsters(play, ("dragon", 5, 6))
+    sight, order = look(play.sm), Order("step_out", "out_of_reach", None)
+    free = step_out(order, sight, full).goals
+    order.sites = [[0, *free[0]]]
+    assert step_out(order, sight, full).goals == free[1:]
+
+
 def test_carried_off_as_a_fight_ends_it_knows_where_it_is(play, full):  # noqa: F811
     """The fight has a turn no look on the map sees: the landing counts."""
     random.seed(1)
@@ -480,7 +490,7 @@ def test_aboard_with_a_shooter_in_sight_the_way_may_begin_with_leaving_the_ship(
     play.party.transport = Transport.SHIP
     monsters(play, ("dragon", 60, 3))
     sight = look(play.sm)
-    way = gates.way_over(sight, full, (0, 3), gates.beside(full, SITES[0]), sites={0: SITES[0]})
+    way = gates.way_over(sight, full, (0, 3), full.beside(SOSARIA, {SITES[0]}), sites={0: SITES[0]})
     assert way.squares[0] == "x"
     order = Order("step_through", "learn", Spot(SOSARIA, *SITES[0]), shop=UNSTEPPED)
     order.sites = [[0, *SITES[0]]]

@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Iterable
 
+from py_exodus.quest import costs
 from py_exodus.quest.book import SPOT_KINDS
 from py_exodus.quest.clues import FACTS
 from py_exodus.quest.tree import LAST_RESORT, SORTS, Ask, Emergency, Need, Tree, Way
@@ -14,10 +15,14 @@ from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
 def check_tree(tree: Tree) -> None:
     """Every node of ``tree`` read right, and every packed need sound."""
     _known("root", "need", [tree.root], tree.needs)
+    rows = costs.load().do_
     for need in tree.needs.values():
         _check_need(tree, need)
     for way in tree.ways.values():
         _check_way(tree, way)
+        # A rest has its own length (Way.rests), not a row's.
+        read = [None if way.rests else way.cost, way.waits]
+        _known(way.id, "row of the cost table", filter(None, read), rows)
     ids = [e.id for e in tree.emergencies]
     for emergency in tree.emergencies:
         if ids.count(emergency.id) > 1:
