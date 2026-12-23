@@ -808,3 +808,14 @@ def test_to_another_goal_is_a_new_walk_once(play, full):
     end, keys, squares = walk(play, go, full, stands)
     assert end == Done() and squares[-1] == far and (near[0], near[1] + 1) in squares
     assert [end for end, _ in go._ways] == [near, far]
+
+
+def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, full):
+    """Two it was kept off stood in the corridor, the one way, when it lost
+    sight of them; they have left."""
+    town(play, BRITISH, (12, 45))
+    go = Go([NORTH], BRITISH)
+    go._stood = {(12, 27), (13, 27)}
+    assert not any(at in look(play.sm).seen for at in go._stood)
+    end, _, squares = walk(play, go, full)
+    assert end == Done() and squares[-1] == NORTH
