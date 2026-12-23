@@ -117,8 +117,7 @@ def _behind_forests(land: tuple[str | None, ...]) -> frozenset[Square]:
     """The squares with water two or three squares off on a line, with a
     forest just before it and nothing before that to hide the forest: from
     there the party sees the forest and every square the shot crosses, but
-    not the water. A square never seen may be water, and counts as it.
-    Worked out once for the land as it is known."""
+    not the water. Worked out once for the land as it is known."""
 
     def tile(x: int, y: int) -> str | None:
         return land[y % SIZE * SIZE + x % SIZE]
@@ -126,7 +125,7 @@ def _behind_forests(land: tuple[str | None, ...]) -> frozenset[Square]:
     found = set()
     for x, y in ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name == "forest"):
         for sx, sy in ((sx, sy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if sx or sy):
-            if tile(x + sx, y + sy) not in ("water", None):
+            if tile(x + sx, y + sy) != "water":
                 continue
             for k in range(1, SHOT_RANGE):  # the party k squares before the forest
                 if any(tile(x - n * sx, y - n * sy) in SIGHT_BLOCKERS for n in range(1, k)):
