@@ -8,7 +8,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Profession, Spell
 from py_exodus.entities.upkeep import guild_lots, piece_prices
-from py_exodus.hands import pursuit
+from py_exodus.hands import hands as hands_module, pursuit
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import BESIDE, Chart
 from py_exodus.hands.eyes import look
@@ -383,14 +383,14 @@ def test_every_guard_is_bribed_while_the_gold_lasts(play, fights):
 def where_they_are(play, monkeypatch):
     """At each look, where the hands would take the guards to be from the
     look before alone, seeing nobody; and where they are."""
-    pairs, known = [], pursuit.known
+    pairs, known = [], hands_module.known
 
     def blind(before, last, sight, chart):
         nobody = known(before, last, replace(sight, figures=(), seen={}), chart)
-        pairs.append(({who: him[1:] for who, him in nobody.items()}, {n.number: (n.x, n.y) for n in play.screen.game_map.npcs}))
+        pairs.append(({f.who: (f.x, f.y) for f in nobody}, {n.number: (n.x, n.y) for n in play.screen.game_map.npcs}))
         return known(before, last, sight, chart)
 
-    monkeypatch.setattr(pursuit, "known", blind)
+    monkeypatch.setattr(hands_module, "known", blind)
     return pairs
 
 

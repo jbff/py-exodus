@@ -18,7 +18,8 @@ from py_exodus.quest.view import Spot
 from py_exodus.world.field_of_view import compute_fov
 from py_exodus.world.loader import load_map
 from tests.test_hands_chart_grows import given_at_once
-from tests.test_hands_go import BRITAIN, BRITISH, SOUTH, assets, full, play, town  # noqa: F401 (fixtures)
+from py_exodus.hands.go import Go
+from tests.test_hands_go import BRITAIN, BRITISH, SOUTH, Picture, assets, full, play, put, town, walk  # noqa: F401 (fixtures)
 from tests.test_hands_lord_british import run
 
 HOME = Spot(SOSARIA, 40, 24)  # the middle of the region the game begins in: x 32 to 47, y 16 to 31
@@ -214,3 +215,42 @@ def test_those_who_cross_the_way_hide_nothing_for_good(play, assets):  # noqa: F
 
     alone, met = seen([]), seen([(12, 31), (13, 31)])
     assert len(alone[1]) > 500 and met[1] >= alone[1]
+
+
+# --- who stands in the way, in sight or not -------------------------------------
+
+
+def corridor(play, full, stay):  # noqa: F811
+    """A walk kept off whoever stands, as the look round sends it, north
+    through the castle's corridor, the one way: two stood in it when the
+    party lost sight of them. ``stay``: they are there still."""
+    guards = town(play, BRITISH, (12, 31), [(12, 27), (13, 27)])
+    picture, go = Picture(full), Go([(12, 25)], BRITISH)
+    assert {(f.x, f.y) for f in picture.of(look(play.sm)).figures} == {(12, 27), (13, 27)}
+    put(play, (12, 45))
+    if not stay:
+        play.screen.game_map.npcs = []
+
+    def kept_off(sight):
+        go.off = look_round._standing(sight, full)
+
+    return picture, go, kept_off, guards
+
+
+def test_whoever_is_out_of_sight_may_have_gone_and_the_walk_goes_to_see(play, full):  # noqa: F811
+    picture, go, kept_off, _ = corridor(play, full, stay=False)
+    assert len(picture.of(look(play.sm)).figures) == 2 and not look(play.sm).figures  # known of, not in sight
+    end, _, squares = walk(play, go, full, picture=picture, sees=kept_off)
+    assert end == Done() and squares[-1] == (12, 25) and not picture.figures
+
+
+def test_whom_it_finds_there_again_stands_and_shuts_the_way_from_then_on(play, full):  # noqa: F811
+    """It goes to see once. Out of sight again they are walls still, to the
+    next walk too: so two walks can't take turns before them for ever."""
+    picture, go, kept_off, _ = corridor(play, full, stay=True)
+    end, keys, _ = walk(play, go, full, picture=picture, sees=kept_off)
+    assert end == Failed("no way") and len(keys) > 10 and all(f.stands for f in picture.figures)
+    put(play, (12, 45))
+    assert not look(play.sm).figures
+    go._route = ()  # as a new walk
+    assert walk(play, go, full, picture=picture, sees=kept_off)[:2] == (Failed("no way"), [])

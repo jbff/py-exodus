@@ -72,20 +72,14 @@ def _see_lord_british(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("refused")
     way = enter(order, sight, chart)
     if way:
-        order.memory.pop("he", None)  # a place is new at each visit
         return way
-
-    he = next(([f.x, f.y] for f in sight.figures if f.lord_british), None)
-    if he:
-        order.memory["he"] = he
-        direction = KEYS.get((he[0] - sight.x, he[1] - sight.y))
-        if direction:
-            who = willing[0]
-            return Do("t", (("talk:member", rising[who]), ("talk:direction", direction)), trial=who)
-    if "he" not in order.memory:
+    he = next(((f.x, f.y) for f in sight.figures if f.lord_british), None)  # in sight, or where he was
+    if he is None:
         return Walk(sight.map_id, ((order.spot.x, order.spot.y),))
-    x, y = order.memory["he"]
-    return Walk(sight.map_id, tuple((x + dx, y + dy) for dx, dy in KEYS))
+    if direction := KEYS.get((he[0] - sight.x, he[1] - sight.y)):
+        who = willing[0]
+        return Do("t", (("talk:member", rising[who]), ("talk:direction", direction)), trial=who)
+    return Walk(sight.map_id, tuple((he[0] + dx, he[1] + dy) for dx, dy in KEYS))
 
 
 JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {

@@ -11,6 +11,7 @@ on this visit is by now, and the way it can go on which none gets to it.
 from __future__ import annotations
 
 from collections.abc import Collection
+from dataclasses import replace
 from functools import lru_cache
 from heapq import heappop, heappush
 from itertools import count
@@ -72,7 +73,7 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
     them = {who: (name, x, y) for who, name, x, y in order.guards}
     here, now = [sight.x, sight.y], [list(him) for him in order.guards]
     way = order.memory.get("past", [])[1:]
-    if not way or way[0][1:] != [here, now] or tuple(way[0][0]) in {(f.x, f.y) for f in sight.figures if f.who not in them}:
+    if not way or way[0][1:] != [here, now] or tuple(way[0][0]) in _others(sight, them):
         way = _way_past(sight, chart, them)
     order.memory["past"] = way
     if not way:
@@ -110,48 +111,59 @@ def _pay(order: Order, sight: Sight, guard: Square) -> Do | None:
 
 def _hunters(sight: Sight) -> list[Figure]:
     """Those in sight who come at the party."""
-    return [f for f in sight.figures if f.hostile and f.who >= 0 and f.name not in MONSTERS]
+    return [f for f in sight.figures if f.hostile and f.who >= 0 and f.name not in MONSTERS and (f.x, f.y) in sight.seen]
 
 
-def known(before: dict[int, Him], last: Sight | None, sight: Sight, chart: Chart) -> dict[int, Him]:
-    """By their numbers, where the guards of the town are, and whoever else
-    in sight hunts the party. A guard seen before on this visit is where he
-    must be by now, by the step he takes at each turn once he hunts the
-    party; one who is not there is no longer known.
+def guards(sight: Sight) -> list[list]:
+    """``Order.guards``: of the picture, the guards and who else hunts the party in sight."""
+    them = [f for f in sight.figures if f.name == GUARD or f in _hunters(sight)]
+    return [[f.who, f.name, f.x, f.y] for f in sorted(them, key=lambda f: f.who)]
 
-    This is a memory of the guards (the user, 2026-12-22): of this visit
-    only, gone when the party leaves the town, and used for nothing but the
-    way out. It was needed. In Grey, on seeds 0-19, one party was wiped out
-    when it was tried; 18 with the same search past the guards in sight only, which
+
+def moved_on(known: tuple[Figure, ...], last: Sight, sight: Sight, chart: Chart) -> tuple[Figure, ...]:
+    """Those known of at ``last``, the look before, with the guards of a town
+    that hunts the party, and whoever else was seen to, where they must be
+    by now: by the step each takes at every turn. One who got to the party
+    is gone.
+
+    This is the memory of the guards (the user, 2026-12-22), kept with
+    everyone the party knows of (known.py): of this visit only, and it was
+    needed. In Grey, on seeds 0-19, one party was wiped out when it was
+    tried; 18 with the same search past the guards in sight only, which
     turned from a guard, lost sight of him and walked back to him; and 16
     with the nearest way out, round those in sight."""
-    if sight.place != "town" or last is None or last.map_id != sight.map_id:
-        before = {}
-    elif sight.hunted and sight.turn != last.turn and not (last.time_stopped or sight.time_stopped):
-        whos, ground = sorted(before, reverse=True), _ground(sight, chart, before)
-        then: Them = tuple(before[who][1:] for who in whos)
-        # A fight takes a turn more, without whom was fought. The first of the
-        # visit sets the guards on the party: they have taken only that one.
-        turns = sight.turn - last.turn
-        for _ in range(turns if last.hunted else min(turns, 1)):
-            then, _ = _follow((sight.x, sight.y), then, ground, {})
-        before = {who: (before[who][0], *at) for who, at in zip(whos, then) if at}
-    unseen = {who: him for who, him in before.items() if him[0] == GUARD and him[1:] not in sight.seen}
-    return unseen | {f.who: (f.name, f.x, f.y) for f in sight.figures if f.name == GUARD or f in _hunters(sight)}
+    if sight.place != "town" or not sight.hunted or sight.turn == last.turn or last.time_stopped or sight.time_stopped:
+        return known
+    came = {f.who for f in _hunters(last)}
+    them = sorted((f for f in known if f.name == GUARD or f.who in came), key=lambda f: -f.who)
+    ground = _ground(sight, chart, {f.who for f in them})
+    then: Them = tuple((f.x, f.y) for f in them)
+    # A fight takes a turn more, without whom was fought. The first of the
+    # visit sets the guards on the party: they have taken only that one.
+    turns = sight.turn - last.turn
+    for _ in range(turns if last.hunted else min(turns, 1)):
+        then, _ = _follow((sight.x, sight.y), then, ground, {})
+    at = {f.who: to for f, to in zip(them, then)}
+    return tuple(replace(f, x=at[f.who][0], y=at[f.who][1]) if at.get(f.who) else f for f in known if at.get(f.who, f))
 
 
-def paid(guards: dict[int, Him], done: Do, sight: Sight) -> dict[int, Him]:
+def paid(known: tuple[Figure, ...], done: Do, sight: Sight) -> tuple[Figure, ...]:
     """Those known of but the one a bribe is given to, who is gone before the
     others step. One it fails with is still in sight."""
     ways = {(sight.x + dx, sight.y + dy) for (dx, dy), key in KEYS.items() if ("bribe:direction", key) in done.answers}
-    return {who: him for who, him in guards.items() if him[1:] not in ways}
+    return tuple(f for f in known if (f.x, f.y) not in ways)
 
 
 def _ground(sight: Sight, chart: Chart, them: Collection[int]) -> frozenset[Square]:
     """Where those who hunt the party can step in the town: on the ground
     they walk on, but not onto the others in sight."""
-    others = {(f.x, f.y) for f in sight.figures if f.who not in them}
-    return _walked(chart.land(sight.map_id)) - others
+    return _walked(chart.land(sight.map_id)) - _others(sight, them)
+
+
+def _others(sight: Sight, them: Collection[int]) -> set[Square]:
+    """Where those in sight stand who do not hunt the party: of one it only
+    remembers, the square may be free by now."""
+    return {(f.x, f.y) for f in sight.figures if f.who not in them and (f.x, f.y) in sight.seen}
 
 
 def _follow(party: Square, them: Them, ground: frozenset[Square], wants: dict) -> tuple[Them, bool]:
@@ -203,7 +215,7 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     if here not in out:
         return []
     whos, ground, wants = sorted(them, reverse=True), _ground(sight, chart, them), {}
-    still = {(f.x, f.y) for f in sight.figures if f.who not in them}
+    still = _others(sight, them)
     begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.members) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
     # Of ways that look as dear, the one with the fewest steps still to go.

@@ -32,8 +32,8 @@ class Order:
     and so ``no_talk``: who in the town the party is in has been heard, or
     has come at it to fight; ``looked``, the squares of it that have been in
     sight, and ``looked_now``, on this visit; ``unheard``, of each who is still to be talked to there, where
-    they were first seen and where to look for them now; and ``guards``, each
-    guard there it knows of (pursuit.known), as [number, tile, x, y]. The
+    they were first seen; and ``guards``, each
+    guard there it knows of (known.py), as [number, tile, x, y]. The
     last four are not saved with it: they are given anew at the next look."""
 
     does: str
@@ -58,7 +58,7 @@ class Order:
     no_talk: list[int] = field(default_factory=list)
     looked: frozenset[Square] = frozenset()
     looked_now: frozenset[Square] = frozenset()
-    unheard: dict[int, tuple[Square, Square | None]] = field(default_factory=dict)
+    unheard: dict[int, Square] = field(default_factory=dict)
     guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

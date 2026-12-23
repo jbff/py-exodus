@@ -401,3 +401,22 @@ def test_shut_in_is_raised_behind_a_door_with_no_key(assets, keys):
 def test_out_of_doors_nobody_is_shut_in(assets):
     play = new_game(assets)
     assert "shut_in" not in view(look(play.sm), play.party, Chart.full(assets)).signals
+
+
+def test_one_hidden_by_a_wall_on_the_way_to_them_is_still_walked_to(assets):
+    """Yew, discovery seed 6 (2026-12-22): from (42,47) the party sees the
+    cleric at (45,45), one of the circle's four; a step toward him a wall
+    hides him, so it turned to the nearest square not yet looked over, a step
+    back, saw him again, and so on till it starved. It knows where he is."""
+    play = new_game(assets, seed=0)
+    party(play)
+    spot = into(play, YEW)
+    play.screen.avatar_x, play.screen.avatar_y = 42, 47
+    him = next(n for n in play.screen.game_map.npcs if (n.x, n.y) == (45, 45))
+    book = Book()
+    book.note_heard(YEW, {n.number for n in play.screen.game_map.npcs} - {him.number})
+    hands = Hands(Chart.full(assets), book)
+    hands.give(order := Order("talk", "learn", spot, shop="untalked"))
+    assert him.number in {f.who for f in look(play.sm).figures}
+    _, keys = run(play, hands, upto=12)
+    assert order.memory.get("tries") == {f"talk {him.number}": 1}, keys

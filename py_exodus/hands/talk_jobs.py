@@ -8,8 +8,10 @@ A town is as new at every visit, and its people are the same: the picture
 names each by a number (Figure.who), so nobody is talked to twice, over
 visits, errands and saves (``Order.no_talk``). Nor is it looked over twice:
 the Book keeps the squares that have been in sight, and where those were
-who were seen and not yet heard (``note``): the town stays open for them, and
-one who has walked off is looked for in all of it, last of all. The job
+first seen who are not yet heard (``note``): the town stays open for them. One
+out of sight is walked to where he was last seen (the picture, known.py); one
+who has walked off is looked for where he was first seen, and in all of it,
+last of all. The job
 remembers, in its order, where it first saw each.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from py_exodus.entities.upkeep import line_prices
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import REACH, Figure, Sight
-from py_exodus.hands.go import KEYS
+from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.look_round import frontier
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.route import find
@@ -107,7 +109,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         if not through:
             behind = _behind(chart, sight.map_id, street) - shut
             looks = {(x + dx, y) for x, y in behind for dx in (-1, 1)} & street  # from there one sees through
-    left = [{first, *_around(first)} & street for who, (first, _) in order.unheard.items() if not _over(order, who)]
+    left = [{first, *_around(first)} & street for who, first in order.unheard.items() if not _over(order, who)]
     if any(left):  # someone who could be got to has walked off, and may be anywhere: it is not talked through
         lost = _go_on(order, _unburnt(sight, chart, (street - order.looked_now).difference(sight.seen)), near)
         return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
@@ -148,10 +150,12 @@ def _go_on(order: Order, squares: set[Square], near: Callable[[dict], Any]) -> S
 
 def _unseen(order: Order, sight: Sight, chart: Chart, street: set[Square], doors: bool) -> set[Square]:
     """What the party has never seen of the ``street``, or where the Chart
-    ends, or someone stands who is still to be talked to."""
+    ends, or someone still to be talked to was first seen, of whom it knows
+    no more (the picture has the others): there it has not looked on this visit."""
     ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
     unseen = _unburnt(sight, chart, (street - order.looked).difference(sight.seen) | ends)
-    waiting = [at for who, (_, at) in order.unheard.items() if at and at not in sight.seen and not _over(order, who)]
+    known = {f.who for f in sight.figures}
+    waiting = [at for who, at in order.unheard.items() if at not in order.looked_now and who not in known and not _over(order, who)]
     unseen |= {beside for at in waiting for beside in (at, *_around(at))} & street
     return {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
 
@@ -337,8 +341,7 @@ def _bribing(
     if not guards:
         return None
     here, keys = (sight.x, sight.y), sum(m.keys for m in sight.members)
-    people = {(f.x, f.y) for f in sight.figures}
-    if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=people | shut, keys=keys):
+    if find(chart, sight.map_id, here, goals, craft=sight.craft, blocked=in_the_way(sight) | shut, keys=keys):
         return None
     guard = in_our_way(guards, list(goals), sight, chart)
     return guard and pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])
