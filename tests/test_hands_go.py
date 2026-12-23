@@ -816,10 +816,32 @@ def test_with_no_other_way_it_goes_to_see_whether_they_still_stand_there(play, f
     sight of them; they have left."""
     town(play, BRITISH, (12, 45))
     go = Go([NORTH], BRITISH)
-    go._stood = {(12, 27), (13, 27)}
-    assert not any(at in look(play.sm).seen for at in go._stood)
+    go.stood.there = {(12, 27), (13, 27)}
+    assert not any(at in look(play.sm).seen for at in go.stood.there)
     end, _, squares = walk(play, go, full)
     assert end == Done() and squares[-1] == NORTH
+
+
+def test_it_goes_to_see_once_and_whom_it_finds_there_shuts_the_way(play, full):
+    """They still stand in the corridor: from then on it is no way, to this
+    walk and, out of sight again, to the errand's next one."""
+    there = {(12, 27), (13, 27)}
+    guards = town(play, BRITISH, (12, 45), [(0, 0), (1, 0)])
+
+    def stand(_):
+        for guard, at in zip(guards, sorted(there)):
+            guard.x, guard.y = at
+        go.off = there & look(play.sm).seen.keys()  # as whoever sends it says it: of those in sight
+
+    go = Go([NORTH], BRITISH)
+    stand(0)
+    go.stood.there = set(there)
+    end, keys, squares = walk(play, go, full, stand)
+    assert end == Failed("no way") and len(keys) > 10 and there <= go.stood.there
+    play.party.x, play.party.y = 12, 45
+    stood, go = go.stood, Go([NORTH], BRITISH)
+    go.stood = stood
+    assert walk(play, go, full, stand)[:2] == (Failed("no way"), [])
 
 
 @pytest.mark.parametrize("both", [False, True])

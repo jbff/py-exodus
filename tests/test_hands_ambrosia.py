@@ -265,6 +265,22 @@ def test_with_no_pirate_on_all_its_shore_there_is_no_way(play, full):
     assert end == Failed("no way") and 0 < len(keys) < 600
 
 
+def test_who_stands_on_the_only_way_is_known_to_the_whole_errand(play, assets, full, monkeypatch):  # noqa: F811
+    """One who never moves stands on the only way to the shore, out of sight
+    from where the look round leads. Forgotten with each change of walk, he
+    had the two take turns for ever. The party has seen him there: no way."""
+    monkeypatch.setattr(type(play.screen), "_update_creatures", lambda *a, **k: None)
+    on_ambrosia(play, (37, 5))
+    monsters(play, ("skeleton", 49, 6))  # no shooter: one of those would be gone for (field_jobs.chase)
+    play.party.members[0].keys = 2
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(AMBROSIA)):
+        if (i % 64, i // 64) not in {(x, y) for x in (34, 35, 36) for y in (8, 9, 10)}:
+            chart._put(AMBROSIA, i % 64, i // 64, name)
+    end, keys = homeward(play, chart)
+    assert end == Failed("no way") and 0 < len(keys) < 100
+
+
 def homeward(play, chart, ships=()):
     """The errand home, with no pirate known; its fights are not what is looked at."""
 

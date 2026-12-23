@@ -4,6 +4,7 @@ can't get there. It only reads the picture and the map in the head.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping, Set
+from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
@@ -25,6 +26,27 @@ KEYS = dict(zip(BESIDE, ("up", "left", "right", "down")))
 #: The key that sails in a heading, as ``Sight.wind`` names it.
 _SAILS = {"north": "up", "west": "left", "east": "right", "south": "down"}
 _YELL = "y"
+
+
+@dataclass
+class Stood:
+    """Who stands on the squares a walk is kept ``off``, as last seen. It is
+    the errand's, on one map: it outlives a change of walk, or two walks could
+    take turns for ever, each sent back to where the other had seen him."""
+
+    there: set[Square] = field(default_factory=set)  # someone stands there: a wall, in sight or not
+    gone_to_see: set[Square] = field(default_factory=set)  # with no other way, whether they still do: once
+
+    def look(self, sight: Sight, off: Set[Square]) -> None:
+        """A square is forgotten once it has been in sight without anybody."""
+        people = in_the_way(sight)
+        empty = sight.seen.keys() - people
+        self.there = self.there - empty | off & people
+        self.gone_to_see -= empty
+
+    def out_of_sight(self, sight: Sight) -> set[Square]:
+        """Those that are walls now. Of one in sight ``off`` says it."""
+        return self.there - sight.seen.keys()
 
 
 class Go:
@@ -88,8 +110,8 @@ class Go:
     without headway, and whoever asks sees them come. A shot's reach is a
     cost on the way, not a wall (fire.py). Whoever sends it may keep it
     ``off`` some squares (someone who stood on one is taken to stand there,
-    out of sight, till the square is seen without them, or there is no
-    other way), and make it ``wary`` of others; and name the
+    out of sight, till the square is seen without them; with no other way
+    it goes to see once, ``Stood``), and make it ``wary`` of others; and name the
     ``prey`` it goes up to, whose shots are no cost on the way: no way goes
     round them.
 
@@ -106,6 +128,7 @@ class Go:
         self.off: Set[Square] = frozenset()  # squares never to step on
         self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
+        self.stood = Stood()  # who stood on squares of ``off``; the errand's
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
         self.pirates: Set[Square] = frozenset()  # where one is that a ship may be won from
         self.sites: gates.Sites = {}  # the moongates' sites it knows of
@@ -117,7 +140,6 @@ class Go:
         self._were: Set[Square] = frozenset()  # the goals when it last took a way
         #: The ways it has taken: each its end, its quarry, and the last square that shut one.
         self._ways: list[tuple[Step, Set[Square], Step | None]] = []
-        self._stood: Set[Square] = frozenset()  # of ``off``: where someone stood when last in sight
         self._fewest: int | None = None  # steps left, the fewest so far
         self._since = 0  # the turn of the last headway
 
@@ -139,7 +161,7 @@ class Go:
             return self._meet(sight.turn) if self.meet else Done()
 
         people = in_the_way(sight)
-        self._stood = {at for at in self._stood if at not in sight.seen} | self.off & people
+        self.stood.look(sight, self.off)
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         if self._route and self._route[0] in CHANGES.values() and self._route[0] != CHANGES.get(sight.craft):
@@ -189,7 +211,7 @@ class Go:
         stand = hop and gates.may_stand(self.sites, hop, phase)
         if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
             self._since += 1  # the moons' turns are not the party's
-            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off | self._stood))
+            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off | self.stood.out_of_sight(sight)))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in fire):
@@ -250,7 +272,7 @@ class Go:
 
     def _way(
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], people: Set[Square],
-        terms: dict[str, Any], shut: Set[Square] = frozenset(),
+        terms: dict[str, Any], shut: Set[Square] = frozenset(), to_see: Set[Square] = frozenset(),
     ) -> Route | None:  # fmt: skip
         """The cheapest way by land, if there is any; else, and from aboard,
         the cheapest by ship or gate (gates.way); else by a pirate's ship.
@@ -258,14 +280,17 @@ class Go:
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more. No
         way is over a ``blocked`` square, unless it is to it, nor over ``off``.
-        ``shut``: round a head wind, not by those squares, nor by a pirate."""
+        ``shut``: round a head wind, not by those squares, nor by a pirate.
+        ``to_see``: by those where someone stood, to see whether they still do."""
         keys = sum(m.keys for m in sight.members)
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
+
+        stood = self.stood.out_of_sight(sight) - to_see
 
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
         ) -> Route | None:
-            walls, how = blocked - goals | self.off | self._stood | shut | off, {**terms, "ships": ships, "craft": craft}
+            walls, how = blocked - goals | self.off | stood | shut | off, {**terms, "ships": ships, "craft": craft}
             through = look_for(start, goals, blocked=walls, **how)
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
             if around and around.steps // DOOR > through.steps // DOOR:
@@ -280,10 +305,14 @@ class Go:
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
         found = sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
-        if found or not self._stood:
-            return found
-        self._stood = frozenset()  # nothing else is left: it goes to see whether they still stand there
-        return self._way(sight, chart, here, blocked, people, terms)
+        unsure = stood - self.stood.gone_to_see
+        if not found and unsure:
+            found = self._way(sight, chart, here, blocked, people, terms, to_see=unsure)
+            if found:
+                passed = unsure.intersection(found.squares)
+                self.stood.there -= passed
+                self.stood.gone_to_see |= passed
+        return found
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster."""
@@ -353,7 +382,7 @@ class Go:
     ) -> tuple[Step, ...]:
         """The way to the nearest square in sight that no shot reaches, to
         wait there for a gate; empty: there is none."""
-        shut = people | self.off | self._stood | set(self.sites.values())
+        shut = people | self.off | self.stood.out_of_sight(sight) | set(self.sites.values())
         safe = {at for at in sight.seen if at not in fire | shut and chart.open_to(self._map_id, *at, Transport.FOOT)}
         found = find(chart, self._map_id, here, safe, craft=sight.craft, blocked=shut, fire=fire) if safe else None
         return found.squares if found else ()

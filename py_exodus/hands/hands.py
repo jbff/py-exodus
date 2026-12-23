@@ -9,7 +9,7 @@ from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Sight, look
 from py_exodus.hands.field_jobs import chase
-from py_exodus.hands.go import Go
+from py_exodus.hands.go import Go, Stood
 from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Next, Order, Walk
@@ -32,6 +32,7 @@ class Hands:
         self._doing: Do | None = None  # what the command is, until its last key
         self._go: Go | None = None
         self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
+        self._stood = Stood()  # who stood in its way on this map: for every walk of the order
         # What has changed since the last look at a map.
         self._map_id: int | None = None  # None: no look yet
         self._heard: int | None = None  # the log's lines before the last key
@@ -89,6 +90,7 @@ class Hands:
 
     def _drop_parts(self) -> None:
         self._command = self._doing = self._go = self._trip = None
+        self._stood = Stood()
 
     def _turn_on(self, owner: Any, switch: str) -> None:
         if not any(o is owner and s == switch for o, s, _ in self._found):
@@ -162,6 +164,7 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
+        self._go.stood = self._stood
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
@@ -179,6 +182,7 @@ class Hands:
         if sight.map_id != self._map_id:
             self._chart.enter(sight.map_id)
             self._map_id = sight.map_id
+            self._stood = Stood()
         self._chart.note(sight, self._key)
         sea.note(sight, self._book)
         sea.note_pirates(sight, self._book, self._chart, self._last)
