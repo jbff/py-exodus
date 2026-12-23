@@ -96,13 +96,24 @@ def _to_shore(
     return next(filter(None, ways), None)
 
 
+def way_outs_water(chart: Chart, map_id: int) -> set[Square]:
+    """The water the map's way out lies in (Ambrosia's whirlpool), as far as
+    it is known; empty: it lies in none."""
+    sides = {chart.on_map(map_id, x + dx, y + dy) for x, y in chart.exits(map_id) for dx, dy in BESIDE}
+    return chart.walks(map_id, {at for at in sides if chart.open_to(map_id, *at, Transport.SHIP)}, Transport.SHIP)
+
+
+def beside(chart: Chart, map_id: int, water: Set[Square]) -> set[Square]:
+    """The land beside those squares."""
+    near = {chart.on_map(map_id, x + dx, y + dy) for x, y in water for dx, dy in BESIDE}
+    return {at for at in near if chart.open_to(map_id, *at, Transport.FOOT)}
+
+
 def _shore(chart: Chart, map_id: int, pirate: Square) -> dict[int, set[Square]]:
     """The land around the pirate's water, by how far it is from the pirate."""
     shore: dict[int, set[Square]] = {}
-    for x, y in chart.walks(map_id, {pirate}, Transport.SHIP):
-        for at in (chart.on_map(map_id, x + dx, y + dy) for dx, dy in BESIDE):
-            if chart.open_to(map_id, *at, Transport.FOOT):
-                shore.setdefault(_far(at, pirate), set()).add(at)
+    for at in beside(chart, map_id, chart.walks(map_id, {pirate}, Transport.SHIP)):
+        shore.setdefault(_far(at, pirate), set()).add(at)
     return shore
 
 

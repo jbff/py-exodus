@@ -199,17 +199,19 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     ground by hunting on it. With no frontier square either it waits where
     it stands for a monster to come. So a party whose ship the whirlpool took from an isle has a way
     off it: the frigate of a pirate it beats. On Ambrosia the way out is by
-    such a frigate too. With no pirate known it looks round for one, and with
-    nothing left to look at waits there for one to come into sight, out of
-    every shot's reach if it can (``_wait``)."""
+    such a frigate too. With no pirate known it goes along the water of the
+    way out and looks round for one (look_round.way_out), and with nothing
+    left to look at waits there for one to come into sight, out of every
+    shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
     prey = {(f.x, f.y) for f in sight.figures if f.hostile}
     way = enter(order, sight, chart, SOSARIA)
     if way and sight.place == "surface":
         attacked, wait = _attack(sight, chart, prey), _wait(order, sight, chart)
-        look = way.instead and replace(way.instead, instead=wait)
-        return replace(way, instead=attacked or look or wait)
+        if not isinstance(way, Walk):
+            return attacked or wait
+        return replace(way, instead=attacked) if attacked else _or_else(way, wait)
     if way:
         return way
     off, shore = _land(order, chart)
@@ -247,6 +249,11 @@ def chase(walk: Walk, sight: Sight, chart: Chart) -> Walk | Do | None:
     if route and (followed is None or risk.worth(toll(sight, route.squares, chart), followed)):
         return Walk(sight.map_id, tuple(sorted(goals)), off=walk.off, wary=walk.wary, prey=prey, trip="chaser")
     return None
+
+
+def _or_else(walk: Walk, last: Walk | Do) -> Walk:
+    """The walk, with what comes after all it has to do instead."""
+    return replace(walk, instead=_or_else(walk.instead, last) if isinstance(walk.instead, Walk) else last)
 
 
 def _wait(order: Order, sight: Sight, chart: Chart) -> Walk | Do:

@@ -17,7 +17,8 @@ from py_exodus.hands.field_jobs import step_out
 from py_exodus.hands.fire import in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
-from py_exodus.hands.order import Order, Walk, enter
+from py_exodus.hands.order import Order, enter
+from py_exodus.hands.sea import way_outs_water
 from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
@@ -73,7 +74,11 @@ def test_a_hunt_with_no_way_out_waits_out_of_reach(play, full):
     on_ambrosia(play, (32, 52))
     order = Order("hunt", "gold", Spot(AMBROSIA, 32, 52))
     home = JOBS["hunt"](order, look(play.sm), full)
-    assert home.goals == (WAY_OUT,) and home.instead == Do("space")
+    assert home.goals == (WAY_OUT,)
+    along = home.instead  # first along the way out's water, all of it that was not in sight yet
+    assert along.trip == "shore" and along.goals and along.instead == Do("space")
+    order.memory["water"] = sorted(map(list, way_outs_water(full, AMBROSIA)))
+    assert JOBS["hunt"](order, look(play.sm), full).instead == Do("space")
     monsters(play, ("pirate", 32, 55))
     sight = look(play.sm)
     out = JOBS["hunt"](order, sight, full).instead
@@ -161,16 +166,24 @@ def stranded(assets, full):  # noqa: F811
 HOME = Order("to_a_town", "", Spot(MAP_NAME_TO_ID["BRITISH"], 15, 30))
 
 
+@pytest.fixture(autouse=True)
+def _a_new_errand_home():
+    """The order remembers the water it has seen: each test starts anew."""
+    HOME.memory.clear()
+
+
 def test_with_no_way_known_to_the_way_out_the_party_looks_round(play, assets, full):  # noqa: F811
     on_ambrosia(play, SHRINE)
     chart = stranded(assets, full)
     way = enter(HOME, look(play.sm), chart)
-    assert way.goals == (WAY_OUT,) and way.instead.trip.startswith("look")
+    assert way.goals == (WAY_OUT,) and way.instead.trip == "shore"  # none it can get to
+    around = way.instead.instead
+    assert around.trip.startswith("look")
     # By ship as well as on foot: at the edge of the water too.
-    assert {chart.open_to(AMBROSIA, *at_, Transport.SHIP) for at_ in way.instead.goals} == {True, False}
+    assert {chart.open_to(AMBROSIA, *at_, Transport.SHIP) for at_ in around.goals} == {True, False}
     # A hunt there looks round too, before it waits.
     hunt = JOBS["hunt"](Order("hunt", "gold", Spot(AMBROSIA, *SHRINE)), look(play.sm), chart)
-    assert hunt.instead.goals == way.instead.goals and hunt.instead.instead == Do("space")
+    assert hunt.instead.instead.goals == around.goals and hunt.instead.instead.instead == Do("space")
 
 
 def test_the_look_round_goes_aboard_a_ship_in_sight(play, assets, full):  # noqa: F811
@@ -225,6 +238,49 @@ def test_a_way_past_who_stood_there_is_not_taken_up_again(assets, full, seed):  
     assert end == Done() and look(play.sm).map_id == SOSARIA
 
 
+@pytest.mark.parametrize("seed", range(2))
+def test_with_the_ship_on_the_wrong_water_it_goes_along_the_right_one(assets, full, seed):  # noqa: F811
+    """Three whole games ended so: all looked over but what lies behind two
+    dragons, the party's own ship in the north bay, and in the water of the
+    way out a pirate it has never seen. It goes along that water till he is
+    in sight, and wins his ship."""
+    random.seed(seed)
+    play = PlaySession(assets).start(party=_build_test_party())
+    on_ambrosia(play, (37, 5))
+    monsters(play, ("dragon", 33, 5), ("dragon", 33, 6), ("pirate", 20, 55))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 34, "y": 9}]
+    play.party.members[0].keys = 2  # a door shuts that land
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(AMBROSIA)):
+        if (i % 64, i // 64) not in {(x, y) for x in range(29, 33) for y in range(2, 7)}:
+            chart._put(AMBROSIA, i % 64, i // 64, name)
+    end, _ = homeward(play, chart, ships={(34, 9)})
+    assert end == Done() and look(play.sm).map_id == SOSARIA
+
+
+def test_with_no_pirate_on_all_its_shore_there_is_no_way(play, full):
+    """It goes along the water once, ends by itself, and leaves the ship of the bay alone."""
+    on_ambrosia(play, (24, 47))
+    end, keys = homeward(play, full)
+    assert end == Failed("no way") and 0 < len(keys) < 600
+
+
+def homeward(play, chart, ships=()):
+    """The errand home, with no pirate known; its fights are not what is looked at."""
+
+    def well(_):
+        for m in play.party.members:
+            m.hp, m.max_hp, m.food = 950, 950, 150
+
+    JOBS["to_a_town"] = lambda order, sight, chart: Done() if sight.map_id == SOSARIA else enter(order, sight, chart) or Done()
+    try:
+        hands = ordered(chart, HOME)
+        hands._book.note_ships(AMBROSIA, (), ships)
+        return run(play, hands, well)
+    finally:
+        del JOBS["to_a_town"]
+
+
 def test_the_look_round_keeps_its_patience(play, assets, full):  # noqa: F811
     """The way out is asked for anew at each step; the walk that is on
     instead of it goes on."""
@@ -243,7 +299,8 @@ def test_the_look_round_keeps_its_patience(play, assets, full):  # noqa: F811
 
 def test_with_nothing_left_to_look_at_there_is_no_way(play, full):
     on_ambrosia(play, SHRINE)
-    assert enter(HOME, look(play.sm), full) == Walk(AMBROSIA, (WAY_OUT,))
+    way = enter(HOME, look(play.sm), full)
+    assert way.goals == (WAY_OUT,) and way.instead.trip == "shore" and way.instead.instead is None
     JOBS["to_a_town"] = lambda order, sight, chart: enter(order, sight, chart) or Done()
     try:
         assert run(play, ordered(full, HOME)) == (Failed("no way"), [])

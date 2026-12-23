@@ -124,7 +124,7 @@ def enter(order: Order, sight: Sight, chart: Chart, place: int | None = None) ->
     if sight.map_id != SOSARIA:
         from py_exodus.hands import look_round  # it walks by these very orders
 
-        return look_round.way_out(sight, chart)
+        return look_round.way_out(order, sight, chart)
     gates = chart.ways_in(place)
     if sight.map_id == SOSARIA and (sight.x, sight.y) in gates:
         return attempt(order, Do("e", trial="enter"), "shut")

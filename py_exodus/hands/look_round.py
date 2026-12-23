@@ -11,6 +11,7 @@ of its unknown squares has a way: then it fails "no way".
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Set
+from dataclasses import replace
 from functools import lru_cache
 
 from py_exodus.constants import SIZE, SOSARIA, Transport, sosaria_steps
@@ -105,12 +106,33 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
     return Walk(sight.map_id, goals, trip=trip, **terms)  # type: ignore[arg-type]
 
 
-def way_out(sight: Sight, chart: Chart) -> Walk | Failed:
+def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
     """The walk out of the map, off Sosaria. With no way out known
     (Ambrosia's, till its whirlpool is seen), or none known to it (the
-    whirlpool seen in a water no ship is known to get to): to look round."""
-    out, look = chart.ways_out(sight.map_id), about(sight, chart)
-    return Walk(sight.map_id, out, instead=look) if out else look or Failed("no way")
+    whirlpool in a water no ship or pirate is known of that it can get to):
+    along that water for a pirate, as far as it is known, and else to look
+    round, which may show more of it. All looked over, there is no way."""
+    walks = (_along_the_water(order, sight, chart), about(sight, chart))
+    on = None
+    for walk in reversed([w for w in walks if w]):
+        on = replace(walk, instead=on)
+    out = chart.ways_out(sight.map_id)
+    return Walk(sight.map_id, out, instead=on) if out else on or Failed("no way")
+
+
+def _along_the_water(order: Order, sight: Sight, chart: Chart) -> Walk | None:
+    """To the shore of the way out's water, beside a square of it this order
+    has not had in sight: so all along it, once. A pirate never leaves his
+    water, but comes at the party: once he is seen, Go wins his ship. The
+    order remembers the squares seen (``water``). None: no square."""
+    water = sea.way_outs_water(chart, sight.map_id)
+    if not water:
+        return None
+    seen = {tuple(at) for at in order.memory.get("water", ())} | water.intersection(sight.seen)
+    order.memory["water"] = sorted(map(list, seen))
+    standing = frozenset(in_the_way(sight))
+    shore = sea.beside(chart, sight.map_id, water - seen) - standing
+    return Walk(sight.map_id, tuple(sorted(shore)), off=standing, trip="shore") if shore else None
 
 
 def about(sight: Sight, chart: Chart) -> Walk | None:
