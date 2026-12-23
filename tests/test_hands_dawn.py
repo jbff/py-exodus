@@ -435,16 +435,26 @@ def test_the_town_stays_turned_when_the_last_guard_is_gone(play, fights):
     assert not look(play.sm).hunted
 
 
-def test_with_no_way_past_them_found_it_takes_the_plain_way_out(play, fights, monkeypatch):
-    """The search that has looked long enough is not made again; the guard
+def test_with_no_way_past_them_it_takes_the_plain_way_out(play, fights, monkeypatch):
+    """A search that gives nothing at all is not made again; the guard
     beside the party is bribed as before, and the job ends."""
     order = beside_a_guard(play, (4, -3), (5, 2), (6, 0))
     play.party.members[1].gold = BRIBE
     searches, way_past = [], pursuit._way_past
-    monkeypatch.setattr(pursuit, "_LOOKED_AT", 5)
+    monkeypatch.setattr(pursuit, "_LOOKED_AT", 0)
     monkeypatch.setattr(pursuit, "_way_past", lambda *a: searches.append(way_past(*a)) or searches[-1])
     end, _ = run(play, given(play, order))
     assert end == Done() and play.screen.map_id == SOSARIA and searches == [[]]
+
+
+def test_a_search_cut_short_gives_part_of_a_way_and_is_gone_on_with(play, fights, monkeypatch):
+    """And the party gets out."""
+    order = beside_a_guard(play, (4, -3), (5, 2))
+    searches, way_past = [], pursuit._way_past
+    monkeypatch.setattr(pursuit, "_LOOKED_AT", 40)
+    monkeypatch.setattr(pursuit, "_way_past", lambda *a: searches.append(way_past(*a)) or searches[-1])
+    end, _ = run(play, given(play, order))
+    assert end == Done() and play.screen.map_id == SOSARIA and len(searches) > 1 and all(searches)
 
 
 def test_the_party_leaves_with_the_line_heard(play, fights):

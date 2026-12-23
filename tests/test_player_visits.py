@@ -111,9 +111,9 @@ def through_dawn(assets, **kw):
     return game, player, before
 
 
-@pytest.mark.parametrize("food", (49, 47))
+@pytest.mark.parametrize("food", (48, 47))
 def test_hunger_in_dawn_calls_nobody_out(assets, food):
-    """At the longest wait they come under the starving line in Dawn: with 49
+    """At the longest wait they come under the starving line in Dawn: with 48
     on the way out, with 47 before the fight. Only the errand that is on stops
     time for the guards, so it is carried through. The food is seen to outside,
     at a grocer's, and the errand that is over is not taken up again."""

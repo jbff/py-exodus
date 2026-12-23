@@ -61,7 +61,7 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
     out = Walk(sight.map_id, chart.ways_out(sight.map_id), wary=wary)
     if stopping := _stop_time(sight):
         return stopping
-    if order.memory.get("past") == []:  # no way past them was found: the plain one
+    if order.memory.get("past") == []:  # there is no way past them: the plain one
         return hold_off(order, sight) or out
     if not sight.hunted or sight.time_stopped or sight.time_stops:
         return out
@@ -194,8 +194,11 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     square the party does something to (a step, a turn passed on its own, a
     guard bribed), and where it and they are before. It is counted in steps
     and what counts for steps: a bribe one for each piece of gold, a fight
-    that can't be kept out of more than any way round it. Empty: no way
-    out is known from here, or none was found when it had looked long enough."""
+    that can't be kept out of more than any way round it. When it
+    has looked long enough and found none, the best there is so far: it takes
+    the party away from them, and is gone on with from there. (Dawn without
+    powders, seeds 0-9: 6 get out so, none by the plain way.) Empty: there is
+    none at all."""
     out, here = _steps_out(chart, sight.map_id, chart.land(sight.map_id)), (sight.x, sight.y)
     if here not in out:
         return []
@@ -209,10 +212,8 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     while ahead:
         _, _, _, cost, state = heappop(ahead)
         at, after, bribes = state
-        if at not in out:
+        if at not in out or len(came) > _LOOKED_AT:
             break
-        if len(came) > _LOOKED_AT:
-            return []
         if at not in onto:
             beside = [(at[0] + dx, at[1] + dy) for dx, dy in BESIDE]
             onto[at] = [at, *(to for to in beside if to not in still and (to in out or chart.takes_away(sight.map_id, *to)))]
