@@ -5,7 +5,7 @@ from itertools import pairwise
 
 import pytest
 
-from py_exodus.constants import SOSARIA
+from py_exodus.constants import SOSARIA, Direction
 from py_exodus.hands import gates
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
@@ -367,3 +367,29 @@ def test_it_waits_for_a_gate_out_of_the_reach_of_one_who_followed_and_is_held(pl
     shot = []
     end, _, squares = walk(play, trip(full, goal), full, lambda turn: let_run(play), sees=lambda s: shot.append(in_reach(s, (s.x, s.y), full)))
     assert end == Done() and sum(shot) <= 6, sum(shot)
+
+
+def test_by_the_gates_and_then_the_ship_it_left_there(play, full):
+    """Discovery seeds 1, 30 and 43 (2026-12-23): the party sailed to a gate
+    and stepped through, and from the isles the gates go round by it knew no
+    way home: none led to a land it could walk home from, only back to its
+    ship. Two sat there to the end of the game, and one starved."""
+    isle, ship, goal = SITES[7], (4, 8), (30, 2)  # an isle with no site, and none by land from any
+    on, sight = lands(full, SOSARIA), look(play.sm)
+    assert on[goal] not in {on[at] for at in SITES.values()} | {on[isle]}
+    assert gates.way_over(sight, full, isle, {goal}, sites=SITES) is None
+    assert gates.way_over(sight, full, isle, {goal}, ships={ship}) is None
+    way = gates.way_over(sight, full, isle, {goal}, ships={ship}, sites=SITES)
+    assert way and SITES[0] in way.squares and way.squares.index(SITES[0]) < way.squares.index("b")
+    play.party.x, play.party.y = isle
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 47, 55
+    play.party.dynamic_objects = [{"tile": "frigate", "x": ship[0], "y": ship[1]}]
+    go = Go([goal], SOSARIA)
+    go.ships, go.sites = {ship}, SITES
+
+    def shifting(turn):  # it sails south first, and then north
+        let_run(play)
+        play.party.wind_direction = (Direction.SOUTH, Direction.NORTH)[turn % 2]
+
+    end, _, squares = walk(play, go, full, shifting)
+    assert end == Done() and SITES[0] in squares
