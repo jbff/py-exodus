@@ -166,7 +166,7 @@ def test_a_party_held_back_takes_the_mark_of_kings(game, assets):
         keys += play(game.sm, player, 1, no_fights(game))
         assert len(keys) < 400, keys[-12:]
     assert ways(player)[:2] == ["light_torch", "touch_kings"] and player.choices[1].result == "done"
-    assert player._now.errand.way == "see_lord_british"  # held back no longer
+    assert player._now.errand.way == "rise_early"  # held back no longer
 
 
 def test_the_fit_line_is_over_the_rods_hurt():
