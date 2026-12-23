@@ -61,6 +61,8 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
     out = Walk(sight.map_id, chart.ways_out(sight.map_id), wary=wary)
     if stopping := _stop_time(sight):
         return stopping
+    if order.memory.get("past") == []:  # no way past them was found: the plain one
+        return hold_off(order, sight) or out
     if not sight.hunted or sight.time_stopped or sight.time_stops:
         return out
     living, all_of_it = sight.living, sum(m.gold for m in sight.members)
@@ -74,7 +76,7 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
         way = _way_past(sight, chart, them)
     order.memory["past"] = way
     if not way:
-        return out
+        return hold_off(order, sight) or out
     to = tuple(way[0][0])
     guards = {him[1:] for him in them.values()}
     forget_paid(order, guards)
@@ -120,24 +122,36 @@ def known(before: dict[int, Him], last: Sight | None, sight: Sight, chart: Chart
     This is a memory of the guards (the user, 2026-12-22): of this visit
     only, gone when the party leaves the town, and used for nothing but the
     way out. It was needed. In Grey, on seeds 0-19, one party was wiped out
-    with it; 18 with the same search past the guards in sight only, which
+    when it was tried; 18 with the same search past the guards in sight only, which
     turned from a guard, lost sight of him and walked back to him; and 16
     with the nearest way out, round those in sight."""
     if sight.place != "town" or last is None or last.map_id != sight.map_id:
         before = {}
     elif sight.hunted and sight.turn != last.turn and not (last.time_stopped or sight.time_stopped):
         whos, ground = sorted(before, reverse=True), _ground(sight, chart, before)
-        then, _ = _follow((sight.x, sight.y), tuple(before[who][1:] for who in whos), ground, {})
+        then: Them = tuple(before[who][1:] for who in whos)
+        # A fight takes a turn more, without whom was fought. The first of the
+        # visit sets the guards on the party: they have taken only that one.
+        turns = sight.turn - last.turn
+        for _ in range(turns if last.hunted else min(turns, 1)):
+            then, _ = _follow((sight.x, sight.y), then, ground, {})
         before = {who: (before[who][0], *at) for who, at in zip(whos, then) if at}
     unseen = {who: him for who, him in before.items() if him[0] == GUARD and him[1:] not in sight.seen}
     return unseen | {f.who: (f.name, f.x, f.y) for f in sight.figures if f.name == GUARD or f in _hunters(sight)}
+
+
+def paid(guards: dict[int, Him], done: Do, sight: Sight) -> dict[int, Him]:
+    """Those known of but the one a bribe is given to, who is gone before the
+    others step. One it fails with is still in sight."""
+    ways = {(sight.x + dx, sight.y + dy) for (dx, dy), key in KEYS.items() if ("bribe:direction", key) in done.answers}
+    return {who: him for who, him in guards.items() if him[1:] not in ways}
 
 
 def _ground(sight: Sight, chart: Chart, them: Collection[int]) -> frozenset[Square]:
     """Where those who hunt the party can step in the town: on the ground
     they walk on, but not onto the others in sight."""
     others = {(f.x, f.y) for f in sight.figures if f.who not in them}
-    return _walked(chart, sight.map_id, chart.land(sight.map_id)) - others
+    return _walked(chart.land(sight.map_id)) - others
 
 
 def _follow(party: Square, them: Them, ground: frozenset[Square], wants: dict) -> tuple[Them, bool]:
@@ -180,9 +194,8 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     square the party does something to (a step, a turn passed on its own, a
     guard bribed), and where it and they are before. It is counted in steps
     and what counts for steps: a bribe one for each piece of gold, a fight
-    that can't be kept out of more than any way round it. None is found:
-    the best there was when it had looked long enough. Empty: no way out is
-    known from here."""
+    that can't be kept out of more than any way round it. Empty: no way
+    out is known from here, or none was found when it had looked long enough."""
     out, here = _steps_out(chart, sight.map_id, chart.land(sight.map_id)), (sight.x, sight.y)
     if here not in out:
         return []
@@ -191,13 +204,15 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.members) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
     # Of ways that look as dear, the one with the fewest steps still to go.
-    ahead, order = [(out[here], out[here], 0, 0, begin)], count(1)
+    ahead, nth = [(out[here], out[here], 0, 0, begin)], count(1)
     onto: dict[Square, list[Square]] = {}  # by its square, where the party may go
     while ahead:
         _, _, _, cost, state = heappop(ahead)
         at, after, bribes = state
-        if at not in out or len(came) > _LOOKED_AT:
+        if at not in out:
             break
+        if len(came) > _LOOKED_AT:
+            return []
         if at not in onto:
             beside = [(at[0] + dx, at[1] + dy) for dx, dy in BESIDE]
             onto[at] = [at, *(to for to in beside if to not in still and (to in out or chart.takes_away(sight.map_id, *to)))]
@@ -217,7 +232,9 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
             if then not in came:
                 came[then] = state, to
                 to_go = out.get(party, 0)
-                heappush(ahead, (spent + to_go, to_go, next(order), spent, then))
+                heappush(ahead, (spent + to_go, to_go, next(nth), spent, then))
+    else:
+        return []
     way = []
     while came[state]:
         state, to = came[state]
@@ -226,7 +243,7 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
 
 
 @lru_cache(maxsize=2)
-def _walked(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> frozenset[Square]:
+def _walked(land: tuple[str | None, ...]) -> frozenset[Square]:
     """The ground people walk on, as far as the map is known."""
     return frozenset((i % SIZE, i // SIZE) for i, name in enumerate(land) if terrain_ok(GUARD, name))
 

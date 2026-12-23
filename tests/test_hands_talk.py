@@ -134,6 +134,43 @@ def test_a_town_with_locked_doors_is_found_to_have_more(assets):
     assert end == Done() and ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
 
 
+def test_one_who_walked_off_is_heard_on_the_next_visit(assets):
+    """Seen, and gone when the party comes to them: the town is not crossed
+    off without them, and the next errand there hears them, though all of the
+    town has been looked over."""
+    play, book, chart = new_game(assets, seed=3), Book(), Chart.blank(assets)
+    party(play)
+    spot, note, gone = into(play, BRITAIN), talk_jobs.note, []
+
+    def seen_and_gone(sight, book):
+        note(sight, book)
+        if not gone and (left := book.unheard(BRITAIN)):
+            gone.append(max(left))
+            npcs = play.screen.game_map.npcs
+            npcs.remove(next(n for n in npcs if n.number == gone[0]))
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(talk_jobs, "note", seen_and_gone)
+        order = Order("talk", "learn", spot, shop="untalked")
+        end, talks, _ = talked(play, order, chart, book)
+    assert end == Failed("not there") and "no_more" not in order.memory and "found" not in order.memory
+    assert gone[0] not in {n.number for n in talks}
+    book.note_heard(BRITAIN, talk_jobs.heard(order))  # the pen's
+    book.leave_all_but(SOSARIA)
+    into(play, BRITAIN)
+    end, talks, _ = talked(play, Order("talk", "learn", spot, shop="untalked"), chart, book)
+    assert end == Done() and [n.number for n in talks] == gone
+
+
+def test_a_talk_saved_when_people_were_counted_begins_afresh():
+    """Its counts are nobody's numbers: none gets into the Book."""
+    old = Order("talk", "learn", SPOT, shop="untalked").to_dict()
+    old["memory"] = {"people": [[3, 4], [5, 6]], "tries": {"talk 0": 1, "talk 1": 1}, "square": [9, 9]}
+    assert not Order.from_dict(old).memory
+    new = {**old, "memory": {"people": {"3": [3, 4]}, "tries": {"talk 3": 1}}}
+    assert talk_jobs.heard(Order.from_dict(new)) == [3]
+
+
 def test_nobody_the_book_has_heard_is_talked_to(assets):
     """Nor one who came at the party to fight: he is hostile to the hands,
     and no reason to come again."""
@@ -271,7 +308,7 @@ def test_those_who_stand_round_the_circle_are_found(assets):
     party(play)
     order = Order("talk", "learn", into(play, YEW), shop="untalked")
     end, talks, _ = talked(play, order)
-    assert end == Done()
+    assert end in (Done(), Failed("not there"))  # one more walks about in the woods, and may be lost there
     four = [n for n in talks if Book.CIRCLE_SAID in (n.conversation or "")]
     around = [(x, y) for kind, _, x, y, _ in order.memory["found"] if kind == "in_circle"]
     assert len(four) == 4 and sorted(around) == sorted((n.x, n.y) for n in four)

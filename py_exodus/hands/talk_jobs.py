@@ -7,9 +7,10 @@ memory (``found``, ``no_more``).
 A town is as new at every visit, and its people are the same: the picture
 names each by a number (Figure.who), so nobody is talked to twice, over
 visits, errands and saves (``Order.no_talk``). Nor is it looked over twice:
-the Book keeps the squares that have been in sight, and where those stand
-who were seen and not yet heard (``note``). The job remembers, in its order,
-where it first saw each.
+the Book keeps the squares that have been in sight, and where those were
+who were seen and not yet heard (``note``): the town stays open for them, and
+one who has walked off is looked for in all of it, last of all. The job
+remembers, in its order, where it first saw each.
 """
 from __future__ import annotations
 
@@ -41,7 +42,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone in the town whose way in is ``order.spot`` is talked to
     once, but the guards, the keepers and Lord British: the nearest in
     sight first; with none, the party walks to the nearest street square
-    not yet in sight; with none left, the town has ``no_more``. Nobody is
+    not yet in sight; with none left, the town has ``no_more``. Someone
+    lost on the way fails it, "not there": another visit is due. Nobody is
     attacked. A town of the streets with a locked door that leads where the
     party has not seen is ``found`` "locked".
 
@@ -105,8 +107,11 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         if not through:
             behind = _behind(chart, sight.map_id, street) - shut
             looks = {(x + dx, y) for x, y in behind for dx in (-1, 1)} & street  # from there one sees through
-    unheard = order.unheard.keys() | {int(who) for who in memory["people"]}
-    if not doors and (behind or unheard.difference(order.no_talk, heard(order))):
+    left = [{first, *_around(first)} & street for who, (first, _) in order.unheard.items() if not _over(order, who)]
+    if any(left):  # someone who could be got to has walked off, and may be anywhere: it is not talked through
+        lost = _go_on(order, _unburnt(sight, chart, (street - order.looked_now).difference(sight.seen)), near)
+        return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
+    if not doors and (behind or left):
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
     return Done()
@@ -130,23 +135,31 @@ def to_see(
     room does that was seen through its door (``doors``: at a locked door
     too). It is kept while there is a way to it, so a guard who steps to and
     fro does not turn the party to and fro. None: there is none."""
-    memory, unseen = order.memory, _unseen(order, sight, chart, street, doors)
-    kept = tuple(memory.get("square") or ())
-    square = kept if kept in unseen and near({kept: {kept}}) else near({at: {at} for at in unseen})
-    memory["square"] = square and list(square)
+    return _go_on(order, _unseen(order, sight, chart, street, doors), near)
+
+
+def _go_on(order: Order, squares: set[Square], near: Callable[[dict], Any]) -> Square | None:
+    """The one of the ``squares`` the party was going to, or the nearest."""
+    kept = tuple(order.memory.get("square") or ())
+    square = kept if kept in squares and near({kept: {kept}}) else near({at: {at} for at in squares})
+    order.memory["square"] = square and list(square)
     return square
 
 
 def _unseen(order: Order, sight: Sight, chart: Chart, street: set[Square], doors: bool) -> set[Square]:
     """What the party has never seen of the ``street``, or where the Chart
-    ends, or someone stands who is still to be talked to. Nobody walks out over ground that burns to see more of it; with
-    the Mark of Fire none does."""
+    ends, or someone stands who is still to be talked to."""
     ends = frontier(chart, sight.map_id, Transport.FOOT, sight.seen, doors=doors) & street
-    waiting = {at for who, at in order.unheard.items() if not _over(order, who)}
-    unseen = (street - order.looked | waiting & street).difference(sight.seen) | ends
-    if "fire" not in sight.marks:
-        unseen = {at for at in unseen if not chart.ground(sight.map_id, *at).burns}
+    unseen = _unburnt(sight, chart, (street - order.looked).difference(sight.seen) | ends)
+    waiting = [at for who, (_, at) in order.unheard.items() if at and at not in sight.seen and not _over(order, who)]
+    unseen |= {beside for at in waiting for beside in (at, *_around(at))} & street
     return {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
+
+
+def _unburnt(sight: Sight, chart: Chart, squares: set[Square]) -> set[Square]:
+    """Nobody walks out over ground that burns only to see more of the town;
+    with the Mark of Fire none does."""
+    return {at for at in squares if "fire" in sight.marks or not chart.ground(sight.map_id, *at).burns}
 
 
 def nearest(
@@ -190,7 +203,11 @@ def _folk(memory: dict, sight: Sight) -> dict[int, Figure]:
 
 
 def _beside(f: Figure) -> list[Square]:
-    return [(f.x + dx, f.y + dy) for dx, dy in BESIDE]
+    return _around((f.x, f.y))
+
+
+def _around(at: Square) -> list[Square]:
+    return [(at[0] + dx, at[1] + dy) for dx, dy in BESIDE]
 
 
 class _Judged(NamedTuple):

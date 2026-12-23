@@ -234,12 +234,12 @@ def _working(party: Any) -> frozenset[str]:
 
 
 def _turned_on(screen: Any, place: Place) -> dict[str, Any]:
-    """Whether a town's guards hunt the party, and who came at it, if it is in that fight."""
+    """Whether a town has turned on the party, on this visit to it, and who came at it, if it is in that fight."""
     if not isinstance(screen, TownScreen) or screen.game_map is None:
         return {}
     him = screen._combat_npc if place == "fight" else None
     return {
-        "hunted": any(p.turned for p in screen.game_map.npcs),
+        "hunted": screen.game_map.alarmed,
         "foe": None if him is None or him.turned else him.number,
     }
 

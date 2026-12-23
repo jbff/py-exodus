@@ -107,7 +107,8 @@ class Hands:
             self.note(sight)
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
-            order.looked, order.unheard = self._book.looked(sight.map_id), self._book.unheard(sight.map_id)
+            order.looked, order.looked_now = self._book.looked(sight.map_id), self._book.looked_now(sight.map_id)
+            order.unheard = self._book.unheard(sight.map_id)
             order.guards = [[who, *him] for who, him in sorted(self._guards.items())]
         if self._command:
             answer = self._carry_on(order, self._command, sight)
@@ -128,6 +129,7 @@ class Hands:
     def _carry_on(self, order: Order, command: Command, sight: Sight) -> Answer:
         answer = command.step(sight)
         if self._doing and command.given:
+            self._guards = pursuit.paid(self._guards, self._doing, sight)
             count(order, self._doing, sight, self._chart)
             self._doing = None
         return answer

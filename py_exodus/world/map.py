@@ -131,6 +131,9 @@ class GameMap:
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)
     revision = 0  # tile-edit counter (not a dataclass field)
+    #: A town: a fight or a theft's alarm on this visit has turned its guards
+    #: on the party. As MapNpc.turned, for autoplay's eyes only.
+    alarmed = False
 
     def get_tile(self, x: int, y: int) -> TileDef | None:
         """Get TileDef at (x, y), handling border wrapping when configured."""

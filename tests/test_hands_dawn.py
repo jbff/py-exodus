@@ -1,11 +1,14 @@
 """Dawn (py_exodus/hands/dawn_jobs.py), in the real game: the castle's jester
 who tells where it is, the wait for its gate, the wizard walled in by two
 others, and the way out with time stopped; and what is packed for it."""
+from dataclasses import replace
+
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Profession, Spell
 from py_exodus.entities.upkeep import guild_lots, piece_prices
+from py_exodus.hands import pursuit
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import BESIDE, Chart
 from py_exodus.hands.eyes import look
@@ -79,7 +82,7 @@ def beside_a_guard(play, *steps):
     guards = [n for n in screen.game_map.npcs if n.tile_name == "guard"][: len(steps)]
     for guard, (dx, dy) in zip(guards, steps):
         guard.x, guard.y, guard.movement, guard.turned = ROAD[0] + dx, ROAD[1] + dy, "ATTACK_AVATAR", True
-    screen.game_map.npcs = guards
+    screen.game_map.npcs, screen.game_map.alarmed = guards, True
     return dawn(no_more=True, **{"in": True})
 
 
@@ -91,6 +94,7 @@ def fights(monkeypatch):
 
     def fight(screen, npc):
         fought.append((npc.tile_name, npc.x, npc.y))
+        screen.game_map.alarmed = True
         for person in screen.game_map.npcs:
             if person.tile_name == "guard":
                 person.movement, person.turned = "ATTACK_AVATAR", True
@@ -374,6 +378,73 @@ def test_every_guard_is_bribed_while_the_gold_lasts(play, fights):
         assert run(play, hands, upto=9)[1][0] == "o" and play.party.gold == left * BRIBE
         assert run(play, hands, upto=1)[1] == ["left"]
     assert not fights
+
+
+def where_they_are(play, monkeypatch):
+    """At each look, where the hands would take the guards to be from the
+    look before alone, seeing nobody; and where they are."""
+    pairs, known = [], pursuit.known
+
+    def blind(before, last, sight, chart):
+        nobody = known(before, last, replace(sight, figures=(), seen={}), chart)
+        pairs.append(({who: him[1:] for who, him in nobody.items()}, {n.number: (n.x, n.y) for n in play.screen.game_map.npcs}))
+        return known(before, last, sight, chart)
+
+    monkeypatch.setattr(pursuit, "known", blind)
+    return pairs
+
+
+def test_after_a_bribe_the_others_are_a_step_on(play, fights, monkeypatch):
+    """The one paid is gone before they move."""
+    order = beside_a_guard(play, (3, -3), (4, 2), (-1, 0))
+    play.party.members[1].gold = BRIBE
+    pairs, hands = where_they_are(play, monkeypatch), given(play, order)
+    while len(play.screen.game_map.npcs) == 3:
+        run(play, hands, upto=1)
+    hands.step(play.sm)
+    assert not fights and len(pairs[-1][1]) == 2 and pairs[-1][0] == pairs[-1][1]
+
+
+def test_after_a_fight_the_others_are_two_steps_on(play, monkeypatch):
+    """The one that breaks into the turn, and the turn that ends it."""
+    order = beside_a_guard(play, (5, -5), (5, 3), (-1, 0))
+    monkeypatch.setattr(TownScreen, "_start_exodus_combat", lambda screen, npc: beaten(play, screen, npc))
+    pairs, hands = where_they_are(play, monkeypatch), given(play, order)
+    while len(play.screen.game_map.npcs) == 3:
+        run(play, hands, upto=1)
+    hands.step(play.sm)
+    assert len(pairs[-1][1]) == 2 and pairs[-1][0] == pairs[-1][1]
+
+
+def beaten(play, screen, npc):
+    """A fight that is won at once, and the turn after it."""
+    screen._combat_npc = npc
+    screen.end_combat(True)
+    screen._turn_owed = False
+    screen._finish_turn(None)
+
+
+def test_the_town_stays_turned_when_the_last_guard_is_gone(play, fights):
+    """A fact of the visit, not of who is left."""
+    beside_a_guard(play, (-1, 0))
+    assert look(play.sm).hunted
+    play.screen.game_map.npcs.clear()
+    assert look(play.sm).hunted
+    play.sm.pop_screen()
+    inside(play)
+    assert not look(play.sm).hunted
+
+
+def test_with_no_way_past_them_found_it_takes_the_plain_way_out(play, fights, monkeypatch):
+    """The search that has looked long enough is not made again; the guard
+    beside the party is bribed as before, and the job ends."""
+    order = beside_a_guard(play, (4, -3), (5, 2), (6, 0))
+    play.party.members[1].gold = BRIBE
+    searches, way_past = [], pursuit._way_past
+    monkeypatch.setattr(pursuit, "_LOOKED_AT", 5)
+    monkeypatch.setattr(pursuit, "_way_past", lambda *a: searches.append(way_past(*a)) or searches[-1])
+    end, _ = run(play, given(play, order))
+    assert end == Done() and play.screen.map_id == SOSARIA and searches == [[]]
 
 
 def test_the_party_leaves_with_the_line_heard(play, fights):

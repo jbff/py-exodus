@@ -49,8 +49,8 @@ def view(
     the party has done that only the map in the head tells (trips.known).
     ``shut_in``: the party in a town, on a square from which the Chart knows
     no way out with the keys it has (people are no walls: they move, and
-    the walk waits for them). ``hunted``: the guards of the town are after
-    the party (Sight.hunted). ``gate``: a moongate open in sight that may
+    the walk waits for them). ``hunted``: the town has turned on the party
+    (Sight.hunted), but for the Castle of Death, which is fought through. ``gate``: a moongate open in sight that may
     carry the party, if it goes there now, to a number whose site the
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
@@ -63,7 +63,7 @@ def view(
         sight, chart, gates.sites(book, SOSARIA), sea.ships(book, SOSARIA), word(book)
     )
     said = {on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy, at_gate: town,
-            shut_in: chart is not None and _shut_in(sight, chart), hunted: sight.hunted}  # fmt: skip
+            shut_in: chart is not None and _shut_in(sight, chart), hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)

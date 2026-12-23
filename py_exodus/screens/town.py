@@ -588,6 +588,7 @@ class TownScreen(BaseScreen):
         # it. They hunt the party for the rest of the visit (towns reset on
         # entry). User ruling 2026-11-25 (ledger B-15): exactly LairWare.
         if self.game_map is not None:
+            self.game_map.alarmed = True
             for person in self.game_map.npcs:
                 if getattr(person, "tile_index", -1) in (18, 19):
                     person.movement = "ATTACK_AVATAR"

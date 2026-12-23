@@ -31,9 +31,10 @@ class Order:
     at each look: the moongates' sites known by now, each [number, x, y];
     and so ``no_talk``: who in the town the party is in has been heard, or
     has come at it to fight; ``looked``, the squares of it that have been in
-    sight, and ``unheard``, where each was last seen who is still to be
-    talked to there (these two are not saved with it: the Book is); and ``guards``: each guard there it knows of
-    (pursuit.known), as [number, tile, x, y]."""
+    sight, and ``looked_now``, on this visit; ``unheard``, of each who is still to be talked to there, where
+    they were first seen and where to look for them now; and ``guards``, each
+    guard there it knows of (pursuit.known), as [number, tile, x, y]. The
+    last four are not saved with it: they are given anew at the next look."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -56,18 +57,23 @@ class Order:
     sites: list[list[int]] = field(default_factory=list)
     no_talk: list[int] = field(default_factory=list)
     looked: frozenset[Square] = frozenset()
-    unheard: dict[int, Square] = field(default_factory=dict)
+    looked_now: frozenset[Square] = frozenset()
+    unheard: dict[int, tuple[Square, Square | None]] = field(default_factory=dict)
     guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        kept = asdict(replace(self, looked=frozenset(), unheard={}))
-        del kept["looked"], kept["unheard"]
+        kept = asdict(replace(self, looked=frozenset(), looked_now=frozenset(), unheard={}, guards=[]))
+        del kept["looked"], kept["looked_now"], kept["unheard"], kept["guards"]
         return {**kept, "spot": self.spot and list(self.spot)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
-        """What an order no longer has is dropped."""
+        """What an order no longer has is dropped; and so is the memory of a
+        talk from when people were counted as they were seen: those counts
+        are nobody's numbers."""
         kept = {k: v for k, v in data.items() if k in {f.name for f in fields(cls)}}
+        if isinstance(kept.get("memory", {}).get("people"), list):
+            kept["memory"] = {}
         return cls(**{**kept, "spot": data["spot"] and Spot(*data["spot"])})
 
 

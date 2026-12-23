@@ -155,6 +155,7 @@ def do_steal(
         if roll(256) & 0x03:
             return [STEAL_FAILED]
         if game_map is not None:
+            game_map.alarmed = True
             for npc in game_map.npcs:
                 if str(getattr(npc, "tile_name", "")).lower() == "guard":
                     npc.movement = "ATTACK_AVATAR"
