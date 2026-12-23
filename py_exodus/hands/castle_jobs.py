@@ -61,7 +61,7 @@ def explore_castle(order: Order, sight: Sight, chart: Chart) -> Next:
         return way
     if plan_known(chart, sight.marks, sum(m.keys for m in sight.members)):
         return Done()
-    return look_round.about(sight, chart) or Failed("no way")
+    return look_round.about(order, sight, chart) or Failed("no way")
 
 
 def insert_cards(order: Order, sight: Sight, chart: Chart) -> Next:

@@ -200,7 +200,7 @@ def test_those_who_cross_the_way_hide_nothing_for_good(play, assets):  # noqa: F
                 for person in someone:  # far off
                     person.x, person.y = 0, 0
 
-        JOBS["look_about"] = lambda order, sight, chart: look_round.about(sight, chart) or Done()
+        JOBS["look_about"] = lambda order, sight, chart: look_round.about(order, sight, chart) or Done()
         try:
             hands = Hands(chart)
             hands._chart._holds = lambda map_id: False  # a place that nobody strolls through

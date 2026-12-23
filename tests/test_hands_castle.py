@@ -427,5 +427,5 @@ def test_looking_round_never_steps_on_anyone(ready, assets):  # noqa: F811
     sight = look(ready.sm)
     blank.note(sight)
     standing = {(f.x, f.y) for f in sight.figures}
-    walk = about(sight, blank)
+    walk = about(Order("explore_castle", "", None), sight, blank)
     assert standing and walk.off == standing and not standing & set(walk.goals)

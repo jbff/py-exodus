@@ -103,6 +103,35 @@ def way_outs_water(chart: Chart, map_id: int) -> set[Square]:
     return chart.walks(map_id, {at for at in sides if chart.open_to(map_id, *at, Transport.SHIP)}, Transport.SHIP)
 
 
+def waters_to(chart: Chart, map_id: int, goals: frozenset[Square], doors: bool) -> frozenset[Square]:
+    """The waters that lead to one of the ``goals``, or to the land it is
+    part of, as far as is known; with ``doors`` (a key), those behind a
+    locked door in them as well."""
+    return _waters_to(chart, map_id, goals, doors, chart.land(map_id))
+
+
+@lru_cache(maxsize=4)
+def _waters_to(
+    chart: Chart, map_id: int, goals: frozenset[Square], doors: bool, land: tuple[str | None, ...]
+) -> frozenset[Square]:
+    """Worked out once for ``land``, the map as it is known."""
+
+    def joined(squares: Iterable[Square], steps: Iterable[Square]) -> set[Square]:
+        near = {chart.on_map(map_id, x + dx, y + dy) for x, y in squares for dx, dy in steps}
+        return chart.walks(map_id, {at for at in near if chart.open_to(map_id, *at, Transport.SHIP)}, Transport.SHIP)
+
+    on = lands(chart, map_id)
+    ashore = {on[at] for at in goals if at in on}
+    water = joined(goals | {at for at, part in on.items() if part in ashore}, ((0, 0), *BESIDE))
+    known = ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name and doors)
+    locked = [at for at in known if chart.locked(map_id, *at)]
+    # A door is opened from its west or its east (route.Ways).
+    sides = [joined({at}, ((-1, 0), (1, 0))) for at in locked]
+    while more := [side for side in sides if side & water and not side <= water]:
+        water.update(*more)
+    return frozenset(water)
+
+
 def beside(chart: Chart, map_id: int, water: Set[Square]) -> set[Square]:
     """The land beside those squares."""
     near = {chart.on_map(map_id, x + dx, y + dy) for x, y in water for dx, dy in BESIDE}
