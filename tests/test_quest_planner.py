@@ -1739,33 +1739,6 @@ def test_a_reserved_errand_keeps_its_gold_through_a_food_pack(p, full):
     assert (p.errands[-1].amount, p.errands[-1].out) == (39, True)
 
 
-def test_an_errand_that_cannot_set_out_yet_keeps_no_gold_from_the_grocer(p, full):
-    """Discovery seed 20 (2026-12-23): the dig for the Exotic weapon waited
-    thousands of turns for word of where to dig, 300 gold reserved for the
-    food of its trip, so every grocer sold the party the least it could go
-    on with. Only what waits to be packed for is saved for."""
-    v = view(food=(10,) * 4, gold=700)
-    e = p.now(v, full)
-    assert (e.way, e.emergency) == ("grocer", "starving")
-    amounts = []
-    for gated in (False, True):
-        q = Planner(p.tree, p.costs)
-        q.now(v, full)
-        waiting = Errand("dig_weapon", "exotic:weapon", None, 100, reserved=300, gated=gated)
-        q.errands.insert(0, waiting)
-        way = q.tree.ways["grocer"]
-        amounts.append(q._stocked(way, q._ask_of(q._served[-1][0]), e.spot, q._free(way, q.errands[-1]), e.reserved))
-    assert amounts[0] < amounts[1] == 150
-
-
-def test_the_grocer_it_was_on_its_way_to_keeps_no_gold_from_the_one_it_needs(p, full):
-    """Starving on the way to stock up: one visit, with the gold of both."""
-    e = p.now(everyone(view(food=(26,) * 4, gold=200), armed=True, armoured=True), full)
-    assert (e.way, e.emergency, e.reserved) == ("grocer", None, 40)
-    e = p.now(everyone(view(food=(24,) * 4, gold=200), armed=True, armoured=True), full)
-    assert (e.way, e.emergency, e.amount) == ("grocer", "starving", 69)  # 59 with the 40 kept
-
-
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
     """Set off under 25 food, over at 50: what is had in between is not
     enough, and the same 40 alone sets nothing off."""

@@ -44,7 +44,6 @@ class Errand:
     amount: int = 0  # the bar its need has to reach: buy up to this
     spent: int = 0
     reserved: int = 0  # gold no other errand may count on
-    gated: bool = False  # it waits for a gate: what it will pack is not saved for yet
     emergency: str | None = None  # the one it is done for
     out: bool = False  # it has passed its door
     inside: int | None = None  # the map it was interrupted in
@@ -275,10 +274,11 @@ class Planner:
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot, ask)
         errand.out = not plan.needs and not plan.shop
-        errand.reserved, errand.gated = plan.gold, bool(plan.needs)  # from the start, also while its gates are seen to
+        errand.reserved = plan.gold  # from the start, also while its gates are seen to
         if errand.out:
-            if way.buys:  # the shop its gold was figured for
-                errand.amount = self._stocked(way, ask, plan.spot, self._free(way, errand), plan.gold)
+            if way.buys:  # with the gold no other errand has reserved
+                free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
+                errand.amount = self._stocked(way, ask, plan.spot, free, plan.gold)  # the shop its gold was figured for
             return
         lack, first = (plan.needs or plan.shop)[0]
         if not plan.needs and lack.need != GOLD:
@@ -464,12 +464,6 @@ class Planner:
             cost += plan.cost
             shop.insert(0, (lack, plan))
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
-
-    def _free(self, way: Way, errand: Errand) -> int:
-        """The gold a shop may stock up with: what no other errand has
-        reserved, but one that waits for a gate, or for the same goods."""
-        others = (e for e in self.errands if e is not errand and not e.gated and self.tree.ways[e.way].buys != way.buys)
-        return self._view.gold - sum(e.reserved for e in others)
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:
         """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock with gold to spare."""
