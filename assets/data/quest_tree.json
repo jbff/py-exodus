@@ -21,7 +21,7 @@
   "outfitted:weapons": {"label": "better weapons", "short": "Weapons", "sort": "earned", "test": ["outfitted:weapons"], "ways": ["buy_weapons"]},
   "outfitted:armour": {"label": "better armour", "short": "Armour", "sort": "earned", "test": ["outfitted:armour"], "ways": ["buy_armour"]},
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["see_lord_british"]},
-  "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 2], "ways": ["see_lord_british"]},
+  "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "everyone"], "ways": ["rise_early"]},
   "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["rise"]},
   "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": "exp_a_level", "ways": ["raid", "hunt"]},
   "held_back": {"label": "experience", "sort": "earned", "test": ["held_back", 1, "any"], "ways": ["hunt"]},
@@ -136,7 +136,12 @@
   "see_lord_british": {
    "label": "Visiting Lord British", "does": "see_lord_british", "cost": "town", "spot": "lord_british",
    "needs": [["experience"]],
-   "yields": ["level", "max_hp", "risen"]
+   "yields": ["level", "max_hp"]
+  },
+  "rise_early": {
+   "label": "Visiting Lord British", "does": "see_lord_british", "cost": "town", "spot": "lord_british", "gain_steps": 10,
+   "needs": [["experience"]],
+   "yields": ["risen"]
   },
   "rise": {
    "label": "Visiting Lord British", "does": "see_lord_british", "cost": "town", "spot": "lord_british",

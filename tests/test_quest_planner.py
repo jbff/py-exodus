@@ -111,7 +111,7 @@ def test_the_tree_picks_the_need_not_the_cost(p, full):
     party is armed."""
     v = view(gold=600, ship=True, at=Spot(0, 33, 4))
     v, taken = play(p, v, full, 8)
-    assert taken == ["buy_weapons", "buy_armour", "dig_weapon", "dig_armour"] + ["hunt", "see_lord_british"] * 2
+    assert taken == ["buy_weapons", "buy_armour", "dig_weapon", "dig_armour"] + ["hunt", "rise_early"] * 2
 
 
 @pytest.mark.parametrize("level, marks", ((1, ()), (MARK_LEVEL, ()), (DEPTHS_LEVEL, ("kings",))))
@@ -528,7 +528,24 @@ def test_a_need_earlier_in_the_quest_is_seen_when_an_errand_ends(t, c):
     assert p.now(ready(v), book) is e  # what is out is finished
     p.over("done", ready(v), book, 50)
     e = p.now(ready(v), book)
-    assert (e.way, e.need, len(p.errands)) == ("see_lord_british", "risen", 1)
+    assert (e.way, e.need, len(p.errands)) == ("rise_early", "risen", 1)
+
+
+def test_a_level_due_is_fetched_when_the_hp_it_adds_is_worth_the_walk(t, c):
+    """The user, 2026-12-23: no patrol goes on with 67% more max HP to be
+    had, and no walk across the land is made for 4%."""
+
+    def goes(at, level, due):
+        v, book = searching(level)
+        cleric = replace(v.members[2], hp=level * 100 + 50, max_hp=level * 100 + 50, ready_to_rise=due)
+        v = replace(v, at=at, members=(*v.members[:2], cleric, v.members[3]))
+        return Planner(t, c).now(v, book).way == "rise_early"
+
+    gate, far = Spot(0, *BRITAIN_GATE), Spot(0, 8, 56)
+    assert goes(gate, 1, 1) and goes(far, 1, 1)
+    assert goes(gate, 24, 1) and not goes(far, 24, 1)
+    assert goes(far, 10, 15)  # one member alone, far behind
+    assert not goes(gate, 10, 0)
 
 
 def test_a_need_later_in_the_quest_drops_nothing(t, c):
@@ -548,7 +565,7 @@ def test_an_earlier_need_with_no_open_way_drops_nothing(t, c):
     p.now(v, book)
     waiting = p.errands[0]
     for s in book.spots("lord_british"):
-        p._aside["see_lord_british", s, False] = (book.changes, 10, 0, 5000)
+        p._aside["rise_early", s, False] = (book.changes, 10, 0, 5000)
     p.over("done", ready(v), book, 50)
     p.now(ready(v), book)
     assert p.errands[0] is waiting
@@ -2308,7 +2325,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         spots = book.spots(way.spot) if way.spot else ()
         spots = spots or ((v.at,) if name == "hunt" else ())
         near = [p.costs.travel(v.at, s) for s in spots]
-        near = [n for n in near if way.near is None or n <= way.near]
+        most = way.near if way.gain_steps is None else way.gain_steps * v.hp_gain
+        near = [n for n in near if most is None or n <= most]
         if name in path or (way.near is not None and not near) or (spots and not near):
             continue
         if way.stakes:

@@ -90,6 +90,9 @@ class Way:
     pack: tuple[Ask, ...] = ()  # checked once, at the door
     yields: tuple[str, ...] = ()  # need ids
     near: int | None = None  # steps; farther than this, the way is closed
+    #: The steps each percent of max HP that the levels due would add is worth
+    #: walking (View.hp_gain): farther than they come to, the way is closed.
+    gain_steps: int | None = None
     depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
     waits: str | None = None  # key in the cost table: the longest wait at its gate, on Sosaria, to pack food for
     prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way

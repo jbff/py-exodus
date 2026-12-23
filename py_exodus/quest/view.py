@@ -14,7 +14,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Spell, Status
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.entities import risk
-from py_exodus.entities.character import MARK_SLOTS
+from py_exodus.entities.character import MARK_SLOTS, max_hp_at
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import HEAL_EVERY
 from py_exodus.entities.upkeep import POISON, STATUS_WORDS, equal_share, fee, hp_at, kept_for_the_dead, lacking, time_stops
@@ -119,6 +119,12 @@ class View:
     done: frozenset[str] = frozenset()
 
     @property
+    def hp_gain(self) -> float:
+        """What the levels due would add to each member's max HP, in percent
+        of what it is, all members' together."""
+        return sum(100 * (max_hp_at(m.level + m.ready_to_rise) - max_hp_at(m.level)) / m.max_hp for m in self.members)
+
+    @property
     def living(self) -> int:
         return sum(m.alive for m in self.members)
 
@@ -164,6 +170,7 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "purse": lambda m, n: m.gold if m.alive else 0,
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: m.ready_to_rise,
+    "risen": lambda m, n: int(not m.ready_to_rise),
     "held_back": lambda m, n: int(m.held_back),
     "can_heal": lambda m, n: int(m.alive and m.can_heal),
     "can_cure": lambda m, n: int(m.alive and m.can_cure),
@@ -253,8 +260,6 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "near_death": lambda v, n: n * any(m.alive and _pct(m.hp, m.max_hp) < n for m in v.members),
     "kitted": lambda v, n: int(v.kitted),
     "sold_out": lambda v, n: int(not v.spares),
-    # The bar is the levels that are worth the walk, whoever has earned them.
-    "risen": lambda v, n: n * (sum(m.ready_to_rise for m in v.members) < n),
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
     "ashore": lambda v, n: int("on_isle" not in v.signals),

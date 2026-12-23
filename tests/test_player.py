@@ -638,7 +638,7 @@ def test_a_short_game_ends_at_level_2(short_game):
     game, said = short_game
     living = [level for level in game.levels.split("/") if level != "dead"]
     assert game.end == "reached" and sum(int(level) >= 2 for level in living) >= 3
-    assert game.choices[0].way == "ready" and any(c.way == "see_lord_british" for c in game.choices)
+    assert game.choices[0].way == "ready" and any(c.way == "rise_early" for c in game.choices)
     lines = [line for line in said if line.startswith("  turn")]
     assert len(lines) == len(game.choices)  # a line an errand
     assert "levels" in lines[0] and "gold" in lines[0] and game.choices[0].result in lines[0]

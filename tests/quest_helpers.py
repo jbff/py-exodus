@@ -160,7 +160,7 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if way.does in ("hunt", "raid"):
         earned = costs.outcome(way.cost, min(m.level for m in v.members))["gold"]
         v = replace(v, gold=v.gold + earned, ship=v.ship or e.need == "ship")
-        return replace(v, members=tuple(replace(m, ready_to_rise=m.alive and m.level < TOP_LEVEL, held_back=m.alive and m.level >= MARK_LEVEL and "kings" not in m.marks) for m in v.members))
+        return replace(v, members=tuple(replace(m, ready_to_rise=int(m.alive and m.level < TOP_LEVEL), held_back=m.alive and m.level >= MARK_LEVEL and "kings" not in m.marks) for m in v.members))
     if "stats" in way.yields:
         given = sim.points_given([m.stats_short for m in v.members], v.gold // sim.POINT)
         members = [replace(m, stats_short=m.stats_short - n) for m, n in zip(v.members, given)]
@@ -170,8 +170,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         food = sim.shared_out([m.food for m in v.members], list(range(len(v.members))))  # just before
         fed = [replace(m, food=f) for m, f in zip(v.members, food)]
         return replace(v, members=tuple(m if m.alive else replace(m, alive=True, hp=1) for m in fed))
-    if {"level", "top_level"} & set(way.yields):
-        members = (replace(m, level=m.level + 1, ready_to_rise=False) if m.ready_to_rise else m for m in v.members)
+    if {"level", "risen", "top_level"} & set(way.yields):
+        members = (replace(m, level=m.level + m.ready_to_rise, ready_to_rise=0) if m.ready_to_rise else m for m in v.members)
         return replace(v, members=tuple(members))
     if way.id == "rest" or "hp" in way.yields:
         mp = way.id == "rest"

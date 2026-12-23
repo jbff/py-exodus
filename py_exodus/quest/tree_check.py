@@ -92,6 +92,8 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.near is not None and type(way.near) is not int:
         raise ValueError(f"{way.id}: 'near' is a whole number")
+    if way.gain_steps is not None and type(way.gain_steps) is not int:
+        raise ValueError(f"{way.id}: 'gain_steps' is a whole number")
     if way.depth is not None and (type(way.depth) is not int or way.depth < 1):
         raise ValueError(f"{way.id}: 'depth' is a whole number of levels")
     if way.stock is not None and (way.buys is None or type(way.stock) is not int):

@@ -337,7 +337,7 @@ class Planner:
         """None if it is closed by any path: set aside, or too far."""
         if way.id in self._looks:
             return self._looks[way.id]
-        look, known, near = None, self._known(way), math.inf if way.near is None else way.near
+        look, known, near = None, self._known(way), self._reach_of(way)
         free = [s for s in known if not self._is_aside(way, s) and self._travel(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
@@ -353,6 +353,12 @@ class Planner:
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look
         return look
+
+    def _reach_of(self, way: Way) -> float:
+        """The most steps the way is walked: its own bar, or what the levels due are worth."""
+        if way.gain_steps is not None:
+            return way.gain_steps * self._view.hp_gain
+        return math.inf if way.near is None else way.near
 
     def _unmet(self, ask: Ask) -> bool:
         test = self.tree.test_of(ask)
