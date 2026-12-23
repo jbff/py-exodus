@@ -132,8 +132,9 @@ def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
         return learn
     if sight.place == "dungeon" and sight.lit and _unseen_beside(levels, sight.map_id, *here):
         return Do("down" if levels.is_door(sight.map_id, here[2], *here[:2]) else "left")
+    leaving = order.memory.get("to", ()) is None  # what it learns on the way out is for another visit
     walk = _visit(order, sight, chart)
-    done = inside and order.memory.get("to", ()) is None and levels.way_out(sight.map_id)
+    done = inside and not leaving and order.memory.get("to", ()) is None and levels.way_out(sight.map_id)
     if done:
         left = _to_see(levels, sight.map_id, order.depth, sight.members)
         if not any(list(at) in order.memory["stood"] for at in left):

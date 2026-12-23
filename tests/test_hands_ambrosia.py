@@ -173,6 +173,26 @@ def test_with_no_way_known_to_the_way_out_the_party_looks_round(play, assets, fu
     assert hunt.instead.goals == way.instead.goals and hunt.instead.instead == Do("space")
 
 
+def test_the_look_round_goes_aboard_a_ship_in_sight(play, assets, full):  # noqa: F811
+    """The party has won a frigate, or landed from its own: it stands beside
+    it, sees it, and only water is left to look at. It is nobody in the way,
+    so the party sails, sees the rest, and comes home."""
+    on_ambrosia(play, (16, 57))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 17, "y": 57}]
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(AMBROSIA)):
+        x, y = i % 64, i // 64
+        if not (22 <= x <= 29 and y >= 58):  # the strait between this water and the way out's
+            chart._put(AMBROSIA, x, y, name)
+    assert "frigate" in {f.name for f in look(play.sm).figures}
+    JOBS["to_a_town"] = lambda order, sight, chart: Done() if sight.map_id == SOSARIA else enter(order, sight, chart) or Done()
+    try:
+        end, _ = run(play, ordered(chart, HOME))
+    finally:
+        del JOBS["to_a_town"]
+    assert end == Done() and look(play.sm).map_id == SOSARIA
+
+
 def test_the_look_round_keeps_its_patience(play, assets, full):  # noqa: F811
     """The way out is asked for anew at each step; the walk that is on
     instead of it goes on."""

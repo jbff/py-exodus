@@ -18,6 +18,7 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import AROUND, Chart, Square
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.go import in_the_way
 from py_exodus.hands.order import Next, Order, Walk, enter
 from py_exodus.hands.route import find
 from py_exodus.quest.book import Book
@@ -119,13 +120,14 @@ def about(sight: Sight, chart: Chart) -> Walk | None:
     and keeps to it while nothing new is known (a trip of its own for each
     state of the Chart): so a monster that never moves is not gone round
     one way and then the other, and each new sight gives a new headway.
-    Whoever stands in sight is never stepped on: in a town, a castle or on
+    Whoever stands in the way (go.in_the_way: not an empty ship, which it
+    goes aboard) is never stepped on: in a town, a castle or on
     Ambrosia the party fights nobody who does not attack it, nor waits for
     them (user, 2026-12-22), so what lies only past them is not looked at.
     None: no square."""
     doors = any(m.keys for m in sight.members)
     crafts = (Transport.FOOT, Transport.SHIP)
-    standing = frozenset((f.x, f.y) for f in sight.figures)
+    standing = frozenset(in_the_way(sight))
     edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))
     edge -= standing
     return Walk(sight.map_id, tuple(sorted(edge)), off=standing, trip=f"look {chart.changes}") if edge else None
