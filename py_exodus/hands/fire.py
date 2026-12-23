@@ -63,6 +63,12 @@ def _shot_at(sight: Sight, square: Square, chart: Chart, but: Collection[Square]
     return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
+def met(sight: Sight, square: Square, chart: Chart) -> bool:
+    """Whether a shooter in sight would step onto the party on ``square``:
+    no shot, but a fight."""
+    return any(stepped(sight, f, square, chart) is None for f in sight.figures if f.name in SHOOTERS)
+
+
 def stepped(
     sight: Sight, shooter: Figure, party: Square, chart: Chart, taken: Collection[Square] | None = None
 ) -> Square | None:

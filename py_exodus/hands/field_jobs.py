@@ -15,7 +15,7 @@ from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import foes, in_reach, toll, under_fire
+from py_exodus.hands.fire import foes, in_reach, met, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -316,15 +316,15 @@ def _gates_and_shore(
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
-    the party can stand on, where a rest may pass turns, and never a
-    moongate's site: it would be carried off. No shot flies but on the
-    surface."""
+    the party can stand on, where a rest may pass turns: not beside the
+    shooter, who would fight it there, and never a moongate's site: it would
+    be carried off. No shot flies but on the surface."""
     if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
     sites = {(x, y) for _, x, y in order.sites} if sight.map_id == SOSARIA else set()
     stands = (at for at in sight.seen if at not in sites and chart.open_to(sight.map_id, *at, craft))
-    out = tuple(at for at in stands if not in_reach(sight, at, chart))
+    out = tuple(at for at in stands if not in_reach(sight, at, chart) and not met(sight, at, chart))
     return Walk(sight.map_id, out) if out else Failed("no way")
 
 

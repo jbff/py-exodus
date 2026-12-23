@@ -357,6 +357,8 @@ class OverworldScreen(BaseScreen):
         # timeline playing, and the monsters a shot destroyed, still drawn
         # until their burst is over.
         self.last_cannon_fx: list[Any] = []
+        #: Who hit the party with a shot in this turn of the monsters, and from where: a player sees its flight.
+        self.struck_from: tuple[str, int, int] | None = None
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
         # The map view while the whirlpool's passages are read: the sea as
@@ -2057,6 +2059,7 @@ class OverworldScreen(BaseScreen):
             return
         # Counted for the letter-command turn (T-28): FinishAll once a turn.
         self._finish_all_count += 1
+        self.struck_from = None
         # The whirlpool is not moved here: LairWare WhirlPool runs from the
         # key-wait loop on its own real-time clock (see _whirlpool_poll).
 
@@ -2331,6 +2334,7 @@ class OverworldScreen(BaseScreen):
             path.append((x % w, y % h))
             if (x, y) == (self.party.x, self.party.y):
                 reached = True
+                self.struck_from = (str(c.get("tile_name", "")), c["x"] % w, c["y"] % h)
                 struck = self._lw_bomb_party()
                 break
         if path:

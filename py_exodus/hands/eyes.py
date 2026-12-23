@@ -346,6 +346,13 @@ def _in_view(screen: Any, x: int, y: int, foes: Collection[int]) -> tuple[tuple[
             seen[p.x, p.y] = p.tile_name
         else:
             figures.append(_person(p, foes))
+    # A shot that hits is seen to come: whoever fired it counts as in sight
+    # for the turn, its own square hidden as it is (the user, 2026-12-23). A
+    # pirate's is water, and so the map learns what shots can come from there.
+    if surface and screen.struck_from and (at := screen.struck_from[1:]) not in seen:
+        figures.append(Figure(*screen.struck_from, hostile=True))
+        if screen.struck_from[0] == "pirate":
+            seen[at] = game_map.get_tile(*at).name
     if surface:
         _add_gate(seen, game_map, x, y, screen.trammel_phase)
     return tuple(figures), seen

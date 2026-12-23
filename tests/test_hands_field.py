@@ -1069,6 +1069,96 @@ def test_set_down_on_land_never_seen_it_has_a_goal_after_one_look(assets, play):
     assert isinstance(look_round.explore(order, sight, chart), Walk)
 
 
+# A shot that hits counts as seeing who fired it, for that turn (the user,
+# 2026-12-23): on squares the land known says nothing of.
+HIDDEN = [
+    ((38, 59), (40, 59), True),  # discovery seed 35: the party rested on under a pirate behind the forest, and four died
+    ((24, 54), (22, 52), False),  # no square to fight it from: it is no reason to go anywhere
+]
+
+
+def fires(play, them):
+    """``them``, who stays put, fires at every turn of the monsters."""
+    monsters(play, them)
+    screen, name = play.screen, them[0]
+    screen.random_encounters_enabled = False
+
+    def turn():
+        screen.struck_from = None
+        for c in screen.creatures:
+            screen._lw_monster_shoot({**c, "tile_name": name})
+
+    screen._update_creatures = turn
+
+
+@pytest.mark.parametrize("stand, pirate, reached", HIDDEN)
+def test_a_shot_that_hits_shows_who_fired_it(play, assets, monkeypatch, stand, pirate, reached):
+    monkeypatch.setattr("py_exodus.screens.overworld.random.randint", lambda low, high: low)
+    chart = Chart.blank(assets)
+    at(play, *stand)
+    fires(play, ("pirate", *pirate))
+    sight = look(play.sm)
+    chart.note(sight)
+    assert pirate not in sight.seen and not sight.figures and not in_reach(sight, stand, chart)
+    play.screen._update_creatures()
+    sight = look(play.sm)
+    assert [(f.name, f.x, f.y, f.hostile) for f in sight.figures] == [("pirate", *pirate, True)]
+    assert in_reach(sight, stand, chart)  # no turn is passed there
+    assert ("shooter" in view_at(sight, play.party, chart).signals) == reached
+    order = Order("engage", "shooter", None)
+    walk = engaging(order, sight, chart)
+    assert isinstance(walk, Walk) if reached else walk == Done()
+    play.screen._update_creatures = lambda: None
+    play.screen.struck_from = None  # the next turn has no shot: it still goes where the shot came from
+    assert isinstance(engaging(order, look(play.sm), chart), Walk) == reached
+
+
+def test_a_shot_that_misses_shows_nobody(play, monkeypatch):
+    at(play, 38, 59)
+    fires(play, ("pirate", 42, 59))
+    play.screen._update_creatures()
+    assert look(play.sm).figures == ()
+
+
+@pytest.mark.parametrize("stand, pirate", [
+    ((38, 59), (40, 59)),
+    ((31, 57), (31, 59)),  # it went to and fro between two squares, each hit from other water, till all were dead
+    ((42, 5), (42, 3)),
+])
+@pytest.mark.parametrize("hp", (80, 330))
+def test_no_pacing_under_a_pirate_the_party_cannot_see(play, assets, monkeypatch, stand, pirate, hp):
+    """The user, 2026-12-23: "we don't want to get in a loop engaging
+    something that is behind a mountain". Near death it engages nobody: hit
+    where it rests it steps out of reach, not beside the pirate, and the map
+    has learnt the water the shot came from. Fit, it engages it once or twice, or
+    goes on. The monsters' turns are the game's own."""
+    monkeypatch.setattr("py_exodus.screens.overworld.OverworldScreen._spawn_wandering_creature", lambda self: None)
+    at(play, *stand)
+    monsters(play, ("pirate", *pirate))
+    for m in play.party.members:
+        m.character.max_hp = 350
+        m.hp, m.mp, m.gold, m.food = hp, 0, 0, 140
+    player, screen, hits, ways = Player.new(assets, discovery=True), play.screen, 0, [""]
+    while play.party.moves < 100 and len(ways) < 2500:
+        turn = play.party.moves
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen:
+            break  # a fight: it was got at
+        ways.append(player.planner.errands[-1].way if player.planner.errands else "")
+        hits += play.party.moves != turn and screen.struck_from is not None
+    begun = sum(now == "engage" != was for was, now in zip(ways, ways[1:]))
+    assert hits <= 3 and begun <= 2 and any(m.hp > 0 for m in play.party.members)
+
+
+def test_no_step_out_of_a_shot_onto_the_square_beside_the_shooter(play, full):
+    """No shot flies there: the shooter steps onto the party, and it is a fight."""
+    at(play, 38, 34)
+    monsters(play, ("dragon", 38, 32))
+    walk = jobs.JOBS["step_out"](Order("step_out", "out_of_reach", None), look(play.sm), full)
+    assert isinstance(walk, Walk) and all(max(abs(x - 38), abs(y - 32)) > 1 for x, y in walk.goals)
+
+
 def test_the_heal_before_a_cure_goes_to_the_poisoned_alone(play, full):
     """The worst off is not poisoned: the magic in hand is for who would not live to the cure."""
     for i, hp in enumerate((100, 20, 100, 100)):
