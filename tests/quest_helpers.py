@@ -6,6 +6,7 @@ from dataclasses import replace
 from functools import cache
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
+from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import MARK_LEVEL, SOSARIA, TOP_LEVEL
 from py_exodus.quest import fill, sim
 from py_exodus.quest.book import Book
@@ -220,6 +221,16 @@ def eaten(outside: int, inside: int = 0) -> int:
         party.age_chars(sosaria=turn < outside)
     return start - party.members[0].food
 
+
+
+def paper_game(seed: int, discovering: bool) -> sim.Game:
+    """A game on paper of the standard new party."""
+    return sim.Game(seed, discovering, build_party())
+
+
+def paper_play(seed: int, discovering: bool, **how) -> sim.Log:
+    """The same, played to its end."""
+    return sim.play(seed, discovering, build_party(), **how)
 
 
 def nearest_ground(p, book: Book, spot: Spot) -> Spot:

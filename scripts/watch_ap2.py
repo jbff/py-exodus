@@ -6,7 +6,7 @@
     uv run python scripts/watch_ap2.py --seeds 0-99 --headless --workers 4
     uv run python scripts/watch_ap2.py --seed 1 --kit
     uv run python scripts/watch_ap2.py --seed 1 --win --headless
-    uv run python scripts/watch_ap2.py --seed 1 --discovery
+    uv run python scripts/watch_ap2.py --seed 1 --discovery --win
     uv run python scripts/watch_ap2.py --seeds 0-7 --win --headless --shadow
 
 A new standard party starts beside Lord British's castle. The planner chooses
@@ -22,6 +22,9 @@ highest level and of the win, and each trip for stats, with the points it
 bought and the gold it gave. With ``--discovery`` the party begins with an
 empty notebook, but for the hunting grounds, and an empty map: it knows only
 what it has seen or been told. Else it plays the walkthrough, knowing it all.
+A discovery game with ``--win`` ends with the party's Book by page: every
+fact with its line, place and turn, every place with the turn it was first
+seen, and what was left to look over.
 With ``--shadow`` a walkthrough game keeps a second Book and map beside its
 own, empty at first, and feeds them every look its hands note, as a discovery
 game would (the pen writes the second Book): at the end it prints, by kind,
@@ -66,7 +69,7 @@ import watch_hands  # noqa: E402, I001
 import pygame  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL, AssetManager  # noqa: E402
-from py_exodus.constants import MARK_LEVEL  # noqa: E402
+from py_exodus.constants import MARK_LEVEL, SOSARIA  # noqa: E402
 
 # batch.py turns the window off for its own batches when it is imported; the
 # window here is this script's choice (--headless), so its driver is put back.
@@ -85,9 +88,10 @@ from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.player.pen import Pen  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
 from py_exodus.quest import fill  # noqa: E402
-from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS  # noqa: E402
+from py_exodus.quest.book import GROUND, OPEN_KINDS, SPOT_KINDS, Book  # noqa: E402
+from py_exodus.quest.clues import FACTS  # noqa: E402
 from py_exodus.quest.tree import Ask  # noqa: E402
-from py_exodus.quest.view import CARDS, EXOTIC_KINDS, MARKS, WHO_SLACK, measure  # noqa: E402
+from py_exodus.quest.view import CARDS, DUNGEONS, EXOTIC_KINDS, MARKS, WHO_SLACK, Spot, measure  # noqa: E402
 from py_exodus.screens.overworld import OverworldScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 from py_exodus.world.shrine import POINT  # noqa: E402
@@ -131,16 +135,47 @@ class Game:
     kit: dict[str, int] = field(default_factory=dict)  # each of KIT or WIN, and the turn the party had it
     trips: list[tuple[int, int, int]] = field(default_factory=list)  # for stats: the turn, the points, the gold
     shadow: list[str] = field(default_factory=list)  # with --shadow, what the second Book has (Shadow.lines)
+    book: list[str] = field(default_factory=list)  # a discovery game for the win: its Book at the end (pages)
+
+
+#: The kinds of spot whose every place seen is told with its turn.
+PLACES = tuple(k for k in SPOT_KINDS if k not in (*OPEN_KINDS, GROUND, "whirlpool", "pirate"))
+
+
+def seen(book: Book, chart: Chart) -> list[str]:
+    """Each place the Book has, by kind, where it lies and the turn it was
+    first seen; those crossed off too."""
+    return [
+        f"{kind} {_where(s, chart)} at turn {turn:,}"
+        for kind in PLACES for s in (*book.spots(kind), *book.crossed(kind))
+        if (turn := book.seen_at(kind, s)) is not None
+    ]  # fmt: skip
+
+
+def _where(spot: Spot, chart: Chart) -> str:
+    """A place by its name: that of what is entered there, on Sosaria."""
+    gate = chart.leads_to(spot.x, spot.y) if spot.map_id == SOSARIA else None
+    level = f", level {spot.z + 1}" if spot.map_id in DUNGEONS else ""
+    place = spot.map_id if gate is None else gate
+    return f"{MAP_ID_TO_LABEL.get(place, place)} ({spot.x},{spot.y}){level}"
+
+
+def pages(book: Book, chart: Chart) -> list[str]:
+    """The Book by page: the facts as they were heard, the places, and what
+    has something left to tell."""
+    told = sorted(book.heard.items(), key=lambda one: one[1][2])
+    out = [f"  the Book: {len(book.facts)} of {len(FACTS)} facts"]
+    out += [f"    {fact}: heard {line!r} in {_where(at, chart)} at turn {turn:,}" for fact, (line, at, turn) in told]
+    out.append("    never heard: " + (", ".join(f for f in FACTS if f not in book.facts) or "none"))
+    out += ["  places:", *(f"    {place}" for place in seen(book, chart))]
+    left = [f"{kind}: {len(book.spots(kind))} left" for kind in OPEN_KINDS if book.spots(kind)]
+    return [*out, "  to look over: " + ("; ".join(left) or "nothing")]
 
 
 class Shadow:
     """A second Book and map beside a walkthrough player's, empty at first:
     fed every look the player's hands note, as a discovery game's are, and
     written by a pen of their own."""
-
-    #: The kinds whose every spot seen is listed with its turn.
-    PLACES = ("town", "dungeon", "castle", "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
-              "lord_british", "time_lord", "shrine")
 
     def __init__(self, assets: AssetManager, player: Player) -> None:
         self.book, self.chart, self.full = fill.new(), Chart.blank(assets), player.book
@@ -177,11 +212,7 @@ class Shadow:
                 out.append(f"  shadow {kind}: {len(same)} on the full Book's squares, {len(off)} off"
                            f"{' (' + where + ')' if off and not allowed else ''}{'' if allowed or not off else ' OFF'},"
                            f" {len(unseen)} of the full Book's never seen")
-        for kind in (*self.PLACES, *(k for k in SPOT_KINDS if k.startswith(("rod:", "fountain:", "shrine:", "moongate:")))):
-            for s in self.book.spots(kind):
-                out.append(f"  shadow seen: {kind} {MAP_ID_TO_LABEL.get(s.map_id, s.map_id)} ({s.x},{s.y},{s.z})"
-                           f" at turn {self.book.seen_at(kind, s)}")
-        return out
+        return out + [f"  shadow seen: {place}" for place in seen(self.book, self.chart)]
 
 
 def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown,
@@ -239,10 +270,11 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     game.choices, game.state = list(player.choices), watch_hands._state(party)
     game.secs = time.monotonic() - began
     game.shadow = shadow.lines() if shadow else []
+    game.book = pages(player.book, player.chart) if args.discovery and args.win else []
     say(f"{game.end}{': ' + game.why if game.why else ''}, turn {game.turns:,}")
     say(game.state)
-    for shadowed in game.shadow:
-        say(shadowed)
+    for told in (*game.shadow, *game.book):
+        say(told)
     return game
 
 
@@ -368,8 +400,8 @@ def main() -> None:
             for game in pool.imap(one, args.seeds) if pool else map(one, args.seeds):
                 games.append(game)
                 print(line(game), flush=True)
-                if len(args.seeds) > 1 and game.shadow:
-                    print("\n".join(game.shadow), flush=True)
+                if len(args.seeds) > 1 and (told := [*game.shadow, *game.book]):
+                    print("\n".join(told), flush=True)
         print(totals(games))
         return
     assets = load_assets()

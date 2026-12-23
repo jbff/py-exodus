@@ -15,8 +15,9 @@ how often a thing goes wrong the figure is a guess, and a harsh one: the
 * a ship comes from a hunt, as often as the cost table has it, and is never
   lost again (in 48 real games the whirlpool took 10 frigates of 122);
 * an isle where one digs is known at sight for the Exotic it holds;
-* the powders packed for Dawn's guards are used up at every visit that is for
-  its wizard, and no guard is bribed;
+* the powders packed for Dawn's guards are used up at every visit, and no
+  guard is bribed; the wizard in the way there is always got to and heard,
+  whatever comes of the fight and of the one behind him;
 * each risky outing leaves the magic, once, at any figure from none to what it
   was;
 * a bad hurt leaves a member between 2 and 25 in 100 of the HP, and alive;
@@ -38,7 +39,6 @@ from functools import cache
 from typing import Any, Callable, Iterator, NamedTuple
 
 from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay import batch, services
 from py_exodus.combat.magic import PRAYER_HEALS, SURMANDUM_TAKES, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
@@ -55,6 +55,7 @@ from py_exodus.entities.party import (
 from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
+from py_exodus.hands.chart import BESIDE
 from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
 from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
@@ -139,21 +140,19 @@ def world() -> World:
     assets = AssetManager()
     assets.load_definitions()
     book = fill.everything()
-    shops = [s for kind in fill._SHOPS for s in book.spots(kind)]
+    shops = [s for kind in fill.SHOPS for s in book.spots(kind)]
     people, behind = {}, set()
     for portal in load_map(SOSARIA, assets).portals:
         mid = portal.dest_map_id
         if assets.map_defs[mid].map_type != "city" or mid in (CASTLE, DAWN):
             continue
-        gmap = load_map(mid, assets)
-        npcs, gmap.npcs = gmap.npcs, []
-        free, all_ = (services._walks(gmap, (portal.start_x, portal.start_y), doors) for doors in (False, True))
+        free, all_ = (chart.walks(mid, {(portal.start_x, portal.start_y)}) for chart in fill.towns())
         behind |= {s for s in shops if s.map_id == mid and (s.x, s.y) not in free}
         said = []
-        for n in npcs:
-            beside = {(n.x + dx, n.y + dy) for dx, dy in services._STEPS}
-            if n.tile_name != "lord_british" and beside & all_.keys():
-                said.append(Person(facts_in(n.conversation or ""), not beside & free.keys()))
+        for n in load_map(mid, assets).npcs:
+            beside = {(n.x + dx, n.y + dy) for dx, dy in BESIDE}
+            if n.tile_name != "lord_british" and beside & all_:
+                said.append(Person(facts_in(n.conversation or ""), not beside & free))
         people[mid] = tuple(said)
     lines = {
         kind: tuple(
@@ -184,8 +183,8 @@ def told() -> set[str]:
     return {f for facts in said for f in facts}
 
 
-DAWN_LINES = ("<DIG> UP EXOTICS", "<DIG> CAREFULLY", "<DIG> ON ISLES", "AMBROSIA AWAITS", "DAWN, THE CITY OF MYTHS")
-WIZARD = "<DIG> ON ISLES"  # Dawn's
+#: What the hands hear in Dawn: the wizard in the way, and the one behind him.
+DAWN_LINES = BLOCKING, WIZARD = ("<DIG> CAREFULLY", Book.ISLES_SAID)
 TIME_LORD = "WAY IS LOVE, SOL, MOONS & DEATH"
 
 
@@ -334,14 +333,14 @@ class Trip:
 
 
 class Game:
-    """One game. ``outing`` carries out one errand, a stretch at a time."""
+    """One game of a new ``party``. ``outing`` carries out one errand, a stretch at a time."""
 
-    def __init__(self, seed: int, discovering: bool) -> None:
+    def __init__(self, seed: int, discovering: bool, party: Party) -> None:
         self.rng = random.Random(2 * seed + discovering)
         self.costs = costs.load()
         self.paper = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))["paper"]
         self.planner = Planner(tree.load(), self.costs)
-        self.party: Party = batch.build_party()
+        self.party = party
         self.at = Spot(SOSARIA, self.party.x, self.party.y)
         self.clock = 0
         self.ship = self.passed = self.won = False
@@ -352,7 +351,6 @@ class Game:
         self._news = 0  # facts and spots new to the party
         self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
-        self._untold = list(DAWN_LINES)  # in Dawn
         self._levels: set[tuple[int, int]] = set()  # dungeon levels explored
         self._trips: list[Trip] = []
         self._last = False  # the errand's last stretch: what is left takes no time
@@ -595,7 +593,7 @@ class Game:
             return
         if mid == YEW and not self.book.knows("evocare"):
             self._found("circle", world().book.spots("circle")[0])
-        for kind in fill._SHOPS:
+        for kind in fill.SHOPS:
             for spot in world().book.spots(kind):
                 if spot in world().behind and mid not in self._through:
                     continue
@@ -1167,21 +1165,16 @@ class Game:
         return True
 
     def _dawn_wizard(self, e: Errand) -> Iterator[int]:
-        """Dawn's free talk, and the wizard in the corner, who takes a fight
-        and the powders against the guards after it, until he has told his line.
-        With every line heard there is nothing more to come for."""
+        """The wizard in the way is heard, then fought, and the powders go
+        against the guards after it: hearing him never fails here, only what
+        comes after. Once the one behind him has told his line there is
+        nothing more to come for."""
         self._go_in()
         yield from self._work("dawn")
-        for line in [x for x in self._untold if x != WIZARD]:
-            if not self._fails("talk"):
-                self._learn(facts_in(line))
-                self._untold.remove(line)
-        if WIZARD in self._untold:
-            self.party.powder -= min(self.party.powder, self._packs(e, "time_stops"))
-            if not self._fails("dawn"):
-                self._learn(facts_in(WIZARD))
-                self._untold.remove(WIZARD)
-        if not self._untold:
+        self._learn(facts_in(BLOCKING))
+        self.party.powder -= min(self.party.powder, self._packs(e, "time_stops"))
+        if not self._fails("dawn"):
+            self._learn(facts_in(WIZARD))
             self.book.cross_off("dawn", e.spot)
         return True
 
@@ -1242,6 +1235,6 @@ class Game:
 MOST_ERRANDS = 9000
 
 
-def play(seed: int, discovery: bool, max_errands: int = MOST_ERRANDS) -> Log:
-    """One game to its end: won, wiped, or neither after ``max_errands``."""
-    return Game(seed, discovery).play(max_errands)
+def play(seed: int, discovery: bool, party: Party, max_errands: int = MOST_ERRANDS) -> Log:
+    """One game of a new ``party`` to its end: won, wiped, or neither after ``max_errands``."""
+    return Game(seed, discovery, party).play(max_errands)

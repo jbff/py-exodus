@@ -113,7 +113,7 @@ def test_the_shops_of_a_town_entered_are_where_the_full_book_has_them(assets, pl
     chart.enter(town)
     pen(book, chart).write(at(look(play.sm), town))
     behind = sim.world().behind
-    for kind in fill._SHOPS:
+    for kind in fill.SHOPS:
         mine = {s for s in book.spots(kind) if s.map_id == town}
         assert mine <= set(full_book.spots(kind)), kind
         assert not mine & behind, kind
@@ -140,7 +140,7 @@ def test_dawns_shops_are_not_written(assets, play, full_book):
     book.add("dawn", full_book.spots("dawn")[0])
     chart.enter(DAWN)
     pen(book, chart).write(at(look(play.sm), DAWN))
-    assert not [s for kind in fill._SHOPS for s in book.spots(kind)]
+    assert not [s for kind in fill.SHOPS for s in book.spots(kind)]
 
 
 def test_lord_british_seen_is_on_the_full_books_square(assets, play, full, full_book):
@@ -278,7 +278,7 @@ def test_the_last_pub_line_closes_every_pub(assets, play, full_book):
     book.add("town", Spot(SOSARIA, *services.GATES[town]))
     chart.enter(town)
     writer.write(at(look(play.sm), town))
-    assert not book.spots("pub") and any(book.spots(k) for k in fill._SHOPS)  # the town's other shops are
+    assert not book.spots("pub") and any(book.spots(k) for k in fill.SHOPS)  # the town's other shops are
 
 
 #: What the hands write themselves, as it is in sight.

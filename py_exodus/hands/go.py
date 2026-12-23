@@ -14,7 +14,7 @@ from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
-from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price
+from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price, yells
 from py_exodus.world import moons
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shots import CANNON_RANGE
@@ -74,7 +74,7 @@ class Go:
     turn, so it fires at a monster its cannon can reach; and so it does
     aboard when someone stands on its next square and there is no way round. Past the Great Earth
     Serpent a yell takes the ship, wind or none, while someone living has the
-    Mark of the Snake.
+    Mark of the Snake, and once the ``word`` has been heard (route.yells).
 
     With no way at all but over water it has no ship for, it wins one from a
     pirate of ``pirates`` (sea.by_pirate): it walks up to it as to any prey,
@@ -105,6 +105,7 @@ class Go:
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
         self.pirates: Set[Square] = frozenset()  # where one is that a ship may be won from
         self.sites: gates.Sites = {}  # the moongates' sites it knows of
+        self.word = ""  # what is yelled past the serpent, once heard
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
         self._map_id = map_id
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
@@ -139,7 +140,7 @@ class Go:
         fire, dear = under_fire(sight, chart, self.prey | quarry), whirlpool(sight, chart, goals) if aboard else frozenset()
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships,
                  "marks": sight.marks}  # fmt: skip
-        self._yells = chart.yells(self._map_id) if "snake" in sight.marks else {}
+        self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = moons.celestial(*sight.moons)
         opened = moongates(sight, goals)
         way = partial(self._way, sight, chart, here, opened, people, terms)
@@ -203,7 +204,7 @@ class Go:
             return Do("u", (("unlock:member", str(owner)), ("unlock:direction", key)))
         if key == _YELL:
             bearer = next(i for i, m in sight.living.items() if "snake" in m.marks)
-            return Do(key, (("yell:member", str(bearer)), ("yell:word", "evocare")))
+            return Do(key, (("yell:member", str(bearer)), ("yell:word", self.word)))
         return Press(key)
 
     def _descend(self, sight: Sight, levels: Levels) -> Answer:
@@ -250,7 +251,7 @@ class Go:
         way is over a ``blocked`` square, unless it is to it, nor over ``off``.
         ``shut``: round a head wind, not by those squares, nor by a pirate."""
         keys = sum(m.keys for m in sight.members)
-        look_for = partial(find, chart, self._map_id, keys=keys)
+        look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
 
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft

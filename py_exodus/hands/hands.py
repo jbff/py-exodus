@@ -138,7 +138,7 @@ class Hands:
         if isinstance(part, Walk):
             part = chase(part, sight, self._chart) or part
         if isinstance(part, Walk):
-            walk, part = part, self._walk(part, sight)
+            walk, part = part, self._walk(part, sight, order.word)
             if walk.skips and part == Failed("no way"):  # the job may have something else to do
                 order.memory.setdefault("passed", []).extend(walk.skips)
                 return self._do(order, what_next(order, sight, self._chart), sight)
@@ -151,16 +151,16 @@ class Hands:
             return self._carry_on(order, self._command, sight)
         return part
 
-    def _walk(self, part: Walk, sight: Sight) -> Answer | Do:
+    def _walk(self, part: Walk, sight: Sight, word: str) -> Answer | Do:
         """The same trip goes on after a door is unlocked, or is not; a walk
-        with another ``trip`` is a new one."""
+        with another ``trip`` is a new one. ``word``: the order's."""
         if (part.map_id, part.trip) != self._trip or self._go is None:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
-        self._go.sites = gates.sites(self._book, part.map_id)
+        self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer

@@ -84,7 +84,7 @@ from the clue survey (`docs/analysis/2026-12-08-discovery-mode-clue-survey.md`).
 | Where a gate leads | The rule is known from the start (`world/moons.py:54-65`, `screens/overworld.py:1839-1845`). The far site: by landing on it (`gates.py:47-50`) | spot `moongate:<n>` |
 | Guards take bribes | Moon | fact `bribe` |
 | Dawn: that it is, when, where | Britain, Moon; exactly: only the jester in the castle (a key, lava). It is never drawn (below). It can be entered only on a double new moon (`world/portal_entry.py:108-120`) | facts `dawn`, `dawn_where`; spot `dawn` |
-| Exotics: needed, dug up, on isles | Britain, Grey; "on isles" only from Dawn's wizard | facts `exotics`, `dig`, `dig_isles` |
+| Exotics: needed, dug up, on isles | Britain, Grey; "dig" and "on isles" only from Dawn's wizards: one who blocks the way, heard before he is fought, and the one behind him | facts `exotics`, `dig`, `dig_isles` |
 | Which squares | Digging: "EXOTICS!" or "NOT HERE!" (`special_commands.py:172-187`) | new spot `isle`; then `dig:weapon`, `dig:armour` |
 | Ambrosia is past the whirlpool | Britain, Moon, pub lines 10, 50, 60 | facts `ambrosia`, `whirlpool` |
 | Where the whirlpool is | The loop along the sea's rim is known (ruling 1); the whirlpool itself only in sight | spot `whirlpool`: the loop's first waypoint |

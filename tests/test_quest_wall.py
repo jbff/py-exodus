@@ -1,5 +1,6 @@
 """The wall: the planner's side of Autoplay 2.0 never sees the game's maps,
-its screens or the old autoplay, and the planner knows no node by name."""
+its screens or the old autoplay; ``fill`` and ``sim``, which see the maps,
+read nothing of the old one either; and the planner knows no node by name."""
 import ast
 from pathlib import Path
 
@@ -10,7 +11,9 @@ from py_exodus.quest import tree
 
 QUEST = Path(py_exodus.quest.__file__).parent
 WALLED = ("view", "book", "tree", "costs", "planner")
-BARRED = ("py_exodus.world", "py_exodus.screens", "py_exodus.autoplay")
+OLD = "py_exodus.autoplay"
+BARRED = ("py_exodus.world", "py_exodus.screens", OLD)
+EVERY = sorted(p.stem for p in QUEST.glob("*.py"))
 
 
 def _imports(source: str) -> set[str]:
@@ -27,13 +30,22 @@ def _imports(source: str) -> set[str]:
     return names
 
 
-def _barred(source: str) -> list[str]:
-    return sorted(n for n in _imports(source) if any(n == b or n.startswith(b + ".") for b in BARRED))
+def _barred(source: str, barred: tuple[str, ...] = BARRED) -> list[str]:
+    return sorted(n for n in _imports(source) if any(n == b or n.startswith(b + ".") for b in barred))
 
 
 @pytest.mark.parametrize("name", WALLED)
 def test_the_wall_holds(name):
     assert _barred((QUEST / f"{name}.py").read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("name", EVERY)
+def test_nothing_reads_the_old_autoplay(name):
+    assert _barred((QUEST / f"{name}.py").read_text(encoding="utf-8"), (OLD,)) == []
+
+
+def test_the_notebooks_filler_and_the_paper_game_are_looked_at():
+    assert {"fill", "sim", *WALLED} <= set(EVERY)
 
 
 @pytest.mark.parametrize(

@@ -57,6 +57,7 @@ the cost table has the whole visit.
 from __future__ import annotations
 
 import math
+from functools import partial
 from typing import NamedTuple
 
 from py_exodus.entities import risk
@@ -69,6 +70,7 @@ from py_exodus.hands.fire import toll, under_fire
 from py_exodus.hands.levels import DANGERS, Levels
 from py_exodus.hands.order import Order
 from py_exodus.hands.route import Route
+from py_exodus.player.orders import word
 from py_exodus.quest import costs
 from py_exodus.quest.book import GROUND, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree, Way
@@ -179,13 +181,13 @@ class Trips:
         """The hands' way over Sosaria. It is looked for once while all it is
         found by is the same: for the whole of a visit to a town or a dungeon."""
         ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
-        start, fire = self._start(sight), self._under_fire(sight)
-        found_by = start, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA)
+        start, fire, said = self._start(sight), self._under_fire(sight), word(self._book)
+        found_by = start, said, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA)
         if found_by != self._found_by:
             self._found_by, self._walks, self._begun = found_by, {}, {}
         if goals not in self._walks:
-            found = gates.way_over(sight, self._chart, start, set(goals), fire, ships, sites, self._begun) if start and goals else None
-            self._walks[goals] = found
+            over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites, self._begun, said)
+            self._walks[goals] = over() if start and goals else None
         return self._walks[goals]
 
     def _by_land(self, start: Square, goals: tuple[Square, ...]) -> bool:
@@ -242,7 +244,7 @@ class Trips:
         one stepped from (gates.turns_home). None: there is no such gate."""
         self._look_from(sight)
         sites = gates.sites(self._book, SOSARIA)
-        if seen := gates.in_sight(sight, self._chart, sites, sea.ships(self._book, SOSARIA)):
+        if seen := gates.in_sight(sight, self._chart, sites, sea.ships(self._book, SOSARIA), word(self._book)):
             legs = [(sight.moons[0], seen)]
         else:
             number = {at: n for n, at in sites.items()}

@@ -36,7 +36,8 @@ NORTH, SOUTH = (10, 56), (10, 59)  # beside the serpent
 SEA = (10, 62)  # south of it
 INSIDE = (32, 62)  # where E leaves the party
 PANELS = [(30, 12), (31, 12), (32, 12), (33, 12)]
-YELL = ["y", "{}", *"evocare", "return"]
+WORD = "evocare"
+YELL = ["y", "{}", *WORD, "return"]
 ALL = frozenset(("force", "fire", "snake"))
 MACHINE = tuple((x, y - 1) for x, y in PANELS)
 TOLD = ("love", "sol", "moons", "death")  # as the Time Lord tells it
@@ -83,8 +84,11 @@ def unmark(play, i, mark):  # noqa: F811
     play.party.members[i].character.marks[MARK_SLOTS.index(mark)] = 0
 
 
-def sail(play, chart, goal):  # noqa: F811
-    return walk(play, Go([goal], SOSARIA), chart)
+def sail(play, chart, goal, before=None, word=WORD):  # noqa: F811
+    """To ``goal`` with that word for the serpent, as a party that has heard it."""
+    go = Go([goal], SOSARIA)
+    go.word = word
+    return walk(play, go, chart, *(before,) if before else ())
 
 
 # --- which Marks work ------------------------------------------------------------
@@ -182,8 +186,32 @@ def test_the_bearer_dies_on_the_way(ready, full):  # noqa: F811
         if (ready.party.x, ready.party.y) == SOUTH:
             kill(ready, 2)
 
-    end, keys, _ = walk(ready, Go([(10, 55)], SOSARIA), full, dies)
+    end, keys, _ = sail(ready, full, (10, 55), dies)
     assert end == Failed("no way") and "y" not in keys
+
+
+def test_no_yell_and_no_route_past_before_the_word_is_heard(ready, full):  # noqa: F811
+    """The Mark alone is not enough: neither the walk nor the route it is
+    planned by goes past the serpent. With both, both do."""
+    aboard(ready, SEA)
+    past, how = [(10, 55)], {"craft": "ship", "ships": set(), "marks": ALL}
+    assert find(full, SOSARIA, SEA, past, **how) is None
+    assert find(full, SOSARIA, SEA, past, **{**how, "marks": ALL - {"snake"}}, word=WORD) is None
+    assert find(full, SOSARIA, SEA, past, **how, word=WORD)
+    assert sail(ready, full, *past, word="")[:2] == (Failed("no way"), [])
+
+
+def test_the_word_comes_from_the_book(ready, full):  # noqa: F811
+    """To the order, and to the planner's own walks: neither knows a way
+    past the serpent till the party has heard the word."""
+    unheard, heard = everything(), everything()
+    unheard.facts.discard("evocare")
+    assert from_the_book(heard)["word"] == WORD and from_the_book(unheard)["word"] == ""
+    aboard(ready, SEA)
+    for book in (unheard, heard):
+        ways = Trips(full, load(), book)._walk(look(ready.sm), ((10, 55),))
+        assert (ways is not None) == (book is heard)
+    assert run(ready, ordered(full, Order("set_out", "at_castle", SPOT, **from_the_book(unheard)))) == (Failed("no way"), [])
 
 
 def test_a_monster_where_the_yell_lands_is_fired_at(ready, full):  # noqa: F811
@@ -200,7 +228,7 @@ def test_a_monster_where_the_yell_lands_is_fired_at(ready, full):  # noqa: F811
 def test_the_yell_is_no_moongate(ready):
     """The party goes three rows in a turn, and learns of no site by it."""
     aboard(ready, SOUTH)
-    hands = ordered(Chart.full(ready.asset_mgr), Order("set_out", "at_castle", SPOT))
+    hands = ordered(Chart.full(ready.asset_mgr), Order("set_out", "at_castle", SPOT, word=WORD))
     hands._book = book = Book()
     run(ready, hands, upto=len(YELL) + 1)
     assert ready.party.y < SOUTH[1] and book.gates() == {}
@@ -212,7 +240,7 @@ def test_the_yell_is_no_moongate(ready):
 def test_set_out_ends_inside(ready, full):  # noqa: F811
     aboard(ready, SEA)
     book = everything()
-    hands = ordered(full, Order("set_out", "at_castle", SPOT))
+    hands = ordered(full, Order("set_out", "at_castle", SPOT, word=WORD))
     assert run(ready, hands)[0] == Done()
     sight = look(ready.sm)
     assert (sight.map_id, sight.x, sight.y) == (CASTLE, *INSIDE)
@@ -228,7 +256,7 @@ def test_outside_nothing_is_done(ready, full):  # noqa: F811
 
 
 def cards(full, told=TOLD):  # noqa: F811
-    return ordered(full, Order("enter_castle", "win", SPOT, cards=list(told)))
+    return ordered(full, Order("enter_castle", "win", SPOT, cards=list(told), word=WORD))
 
 
 def inserted(keys):

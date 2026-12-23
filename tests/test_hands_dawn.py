@@ -239,20 +239,52 @@ def test_only_the_wizard_who_blocks_is_attacked(play, fights):
     assert name == "wizard" and tuple(at) in FLANKS
 
 
-def test_the_wizard_behind_is_heard_from_the_beaten_ones_square(play, fights, monkeypatch):
-    talks, talk = [], TownScreen._talk_to_direction
+@pytest.fixture
+def talks(monkeypatch, fights):
+    """Each talk: from where, to where, and how many fights came before it."""
+    held, talk = [], TownScreen._talk_to_direction
 
     def spy(screen, direction, speaker=None):
-        talks.append(((screen.avatar_x, screen.avatar_y), direction))
+        x, y = screen.avatar_x, screen.avatar_y
+        held.append(((x, y), (x + direction.dx, y + direction.dy), len(fights)))
         talk(screen, direction, speaker)
 
     monkeypatch.setattr(TownScreen, "_talk_to_direction", spy)
+    return held
+
+
+def test_the_wizard_behind_is_heard_from_the_beaten_ones_square(play, fights, talks):
     inside(play)
     pack(play)
     assert run(play, given(play, dawn()))[0] == Done()
-    ((x, y), direction), = talks
-    assert (x, y) == fights[0][1:] and (x + direction.dx, y + direction.dy) == WIZARD
+    assert talks[-1] == (fights[0][1:], WIZARD, 1)
     assert "dig_isles" in heard(play)
+
+
+def test_the_wizard_who_blocks_is_heard_before_he_is_attacked(play, fights, talks):
+    """He says how to dig, and nobody else but the other one does. It is the
+    last thing before the fight: the gold is joined by then."""
+    inside(play)
+    pack(play)
+    play.party.members[0].gold = BRIBE
+    end, keys = run(play, given(play, dawn()))
+    (_, him, before), _ = talks
+    assert end == Done() and him == fights[0][1:] and before == 0
+    assert "dig" in heard(play) and keys.index("j") < keys.index("t") < keys.index("a")
+
+
+@pytest.mark.parametrize("missed", (False, True), ids=("no word", "no talk"))
+def test_a_wizard_who_says_nothing_is_asked_once_and_attacked(play, fights, talks, monkeypatch, missed):
+    screen = inside(play)
+    pack(play)
+    for n in screen.game_map.npcs:
+        n.conversation = n.conversation if (n.x, n.y) == WIZARD else None
+    if missed:
+        talk = TownScreen._talk_to_direction
+        monkeypatch.setattr(TownScreen, "_talk_to_direction", lambda *a, **kw: talk(*a, **kw) if fights else None)
+    end, keys = run(play, given(play, dawn()))
+    assert end == Done() and len(fights) == 1 and keys.count("t") == 2 and keys.count("a") == 1
+    assert "dig_isles" in heard(play) and "dig" not in heard(play)
 
 
 def test_with_no_wizard_walled_in_it_goes_out_and_says_so(play, fights):
