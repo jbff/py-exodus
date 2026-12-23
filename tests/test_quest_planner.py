@@ -2844,6 +2844,20 @@ def test_the_food_bought_by_the_healer_is_what_the_plan_wants(p, full):
     assert e.amount > 28
 
 
+@pytest.mark.parametrize("hp", ((174, 128, 50, 88), (180, 70, 37, 106)))
+def test_nobody_rests_for_a_heal_with_the_poison_on(t, c, hp):
+    """Discovery seed 28 (2026-12-23): three poisoned, 48 gold, nobody who
+    can cure: fourteen rests for the magic of a heal, each of which cost more
+    to the poison than the heals brought, till they died of it. Magic comes
+    back as well while the party earns the healer's gold."""
+    v = view(levels=(2,) * 4, dead=(), gold=12, at=Spot(0, 45, 18))
+    v = everyone(v, max_hp=max_hp_at(2), food=80, armed=True, armoured=True, max_mp=0, mp=0)
+    members = [replace(m, hp=h, poisoned=i > 0) for i, (m, h) in enumerate(zip(v.members, hp))]
+    members[2] = replace(members[2], max_mp=25, mp=7, can_heal=True)
+    e = Planner(t, c).now(replace(v, members=tuple(members)), no_fountains())
+    assert e.way in ("hunt", "hunt_hurt"), (e.way, e.need, e.emergency)
+
+
 @pytest.mark.parametrize("level", (12, 25))
 def test_a_healer_short_of_the_cure_rests_for_it_poisoned(t, c, level):
     """The cure's magic is rested for with the poison on: a rest for magic
@@ -2854,4 +2868,4 @@ def test_a_healer_short_of_the_cure_rests_for_it_poisoned(t, c, level):
     v = everyone(v, max_hp=max_hp_at(level), hp=max_hp_at(level), food=400, armed=True, armoured=True, max_mp=99)
     v = replace(v, members=(replace(v.members[0], mp=5, can_heal=True, can_cure=True), *v.members[1:]))
     e = Planner(t, c).now(poisoned(v), no_fountains())
-    assert (e.way, e.need) == ("rest", "cure_mp")
+    assert (e.way, e.need) == ("rest_to_cure", "cure_mp")

@@ -173,8 +173,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     if {"level", "risen", "top_level"} & set(way.yields):
         members = (replace(m, level=m.level + m.ready_to_rise, ready_to_rise=0) if m.ready_to_rise else m for m in v.members)
         return replace(v, members=tuple(members))
-    if way.id == "rest" or "hp" in way.yields:
-        mp = way.id == "rest"
+    if way.id in ("rest", "rest_to_cure") or "hp" in way.yields:
+        mp = way.id in ("rest", "rest_to_cure")
         return replace(
             v, members=tuple(replace(m, hp=m.max_hp, mp=m.max_mp if mp else m.mp) if m.alive else m for m in v.members)
         )

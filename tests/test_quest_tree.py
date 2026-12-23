@@ -448,16 +448,19 @@ def test_poison_and_death_set_off_their_emergencies(t):
 
 def test_resting_wants_no_poison_and_some_food(t):
     """Poison and hunger take HP faster than rest gives it, so a rest to heal
-    wants nobody poisoned; a rest for magic does not, as the poison leaves
-    the magic be (seeds 0 and 1, 2026-12-21: the healer was paid for the
+    wants nobody poisoned, as does one for the magic of a heal (seed 28,
+    2026-12-23); a rest for the cure's does not, as the poison leaves the
+    magic be (seeds 0 and 1, 2026-12-21: the healer was paid for the
     cure with the cure's magic a short rest away). Outside, no turn is
     passed in a shot's reach: the party steps out of it first; and none on
     an isle, where the loss of its ship would strand it (seeds 3 and 98)."""
-    assert t.ways["rest"].needs == ()
+    assert t.ways["rest"].needs == t.ways["rest_to_cure"].needs == ()
     food = (Ask("food", t.starving, "living"), Ask("food", None, "living", REST))  # the line, and what it eats
-    assert t.ways["rest"].pack == (Ask("ashore"), Ask("out_of_reach"), *food)
-    assert t.ways["rest_heal"].pack == t.ways["rest_near_death"].pack == (Ask("cured"), *t.ways["rest"].pack)
-    assert t.ways["rest_heal_town"].pack == (Ask("cured"), *t.ways["rest_town"].pack)
+    assert t.ways["rest_to_cure"].pack == (Ask("ashore"), Ask("out_of_reach"), *food)
+    for way in ("rest", "rest_heal", "rest_near_death"):
+        assert t.ways[way].pack == (Ask("cured"), *t.ways["rest_to_cure"].pack), way
+    assert t.ways["rest_heal_town"].pack == t.ways["rest_town"].pack == (Ask("cured"), *t.ways["rest_to_cure_town"].pack)
+    assert t.needs["cure_mp"].ways == ("rest_to_cure", "rest_to_cure_town")
     assert t.needs["out_of_reach"].ways == ("step_out",) and t.needs["ashore"].ways == ("go_home",)
 
 
@@ -607,7 +610,7 @@ def test_a_caster_out_of_mp_rests_then_casts(t, full, craft):
         v = replace(v, members=(*v.members[:3], replace(v.members[3], alive=False)))
     way = t.ways[f"cast_{craft}"]
     assert [measure(v, t.test_of(a)) for a in way.needs + way.pack] == [True] * len(way.needs) + [False] + [True] * (len(way.pack) - 1)
-    assert _open(t, v, full, way.id) == [way.id, "rest"]
+    assert _open(t, v, full, way.id) == [way.id, "rest_to_cure" if craft == "cure" else "rest"]
 
 
 def test_the_dead_are_raised_with_hunted_gold(t, full):

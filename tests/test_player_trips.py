@@ -460,7 +460,7 @@ def test_on_an_isle_with_a_way_off_the_party_rests_at_home(play, chart, t, ship)
     assert trips.on_isle(look(play.sm)) == ship
     play.party.x, play.party.y = START
     assert not trips.on_isle(look(play.sm))
-    assert {w.id for w in t.ways.values() if Ask("ashore") in w.pack} == {"rest", "rest_heal", "rest_near_death"}
+    assert {w.id for w in t.ways.values() if Ask("ashore") in w.pack} == {"rest", "rest_to_cure", "rest_heal", "rest_near_death"}
 
 
 def test_a_healer_the_party_knows_no_way_to_is_no_way(play, chart, t):
