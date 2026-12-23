@@ -252,7 +252,9 @@ not like we can't find our way back or continue exploration from the destination
 - **The errand under way** waits under the `gate` emergency, as under any. After the
   landing it is looked at again: its way is now the way by the gates, with that
   length. It is taken up from its door and packed again (the overall design, 4.5), or
-  gives way to an earlier need that can be met where the party stands.
+  gives way to an earlier need that can be met where the party stands. As built, an errand
+  carried off by a gate goes on with the pack it has, since the party is still on Sosaria:
+  its budget and the hunger emergency catch it.
 
 **Stepping on from a pocket.** `gate` is the last emergency and the only new one. On a
 pocket the gate that opens is the one of the site the party landed on. If the moons
