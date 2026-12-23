@@ -101,7 +101,8 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
 
 def nothing_repeated_for_nothing(log: list[Turn]) -> None:
     """What failed is not tried again at that place (or, with no place, on
-    that square) until the steps, gold, level or notebook have changed; and
+    that square) until the steps, gold, level or notebook have changed (the
+    gold at some time since: what the errand packs is bought with it); and
     what went well left the party with something it did not have."""
 
     def had(v: View) -> View:
@@ -114,18 +115,20 @@ def nothing_repeated_for_nothing(log: list[Turn]) -> None:
         return min(m.food for m in v.members if m.alive)
 
     failed: dict[tuple, Turn] = {}
+    since: dict[tuple, int] = {}  # by what failed, the most gold the party has had since
     for n, turn in enumerate(log):
+        since = {k: max(gold, turn.before.gold) for k, gold in since.items()}
         key = (turn.way, turn.spot or turn.before.at)
         last = failed.pop(key, None)
         assert (
             last is None
             or turn.start >= last.start + last.aside
-            or turn.before.gold >= last.after.gold + ASIDE_GOLD
+            or since[key] >= last.after.gold + ASIDE_GOLD
             or [m.level for m in turn.before.members] != [m.level for m in last.after.members]
             or turn.book != last.book
         ), (n, key)
         if turn.result == "failed":
-            failed[key] = turn
+            failed[key], since[key] = turn, turn.after.gold
         elif turn.result == "done":
             gained = fed(turn.after) > fed(turn.before) or had(turn.after) != had(turn.before)
             gained |= hungriest(turn.after) > hungriest(turn.before)

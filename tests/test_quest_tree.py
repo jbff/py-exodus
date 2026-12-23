@@ -83,6 +83,7 @@ ALIVE = Ask("alive")
 #: Food for an outing: its bar is what the outing's steps eat; a trip into a dungeon's, over the starving line.
 STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (tree.STEPS, tree.TRIP))
 RISEN = Ask("risen")
+FIT = Ask("hp", T.fit, "living")
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
@@ -121,10 +122,10 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
         ("oracle_line", ((), (), (Ask("gold", outing=tree.LINE), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
-        ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
+        ("explore", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, STEPS_FOOD))),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
         ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, Ask("food")))),
-        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, Ask("torches", T.top_torches), GEMS, Ask("food")))),
+        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), GEMS, Ask("food")))),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -844,7 +845,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     back over it. The hunt stays by a town: a party under the line already
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
-    assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt"]
+    assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt", "explore"]
     trips = ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"]
     assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)

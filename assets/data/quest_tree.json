@@ -244,6 +244,7 @@
   "explore": {
    "label": "Exploring", "does": "explore", "cost": "explore", "spot": "unseen",
    "needs": [["level", 3, "all_but_two"]],
+   "pack": [["alive"], ["hp", "fit", "living"], ["food", "steps", "living"]],
    "yields": ["learn"]
   },
   "explore_sea": {
@@ -255,7 +256,7 @@
   "explore_dungeon": {
    "label": "Exploring a dungeon", "does": "explore_dungeon", "cost": "explore_dungeon", "spot": "unexplored", "depth": "top_levels",
    "needs": [["level", 3, "all_but_two"]],
-   "pack": [["alive"], ["torches", "top_torches"], ["gems", "unmapped"], ["food"]],
+   "pack": [["alive"], ["hp", "fit", "living"], ["torches", "top_torches"], ["gems", "unmapped"], ["food"]],
    "yields": ["learn", "gold", "experience"]
   },
   "explore_depths": {
