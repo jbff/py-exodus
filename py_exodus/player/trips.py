@@ -300,7 +300,7 @@ class Trips:
         crossed = crossed(sight, levels, dungeon, depth)
         if crossed is None:
             return 0
-        goals = VISITS[way.does](levels, dungeon, depth) if door else [(spot.x, spot.y, spot.z)]
+        goals = VISITS[way.does](levels, dungeon, depth, sight.members) if door else [(spot.x, spot.y, spot.z)]
         met = [crossed[at].dangers for at in goals if at in crossed]
         if not met and door and inside:  # nothing left of the visit but the walk out, as the hands walk it
             out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)

@@ -89,7 +89,7 @@ def test_on_a_strange_wind_the_dark_is_the_winds(game, assets):
 def test_the_trap_toll_reads_the_party_s_level(game, assets):
     """A chest underfoot below ground is the chest signal, with no walk to
     it; its trap is weighed with the bomb of the level it lies on."""
-    chests = list(VISITS["raid"](Chart.full(assets).levels, PERINIAN, 8))
+    chests = list(VISITS["raid"](Chart.full(assets).levels, PERINIAN, 8, ()))
     tolls = {}
     for level in (0, 2, 7):
         stand(game, next(at for at in chests if at[2] == level))
