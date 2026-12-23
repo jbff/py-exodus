@@ -88,21 +88,30 @@ def _known(order: Order) -> dict[str, Square]:
 
 
 def _learn(order: Order, sight: Sight, known: dict[str, Square], here: Square) -> Do | Failed | None:
-    """At a shrine not known which: the first of the living who lacks a Card
+    """At a shrine not known which: one of the living who lacks a Card
     searches, and the first of them enters and offers nothing. Its Card is
-    the one a living member holds now whose shrine is not known: each Card
-    held was found at a shrine, and named there. None: it is named now, or
-    can't be."""
-    living = sight.living
-    held = next((c for c in CARD_SLOTS if c not in known and any(c in m.cards for m in living.values())), None)
-    searcher = next((str(i) for i, m in living.items() if len(m.cards) < len(CARD_SLOTS)), None)
-    if held is None and searcher:
-        return attempt(order, Do("o", (("other:word", "search"), ("search:member", searcher)), f"search {here}"))
+    the one the search gave; when it gave none the searcher had it already,
+    so it is theirs whose shrine is not known, if there is just one. So the
+    searcher is who holds the fewest such Cards: they tell the most. The
+    order remembers who ``searched`` where, and which such Cards they held:
+    what was found at another shrine names nothing here. None: it is named
+    now, or can't be."""
+    living, trial = sight.living, f"search {here}"
+    unnamed = {i: m.cards - known.keys() for i, m in enumerate(sight.members, 1)}
+    at, who, had = order.memory.get("searched", (None, 0, []))
+    if at != list(here) or not order.memory.get("tries", {}).get(f"{trial} by {who}"):
+        who = min((i for i, m in living.items() if len(m.cards) < len(CARD_SLOTS)), key=lambda i: len(unnamed[i]), default=0)
+        if who:
+            order.memory["searched"] = [list(here), who, sorted(unnamed[who])]
+            return attempt(order, Do("o", (("other:word", "search"), ("search:member", str(who))), f"{trial} by {who}"))
+        had = []  # every one of the living holds all the Cards
     if list(here) not in order.memory["welcomed"]:
         enters = (("shrine:member", str(next(iter(living)))), ("shrine:offer", "0"))
         return attempt(order, Do("e", enters, f"enter {here}"))
-    if held:
-        order.memory.setdefault("found", []).append([f"{SHRINE}:{held}", AMBROSIA, *here, 0])
+    of = unnamed[who or next(iter(living))]
+    told = of - set(had) or of
+    if len(told) == 1:
+        order.memory.setdefault("found", []).append([f"{SHRINE}:{min(told)}", AMBROSIA, *here, 0])
     return None
 
 

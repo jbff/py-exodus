@@ -15,7 +15,7 @@ from py_exodus.hands import gates
 from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import step_through
+from py_exodus.hands.field_jobs import step_out, step_through
 from py_exodus.hands.fire import chasers, in_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
@@ -363,6 +363,16 @@ def test_the_wait_turns_on_a_shooter_that_follows(play, full, number, start, dra
     order.sites = [[number, *SITES[number]]]
     turn = step_through(order, sight, full)
     assert turn.key == "a" if isinstance(turn, Do) else turn.prey == {dragon}
+
+
+def test_out_of_reach_is_never_on_a_gates_site(play, full):  # noqa: F811
+    """Or the rest there would end in another land."""
+    stand(play, (7, 8), 10)
+    monsters(play, ("dragon", 5, 6))
+    sight, order = look(play.sm), Order("step_out", "out_of_reach", None)
+    free = step_out(order, sight, full).goals
+    order.sites = [[0, *free[0]]]
+    assert step_out(order, sight, full).goals == free[1:]
 
 
 def test_carried_off_as_a_fight_ends_it_knows_where_it_is(play, full):  # noqa: F811

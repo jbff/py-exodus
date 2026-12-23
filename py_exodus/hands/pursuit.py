@@ -204,7 +204,7 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
         return []
     whos, ground, wants = sorted(them, reverse=True), _ground(sight, chart, them), {}
     still = {(f.x, f.y) for f in sight.figures if f.who not in them}
-    begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.members) // BRIBE
+    begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.living.values()) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
     # Of ways that look as dear, the one with the fewest steps still to go.
     ahead, nth = [(out[here], out[here], 0, 0, begin)], count(1)

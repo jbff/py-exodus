@@ -320,6 +320,48 @@ def test_the_card_and_the_welcome_name_the_shrine(play, full):
     assert holders(play, "love") == holders(play, "death") == [1, 2, 3, 4]
 
 
+def test_a_shrine_is_named_only_by_what_was_found_on_it(play, full):
+    """The Card of Love found, and the party taken off before its shrine was
+    entered: the next one is not named after it. It is searched too, by
+    somebody without that Card."""
+    put(play, SHRINES["love"])
+    order = Order("ambrosia", "card:sol", None)
+    hands = Hands(full, Book())
+    hands.give(order)
+    run(play, hands, upto=len(searches(1)))
+    assert holders(play, "love") == [1] and found(order) == []
+    put(play, SHRINES["death"])
+    _, keys = run(play, hands, upto=len(searches(2)) + 3)
+    assert keys == [*searches(2), "e", "1", "0"]
+    run(play, hands, upto=1)
+    assert found(order) == [["shrine:death", AMBROSIA, *SHRINES["death"], 0]]
+
+
+def test_a_card_all_hold_names_the_shrine_a_search_finds_nothing_at(play, full):
+    """All hold Love, Moons and Death, and know only two of those shrines:
+    the third is known by its search giving nothing new."""
+    for m in play.party.members:
+        m.character.cards = [int(c != "sol") for c in CARD_SLOTS]
+    put(play, SHRINES["love"])
+    order = Order("ambrosia", "card:sol", None, shrines={c: KNOWN[c] for c in ("moons", "death")})
+    hands = Hands(full, Book())
+    hands.give(order)
+    run(play, hands, upto=len(searches(1)) + 4)
+    assert found(order) == [["shrine:love", AMBROSIA, *SHRINES["love"], 0]]
+
+
+def test_a_card_all_hold_does_not_name_another_shrine(play, full):
+    """The same party on the shrine of Sol, not known either."""
+    for m in play.party.members:
+        m.character.cards = [int(c != "sol") for c in CARD_SLOTS]
+    put(play, SHRINES["sol"])
+    order = Order("ambrosia", "card:sol", None, shrines={c: KNOWN[c] for c in ("moons", "death")})
+    hands = Hands(full, Book())
+    hands.give(order)
+    run(play, hands, upto=len(searches(1)) + 4)
+    assert found(order) == [["shrine:sol", AMBROSIA, *SHRINES["sol"], 0]]
+
+
 def test_a_known_shrine_is_not_entered_for_nothing(play, full):
     """The walkthrough's: no offering of nothing, no note."""
     for m in play.party.members:

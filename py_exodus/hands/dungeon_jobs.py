@@ -149,8 +149,8 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     over the order's ``taster`` percent of their most HP. On a rod of no
     known Mark one member touches it whom it would not kill and who lacks a
     Mark it can be (``_rod_tells``): of those, the one with the fewest Marks,
-    whom any Mark tells most, and of them the one with the most HP. None:
-    nothing, or tried often enough."""
+    whom any Mark tells most, and of them the one with the most HP. What was
+    tried often enough shuts out none of the others. None: nothing."""
     levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
     tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
     living = sight.living
@@ -158,15 +158,14 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     taster = max(fit, key=lambda i: living[i].hp, default=None)
     able = [i for i, m in living.items() if m.hp > ROD_HURT and _rod_tells(levels, at, [m])]
     toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
+    parts: list[Next] = []
     if not levels.plan_known(*at[:2]) and sight.holder("gems"):
-        part = peer(order, sight, chart)
-    elif tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
-        part = attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}"))
-    elif tile == DungeonTile.MARK and toucher:
-        part = attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}"))
-    else:
-        return None
-    return part if isinstance(part, Do) else None
+        parts.append(peer(order, sight, chart))
+    if tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
+        parts.append(attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}")))
+    if tile == DungeonTile.MARK and toucher:
+        parts.append(attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}")))
+    return next((part for part in parts if isinstance(part, Do)), None)
 
 
 def _visit(order: Order, sight: Sight, chart: Chart) -> Next:

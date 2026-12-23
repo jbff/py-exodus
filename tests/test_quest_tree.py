@@ -732,6 +732,8 @@ def _set(*keys, value):
         (_set("ways", "raid", "needs", value=[["level", 5, "evryone"]]), "raid.*evryone"),
         (_set("ways", "raid", "needs", value=[["learn", 5]]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
+        (_set("ways", "raid", "cost", value="riad"), "raid.*riad"),
+        (_set("ways", "raid", "waits", value="gaet"), "raid.*gaet"),
         (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
         (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
         (_set("ways", "pay_heal", "stock", value=5), "pay_heal.*stock"),

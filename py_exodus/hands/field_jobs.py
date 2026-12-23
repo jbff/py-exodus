@@ -292,12 +292,15 @@ def _gates_and_shore(
 
 def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     """Out of every shot's reach (fire.py): to the nearest square in sight
-    the party can stand on, where a rest may pass turns. No shot flies but
-    on the surface."""
+    the party can stand on, where a rest may pass turns, and never a
+    moongate's site: it would be carried off. No shot flies but on the
+    surface."""
     if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
         return Done()
     craft = Transport(sight.craft)
-    out = tuple(at for at in sight.seen if chart.open_to(sight.map_id, *at, craft) and not in_reach(sight, at, chart))
+    sites = {(x, y) for _, x, y in order.sites} if sight.map_id == SOSARIA else set()
+    stands = (at for at in sight.seen if at not in sites and chart.open_to(sight.map_id, *at, craft))
+    out = tuple(at for at in stands if not in_reach(sight, at, chart))
     return Walk(sight.map_id, out) if out else Failed("no way")
 
 

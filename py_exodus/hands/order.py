@@ -4,7 +4,8 @@ going in, and giving up on what the game refuses.
 from __future__ import annotations
 
 from collections.abc import Collection
-from dataclasses import asdict, dataclass, field, fields, replace
+from copy import deepcopy
+from dataclasses import dataclass, field, fields
 from typing import Any
 
 from py_exodus.hands import below
@@ -15,6 +16,8 @@ from py_exodus.quest.view import Spot
 from py_exodus.world.map import DungeonMap
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
+#: Of an order, what the hands keep as the Book has it at each look.
+_OF_THE_BOOK = ("sites", "no_talk", "looked", "looked_now", "unheard", "guards")
 
 
 @dataclass
@@ -33,8 +36,8 @@ class Order:
     has come at it to fight; ``looked``, the squares of it that have been in
     sight, and ``looked_now``, on this visit; ``unheard``, of each who is still to be talked to there, where
     they were first seen and where to look for them now; and ``guards``, each
-    guard there it knows of (pursuit.known), as [number, tile, x, y]. The
-    last four are not saved with it: they are given anew at the next look."""
+    guard there it knows of (pursuit.known), as [number, tile, x, y]. These
+    six are not saved with it: they are given anew at the next look."""
 
     does: str
     need: str  # what it is done for, as the quest tree names it
@@ -62,9 +65,8 @@ class Order:
     guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
-        kept = asdict(replace(self, looked=frozenset(), looked_now=frozenset(), unheard={}, guards=[]))
-        del kept["looked"], kept["looked_now"], kept["unheard"], kept["guards"]
-        return {**kept, "spot": self.spot and list(self.spot)}
+        kept = {f.name: getattr(self, f.name) for f in fields(self) if f.name not in _OF_THE_BOOK}
+        return {**deepcopy(kept), "spot": self.spot and list(self.spot)}
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:

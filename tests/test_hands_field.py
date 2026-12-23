@@ -766,6 +766,13 @@ def test_what_they_cannot_do(play, full, order):
 
 def test_an_order_for_where_the_party_stands_is_saved_and_loaded():
     order = rest("heal_mp", 20)
+    saved = order.to_dict()
+    # The Book's, given anew at each look: never saved with it.
+    order.sites, order.no_talk, order.guards = [[0, 8, 8]], [3], [[1, "guard", 2, 2]]
+    order.looked = order.looked_now = frozenset({(1, 1)})
+    order.unheard = {4: ((1, 1), None)}
+    assert order.to_dict() == saved and not {"sites", "no_talk", "looked", "looked_now", "unheard", "guards"} & set(saved)
+    order = rest("heal_mp", 20)
     assert Order.from_dict(json.loads(json.dumps(order.to_dict()))) == order
 
 
