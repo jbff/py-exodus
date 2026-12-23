@@ -436,15 +436,33 @@ def test_the_town_stays_turned_when_the_last_guard_is_gone(play, fights):
 
 
 def test_with_no_way_past_them_it_takes_the_plain_way_out(play, fights, monkeypatch):
-    """A search that gives nothing at all is not made again; the guard
-    beside the party is bribed as before, and the job ends."""
+    """The guard beside the party is bribed as before, and the job ends."""
     order = beside_a_guard(play, (4, -3), (5, 2), (6, 0))
     play.party.members[1].gold = BRIBE
     searches, way_past = [], pursuit._way_past
     monkeypatch.setattr(pursuit, "_LOOKED_AT", 0)
     monkeypatch.setattr(pursuit, "_way_past", lambda *a: searches.append(way_past(*a)) or searches[-1])
     end, _ = run(play, given(play, order))
-    assert end == Done() and play.screen.map_id == SOSARIA and searches == [[]]
+    assert end == Done() and play.screen.map_id == SOSARIA and searches and not any(searches)
+
+
+def test_people_all_round_the_party_are_waited_for_and_then_it_goes_past(play, fights):
+    """Discovery seed 22 (2026-12-23), in Grey: whoever it had talked to
+    stood in the only way, so the search found none, and for the rest of the
+    visit it took the plain way out, into the guards. People move, so they
+    are no wall: it waits for them, and then goes past the guards."""
+    people = [n for n in inside(play, ROAD).game_map.npcs if n.tile_name not in ("guard", "wizard")][:4]
+    order = beside_a_guard(play, (5, -4))
+    guard = play.screen.game_map.npcs[0]
+    guard.movement = "FIXED"
+    for him, (dx, dy) in zip(people, BESIDE):
+        him.x, him.y, him.movement = ROAD[0] + dx, ROAD[1] + dy, "FIXED"
+    play.screen.game_map.npcs = [guard, *people]
+    hands = given(play, order)
+    assert run(play, hands, upto=2)[1] == ["space"] * 2  # nobody is walked into, and no way is given up
+    play.screen.game_map.npcs = [guard]
+    run(play, hands, upto=1)
+    assert order.memory["past"] and (play.screen.avatar_x, play.screen.avatar_y) != ROAD
 
 
 def test_the_dead_ones_gold_pays_no_bribe(play, fights):

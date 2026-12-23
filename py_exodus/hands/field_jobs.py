@@ -217,7 +217,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     attacked = _attack(sight, chart, prey)
     if attacked:
         return attacked
-    prey = prey or {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
+    prey = prey or _last_seen(order, sight)
     goals = _stands(sight, chart, prey) - off
     route = _way(sight, chart, goals, off, shore, frozenset(prey))
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
@@ -235,21 +235,36 @@ def _stands(sight: Sight, chart: Chart, prey: Set[Square]) -> set[Square]:
     return chart.beside(sight.map_id, prey, Transport(sight.craft)) - {(f.x, f.y) for f in sight.figures if f.name == "frigate"}
 
 
+def _last_seen(order: Order, sight: Sight) -> set[Square]:
+    """Where the monsters the job walks to were last seen, but the squares
+    seen now, which are empty: a step of the way may hide them."""
+    return {at for at in map(tuple, order.memory.pop("prey_seen", ())) if at not in sight.seen}
+
+
 def engage(order: Order, sight: Sight, chart: Chart) -> Next:
     """The shooter in sight the party can get at is fought, so that it is gone
-    (the user, 2026-12-23): one fight, or none if it can't be got at any more."""
+    (the user, 2026-12-23): one fight, or none if it can't be got at any
+    more. One a step hid is gone for where it was last seen."""
+    if order.memory.get("fought"):
+        return Done()
     off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
-    return Done() if order.memory.get("fought") else to_a_shooter(sight, chart, off) or Done()
+    to = to_a_shooter(sight, chart, off, _last_seen(order, sight))
+    if isinstance(to, Walk):
+        order.memory["prey_seen"] = sorted(map(list, to.prey))
+    return to or Done()
 
 
-def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square]) -> Walk | Do | None:
+def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: Set[Square] = frozenset()) -> Walk | Do | None:
     """The attack on a pirate or a dragon in sight, or the walk up to one,
     as the party goes now: ashore to a pirate that lies by the coast. As on
     a hunt, whoever stands beside the party is fought on the way. Never
     onto ``off``, the moongates' sites. Its shots are no reason against it:
-    it is no hazard, but prey (the user, 2026-12-23). None: there is none it can
+    it is no hazard, but prey (the user, 2026-12-23). With none
+    in sight, to where one was ``last_seen``. None: there is none it can
     get at, or it is on no surface."""
-    prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) if sight.place == "surface" else frozenset()
+    if sight.place != "surface":
+        return None
+    prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) or frozenset(last_seen)
     goals = _stands(sight, chart, prey) - off
     if not _way(sight, chart, goals, off, prey=prey):
         return None

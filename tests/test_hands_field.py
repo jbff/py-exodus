@@ -15,6 +15,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.field_jobs import engage as engaging
 from py_exodus.hands.field_jobs import hunt as hunting
 from py_exodus.hands.fire import in_reach, toll, under_fire
 from py_exodus.hands.order import Order, Walk
@@ -921,6 +922,31 @@ def test_where_prey_was_seen_is_forgotten_once_seen_empty(play, full):
     monsters(play)  # it went: the square is in sight, and nobody on it
     walk = hunting(order, look(play.sm), full)
     assert isinstance(walk, Walk) and walk.trip.startswith("leg")
+
+
+def test_a_shooter_a_step_hides_is_gone_for_where_it_was_seen(play, full):
+    """Discovery seeds 3, 34, 35 and 38 (2026-12-23): a step of the way hid
+    the pirate, the engagement was over, the errand before it stepped back and
+    saw it again, for hundreds of turns. As the hunt, it keeps going there."""
+    order = Order("engage", "shooter", None)
+    at(play, *BY_THE_INLET)
+    monsters(play, ("dragon", *GIANT[1:]))
+    walk = engaging(order, look(play.sm), full)
+    assert isinstance(walk, Walk) and walk.trip == "shooter"
+    at(play, 37, 37)
+    sight = look(play.sm)
+    assert not any(f.hostile for f in sight.figures)
+    again = engaging(order, sight, full)
+    assert isinstance(again, Walk) and (again.trip, again.goals) == ("shooter", walk.goals)
+
+
+def test_the_engagement_ends_where_it_was_seen_is_seen_empty(play, full):
+    order = Order("engage", "shooter", None)
+    at(play, *BY_THE_INLET)
+    monsters(play, ("dragon", *GIANT[1:]))
+    engaging(order, look(play.sm), full)
+    monsters(play)
+    assert engaging(order, look(play.sm), full) == Done()
 
 
 def test_where_another_ship_lies_is_no_place_to_fight_from(play, full):

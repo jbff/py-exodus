@@ -25,7 +25,8 @@ class Order:
     """What the planner wants done. ``memory`` is the job's own: what it must
     remember and can't see, as plain data, so it can be saved at any time.
     The hands note there that it has ``fought``, the cast job that it has
-    ``cast``, and the hunt where it saw prey, ``prey_seen``. ``starving``,
+    ``cast``, and the hunt and the engagement where they last saw the
+    monsters they walk to, ``prey_seen``. ``starving``,
     ``spare``, ``depth``, ``prey``, ``region`` and ``taster`` are the quest tree's, for
     the jobs that need them. Two notes a job may leave there for the pen
     (player/pen.py), which writes the Book: ``no_more``, the place it is for

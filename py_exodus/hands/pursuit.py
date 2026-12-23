@@ -10,7 +10,7 @@ on this visit is by now, and the way it can go on which none gets to it.
 """
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Set
 from dataclasses import replace
 from functools import lru_cache
 from heapq import heappop, heappush
@@ -62,8 +62,6 @@ def out_of_town(order: Order, sight: Sight, chart: Chart, wary: frozenset[Square
     out = Walk(sight.map_id, chart.ways_out(sight.map_id), wary=wary)
     if stopping := _stop_time(sight):
         return stopping
-    if order.memory.get("past") == []:  # there is no way past them: the plain one
-        return hold_off(order, sight) or out
     if not sight.hunted or sight.time_stopped or sight.time_stops:
         return out
     living, all_of_it = sight.living, sight.gold
@@ -210,12 +208,15 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
     has looked long enough and found none, the best there is so far: it takes
     the party away from them, and is gone on with from there. (Dawn without
     powders, seeds 0-9: 6 get out so, none by the plain way.) Empty: there is
-    none at all."""
+    none at all. The others in sight are walked round; where they shut every
+    way, they are no wall, for people move: the way goes through them, and
+    Go waits for whoever stands on its next square."""
     out, here = _steps_out(chart, sight.map_id, chart.land(sight.map_id)), (sight.x, sight.y)
     if here not in out:
         return []
     whos, ground, wants = sorted(them, reverse=True), _ground(sight, chart, them), {}
     still = _others(sight, them)
+    still = still if _gets_out(out, here, still) else set()
     begin: _State = here, tuple(them[who][1:] for who in whos), max(m.gold for m in sight.living.values()) // BRIBE
     came: dict[_State, tuple[_State, Square] | None] = {begin: None}  # from where, and by what
     # Of ways that look as dear, the one with the fewest steps still to go.
@@ -253,6 +254,19 @@ def _way_past(sight: Sight, chart: Chart, them: dict[int, Him]) -> list[list]:
         state, to = came[state]
         way.append([list(to), list(state[0]), sorted([who, them[who][0], *at] for who, at in zip(whos, state[1]) if at)])
     return way[::-1]
+
+
+def _gets_out(out: dict[Square, int], here: Square, still: Set[Square]) -> bool:
+    """Whether a way out of the town is left round those who stand ``still``."""
+    ahead, been = [here], {here}
+    while ahead:
+        x, y = at = ahead.pop()
+        if out[at] == 1:
+            return True
+        onto = {(x + dx, y + dy) for dx, dy in BESIDE} & out.keys() - still - been
+        been |= onto
+        ahead.extend(onto)
+    return False
 
 
 @lru_cache(maxsize=2)

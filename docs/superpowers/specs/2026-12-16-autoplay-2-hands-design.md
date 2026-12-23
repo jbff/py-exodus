@@ -128,6 +128,10 @@ locked door, into and out of towns.
   a turn only when there is none (fix round 1, 2026-12-19). Its headway ends
   a wait that goes on. In a shot's reach it never waits: with no way around
   it fails "in the way".
+- The way out past the guards of a town that hunts the party follows the same
+  rule (user, 2026-12-23): it goes round the people who stand about, and where
+  they shut every way it goes through them and waits. That there was no way
+  is never remembered.
 - It may wait only for something with a name: the wind, the moon, a person.
 
 ### 3.3 Command
@@ -157,7 +161,9 @@ Jobs may share a list: raid, search and touch differ only in what they look for.
 
 **What a job may remember** is kept with the order, in one place, and is saved
 with the game: whom it has talked to, what it has spent, which squares it has
-searched. Nothing else, and no other part may read it.
+searched; and where it last saw the monster it is walking to, till that square
+is seen empty (user, 2026-12-23: a step of the way may hide it, and the hunt and
+the engagement of a shooter then paced). Nothing else, and no other part may read it.
 
 ## 4. How a job ends
 
