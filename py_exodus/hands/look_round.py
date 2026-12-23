@@ -112,30 +112,32 @@ def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
     whirlpool in a water no ship or pirate is known of that it can get to):
     along that water for a pirate, as far as it is known, and else to look
     round, which may show more of it. All looked over, there is no way."""
-    walks = (_along_the_water(order, sight, chart), about(sight, chart))
-    on = None
-    for walk in reversed([w for w in walks if w]):
-        on = replace(walk, instead=on)
+    along = _along_the_water(order, sight, chart, sea.way_outs_water(chart, sight.map_id), "shore")
+    on = _in_turn(along, about(order, sight, chart))
     out = chart.ways_out(sight.map_id)
     return Walk(sight.map_id, out, instead=on) if out else on or Failed("no way")
 
 
-def _along_the_water(order: Order, sight: Sight, chart: Chart) -> Walk | None:
-    """To the shore of the way out's water, beside a square of it this order
+def _in_turn(first: Walk | None, then: Walk | None) -> Walk | None:
+    """The first walk, and with no way there the other (which may have one of its own)."""
+    return replace(first, instead=then) if first else then
+
+
+def _along_the_water(order: Order, sight: Sight, chart: Chart, water: Set[Square], trip: str) -> Walk | None:
+    """To the shore of the ``water``, beside a square of it this order
     has not had in sight: so all along it, once. A pirate never leaves his
     water, but comes at the party: once he is seen, Go wins his ship. The
     order remembers the squares seen (``water``). None: no square."""
-    water = sea.way_outs_water(chart, sight.map_id)
     if not water:
         return None
     seen = {tuple(at) for at in order.memory.get("water", ())} | water.intersection(sight.seen)
     order.memory["water"] = sorted(map(list, seen))
     standing = frozenset(in_the_way(sight))
     shore = sea.beside(chart, sight.map_id, water - seen) - standing
-    return Walk(sight.map_id, tuple(sorted(shore)), off=standing, trip="shore") if shore else None
+    return Walk(sight.map_id, tuple(sorted(shore)), off=standing, trip=trip) if shore else None
 
 
-def about(sight: Sight, chart: Chart) -> Walk | None:
+def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     """The walk to look round the whole map the party is on, off Sosaria: to
     any frontier square on its land and water, through doors while it has
     keys and fields with the Marks. Go takes the cheapest by its own price,
@@ -146,13 +148,21 @@ def about(sight: Sight, chart: Chart) -> Walk | None:
     goes aboard) is never stepped on: in a town, a castle or on
     Ambrosia the party fights nobody who does not attack it, nor waits for
     them (user, 2026-12-22), so what lies only past them is not looked at.
-    None: no square."""
+    With no way to any, on Ambrosia (the one map off Sosaria of the place
+    "surface", and the one with pirates: in towns and castles there is no
+    more to do) it goes along the waters that lead on to one, for a pirate:
+    his ship is the way. None: no square."""
     doors = any(m.keys for m in sight.members)
     crafts = (Transport.FOOT, Transport.SHIP)
     standing = frozenset(in_the_way(sight))
     edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))
     edge -= standing
-    return Walk(sight.map_id, tuple(sorted(edge)), off=standing, trip=f"look {chart.changes}") if edge else None
+    if not edge:
+        return None
+    look = Walk(sight.map_id, tuple(sorted(edge)), off=standing, trip=f"look {chart.changes}")
+    if sight.place != "surface":
+        return look
+    return _in_turn(look, _along_the_water(order, sight, chart, sea.waters_to(chart, sight.map_id, edge, doors), "shore on"))
 
 
 def explore(order: Order, sight: Sight, chart: Chart) -> Next:

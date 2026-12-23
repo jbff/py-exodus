@@ -77,7 +77,7 @@ def _look(order: Order, sight: Sight, chart: Chart, known: dict[str, Square]) ->
     seen = tuple(at for at in squares if at not in named | entered and f"{at[0]},{at[1]}" not in passed)
     if seen:
         return Walk(AMBROSIA, seen, trip="shrines", skips=tuple(f"{x},{y}" for x, y in seen))
-    return look_round.about(sight, chart)
+    return look_round.about(order, sight, chart)
 
 
 def _known(order: Order) -> dict[str, Square]:

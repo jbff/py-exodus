@@ -10,6 +10,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START, Direction, Transport
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
+from py_exodus.hands import look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -18,7 +19,7 @@ from py_exodus.hands.fire import in_reach, under_fire, unseen_reach
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, enter
-from py_exodus.hands.sea import way_outs_water
+from py_exodus.hands.sea import waters_to, way_outs_water
 from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
@@ -183,7 +184,10 @@ def test_with_no_way_known_to_the_way_out_the_party_looks_round(play, assets, fu
     assert {chart.open_to(AMBROSIA, *at_, Transport.SHIP) for at_ in around.goals} == {True, False}
     # A hunt there looks round too, before it waits.
     hunt = JOBS["hunt"](Order("hunt", "gold", Spot(AMBROSIA, *SHRINE)), look(play.sm), chart)
-    assert hunt.instead.instead.goals == around.goals and hunt.instead.instead.instead == Do("space")
+    on = hunt.instead.instead
+    assert on.goals == around.goals
+    # With no way to any of it, along the waters that lead on to it.
+    assert around.instead.trip == on.instead.trip == "shore on" and on.instead.instead == Do("space")
 
 
 def test_the_look_round_goes_aboard_a_ship_in_sight(play, assets, full):  # noqa: F811
@@ -279,6 +283,70 @@ def test_who_stands_on_the_only_way_is_known_to_the_whole_errand(play, assets, f
             chart._put(AMBROSIA, i % 64, i // 64, name)
     end, keys = homeward(play, chart)
     assert end == Failed("no way") and 0 < len(keys) < 100
+
+
+FOURTH = (45, 52)  # its shrine stands in a pocket that only the southern water leads to
+POCKET = {  # by row, the columns of it that cannot be seen from the land around
+    49: (45, 46), 50: (42, 49), 51: (41, 50), 52: (41, 52), 53: (39, 49), 54: (38, 47), 55: (37, 45),
+    56: (37, 43), 57: (37, 41), 58: (37, 41), 59: (37, 41), 60: (37, 41), 61: (37, 40),
+}  # fmt: skip
+
+
+def but_the_pocket(assets, full):  # noqa: F811
+    """What three whole games knew: all but what lies behind two dragons and that pocket."""
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(AMBROSIA)):
+        x, y = i % 64, i // 64
+        first, last = POCKET.get(y, (64, 0))
+        if not first <= x <= last and not (29 <= x <= 32 and 2 <= y <= 6):
+            chart._put(AMBROSIA, x, y, name)
+    return chart
+
+
+@pytest.mark.parametrize("seed", range(2))
+def test_the_look_round_goes_along_a_water_for_its_pirate(assets, full, seed):  # noqa: F811
+    """The fourth shrine is on no land it can walk to, and the pirate of the
+    water before it was never in sight: it goes along that water till he is,
+    wins his ship, and finds the shrine and its Card."""
+    random.seed(seed)
+    play = PlaySession(assets).start(party=_build_test_party())
+    on_ambrosia(play, (37, 5))
+    monsters(play, ("dragon", 33, 5), ("dragon", 33, 6), ("pirate", 43, 60))
+    play.party.members[0].keys = 2  # a door shuts that land
+    known = {"love": [4, 36], "moons": [6, 6], "death": [55, 27]}
+    order = Order("ambrosia", "card:sol", Spot(AMBROSIA, *LANDING), shrines=known)
+    play.party.members[0].cards = [1, 0, 1, 1]  # all but Sol
+
+    def well(_):
+        for m in play.party.members:
+            m.hp, m.max_hp, m.food = 950, 950, 150
+
+    end, _ = run(play, ordered(but_the_pocket(assets, full), order), well)
+    assert end == Done() and ["shrine:sol", AMBROSIA, *FOURTH, 0] in order.memory["found"]
+
+
+def test_with_no_pirate_there_the_look_round_ends(play, assets, full):  # noqa: F811
+    """It goes along the water once, and each square of it was in sight."""
+    on_ambrosia(play, (44, 56))
+    order = Order("ambrosia", "card:sol", Spot(AMBROSIA, *LANDING))
+    chart = but_the_pocket(assets, full)
+    JOBS["look_about"] = lambda order, sight, chart: look_round.about(order, sight, chart) or Done()
+    try:
+        end, keys = run(play, ordered(chart, replace(order, does="look_about")))
+    finally:
+        del JOBS["look_about"]
+    assert end == Failed("no way") and 0 < len(keys) < 1000
+
+
+def test_the_waters_behind_a_door_lead_on_only_with_a_key(assets, full):  # noqa: F811
+    """The southern water's door is opened from the water of the way out."""
+    chart, south, west = but_the_pocket(assets, full), (43, 60), next(iter(way_outs_water(full, AMBROSIA)))
+    for x in range(37, 41):  # the row of the door
+        chart._put(AMBROSIA, x, 61, full.tile(AMBROSIA, x, 61))
+    goals = frozenset(look_round.frontier(chart, AMBROSIA, Transport.SHIP)) & chart.walks(AMBROSIA, {south}, Transport.SHIP)
+    assert goals
+    shut, opened = (waters_to(chart, AMBROSIA, goals, doors) for doors in (False, True))
+    assert south in shut and west not in shut and {south, west} <= opened
 
 
 def homeward(play, chart, ships=()):
