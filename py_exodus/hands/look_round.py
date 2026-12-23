@@ -95,7 +95,7 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
         return None
     here = (sight.x, sight.y)
     if towards is None:
-        keys = sum(m.keys for m in sight.members)
+        keys = sight.keys
         found = find(chart, sight.map_id, here, squares, craft=sight.craft, marks=sight.marks, keys=keys)
         goals = ((here, *found.squares)[-1],) if found else tuple(sorted(squares))
     else:
@@ -119,11 +119,10 @@ def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
 
 
 def _standing(sight: Sight, chart: Chart) -> frozenset[Square]:
-    """Whom a look round is kept off, as it waits for nobody: everyone in
-    sight; one out of sight who stands (known.py: another may have gone, so
-    the walk goes by his square and sees); and with one beside the party who
-    follows it and does not attack, every square he is nearer to than it is.
-    He is before it there whichever way it turns, so no way leads past him."""
+    """Whom a look round is kept off: everyone in sight; one out of sight who
+    stands (known.py: another may have gone, so the walk goes to see); and
+    with one beside the party who follows it and does not attack, every
+    square he is nearer to than it is: no way leads past him."""
     here = (sight.x, sight.y)
     off = in_the_way(sight) | {(f.x, f.y) for f in sight.figures if f.stands}
     for his in ((f.x, f.y) for f in sight.figures if f.follows and not f.hostile and (f.x - here[0], f.y - here[1]) in KEYS):
@@ -147,7 +146,7 @@ def _along_the_water(order: Order, sight: Sight, chart: Chart, water: Set[Square
     seen = {tuple(at) for at in order.memory.get("water", ())} | water.intersection(sight.seen)
     order.memory["water"] = sorted(map(list, seen))
     standing = _standing(sight, chart)
-    shore = sea.beside(chart, sight.map_id, water - seen) - standing
+    shore = chart.beside(sight.map_id, water - seen) - standing
     return Walk(sight.map_id, tuple(sorted(shore)), off=standing, trip=trip) if shore else None
 
 
@@ -166,7 +165,7 @@ def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     "surface", and the one with pirates: in towns and castles there is no
     more to do) it goes along the waters that lead on to one, for a pirate:
     his ship is the way. None: no square."""
-    doors = any(m.keys for m in sight.members)
+    doors = bool(sight.keys)
     crafts = (Transport.FOOT, Transport.SHIP)
     standing = _standing(sight, chart)
     edge = frozenset().union(*(frontier(chart, sight.map_id, c, sight.seen, sight.marks, doors) for c in crafts))

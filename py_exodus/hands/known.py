@@ -1,9 +1,7 @@
 """Who is where on the map the party is on, as far as it knows: the one home
-of that. The eyes show who is in sight at this look; the hands keep, for the
-visit, what the looks before it told of each, and every job and Go chooses
-by the picture with that in it (``Sight.figures``). So a step that hides
-someone, or that someone answers with a step of their own, unmakes no choice:
-nothing was learnt by it.
+of that. The hands keep it for the visit, and every job and Go chooses by
+it (``Sight.figures``): so a step that hides someone, or that someone
+answers with a step of their own, unmakes no choice.
 """
 from __future__ import annotations
 

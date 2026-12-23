@@ -12,10 +12,9 @@ from py_exodus.hands import below, gates, sea
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.fire import under_fire, unseen_reach
+from py_exodus.hands.fire import foes, under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price, yells
-from py_exodus.world import moons
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shots import CANNON_RANGE
 
@@ -59,13 +58,9 @@ class Go:
     It goes by land if any way by land is known. Only with none does it take
     the moongates of ``sites`` (gates.py) or a ship, whichever is cheaper, the
     waits for the gates counted. Of a site known only by its number it learns
-    the square as it lands there, and takes the way anew from it. It waits on
-    the gate's site, or beside it while a wrong moon may open there; the moons
-    end that wait, so its turns do not count against its headway. It waits
-    out of every shot's reach if there is time to go there and back: a step
-    away from the reach, or before it, till the gate is due. Else it waits
-    where it is: the gate is the one way there, and to give up would only
-    bring it back.
+    the square as it lands there, and takes the way anew from it. Where it
+    waits for a gate is gates.py's to say; the moons end that wait, so its
+    turns do not count against its headway.
 
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
@@ -82,9 +77,7 @@ class Go:
     Mark of the Snake, and once the ``word`` has been heard (route.yells).
 
     With no way at all but over water it has no ship for, it wins one from a
-    pirate of ``pirates`` (sea.by_pirate): it walks up to it as to any prey,
-    attacks it, and goes aboard what is left. It takes the way anew as the
-    pirate moves. When the one it went to is gone, the next is a new walk.
+    pirate of ``pirates`` (sea.by_pirate), and takes the way anew as he moves.
 
     ``goals`` may be changed on the way, for one that moves. With the way to
     one blocked, the way to another that was a goal all along is a new walk;
@@ -154,8 +147,8 @@ class Go:
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships,
                  "marks": sight.marks}  # fmt: skip
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
-        phase = moons.celestial(*sight.moons)
-        opened = moongates(sight, goals)
+        phase = sight.phase
+        opened = {gates.opened(sight)} - goals - {None}  # a gate in sight that is no goal would throw the party far away
         way = partial(self._way, sight, chart, here, opened, people, terms)
 
         def cost(squares: tuple[Step, ...]) -> float:
@@ -163,11 +156,7 @@ class Go:
             return toll + gates.wait(self.sites, (here, *squares), phase)
 
         shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
-        # The route chosen is kept. A new one only with no route yet, when
-        # pushed off it, or blocked: a locked door (is there still no other
-        # way, and a key?), someone on the next square, a moongate that has
-        # opened there, or the ship it goes to gone; or, with a shot's reach
-        # on it or the whirlpool at the next square, for one that is cheaper now.
+        # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
         off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here)
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
@@ -266,7 +255,7 @@ class Go:
         there may take (fire.py). People are no reason for a door more. No
         way is over a ``blocked`` square, unless it is to it, nor over ``off``.
         ``shut``: round a head wind, not by those squares, nor by a pirate."""
-        keys = sum(m.keys for m in sight.members)
+        keys = sight.keys
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
 
         def look(
@@ -282,7 +271,7 @@ class Go:
         goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
         found = gates.way(
             chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
-            table=self.sites, phase=moons.celestial(*sight.moons),
+            table=self.sites, phase=sight.phase,
         )  # fmt: skip
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
@@ -401,13 +390,8 @@ def in_the_way(sight: Sight) -> Set[Square]:
 def in_line(sight: Sight) -> str:
     """The key of the heading in which a cannon's shot would meet the nearest
     monster; empty if in none."""
-    at = {(f.x - sight.x, f.y - sight.y) for f in sight.figures if f.hostile}
+    at = {(f.x - sight.x, f.y - sight.y) for f in foes(sight)}
     return next((KEYS[dx, dy] for n in range(1, CANNON_RANGE + 1) for dx, dy in KEYS if (dx * n, dy * n) in at), "")
-
-
-def moongates(sight: Sight, goals: Set[Square]) -> Set[Square]:
-    """The moongates in sight that are not goals: they would throw the party far away."""
-    return {at for at, name in sight.seen.items() if name == "moongate"} - goals
 
 
 def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:

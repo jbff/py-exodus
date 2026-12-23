@@ -132,12 +132,6 @@ def _waters_to(
     return frozenset(water)
 
 
-def beside(chart: Chart, map_id: int, water: Set[Square]) -> set[Square]:
-    """The land beside those squares."""
-    near = {chart.on_map(map_id, x + dx, y + dy) for x, y in water for dx, dy in BESIDE}
-    return {at for at in near if chart.open_to(map_id, *at, Transport.FOOT)}
-
-
 def _shore(chart: Chart, map_id: int, pirate: Square) -> dict[int, set[Square]]:
     """The land around the pirate's water, by how far it is from the pirate."""
     shore: dict[int, set[Square]] = {}
