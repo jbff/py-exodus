@@ -1759,7 +1759,8 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
     (1000, (), 150),  # each to the stock
     (1000, (3,), 150),  # and the raising kept
     (700, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
-    (100, (), 50),  # short: the emergency's own bar, and gold first
+    (100, (), 30),  # short of the emergency's bar: what the gold reaches, and no hunt first (the user, 2026-12-23)
+    (20, (), 50),  # next to nothing: the emergency's own bar, and gold first
 ])
 def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, amount):
     """The hands spend no gold of their own choosing (the user, 2026-12-19):
@@ -2747,7 +2748,8 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
 
 
 @pytest.mark.parametrize("gold, food, way", [
-    (99, 24, "hunt"),  # the food lasts a hunt for the 21 gold it is short of
+    (99, 24, "grocer"),  # 21 gold short of the bill: it has gold for food, so it buys (the user, 2026-12-23)
+    (30, 24, "hunt"),  # under share_gain each: not worth the walk, and the food lasts a hunt
     (99, 4, "grocer"),  # seed 9, turn 8,788 and on: it starved with 99 gold in its purse
     (147, 0, "grocer"),  # seed 9, turn 3,111: at no food it hunted on for the whole bill
     (60, 0, "grocer"),  # not the gold for the starving line each, but for the food to last a hunt: that is bought
@@ -2756,9 +2758,8 @@ def test_a_poor_hungry_party_earns_before_it_starves(p, full):
 def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):
     """Never nothing for want of the whole bill (the controller, 2026-12-19).
     The emergency's bar is the fed line. With too little gold for it the
-    party hunts for the rest while its food lasts the hunt; when it does
-    not, the grocer sells what the gold reaches, to a bar the party then
-    holds."""
+    grocer sells what the gold reaches, to a bar the party then holds; with
+    next to none the party hunts while its food lasts the hunt."""
     v = everyone(view(gold=gold, food=(food,) * 4), armed=True, armoured=True)
     e = p.now(v, full)
     assert (e.way, e.out) == (way, True)
@@ -2769,24 +2770,21 @@ def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):
 
 
 def test_the_grocers_bill_counts_what_is_eaten_till_the_purchase(p, full):
-    """Seed 9, turn 1,701: it hunted until its gold, 179, reached the bill
-    for the 176 rations it was short of, walked to the grocer, ate 16 on
-    the way, bought 179 where the hands now wanted 196, and failed for want
-    of gold. The bill is for what it is short of and what it uses up till
-    it has bought: with less it earns the rest first, and with the bill in
-    hand the hands' own count at the counter comes to no more."""
+    """Seed 9, turn 1,701: with 179 gold for the 176 rations it was short of
+    it walked to the grocer, ate 16 on the way, and failed, as the hands now
+    wanted 196. What it sets out to buy leaves room for what it uses up till
+    it has bought: the hands' own count at the counter comes to no more than
+    its gold, whether that reaches the emergency's bar or less."""
     v = everyone(view(gold=179, food=(6,) * 4), armed=True, armoured=True)
     extra = grocers_extra(p, v, full)
     assert extra > 3
-    e = p.now(v, full)
-    assert (ways(p), e.emergency, p.errands[0].reserved) == (["grocer", "hunt"], "starving", 176 + extra)
-    p.errands.clear()
-    paid = replace(v, gold=176 + extra)
-    e = p.now(paid, full)
-    assert (e.way, e.amount, e.out) == ("grocer", p.tree.fed, True)
-    held = sum(m.food for m in paid.members) - (extra - len(paid.members))  # at the counter
-    assert rations_to_buy(e.amount * len(paid.members), held, len(paid.members)) == paid.gold
-
+    for gold, reaches in ((179, False), (176 + extra, True)):
+        p.errands.clear()
+        paid = replace(v, gold=gold)
+        e = p.now(paid, full)
+        assert (e.way, e.out, e.amount == p.tree.fed) == ("grocer", True, reaches)
+        held = sum(m.food for m in paid.members) - (extra - len(paid.members))  # at the counter
+        assert rations_to_buy(e.amount * len(paid.members), held, len(paid.members)) <= gold
 
 def test_an_outing_that_runs_long_starves_into_the_emergency(p, full):
     """The hunt set out with food for its estimate and found nothing for
