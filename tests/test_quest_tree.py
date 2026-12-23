@@ -119,7 +119,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
         ("talk", ((), (), ())),
         ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
-        ("oracle_line", ((), (), (Ask("gold", 800), Ask("keys", 1)))),
+        ("oracle_line", ((), (), (Ask("gold", outing=tree.LINE), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), ())),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
@@ -348,7 +348,9 @@ def test_a_cast_asks_the_spells_real_cost(t):
 def test_what_is_bought_is_paid_in_gold(t):
     """At a price of its own (the game's, where it has one: the bars test
     reads them), or at the price of what it buys."""
-    for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall", "pub_line", "oracle_line", "bribe"):
+    for way in ("pub_line", "oracle_line"):  # the next line's (Book.next_line)
+        assert t.ways[way].pack[0].outing == tree.LINE and t.packed(t.ways[way].pack[0], 5, 9, view(), line=30).at_least == 30
+    for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall", "bribe"):
         assert any(a.need == "gold" and a.at_least > 0 for a in t.ways[way].pack), way
     for way in ("grocer", "buy_torches", "buy_keys"):
         assert t.ways[way].pack == (Ask("gold"),), way
@@ -765,6 +767,7 @@ def _set(*keys, value):
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
         (_set("emergencies", 7, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
+        (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
     ],
 )
 def test_other_slips_name_the_node_too(slip, change, names):

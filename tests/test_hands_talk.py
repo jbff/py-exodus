@@ -2,6 +2,7 @@
 talking to its people, buying the lines of a pub or an oracle, praying in
 the Circle of Light, asking Lord British; and the signal shut_in
 (player/view.py)."""
+import json
 import random
 from collections import Counter
 from dataclasses import replace
@@ -10,17 +11,21 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Transport
-from py_exodus.entities.upkeep import line_prices
+from py_exodus.entities.upkeep import lines_sold
 from py_exodus.hands import talk_jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
+from py_exodus.player.orders import opened
+from py_exodus.player.pen import Pen
 from py_exodus.player.view import view
-from py_exodus.quest import clues
+from py_exodus.quest import clues, costs, tree
 from py_exodus.quest.book import Book
-from py_exodus.quest.view import Spot
+from py_exodus.quest.fill import everything
+from py_exodus.quest.planner import Planner
+from py_exodus.quest.view import Spot, View
 from py_exodus.screens.town import TownScreen
 from py_exodus.screens.vendor_dialog import BaseVendorDialog
 from py_exodus.special_commands import BRIBE, PRAY_SQUARE, VISION
@@ -38,6 +43,11 @@ PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
 @pytest.fixture(scope="module")
 def assets():
     return PlaySession().asset_mgr
+
+
+@pytest.fixture
+def full_book():
+    return everything()
 
 
 def into(play, map_id):
@@ -317,44 +327,74 @@ def test_those_who_stand_round_the_circle_are_found(assets):
 # --- lines -----------------------------------------------------------------------
 
 
-def bought(play, order, gold):
-    """The job run with the party's ``gold``: the lines bought, by kind and
-    their number, in order."""
-    party(play, gold=gold, keys=1)
-    lines = []
+class _WithPen:
+    """Hands whose looks the pen writes in the ``book``, as the player has it."""
+
+    def __init__(self, play, order, book):
+        chart = Chart.full(play.asset_mgr)
+        self.hands, self.pen, self.order = Hands(chart, book), Pen(book, chart, tree.load()), order
+        self.hands.give(order)
+
+    def step(self, sm):
+        sight = self.hands.look(sm)
+        answer = self.hands.step(sm, sight)
+        self.pen.write(sight, self.order)
+        return answer
+
+
+def bought(play, way, book, *gold):
+    """An order carried out, each new, with each ``gold`` the party has:
+    how each ended, and the lines bought, by kind and their number, in order."""
+    does, spot, seller = way
+    lines, ends = [], []
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(BaseVendorDialog, "_note_line", lambda dialog, kind, n: lines.append((kind, n)))
-        hands = Hands(Chart.full(play.asset_mgr))
-        hands.give(order)
-        end, _ = run(play, hands, limit=3000)
-    return end, lines
+        for n in gold:
+            party(play, gold=n, keys=1)
+            ends.append(run(play, _WithPen(play, Order(does, "learn", spot, shop=seller), book), limit=3000)[0])
+    return ends, lines
 
 
 def gold(play):
     return sum(m.gold for m in play.party.members)
 
 
-def test_nine_pub_lines_cost_what_the_game_asks(assets):
-    play = new_game(assets)
-    into(play, BRITAIN)
-    order = Order("pub_line", "learn", PUB, shop="pub")
-    end, lines = bought(play, order, 1000)
-    assert end == Done() and order.memory["no_more"]
-    assert len(lines) == 9 and 1000 - gold(play) == sum(line_prices("TAVERNINFO")) == 450
+AT_THE_PUB, AT_THE_ORACLE = ("pub_line", PUB, "pub"), ("oracle_line", ORACLE, "oracle")
 
 
-def test_no_line_is_bought_twice(assets):
-    """Not at a pub, and not at an oracle whose last lines the gold does not reach."""
-    play = new_game(assets)
+def test_nine_pub_lines_cost_what_the_game_asks(assets, full_book):
+    """With the last of them every pub is crossed off."""
+    play, book = new_game(assets), full_book
     into(play, BRITAIN)
-    end, lines = bought(play, Order("pub_line", "learn", PUB, shop="pub"), 1000)
-    assert end == Done() and len(lines) == len(set(lines)) == 9
+    ends, lines = bought(play, AT_THE_PUB, book, 1000)
+    assert ends == [Done()] and lines == [("pub", n) for n in range(1, 10)]
+    assert 1000 - gold(play) == sum(lines_sold("pub")) == 450
+    assert not book.spots("pub") and book.spots("oracle") and not book.next_line("pub")
+
+
+@pytest.mark.parametrize("way, map_id, step", [(AT_THE_PUB, BRITAIN, 10), (AT_THE_ORACLE, MAP_NAME_TO_ID["BRITISH"], 100)])
+def test_the_next_visit_goes_on_where_the_last_ended(assets, full_book, way, map_id, step):
+    """Another errand, after a save and load too, buys the next line and none
+    twice; and a line is had for its own price, whatever was bought before."""
+    play, seller = new_game(assets), way[2]
+    into(play, map_id)
+    ends, lines = bought(play, way, full_book, 3 * step, 2 * step)
+    assert (ends, lines) == ([Done(), Failed("no gold")], [(seller, 1), (seller, 2)]) and gold(play) == 2 * step
+    book = Book.from_dict(json.loads(json.dumps(full_book.to_dict())))
+    assert book.lines(seller) == {step, 2 * step} and book.next_line(seller) == 3 * step
     play = new_game(assets)
-    into(play, MAP_NAME_TO_ID["BRITISH"])
-    order = Order("oracle_line", "learn", ORACLE, shop="oracle")
-    end, lines = bought(play, order, 1500)
-    assert end == Failed("no gold") and lines == [("oracle", n) for n in range(1, 6)] and gold(play) == 0
-    assert "no_more" not in order.memory
+    into(play, map_id)
+    assert bought(play, way, book, 3 * step, 5 * step) == ([Done(), Done()], [(seller, 3), (seller, 4)])
+    assert gold(play) == step and book.spots(seller)
+
+
+def test_what_the_order_of_a_line_packs_is_the_next_lines_price(full_book):
+    planner = Planner(opened(tree.load()), costs.load())
+    for seller, step in (("pub", 10), ("oracle", 100)):
+        for price in (step, 2 * step, 3 * step):
+            planner._look(View(members=()), full_book)
+            assert [a.at_least for a in planner._look_at(planner.tree.ways[f"{seller}_line"]).gold] == [price]
+            full_book.note_line(seller, price)
 
 
 def test_the_prayer_on_the_circle_gives_the_word(assets):

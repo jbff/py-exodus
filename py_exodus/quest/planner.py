@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.upkeep import bill
+from py_exodus.entities.upkeep import LINE_SELLERS, bill
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import LAST_RESORT, PER_ASK, Ask, Emergency, Need, Tree, Way
@@ -347,7 +347,8 @@ class Planner:
             steps = self._steps(way, spot)
             walk = self._travel(spot, way.spot)
             wait = self.costs.do(way.waits, self._level) if way.waits else 0
-            pack = [self.tree.packed(a, walk + wait, steps - walk, self._view, spot, way.depth) for a in way.pack]
+            line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
+            pack = [self.tree.packed(a, walk + wait, steps - walk, self._view, spot, way.depth, line) for a in way.pack]
             items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look

@@ -224,12 +224,12 @@
   },
   "pub_line": {
    "label": "Buying a line at a pub", "does": "pub_line", "cost": "town", "spot": "pub",
-   "pack": [["gold", 150]],
+   "pack": [["gold", "line"]],
    "yields": ["learn"]
   },
   "oracle_line": {
    "label": "Buying a line from an oracle", "does": "oracle_line", "cost": "town", "spot": "oracle",
-   "pack": [["gold", 800], ["keys", 1]],
+   "pack": [["gold", "line"], ["keys", 1]],
    "yields": ["learn"]
   },
   "ask_lord_british": {

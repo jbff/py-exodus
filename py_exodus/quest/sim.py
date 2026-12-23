@@ -54,7 +54,7 @@ from py_exodus.entities.party import (
 )
 from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
-from py_exodus.entities.upkeep import rations_to_buy, spare_for_each, with_spare
+from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.chart import BESIDE
 from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
@@ -123,7 +123,7 @@ class World:
 
     book: Book  # all of it
     people: dict[int, tuple[Person, ...]]  # town -> all who can be spoken to, useful or not
-    lines: dict[str, tuple[tuple[int, tuple[str, ...]], ...]]  # pub, oracle -> (price, facts)
+    lines: dict[str, dict[int, tuple[str, ...]]]  # pub, oracle -> by price, facts
     writing: dict[tuple[int, int], tuple[str, ...]]  # dungeon, level -> facts
     places: tuple[tuple[str, Spot], ...]  # what can be found by exploring
     maps: dict[tuple[int, int], int]  # gate -> map
@@ -154,14 +154,7 @@ def world() -> World:
             if n.tile_name != "lord_british" and beside & all_:
                 said.append(Person(facts_in(n.conversation or ""), not beside & free))
         people[mid] = tuple(said)
-    lines = {
-        kind: tuple(
-            (i.price, facts_in(i.description or ""))
-            for i in sorted(assets.vendor_classes[name].vendors[0].items, key=lambda i: i.price)
-            if i.item_type == name and i.price
-        )
-        for kind, name in (("pub", "TAVERNINFO"), ("oracle", "ORACLEINFO"))
-    }
+    lines = {kind: {price: facts_in(line) for price, line in lines_sold(kind).items()} for kind in LINE_SELLERS}
     writing = {
         (mid, z): facts_in(text) if (mid, z) != (SNAKE, 3) else ()  # has a line and no writing
         for mid in DUNGEONS
@@ -177,7 +170,7 @@ def told() -> set[str]:
     """Every fact someone or something in the game can teach."""
     w = world()
     said = [p.facts for ps in w.people.values() for p in ps]
-    said += [facts for lines in w.lines.values() for _, facts in lines]
+    said += [facts for lines in w.lines.values() for facts in lines.values()]
     said += [*w.writing.values(), *(facts_in(line) for line in DAWN_LINES)]
     said += [facts_in("SEEK YE, THE MARK OF KINGS"), facts_in("YELL 'EVOCARE'"), facts_in(TIME_LORD)]
     return {f for facts in said for f in facts}
@@ -349,7 +342,6 @@ class Game:
         self.book = fill.new() if discovering else fill.everything()
         self.notes: list[str] = []  # what the party has learned or lost, in order
         self._news = 0  # facts and spots new to the party
-        self._heard: dict[str, int] = {"pub": 0, "oracle": 0}  # lines bought
         self._unheard = {mid: list(people) for mid, people in world().people.items()}
         self._levels: set[tuple[int, int]] = set()  # dungeon levels explored
         self._trips: list[Trip] = []
@@ -597,7 +589,7 @@ class Game:
             for spot in world().book.spots(kind):
                 if spot in world().behind and mid not in self._through:
                     continue
-                if spot.map_id == mid and not (kind in self._heard and self._heard[kind] >= len(world().lines[kind])):
+                if spot.map_id == mid and not (kind in LINE_SELLERS and not self.book.next_line(kind)):
                     self._found(kind, spot)
 
     # --- errands ---
@@ -1093,21 +1085,20 @@ class Game:
         return True
 
     def _buy_lines(self, kind: str, e: Errand) -> Iterator[int]:
-        """The next lines, in order, as far as the gold reserved goes; all
-        of them heard, there is no more to be had anywhere."""
+        """The next line, if the gold reserved pays it, and on while the gold
+        lasts; all of them heard, there is no more to be had anywhere."""
         yield from self._work("town")
         if not self._lets_in(e):
             return False
-        lines, left = world().lines[kind], max(e.reserved, 0)
-        while self._heard[kind] < len(lines):
-            price, facts = lines[self._heard[kind]]
-            if price > (left if left < e.reserved else self.party.gold):
-                break
-            left -= price
+        price, dead = self.book.next_line(kind), kept(self.view().members)  # their raising is kept back
+        if price > min(e.reserved, self.party.gold - dead):
+            return False
+        while price and price <= self.party.gold - dead:
             self.party.gold -= price
-            self._heard[kind] += 1
-            self._learn(facts)
-        if self._heard[kind] >= len(lines):
+            self.book.note_line(kind, price)
+            self._learn(world().lines[kind][price])
+            price = self.book.next_line(kind)
+        if not price:
             for spot in self.book.spots(kind):
                 self.book.cross_off(kind, spot)
         return True

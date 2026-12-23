@@ -17,7 +17,7 @@ from py_exodus.world.map import DungeonMap
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
 #: Of an order, what the hands keep as the Book has it at each look.
-_OF_THE_BOOK = ("sites", "no_talk", "looked", "looked_now", "unheard", "guards")
+_OF_THE_BOOK = ("sites", "no_talk", "looked", "looked_now", "unheard", "lines", "guards")
 
 
 @dataclass
@@ -62,6 +62,7 @@ class Order:
     looked: frozenset[Square] = frozenset()
     looked_now: frozenset[Square] = frozenset()
     unheard: dict[int, Square] = field(default_factory=dict)
+    lines: frozenset[int] = frozenset()
     guards: list[list] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:

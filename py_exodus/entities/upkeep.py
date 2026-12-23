@@ -57,16 +57,21 @@ def guild_lots() -> dict[str, tuple[int, int]]:
     return _one_price("GUILDITEM")
 
 
+#: Who sells lines, and the game's vendor type of each.
+LINE_SELLERS = {"pub": "TAVERNINFO", "oracle": "ORACLEINFO"}
+
+
 @cache
-def line_prices(kind: str) -> tuple[int, ...]:
-    """What each line of a pub ("TAVERNINFO") or an oracle ("ORACLEINFO")
-    costs, the cheapest first: the same at every one of them."""
+def lines_sold(seller: str) -> dict[int, str]:
+    """The lines of a pub or an oracle by their price, the cheapest first:
+    the same at every one of them. Each is had for its own price, whichever
+    were bought before (screens/vendor_dialog), and none is sold by both."""
     from py_exodus.assets import AssetManager
 
-    assets = AssetManager()
+    assets, kind = AssetManager(), LINE_SELLERS[seller]
     assets.load_definitions()
-    return tuple(sorted({i.price for shop in assets.vendor_classes[kind].vendors for i in shop.items
-                         if i.item_type == kind and i.price}))  # fmt: skip
+    items = (i for shop in assets.vendor_classes[kind].vendors for i in shop.items)
+    return dict(sorted({i.price: i.description or "" for i in items if i.item_type == kind and i.price}.items()))
 
 
 @cache

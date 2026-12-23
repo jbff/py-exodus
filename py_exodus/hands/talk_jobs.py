@@ -21,7 +21,7 @@ from functools import partial
 from typing import Any, NamedTuple
 
 from py_exodus.constants import Transport
-from py_exodus.entities.upkeep import line_prices
+from py_exodus.entities.upkeep import lines_sold
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import REACH, Figure, Sight
@@ -362,29 +362,28 @@ def _found(memory: dict, note: list) -> None:
 
 
 def pub_line(order: Order, sight: Sight, chart: Chart) -> Next:
-    """A pub's lines, the cheapest first: one at a time, for the price the
-    game asks for it, while the gold lasts."""
-    return _lines(order, sight, chart, "TAVERNINFO", "shop:pay", 1)
+    """The next lines of a pub, each for the price the game asks for it."""
+    return _line(order, sight, chart, "shop:pay", 1)
 
 
 def oracle_line(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The same of an oracle's, offered in hundreds."""
-    return _lines(order, sight, chart, "ORACLEINFO", "shop:offer", 100)
+    """The same of an oracle, offered in hundreds."""
+    return _line(order, sight, chart, "shop:offer", 100)
 
 
-def _lines(order: Order, sight: Sight, chart: Chart, kind: str, question: str, unit: int) -> Next:
-    """Each of the game's lines of the kind is bought once on this order.
-    When none is left there is ``no_more`` to be had anywhere (pubs and
-    oracles all sell the same lines). With too little gold for the next:
-    "no gold"."""
-    tries = order.memory.get("tries", {})
-    left = [price for price in line_prices(kind) if not tries.get(f"line {price}")]
-    if not left:
+def _line(order: Order, sight: Sight, chart: Chart, question: str, unit: int) -> Next:
+    """The cheapest line the party has not heard (``order.lines``, the
+    Book's: over visits, errands and saves), and the next, while the gold
+    lasts: the planner packs that of the first. When all are heard there is
+    ``no_more`` to be had anywhere: every pub sells the same, and every
+    oracle. With too little gold for the first: "no gold"."""
+    price = next((price for price in lines_sold(order.shop) if price not in order.lines), None)
+    if price is None:
         order.memory["no_more"] = True
         return Done()
-    price = left[0]
+    first = order.memory.setdefault("line", price)  # when it came
     if spendable(sight) < price:
-        return Failed("no gold")
+        return Done() if price != first else Failed("no gold")
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     return visit(order, sight, chart, speaker, price, ((question, str(price // unit)),), f"line {price}")

@@ -16,6 +16,7 @@ What it writes (the stage 7 design, section 4):
 - in such a town, by their number there: who has been talked to, and who
   has come at the party to fight; and when all who stand round the Circle
   of Light have said so (``in_circle``), its middle (``circle``);
+- at a pub or an oracle, the line heard, by its price;
 - on Ambrosia, a shrine not yet known which;
 - below ground, a rod whose Mark is known, a fountain whose kind is, and
   the Time Lord;
@@ -33,6 +34,7 @@ from __future__ import annotations
 import re
 
 from py_exodus.constants import SIZE, SOSARIA, Transport
+from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold
 from py_exodus.hands import gates, look_round, sea, sea_jobs, shops, talk_jobs
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
@@ -50,8 +52,6 @@ CASTLE_TILE = "castle"
 _OPEN = {TOWN: ("untalked",), "dungeon": ("unexplored", "undelved")}
 #: The square beside Lord British his spot is on, the first that is open (quest/fill).
 _BESIDE_LB = ((0, 1), (0, -1), (1, 0), (-1, 0))
-#: Pubs and oracles all sell the same lines.
-_SAME_LINES = ("pub", "oracle")
 #: How many stand round the Circle of Light, the middle of whom is its square.
 _CIRCLE = 4
 _SHRINES = tuple(k for k in SPOT_KINDS if k.startswith("shrine:"))
@@ -74,6 +74,9 @@ class Pen:
         self._hear(sight, here)
         if order is not None:
             self._notes(order, sight.turn)
+            for price, line in lines_sold(order.shop).items() if order.shop in LINE_SELLERS else ():
+                if talk_jobs.said(sight, " ".join(line.split()).upper()):
+                    self._book.note_line(order.shop, price)
         if sight.foe is not None and self._in_a_town(sight.map_id):
             self._book.note_foe(sight.map_id, sight.foe)
         if self._chart.levels.changes != self._below:
@@ -117,7 +120,7 @@ class Pen:
         if order.does == "talk" and (heard := talk_jobs.heard(order)):
             self._book.note_heard(self._chart.leads_to(order.spot.x, order.spot.y), heard)
         if order.memory.get("no_more") and order.shop:
-            if order.shop in _SAME_LINES:
+            if order.shop in LINE_SELLERS:
                 self._cross_off_all(order.shop)
             elif order.spot in self._book.spots(order.shop):
                 self._book.cross_off(order.shop, order.spot)
@@ -231,7 +234,7 @@ class Pen:
         if self._new_on_map(map_id):
             for vendor, stand in self._chart.shops(map_id).items():
                 kind = shops.KINDS.get(vendor)
-                if kind and not (kind in _SAME_LINES and self._book.crossed(kind)):
+                if kind and not (kind in LINE_SELLERS and self._book.crossed(kind)):
                     self._book.add(kind, Spot(map_id, *stand), sight.turn)
         for lb in (f for f in sight.figures if f.lord_british):
             beside = (Spot(map_id, lb.x + dx, lb.y + dy) for dx, dy in _BESIDE_LB)

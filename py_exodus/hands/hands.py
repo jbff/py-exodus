@@ -111,7 +111,7 @@ class Hands:
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
             order.looked, order.looked_now = self._book.looked(sight.map_id), self._book.looked_now(sight.map_id)
-            order.unheard = self._book.unheard(sight.map_id)
+            order.unheard, order.lines = self._book.unheard(sight.map_id), self._book.lines(order.shop)
             order.guards = pursuit.guards(sight)
         if self._command:
             answer = self._carry_on(order, self._command, sight)

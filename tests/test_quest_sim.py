@@ -697,7 +697,7 @@ def test_a_shop_behind_a_door_takes_a_key(way, need):
             g.at, g.ship, g.party.keys, g.party.gold = spot, True, keys, 900
             g.party.members[0].food = 0
             g.notes.clear()
-            g._heard = dict.fromkeys(g._heard, 0)
+            g.book._lines.clear()
             opens = keys or spot != behind
             end = finish(g.outing(errand(way, need, spot, amount=100, reserved=900)), g)
             assert need == "learn" or (end == "done") == bool(opens), (spot, keys)

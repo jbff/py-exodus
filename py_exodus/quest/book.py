@@ -11,8 +11,8 @@ run to run. A spot crossed off never comes back.
 Finding out has an end, and whoever carries the errands out must write it
 down: each of the ``OPEN_KINDS``, and a ``pub``, an ``oracle``, the
 ``circle`` and ``dawn``, is crossed off as soon as it has no more to tell.
-Pubs and oracles all sell the same lines, so when the last line is heard
-every one of them is. The ``circle`` is crossed off too when somebody else
+All pubs sell the same lines, and all oracles theirs, so when the last line
+of the one or the other is heard every one of them is. The ``circle`` is crossed off too when somebody else
 has told what is heard there. The planner goes back to what is not crossed
 off, and pays again.
 
@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Collection
 
 from py_exodus.constants import MOON_FACES
+from py_exodus.entities.upkeep import lines_sold
 from py_exodus.quest import clues
 from py_exodus.quest.view import EXOTIC_KINDS, Spot
 from py_exodus.special_commands import DIGS
@@ -102,6 +103,8 @@ class Book:
         self._looked: dict[int, set[tuple[int, int]]] = {}
         self._met: dict[int, dict[int, tuple[int, int]]] = {}
         self._looked_now: dict[int, set[tuple[int, int]]] = {}
+        #: The lines heard at the pubs and at the oracles, by the price of each. Not among the changes.
+        self._lines: dict[str, set[int]] = {}
         #: By fact, the line it was heard in, where and at which turn; and by
         #: kind and spot, the turn it was first written. Not among the changes.
         self.heard: dict[str, tuple[str, Spot | None, int]] = {}
@@ -178,6 +181,17 @@ class Book:
     def note_foe(self, map_id: int, who: int) -> None:
         self._foes.setdefault(map_id, set()).add(who)
 
+    def lines(self, seller: str) -> frozenset[int]:
+        """The lines heard at the pubs, or at the oracles, by their price: none is bought twice."""
+        return frozenset(self._lines.get(seller, ()))
+
+    def note_line(self, seller: str, price: int) -> None:
+        self._lines.setdefault(seller, set()).add(price)
+
+    def next_line(self, seller: str) -> int:
+        """The price of the cheapest line not heard; 0: all are."""
+        return next((price for price in lines_sold(seller) if price not in self.lines(seller)), 0)
+
     def looked(self, map_id: int) -> frozenset[tuple[int, int]]:
         """The squares of the town that have been in sight, on any visit."""
         return frozenset(self._looked.get(map_id, ()))
@@ -242,6 +256,7 @@ class Book:
             "pirates": {str(m): [list(s) for s in pirates] for m, pirates in sorted(self._pirates.items())},
             "heard_in": {str(m): sorted(who) for m, who in sorted(self._heard_in.items()) if who},
             "foes": {str(m): sorted(who) for m, who in sorted(self._foes.items())},
+            "lines": {seller: sorted(prices) for seller, prices in sorted(self._lines.items())},
             "looked": {str(m): sorted(map(list, seen)) for m, seen in sorted(self._looked.items())},
             "met": {str(m): [[who, *at] for who, at in sorted(met.items())] for m, met in sorted(self._met.items()) if met},
             "heard": {f: [line, at and list(at), turn] for f, (line, at, turn) in sorted(self.heard.items())},
@@ -260,6 +275,7 @@ class Book:
         book._pirates = {int(m): [Spot(*s) for s in pirates] for m, pirates in d.get("pirates", {}).items()}
         book._heard_in = {int(m): set(who) for m, who in d.get("heard_in", {}).items()}
         book._foes = {int(m): set(who) for m, who in d.get("foes", {}).items()}
+        book._lines = {seller: set(prices) for seller, prices in d.get("lines", {}).items()}
         book._looked = {int(m): {(x, y) for x, y in seen} for m, seen in d.get("looked", {}).items()}
         book._met = {int(m): {who: (x, y) for who, x, y in met} for m, met in d.get("met", {}).items()}
         book.changes = d.get("changes", 0)

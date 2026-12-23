@@ -36,6 +36,9 @@ STEPS, TRIP, REST = "steps", "trip", "rest"
 #: A pack's bar of gems for a visit below ground: one for each of its levels
 #: whose plan is not known (View.unmapped).
 UNMAPPED = "unmapped"
+#: A pack's bar of gold for a line of a pub or an oracle: the price of the
+#: cheapest the party has not heard (Book.next_line).
+LINE = "line"
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
@@ -50,7 +53,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, UNMAPPED (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, UNMAPPED, LINE (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -170,7 +173,9 @@ class Tree:
     region: int = 0  # squares across each part of Sosaria that is looked over as one
     taster_pct: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
 
-    def packed(self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None) -> Ask:
+    def packed(
+        self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None, line: int = 0
+    ) -> Ask:
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
         (entities/upkeep) and the starving line, so that no hunger breaks
@@ -178,10 +183,12 @@ class Tree:
         already has none to come back over: the food of a hunt for the
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
-        all) whose plan is not known.
+        all) whose plan is not known. The gold for a line: its price, ``line``.
         A rest's food is sized for what it is asked (``rested``)."""
         if ask.outing == UNMAPPED:
             return replace(ask, at_least=view.unmapped(spot, depth))
+        if ask.outing == LINE:
+            return replace(ask, at_least=line)
         if ask.outing not in (STEPS, TRIP):
             return ask
         if ask.outing == TRIP:
@@ -259,7 +266,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, UNMAPPED, *PER_ASK):
+    if bar not in (STEPS, TRIP, UNMAPPED, LINE, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 

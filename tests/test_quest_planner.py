@@ -15,6 +15,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.party import HEAL_EVERY
 from py_exodus.entities.upkeep import (
+    LINE_SELLERS,
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, healer_prices, piece_prices, rations_eaten, rations_to_buy,
 )
 from py_exodus.hands.shops import hurt
@@ -2156,23 +2157,23 @@ def test_a_shop_not_known_is_not_paid_for_with_the_food_money(t, c, full, gold, 
 
 def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     """Torches 24 (four, for the top of a dungeon), food 40 and what the
-    party uses up till it has bought it, and 150 for the line."""
+    party uses up till it has bought it, and 10 for a pub's first line."""
     book = fill.new()
     book.learn("mark_kings")
     book.add("town", Spot(0, *BRITISH_GATE))
     book.add("pub", Spot(3, 17, 16))
     for kind in ("rod:kings", "grocer"):
         book.add(kind, full.spots(kind)[0])
-    v = everyone(view(levels=(5,) * 4, gold=213, food=(90,) * 4), armed=True, armoured=True)
+    v = everyone(view(levels=(5,) * 4, gold=73, food=(90,) * 4), armed=True, armoured=True)
     p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
     e = p.now(v, book)
     extra = grocers_extra(p, v, book)
     torches = p.tree.top_torches * piece_prices()["torch"]
-    assert (e.need, e.amount, ways(p)[0]) == ("gold", 190 + torches + extra, "touch_kings")
+    assert (e.need, e.amount, ways(p)[0]) == ("gold", 50 + torches + extra, "touch_kings")
     p.errands.clear()
-    p.now(replace(v, gold=190 + torches + extra), book)
+    p.now(replace(v, gold=50 + torches + extra), book)
     assert ways(p) == ["touch_kings", "buy_torches", "pub_line"]
-    assert [e.reserved for e in p.errands] == [40 + extra, torches, 150]  # each errand's gold, the waiting one's too
+    assert [e.reserved for e in p.errands] == [40 + extra, torches, 10]  # each errand's gold, the waiting one's too
 
 
 def _random_start(r, full):
@@ -2316,7 +2317,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
             continue  # not urgent: its risks are weighed against the gold it brings
         length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
         wait = p.costs.do(way.waits, level) if way.waits else 0  # for its gate, on Sosaria
-        pack = tuple(p.tree.packed(a, min(near, default=0) + wait, length, v) for a in way.pack)
+        pack = tuple(p.tree.packed(a, min(near, default=0) + wait, length, v, line=book.next_line(way.spot) if way.spot in LINE_SELLERS else 0) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask, way) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):

@@ -7,7 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS
-from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, guild_lots, healer_prices, hp_at
+from py_exodus.entities.upkeep import CURE, HEAL, LINE_SELLERS, RAISE, RECALL, guild_lots, healer_prices, hp_at
 from py_exodus.hands.answers import Do, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Member, Sight, letter
@@ -20,7 +20,7 @@ from py_exodus.screens.vendor_dialog import GuildVendorDialog, HealerVendorDialo
 #: The Book's kind of shop for each of the game's vendor types: its one home.
 KINDS = {
     "FOOD": "grocer", "HEALER": "healer", "GUILDITEM": "guild", "WEAPON": "weapons", "ARMOR": "armour",
-    "TAVERNINFO": "pub", "ORACLEINFO": "oracle",
+    **{vendor: seller for seller, vendor in LINE_SELLERS.items()},
 }
 
 

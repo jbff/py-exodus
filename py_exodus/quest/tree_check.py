@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from typing import Iterable
 
+from py_exodus.entities.upkeep import LINE_SELLERS
 from py_exodus.quest import costs
 from py_exodus.quest.book import SPOT_KINDS
 from py_exodus.quest.clues import FACTS
-from py_exodus.quest.tree import LAST_RESORT, SORTS, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, LINE, SORTS, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
 
 
@@ -85,6 +86,8 @@ def _check_way(tree: Tree, way: Way) -> None:
     _known(way.id, "fact", way.knows, FACTS)
     _known(way.id, "need", way.yields, tree.needs)
     _check_asks(tree, way.id, way.needs + way.pack)
+    if any(a.outing == LINE for a in way.pack) and way.spot not in LINE_SELLERS:
+        raise ValueError(f"{way.id}: only a pub or an oracle sells a line")
     if (way.buys is None) == (Ask("gold") in way.pack):
         raise ValueError(f"{way.id}: 'buys' and a bare gold go together")
     if way.near is not None and type(way.near) is not int:
