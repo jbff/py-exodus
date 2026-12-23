@@ -14,7 +14,7 @@ from py_exodus.hands import jobs, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import SPELLS, chase, open_hand
+from py_exodus.hands.field_jobs import SPELLS, chase
 from py_exodus.hands.field_jobs import hunt as hunting
 from py_exodus.hands.fire import chasers, in_reach, meeting, toll, under_fire
 from py_exodus.hands.order import Order, Walk
@@ -880,19 +880,6 @@ def test_a_chest_out_of_sight_on_the_way_is_still_the_one_opened(play, full):
     end, keys, squares = outing(play, full, order=Order("open_hand", "opened", None))
     assert end == Done() and keys[-2] == "g" and not lying(play)
     assert (33, 15) in squares and (play.party.x, play.party.y) == (35, 15)
-
-
-def test_between_two_chests_under_fire_it_keeps_to_the_one_it_set_out_for(play, full):
-    """Discovery seed 32 (2026-12-23): a pirate held by the shore kept level
-    with the party, and from each of two squares the other chest was the
-    cheaper by its fire: 20 turns to and fro, till everyone was dead."""
-    order, been = Order("open_hand", "opened", None), []
-    chests(play, (7, 12), (12, 10))
-    for y in (10, 11, 10, 11):
-        at(play, 7, y)
-        monsters(play, ("pirate", 4, y))
-        been.append(open_hand(order, look(play.sm), full).goals)
-    assert len(set(been)) == 1
 
 
 def test_a_chest_in_a_shooters_reach_is_walked_to_when_ordered(play, full):

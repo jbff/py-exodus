@@ -399,8 +399,7 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
     """One try at a chest: then it is done, whatever came of it, and the
     planner looks again. Done too when there is no way to a chest in sight.
     Below ground in the dark none can be seen, and it fails "dark". The
-    chest it walks to is the one ordered opened, though a shooter that keeps
-    level with the party makes another the cheaper: one the way hides is still
+    chest it walks to is the one ordered opened: one the way hides is still
     there (chests never leave Sosaria), so it walks on to where it saw it,
     and is done there only if none lies there."""
     if order.memory.get("tries", {}).get(_OPEN):
@@ -412,8 +411,7 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
         return Done()
     if isinstance(opening, Failed) or (route and not route.squares):
         return opening
-    kept = seen and sight.seen.get(tuple(seen), "chest") == "chest" and [sight.x, sight.y] != seen
-    goal = tuple(seen) if kept or not route else route.squares[-1]
+    goal = route.squares[-1] if route else tuple(seen)
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
     return Walk(sight.map_id, (goal,))
 
