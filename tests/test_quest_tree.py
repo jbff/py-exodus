@@ -406,7 +406,9 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].ways == ("light_torch",) and by_id["no_light"].ways == ("leave",)
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
-    assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == ("shooter", ("engage",), ())
+    assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
+        "shooter", ("engage",), (Ask("not_dying"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
+    )  # none of the dangers above it, also one nothing can be done about
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]

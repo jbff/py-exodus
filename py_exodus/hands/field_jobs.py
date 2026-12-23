@@ -244,17 +244,16 @@ def engage(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square]) -> Walk | Do | None:
     """The attack on a pirate or a dragon in sight, or the walk up to one,
-    as the party goes now: ashore to a pirate that lies by the coast. Never
+    as the party goes now: ashore to a pirate that lies by the coast. As on
+    a hunt, whoever stands beside the party is fought on the way. Never
     onto ``off``, the moongates' sites. Its shots are no reason against it:
     it is no hazard, but prey (the user, 2026-12-23). None: there is none it can
     get at, or it is on no surface."""
     prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) if sight.place == "surface" else frozenset()
-    if attacked := _attack(sight, chart, set(prey)):
-        return attacked
     goals = _stands(sight, chart, prey) - off
     if not _way(sight, chart, goals, off, prey=prey):
         return None
-    return Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
+    return _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}) or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
 
 
 def _or_else(walk: Walk, last: Walk | Do) -> Walk:

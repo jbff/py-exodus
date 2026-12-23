@@ -957,7 +957,18 @@ def test_a_shooter_it_can_get_at_is_fought(play, full, stand, them):
     assert not any(c["name"] == them[0] for c in play.screen.creatures)
 
 
+def test_whoever_stands_beside_the_party_is_fought_on_the_way_to_the_shooter(play, full):
+    """Discovery seeds 10 and 17: a dragon behind an orc in the lane behind the
+    party, which went to get round the orc and led them on for 14 squares, shot at at
+    every other. As the hunt does, it fights the one beside it."""
+    at(play, 38, 34)
+    monsters(play, ("dragon", 38, 32), ("orc", 38, 33))
+    turn = jobs.JOBS["engage"](Order("engage", "shooter", None), look(play.sm), full)
+    assert turn == Do("a", (("attack:direction", "up"),))
+
+
 @pytest.mark.parametrize("stand, them", [
+    ((38, 34), ("orc", 38, 33)),  # no shooter, though it stands beside the party
     ((38, 34), ("orc", 38, 32)),  # no shooter: the errand goes on
     ((56, 60), ("pirate", 52, 62)),  # out on the water, no land beside it
 ])  # fmt: skip

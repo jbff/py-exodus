@@ -1444,6 +1444,16 @@ def test_an_emergency_comes_before_the_shooter(p, full, kw, emergency):
     assert "engage" not in ways(p) and p.errands[0].emergency == emergency
 
 
+@pytest.mark.parametrize("poisoned, food", [((1, 2), 150), ((1, 2), 30), ((), 30)])
+def test_nor_is_it_engaged_in_one_the_party_can_do_nothing_about(p, full, poisoned, food):
+    """Discovery seed 28: poisoned, two near death, no gold and no magic: it
+    went for the pirate all the same, and was shot. The user: "ENGAGE [if no emergency]"."""
+    v = view(hp=(150, 10, 150, 150), food=(food,) * 4, gold=0, signals=SHOOTER)
+    v = replace(v, members=tuple(replace(m, poisoned=i in poisoned) for i, m in enumerate(v.members)))
+    p.now(v, full)
+    assert "engage" not in ways(p)
+
+
 def test_a_chest_in_sight_is_opened_with_the_spell(p, full):
     v = chest_in_sight(can_open=True, mp=5, max_mp=20)
     e = p.now(v, full)
