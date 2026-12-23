@@ -451,14 +451,28 @@ def test_a_sea_monster_beside_a_narrow_shore_does_not_shut_it(play, full, monste
     assert end == Done() and keys == ["up"] * 4  # through the pirate's reach: no other way
 
 
-def test_in_a_shots_reach_it_never_waits_on_someone_in_the_way(play, full):
-    """A strip of shore in a pirate's reach, and an orc on the next square:
-    no way around, so it fails rather than pass a turn."""
-    monsters(play, ("pirate", 52, 38), ("orc", 47, 37))
+@pytest.mark.parametrize("shooter", [[("pirate", 52, 38)], []])  # none: the map says one may lie unseen
+def test_in_a_shots_reach_it_attacks_the_monster_in_the_only_lane(play, full, shooter):
+    """The way out of a dungeon (discovery seeds 4, 5 and 7, 2026-12-22): it
+    failed, and so did every errand after it on that square."""
+    monsters(play, *shooter, ("orc", 47, 37))
     play.party.x, play.party.y = 48, 37
     sight = look(play.sm)
     assert (48, 37) in under_fire(sight, full)
-    assert Go([(44, 37)], SOSARIA).step(sight, full) == Failed("in the way")
+    assert Go([(44, 37)], SOSARIA).step(sight, full) == Do("a", (("attack:direction", "left"),))
+
+
+def test_out_of_a_shots_reach_it_waits_for_the_monster_in_the_only_lane(play, full, monkeypatch):
+    monkeypatch.setattr("py_exodus.hands.go.under_fire", lambda *a: frozenset())
+    monsters(play, ("orc", 47, 37))
+    play.party.x, play.party.y = 48, 37
+    assert Go([(44, 37)], SOSARIA).step(look(play.sm), full) == Press("space")
+
+
+def test_off_sosaria_whoever_is_in_the_only_way_under_fire_is_not_attacked(play, full, monkeypatch):
+    monkeypatch.setattr("py_exodus.hands.go.under_fire", lambda *a: frozenset({SOUTH}))
+    town(play, BRITISH, SOUTH, [(12, 35), (13, 35)])
+    assert Go([NORTH], BRITISH).step(look(play.sm), full) == Failed("in the way")
 
 
 def test_in_a_shots_reach_it_goes_around_someone_in_the_way(play, full):

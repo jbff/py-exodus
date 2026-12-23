@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any
 
-from py_exodus.constants import Transport
+from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands import below, gates, sea
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
@@ -68,7 +68,7 @@ class Go:
     through them only when there is none: then it walks up to them, as they
     may move, and waits a turn with someone on the next square. Its headway
     is the one end to waiting. In a shot's reach it never waits: with no way
-    around it fails "in the way". A moongate is a wall: it would throw the
+    around it attacks a monster there, on Sosaria by land, and else fails "in the way". A moongate is a wall: it would throw the
     party far away.
 
     It unlocks a door only when no way without one is known, and the party
@@ -221,7 +221,10 @@ class Go:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in fire):
                 self._route = found.squares
-        if self._route[0] in self._quarry() and self._route[0] in people:
+        prey = self._quarry()
+        if here in fire and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
+            prey |= {(f.x, f.y) for f in sight.figures if f.hostile}
+        if self._route[0] in prey and self._route[0] in people:
             return Do("a", (("attack:direction", self._key(chart, here)),))
         if self._route[0] in people and here in fire:  # never a wait in a shot's reach
             return Failed("in the way")
