@@ -132,7 +132,8 @@ locked door, into and out of towns.
   rule (user, 2026-12-23): it goes round the people who stand about, and where
   they shut every way it goes through them and waits. That there was no way
   is never remembered.
-- On the way to a fight no monster is gone round (2026-12-24): whoever stands
+- On the way to a fight no monster it may begin a fight with is gone round
+  (2026-12-24; a dragon on Ambrosia stays a wall): whoever stands
   between the party and its prey is fought on the way, as beside it on a hunt.
   Going round, the party stepped to and fro before a wizard while the dragon
   behind him, who stepped along, shot it dead.

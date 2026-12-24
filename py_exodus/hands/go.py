@@ -135,7 +135,7 @@ class Go:
 
         people = in_the_way(sight)
         if self.prey:  # to a fight: whoever is in between is fought, not gone round
-            people = people - {(f.x, f.y) for f in sight.figures if f.hostile}
+            people = people - {(f.x, f.y) for f in foes(sight)}
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         if self._route and self._route[0] in CHANGES.values() and self._route[0] != CHANGES.get(sight.craft):
@@ -280,12 +280,12 @@ class Go:
         return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
-        """``wary``, and every square beside a monster, but on the way to a fight."""
-        if self.prey:
-            return self.wary
+        """``wary``, and every square beside a monster, but on the way to a
+        fight of one it may fight too."""
+        fought = foes(sight) if self.prey else ()
         return self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
-            for f in sight.figures if f.hostile
+            for f in sight.figures if f.hostile and f not in fought
             for dx, dy in AROUND
         }
 

@@ -22,6 +22,8 @@ from py_exodus.hands.order import Order, Walk, enter
 from py_exodus.hands.sea import waters_to, way_outs_water
 from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
 from py_exodus.special_commands import CARD_SQUARES
+from py_exodus.hands.go import Go
+from py_exodus.hands.route import find
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
 from py_exodus.quest.tree import Ask
@@ -78,6 +80,21 @@ def test_only_a_pirate_is_engaged_there(play, full, kind, there, prey):  # noqa:
     monsters(play, (kind, *there))
     sight = look(play.sm)
     assert ("shooter" in view_at(sight, play.party, full).signals) == prey
+
+
+@pytest.mark.parametrize("kind, wall", [("dragon", True), ("pirate", False)])
+def test_on_the_way_to_a_pirate_there_a_dragon_is_a_wall(play, full, kind, wall):  # noqa: F811
+    """Whoever stands between the party and its prey is fought, but nobody
+    the party may not begin a fight with (the user, 2026-12-22)."""
+    start, goal = (32, 52), (28, 52)
+    on_ambrosia(play, start)
+    here = look(play.sm)
+    stand = find(full, AMBROSIA, start, {goal}).squares[1]
+    monsters(play, (kind, *stand))
+    go = Go((goal,), AMBROSIA)
+    go.prey = frozenset({(27, 52)})
+    go.step(look(play.sm), full)
+    assert here.map_id == AMBROSIA and go._route and (stand not in (*go._route, (play.party.x, play.party.y))) == wall
 
 
 @pytest.mark.parametrize("kind, fights", [("dragon", False), ("pirate", True)])
