@@ -16,7 +16,7 @@ remembers, in its order, where it first saw each.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from functools import partial
 from typing import Any, NamedTuple
 
@@ -45,7 +45,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     once, but the guards, the keepers and Lord British: the nearest in
     sight first; with none, the party walks to the nearest street square
     not yet in sight; with none left, the town has ``no_more``. Someone
-    lost on the way fails it, "not there": another visit is due. Nobody is
+    lost on the way fails it, "not there": another visit is due. So does a
+    guard on his round who has walked into the only way on. Nobody is
     attacked. A town of the streets with a locked door that leads where the
     party has not seen is ``found`` "locked".
 
@@ -72,6 +73,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         return way
     here = (sight.x, sight.y)
     people = _folk(memory, sight)
+    _first(memory, "guards", (f for f in sight.figures if f.name == GUARD))
     _hear_the_circle(order, sight)
     doors = order.shop == LOCKED
     if doors:  # those of the way in: a door it opens later makes no street of what is behind it
@@ -113,6 +115,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     if any(left):  # someone who could be got to has walked off, and may be anywhere: it is not talked through
         lost = _go_on(order, _unburnt(sight, chart, (street - order.looked_now).difference(sight.seen)), near)
         return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
+    if not doors and _cut_off(order, sight, chart, street, guards, shut):
+        return Failed("not there")
     if not doors and (behind or left):
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
@@ -197,10 +201,28 @@ def _folk(memory: dict, sight: Sight) -> dict[int, Figure]:
     the square each was first seen on: a prisoner stands there till the door
     is opened."""
     folk = {f.who: f for f in sight.figures if _townsfolk(f)}
-    first = memory.setdefault("people", {})
-    for who, f in folk.items():
-        first.setdefault(str(who), [f.x, f.y])
+    _first(memory, "people", folk.values())
     return folk
+
+
+def _first(memory: dict, kind: str, figures: Iterable[Figure]) -> dict[str, list[int]]:
+    """The square each of the ``figures`` was first seen on, as the memory notes it."""
+    first = memory.setdefault(kind, {})
+    for f in figures:
+        first.setdefault(str(f.who), [f.x, f.y])
+    return first
+
+
+def _cut_off(
+    order: Order, sight: Sight, chart: Chart, street: set[Square], guards: Collection[Square], shut: Collection[Square]
+) -> bool:
+    """There is more to see past a guard beside the party who is elsewhere
+    than at first: he walks about, and will not be there at the next visit.
+    One who is where he was first seen is a wall."""
+    first = order.memory["guards"]
+    walls = {(f.x, f.y) for f in sight.figures if (f.x, f.y) in guards and [f.x, f.y] == first[str(f.who)]}
+    goals = {at: {at} for at in _unseen(order, sight, chart, street, False)}
+    return walls != set(guards) and nearest(sight, chart, goals, blocked=walls.union(shut)) is not None
 
 
 def _beside(f: Figure) -> list[Square]:

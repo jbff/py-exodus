@@ -36,7 +36,7 @@ from tests.test_hands_bribe import shut_in
 from tests.test_hands_lord_british import SPOT, new_game, run, speakers
 from tests.quest_helpers import shop
 
-BRITAIN, YEW, MONTOR_W, GULCH = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W", "DEATH"))
+BRITAIN, YEW, MONTOR_W, GULCH, FAWN = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W", "DEATH", "FAWN"))
 PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
 
 
@@ -170,6 +170,35 @@ def test_one_who_walked_off_is_heard_on_the_next_visit(assets):
     into(play, BRITAIN)
     end, talks, _ = talked(play, Order("talk", "learn", spot, shop="untalked"), chart, book)
     assert end == Done() and [n.number for n in talks] == gone
+
+
+@pytest.mark.parametrize("walks, end", [(True, Failed("not there")), (False, Done())])
+def test_a_guard_who_walked_into_the_one_way_out_leaves_the_rest_for_another_visit(assets, walks, end):
+    """Fawn, discovery seed 743 (2026-12-24): a guard on his round stood in
+    the doorway of the house the party was in, and the town was crossed off
+    with its south not seen, so nobody ever told of the prayer. One who has
+    stood there since he was first seen is a wall, or it would come back for ever."""
+    play = new_game(assets, seed=0)
+    party(play)
+    spot, chart, door = into(play, FAWN), Chart.full(assets), (32, 20)
+    screen = play.screen
+    screen.avatar_x, screen.avatar_y = 32, 17
+    guard = next(n for n in screen.game_map.npcs if n.tile_name == "guard")
+    screen.game_map.npcs[:] = [guard]
+    guard.movement, guard.x, guard.y = "FIXED", door[0], door[1] + 2 * walks
+    book, note = Book(), talk_jobs.note
+    book.note_look(FAWN, chart.walks(FAWN, {(32, 17)}, off={door}) - {(32, 19)}, {})  # only the way out is left to see
+
+    def on_his_round(sight, book):
+        note(sight, book)
+        if any(f.name == "guard" for f in sight.figures):
+            guard.x, guard.y = door
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(talk_jobs, "note", on_his_round)
+        order = Order("talk", "learn", spot, shop="untalked")
+        assert talked(play, order, chart, book, limit=60)[0] == end
+    assert ("no_more" in order.memory) != walks
 
 
 def test_nobody_the_book_has_heard_is_talked_to(assets):
