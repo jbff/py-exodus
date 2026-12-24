@@ -292,3 +292,16 @@ def test_the_mark_on_one_of_them_is_not_enough(play, full):
     by_the_lava(play)
     play.party.members[0].marks[1] = True
     assert "b" in walks_out(play, full, "bribe") and not burnt(play)
+
+
+def test_a_guard_who_takes_the_gold_and_stays_is_paid_twice_at_most(play, full, monkeypatch):
+    """Then he was tried in vain, and the party takes its chances on the lava."""
+    def keeps_it(member, *_, **__):
+        member.gold -= BRIBE
+        return ""
+
+    monkeypatch.setattr(special_commands, "do_bribe", keeps_it)
+    by_the_lava(play)
+    play.screen.game_map.npcs[0].movement = "FIXED"  # on another square he would be tried anew
+    walks_out(play, full, "bribe")
+    assert burnt(play) and sum(golds(play)) == RICH - 2 * BRIBE

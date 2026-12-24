@@ -30,15 +30,15 @@ def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
     return JOBS[order.does](order, sight, chart)
 
 
-def count(order: Order, part: Do, sight: Sight, chart: Chart) -> None:
+def count(order: Order, part: Do, again: Callable[[], Next]) -> None:
     """The last key of a command is about to be pressed. It counts as tried if
-    the job would still give it: nobody has been moved since its first key.
-    Asking the job again is harmless: it notes only what this sight shows."""
+    the hands, asked ``again``, would still give it: nobody has been moved since its first key.
+    Asking them again is harmless: a job notes only what this sight shows."""
     if not part.trial:
         return
     tries = order.memory.setdefault("tries", {})
     tries.pop("not taken", None)
-    if what_next(order, sight, chart) == part:
+    if again() == part:
         tries[part.trial] = tries.get(part.trial, 0) + 1
 
 

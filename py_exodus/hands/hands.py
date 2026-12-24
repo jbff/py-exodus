@@ -129,26 +129,32 @@ class Hands:
             return Press("return")
         if sight.waiting != "command" or sight.place == "fight":
             return Wait()
-        return self._do(order, what_next(order, sight, self._chart), sight)
+        return self._do(order, self._what_next(order, sight), sight)
+
+    def _what_next(self, order: Order, sight: Sight) -> Next:
+        """What the job wants done; and of a walk in a town, the bribe for a
+        guard who leaves it only lava, if he must be paid first."""
+        part = what_next(order, sight, self._chart)
+        if isinstance(part, Walk) and self._book.knows("bribe"):
+            return past_a_guard(order, sight, self._chart, part) or part
+        return part
 
     def _carry_on(self, order: Order, command: Command, sight: Sight) -> Answer:
         answer = command.step(sight)
         if self._doing and command.given:
             self._known = pursuit.paid(self._known, self._doing, sight)
-            count(order, self._doing, sight, self._chart)
+            count(order, self._doing, lambda: self._what_next(order, sight))
             self._doing = None
         return answer
 
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
-        if isinstance(part, Walk) and self._book.knows("bribe"):
-            part = past_a_guard(order, sight, self._chart, part) or part
         if isinstance(part, Walk):
             under_way = self._trip, self._go
             walk, part = part, self._walk(part, sight, order.word)
             if walk.skips and part == Failed("no way"):  # the job may have something else to do
                 order.memory.setdefault("passed", []).extend(walk.skips)
-                return self._do(order, what_next(order, sight, self._chart), sight)
+                return self._do(order, self._what_next(order, sight), sight)
             if walk.instead and part == Failed("no way"):
                 self._trip, self._go = under_way  # it may be on that one already, with its own patience
                 return self._do(order, walk.instead, sight)
