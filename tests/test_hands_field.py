@@ -888,6 +888,25 @@ def test_a_chest_out_of_sight_on_the_way_is_still_the_one_opened(play, full):
     assert (33, 15) in squares and (play.party.x, play.party.y) == (35, 15)
 
 
+def test_a_chest_the_way_hides_stays_among_those_it_chooses_from(play, full):
+    """From (43,36) the chest at (48,40) is in sight, and the way to it is
+    cheaper than the short one to (45,36), where a pirate behind the forest
+    may hit the party. The first step of the way hides it, and the party
+    turned back for the other, saw it again and turned round, until it had
+    starved (discovery seed 939)."""
+    at(play, 43, 36)
+    chests(play, (45, 36), (48, 40))
+    end, _, squares = outing(play, full, order=Order("open_hand", "opened", None))
+    assert end == Done() and lying(play) == {(45, 36)} and squares.count((43, 36)) == 1
+
+
+def test_a_cheaper_chest_in_sight_goes_before_the_one_it_set_out_for(play, full):
+    at(play, 42, 36)
+    chests(play, (40, 36), (48, 40))
+    order = Order("open_hand", "opened", None, memory={"chest": [48, 40]})
+    assert outing(play, full, order=order)[0] == Done() and lying(play) == {(48, 40)}
+
+
 def test_a_chest_in_a_shooters_reach_is_walked_to_when_ordered(play, full):
     """Whether its shots are worth the chest is the planner's to weigh
     (tests/test_player.py); the hands walk where they are sent."""

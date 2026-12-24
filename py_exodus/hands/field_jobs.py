@@ -383,8 +383,9 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     return Do("a", (("attack:direction", attacked),)) if attacked else None
 
 
-def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
-    """The cheapest way onto a chest lying on Sosaria in sight: from aboard,
+def to_a_chest(sight: Sight, chart: Chart, hidden: Square | None = None) -> Route | None:
+    """The cheapest way onto a chest lying on Sosaria in sight, or on
+    ``hidden``, where one was seen and the way hides it now: from aboard,
     ashore too, but not where the whirlpool may take the empty ship
     meanwhile (``_ship_lost``). A chest in a town is the town's. Whether its shots are worth the chest is the
     planner's to weigh (fire.toll). Below ground the chest in reach is the
@@ -392,6 +393,8 @@ def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     if sight.place == "dungeon":
         return Route((), 0) if sight.underfoot == "chest" else None
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
+    if hidden and sight.place == "surface" and hidden not in sight.seen:
+        chests.add(hidden)
     while (route := _way(sight, chart, chests, ships=frozenset())) and _ship_lost(sight, route):
         chests.discard(route.squares[-1])
     return route
@@ -459,19 +462,20 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
     """One try at a chest: then it is done, whatever came of it, and the
     planner looks again. Done too when there is no way to a chest in sight.
     Below ground in the dark none can be seen, and it fails "dark". The
-    chest it walks to is the one ordered opened: one the way hides is still
-    there (chests never leave Sosaria), so it walks on to where it saw it,
-    and is done there only if none lies there."""
+    chest it set out for, once the way hides it, is still there (chests never
+    leave Sosaria): it stays among those it chooses from, at the price of the
+    way from here, until its square is seen without one."""
     if order.memory.get("tries", {}).get(_OPEN):
         return Done()
     if sight.place == "dungeon" and not sight.lit:
         return Failed("dark")
-    route, seen = to_a_chest(sight, chart), order.memory.get("chest")
-    if route is None and (not seen or sight.place != "surface" or [sight.x, sight.y] == seen):
+    seen = order.memory.get("chest")
+    route = to_a_chest(sight, chart, seen and tuple(seen))
+    if route is None:
         return Done()
-    if isinstance(opening, Failed) or (route and not route.squares):
+    if isinstance(opening, Failed) or not route.squares:
         return opening
-    goal = route.squares[-1] if route else tuple(seen)
+    goal = route.squares[-1]
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
     return Walk(sight.map_id, (goal,))
 
