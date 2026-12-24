@@ -85,7 +85,7 @@
   "free_to_raise": {"label": "a party free to walk off to raise its dead", "sort": "earned", "test": ["free_to_raise"], "ways": []},
   "dungeon_open": {"label": "a party fit for a dungeon", "sort": "earned", "test": ["dungeon_open"], "ways": []},
   "torch": {"label": "a torch to light", "sort": "earned", "test": ["torches", 1], "ways": []},
-  "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 10], "ways": ["buy_torches"]},
+  "torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 20], "ways": ["buy_torches"]},
   "gems": {"label": "to have gems", "sort": "packed", "test": ["gems", 1], "ways": ["buy_gems"]},
   "time_stops": {"label": "to be able to stop time", "sort": "packed", "test": ["time_stops", 1], "ways": ["buy_powders"]},
   "keys": {"label": "to have keys", "sort": "packed", "test": ["keys", 8], "ways": ["buy_keys"]},
