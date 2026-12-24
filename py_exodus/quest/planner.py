@@ -291,7 +291,10 @@ class Planner:
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
                 free = self._view.gold - sum(e.reserved for e in self.errands if e is not errand)
-                errand.amount = self._stocked(way, ask, plan.spot, free, plan.gold)  # the shop its gold was figured for
+                # What earns the gold for an errand is stocked from it too, as it may spend it (``_look_over``).
+                earner = max((i for i, e in enumerate(self.errands) if e.need == GOLD), default=0)
+                held = sum(e.reserved for e in self.errands[earner:] if e is not errand)
+                errand.amount = self._stocked(way, ask, plan.spot, self._view.gold - held, plan.gold)  # the shop its gold was figured for
                 errand.also = self._beside(way, free - plan.gold)
             return
         lack, first = (plan.needs or plan.shop)[0]
