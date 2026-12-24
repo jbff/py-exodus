@@ -5,7 +5,7 @@ from itertools import pairwise
 
 import pytest
 
-from py_exodus.constants import SOSARIA, Direction
+from py_exodus.constants import SOSARIA, Direction, Transport
 from py_exodus.hands import gates
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
@@ -393,3 +393,32 @@ def test_by_the_gates_and_then_the_ship_it_left_there(play, full):
 
     end, _, squares = walk(play, go, full, shifting)
     assert end == Done() and SITES[0] in squares
+
+
+@pytest.mark.parametrize("craft", ["foot", "ship"])
+def test_from_a_ship_in_a_closed_lake_it_goes_ashore_to_the_gate(play, full, craft):
+    """Discovery seed 772 (2026-12-24): by the Castle the party stepped onto
+    the ship in its closed lake and saw no way anywhere, to the end of the
+    game. A step ashore is a gate. So too for one that has gone aboard."""
+    lake, goal = (11, 54), (40, 57)
+    play.party.x, play.party.y = lake
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 47, 55
+    ships = {lake} if craft == "foot" else set()
+    play.party.dynamic_objects = [{"tile": "frigate", "x": x, "y": y} for x, y in ships]
+    play.party.transport = Transport(craft)
+    assert look(play.sm).craft == craft and lake not in lands(full, SOSARIA)
+    go = trip(full, goal)
+    go.ships = ships
+    end, _, squares = walk(play, go, full)
+    assert end == Done() and SITES[5] in squares
+
+
+def test_from_a_ship_it_goes_ashore_only_where_it_can_stand(full):
+    """The lands a party on the water has are those with a square beside
+    that water it can walk on: a mountain is none."""
+    on = lands(full, SOSARIA)
+    lake = full.walks(SOSARIA, {(11, 54)}, Transport.SHIP)
+    shore = full.beside(SOSARIA, lake)
+    assert gates._ashore(full, (11, 54)) == {on[at] for at in shore} and (12, 54) in shore
+    assert (7, 54) not in shore and all(full.open_to(SOSARIA, *at, "foot") for at in shore)
+    assert gates._ashore(full, (12, 54)) == {on[12, 54]}
