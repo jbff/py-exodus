@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 from bisect import bisect_left
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from typing import Any, Callable, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
@@ -372,6 +373,17 @@ def rest_turns(view: View, test: Test) -> float:
     Sosaria the turns are four times as many and eat the same food. No end
     of them, if even the longest rest would not meet it: the hands refuse
     that rest at once (hands/field_jobs, "no magic")."""
+    # Of a member's measure nothing else in the view counts.
+    return _members_rest(view.members, test) if _is_member_measure(test.measure) else _rest(view, test)
+
+
+@lru_cache(maxsize=256)
+def _members_rest(members: tuple[Member, ...], test: Test) -> float:
+    """Worked out once for the party as it is: a rest is weighed many times."""
+    return _rest(View(members), test)
+
+
+def _rest(view: View, test: Test) -> float:
     def rested(turns: int) -> View:
         def grown(m: Member) -> Member:
             hp, mp = m.hp + turns // HEAL_EVERY, m.mp + turns * m.mp_a_turn

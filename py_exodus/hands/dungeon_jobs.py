@@ -10,7 +10,7 @@ known kind; the hands close every other.
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Iterator
-from itertools import product
+from itertools import takewhile
 
 from py_exodus.hands import below
 from py_exodus.hands.answers import Do, Done, Failed
@@ -27,7 +27,7 @@ from py_exodus.world.dungeon import (
     MARK_TILES,
     ROD_HURT,
 )
-from py_exodus.world.map import DungeonMap, DungeonTile
+from py_exodus.world.map import DungeonTile
 
 
 def ignite(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -196,10 +196,7 @@ def _visit(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _known(levels: Levels, map_id: int, depth: int) -> Iterator[tuple[below.Goal, DungeonTile]]:
     """Each square of the top ``depth`` levels that is known, and what is there now."""
-    for z, y, x in product(range(min(depth, DungeonMap.levels)), range(DungeonMap.height), range(DungeonMap.width)):
-        tile = levels.tile(map_id, z, x, y)
-        if tile is not None:
-            yield (x, y, z), tile
+    return takewhile(lambda known: known[0][2] < depth, levels.known(map_id))
 
 
 def _chests(levels: Levels, map_id: int, depth: int, _: tuple[Member, ...]) -> Iterator[below.Goal]:

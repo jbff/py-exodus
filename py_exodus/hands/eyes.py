@@ -213,6 +213,8 @@ def look(sm: Any, heard: int | None = None, foes: Callable[[int], Collection[int
     figures, seen = _in_view(screen, x, y, foes(map_id)) if place in ("surface", "town") else ((), {})
     waiting = "closed" if screen is None else screen.waiting
     log = screen.text_log if waiting == "question" else None
+    # Asked of the characters, not through the party's hold on them: at every look.
+    people = () if party is None else tuple(getattr(m, "character", m) for m in party.members)
     history = shared_history(party)
     refused = None if party is None else headwind(party.wind_direction)
     below = _below(screen, log.prompt_tag if log else None) if place == "dungeon" else {}
@@ -229,7 +231,7 @@ def look(sm: Any, heard: int | None = None, foes: Callable[[int], Collection[int
         figures=figures,
         seen=MappingProxyType(below.pop("seen", seen)),
         craft="foot" if party is None else party.transport.value,
-        members=() if party is None else tuple(map(_member, party.members, stats_short(party.members), cure_points(party.members))),
+        members=tuple(map(_member, people, stats_short(people), cure_points(people))),
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
@@ -410,6 +412,7 @@ def _manual(profession: Any) -> dict[str, str]:
 
 def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member:
     alive = not m.is_disabled()
+    refusal = m.lord_british_refusal() if alive else None
     return Member(
         level=m.level,
         hp=m.hp,
@@ -419,8 +422,8 @@ def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member
         gold=m.gold,
         food=m.food,
         alive=alive,
-        ready_to_rise=alive and m.lord_british_refusal() is None,
-        held_back=alive and m.lord_british_refusal() == "mark",
+        ready_to_rise=alive and refusal is None,
+        held_back=refusal == "mark",
         status=STATUS_WORDS[m.status],
         keys=m.keys,
         torches=m.torches,

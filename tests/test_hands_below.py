@@ -194,7 +194,7 @@ def test_a_fight_on_the_way_and_the_walk_goes_on(play, sent, deep):
 def test_invalid_move_marks_a_wall_and_routes_again(play, sent, deep):
     """The map in the head is wrong: a wall it takes for floor."""
     wall = (PERINIAN, 0, 7, 2)
-    deep.levels._tiles[wall] = DungeonTile.NOTHING
+    deep.levels._learn(wall, DungeonTile.NOTHING)
     stand(play, (7, 3, 0), "north")
     end, keys = run(play, sent(Spot(PERINIAN, 7, 1, 0)))
     assert end == Done() and keys == ["up", "right", "up", "left", "up", "up", "right", "down"]
@@ -205,7 +205,7 @@ def test_invalid_move_marks_a_wall_and_routes_again(play, sent, deep):
 def test_invalid_cmd_forgets_a_ladder_and_routes_again(play, sent, deep):
     """A ladder up that is not there: K is refused, and the way out is the other one."""
     floor = (PERINIAN, 0, 3, 3)
-    deep.levels._tiles[floor] = DungeonTile.LADDER_UP
+    deep.levels._learn(floor, DungeonTile.LADDER_UP)
     stand(play, (4, 3, 0), "west")
     end, keys = run(play, sent(PERINIAN_DOOR))
     assert end == Done() and look(play.sm).place == "surface"

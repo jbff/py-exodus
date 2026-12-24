@@ -765,6 +765,7 @@ def test_a_trap_costs_and_is_never_a_wall(full, members):
     assert levels.step_cost(PERINIAN, 3, 5, 1, members) > 100
     for x, y in crossed(levels, PERINIAN, through, trap):
         levels._visit[PERINIAN, 3, x, y] = DungeonTile.NOTHING
+        levels._changed((PERINIAN, 3, x, y))
     again = below.find(levels, PERINIAN, start, [goal], members)
     levels.enter()
     assert again.squares == through.squares and again.steps < through.steps - 300

@@ -123,7 +123,8 @@ def lost_game() -> int:
     return LOST_IN_RAISINGS * fee("dead")
 
 
-def _struck(hp: int, rolls: Sequence[int]) -> float:
+@cache
+def _struck(hp: int, rolls: tuple[int, ...]) -> float:
     """The chance that one blow, which takes one of ``rolls``, takes ``hp`` or more."""
     return sum(roll >= hp for roll in rolls) / len(rolls)
 

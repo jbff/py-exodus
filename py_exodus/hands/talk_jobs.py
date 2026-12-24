@@ -23,7 +23,7 @@ from typing import Any, NamedTuple
 from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import lines_sold
 from py_exodus.hands.answers import Do, Done, Failed
-from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square
+from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square, nexts
 from py_exodus.hands.eyes import REACH, Figure, Sight
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.look_round import frontier
@@ -159,7 +159,8 @@ def _unseen(order: Order, sight: Sight, chart: Chart, street: set[Square], doors
 def _unburnt(sight: Sight, chart: Chart, squares: set[Square]) -> set[Square]:
     """Nobody walks out over ground that burns only to see more of the town;
     with the Mark of Fire none does."""
-    return {at for at in squares if "fire" in sight.marks or not chart.ground(sight.map_id, *at).burns}
+    burning = () if "fire" in sight.marks else chart.burning_squares(sight.map_id)
+    return {at for at in squares if at not in burning}
 
 
 def nearest(
@@ -313,15 +314,14 @@ def streets(
 
 def _doors(chart: Chart, map_id: int, street: Collection[Square]) -> set[Square]:
     """The locked doors beside the ``street``."""
-    return {
-        (x + dx, y + dy) for x, y in street for dx, dy in BESIDE if chart.locked(map_id, x + dx, y + dy)
-    }  # fmt: skip
+    locked, beside = chart.locked_squares(map_id), nexts(chart.wraps(map_id))
+    return {to for at in street if at in beside for to in beside[at] if to in locked}
 
 
 def _behind(chart: Chart, map_id: int, street: set[Square]) -> set[Square]:
     """The locked doors by the ``street`` with a square not on the Chart on
     the side a door opens to (east or west): there is more behind them."""
-    doors = _doors(chart, map_id, street) | {at for at in street if chart.locked(map_id, *at)}
+    doors = _doors(chart, map_id, street) | {at for at in street if at in chart.locked_squares(map_id)}
     return {(x, y) for x, y in doors if chart.tile(map_id, x - 1, y) is None or chart.tile(map_id, x + 1, y) is None}
 
 

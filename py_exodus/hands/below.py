@@ -79,6 +79,7 @@ def spread(
     levels, the nearest first: what
     the cheapest way to it costs, the place, and where each place so far
     was come to from."""
+    led = _led(levels, map_id, depth, members)
     came: dict[Place, Place] = {}
     best = {start: 0}
     queue = [(0, start)]
@@ -87,11 +88,26 @@ def spread(
         if cost > best[at]:
             continue
         yield cost, at, came
-        for _, to in steps(levels, map_id, at, depth):
-            total = cost + _toll(levels, map_id, at, to, members)
+        if (nexts := led.get(at)) is None:
+            to_all = (to for _, to in steps(levels, map_id, at, depth))
+            nexts = led[at] = tuple((to, _toll(levels, map_id, at, to, members)) for to in to_all)
+        for to, toll in nexts:
+            total = cost + toll
             if to not in best or total < best[to]:
                 best[to], came[to] = total, at
                 heappush(queue, (total, to))
+
+
+def _led(levels: Levels, map_id: int, depth: int, members: tuple[Member, ...]) -> dict[Place, tuple[tuple[Place, int], ...]]:
+    """What each place leads to, and what the key counts for: filled in as
+    the ways come by, and kept while the levels are as they are (levels.Tables)
+    for all that ``step_cost`` asks of the party, for one party at a time."""
+    asked = map_id, depth, sum(m.alive for m in members), len(members), members[0].disarm if members else 0
+    if asked not in levels.tables.led:
+        for other in [a for a in levels.tables.led if a[:2] == asked[:2]]:
+            del levels.tables.led[other]
+        levels.tables.led[asked] = {}
+    return levels.tables.led[asked]
 
 
 def _toll(levels: Levels, map_id: int, at: Place, to: Place, members: tuple[Member, ...]) -> int:

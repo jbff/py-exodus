@@ -17,7 +17,7 @@ from functools import lru_cache
 from py_exodus.constants import SIZE, SOSARIA, Transport, sosaria_steps
 from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
-from py_exodus.hands.chart import AROUND, Chart, Square
+from py_exodus.hands.chart import AROUND, Chart, Square, nexts
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, enter
@@ -48,13 +48,15 @@ def _edge(
 ) -> dict[Square, frozenset[Square]]:
     """Each frontier square, with the squares beside it not known: worked
     out once for ``land``, the map as it is known."""
-    edge = {}
+    edge, ground, near = {}, chart.open_squares(map_id, craft), nexts(chart.wraps(map_id), AROUND)
+    hidden = {(i % SIZE, i // SIZE) for i, name in enumerate(land) if name is None}
     for i, name in enumerate(land):
         at = (i % SIZE, i // SIZE)
-        unknown = name and frozenset(n for n in _around(chart, map_id, at) if land[n[1] * SIZE + n[0]] is None)
-        standing = chart.open_to(map_id, *at, craft, marks) or doors and chart.locked(map_id, *at)
-        if unknown and standing and not chart.takes_away(map_id, *at):
-            edge[at] = unknown
+        if name is None or hidden.isdisjoint(near[at]):
+            continue
+        standing = at in ground or marks and chart.open_to(map_id, *at, craft, marks) or doors and chart.locked(map_id, *at)
+        if standing and not chart.takes_away(map_id, *at):
+            edge[at] = frozenset(n for n in near[at] if n in hidden)
     return edge
 
 

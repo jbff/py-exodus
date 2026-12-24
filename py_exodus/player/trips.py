@@ -385,14 +385,18 @@ def _crossed(levels: Levels, dungeon: int, start: below.Place, members: tuple[Me
     on: dict[below.Place, Passage] = {start: Passage(0, 0, frozenset())}
     counted = {start: 0}  # with what a danger counts for on the route
     first: Crossed = {}
+    tiles: dict[below.Goal, DungeonTile | None] = {}
     for cost, at, came in below.spread(levels, dungeon, start, members, depth):
-        if at in came:
-            x, y, z, _ = at
-            new = at[:3] != came[at][:3] and levels.tile(dungeon, z, x, y) in DANGERS
-            turns, hurt, dangers = on[came[at]]
+        x, y, z, _ = at
+        square = x, y, z
+        if (before := came.get(at)) is not None:
+            tile = tiles[square] if square in tiles else tiles.setdefault(square, levels.tile(dungeon, z, x, y))
+            new = tile in DANGERS and square != before[:3]
+            turns, hurt, dangers = on[before]
             # The fights a turn there brings; none on a square with something on it.
-            hurt += _FIGHTS[z] * (levels.tile(dungeon, z, x, y) == DungeonTile.NOTHING)
-            on[at] = Passage(turns + (1 if new else cost - counted[came[at]]), hurt, dangers | {at[:3]} if new else dangers)
+            hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
+            on[at] = Passage(turns + (1 if new else cost - counted[before]), hurt, dangers | {square} if new else dangers)
             counted[at] = cost
-        first.setdefault(at[:3], on[at])
+        if square not in first:
+            first[square] = on[at]
     return first

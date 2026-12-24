@@ -4,8 +4,8 @@ only on a square never seen without it.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Set
-from functools import lru_cache
+from collections.abc import Callable, Collection, Hashable, Iterable, Set
+from functools import cache, lru_cache
 from typing import Any
 
 from py_exodus.assets import AssetManager, TileDef
@@ -24,6 +24,21 @@ BESIDE = ((0, -1), (-1, 0), (1, 0), (0, 1))
 AROUND = tuple((dx, dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1))
 
 
+@cache
+def nexts(goes_round: bool, steps: tuple[Square, ...] = BESIDE) -> dict[Square, tuple[Square, ...]]:
+    """By each square of a map, where ``steps`` from it lead: on a map that
+    does not go round some are off it."""
+
+    def to(x: int, y: int) -> Square:
+        return (x % SIZE, y % SIZE) if goes_round else (x, y)
+
+    return {(x, y): tuple(to(x + dx, y + dy) for dx, dy in steps) for y in range(SIZE) for x in range(SIZE)}
+
+
+#: The squares of a map that does not go round, and those just off it.
+_WITH_EDGE = tuple((x, y) for y in range(-1, SIZE + 1) for x in range(-1, SIZE + 1))
+
+
 class Chart:
     def __init__(self, assets: AssetManager | None = None) -> None:
         self._loader = MapLoader(assets or AssetManager())
@@ -32,6 +47,10 @@ class Chart:
         self._lands: dict[int, list[str | None]] = {}
         self._asked: dict[int, tuple[str | None, ...]] = {}  # the same as ``land`` gives it, till a square changes
         self._exits: dict[int, tuple[Square, ...]] = {}
+        #: By map and name, the tables made of it (``table``), each with what
+        #: it says of a square.
+        self._tables: dict[int, dict[Hashable, tuple[dict[Square, Any], Callable[[Square], Any]]]] = {}
+        self._round: dict[int, bool] = {}  # ``wraps``
         #: How often a square has become known, or known as something else:
         #: a table made from the chart is stale once it has moved. A chart
         #: given its squares whole (``full``, ``from_dict``) begins at 0.
@@ -116,17 +135,35 @@ class Chart:
         self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT, off: Collection[Square] = ()
     ) -> dict[Square, int]:
         """The same, each with the fewest steps to it."""
-        steps = {self.on_map(map_id, *at): 0 for at in start}
-        queue = list(steps)
-        for x, y in queue:
-            if self.takes_away(map_id, x, y):
-                continue
-            for dx, dy in BESIDE:
-                to = self.on_map(map_id, x + dx, y + dy)
-                if to not in steps and to not in off and self.open_to(map_id, *to, craft):
-                    steps[to] = steps[x, y] + 1
-                    queue.append(to)
-        return steps
+        return _flood(self, map_id, tuple(start), craft, frozenset(off), self.changes)
+
+    def table(self, map_id: int, name: Hashable, says: Callable[[Square], Any]) -> dict[Square, Any]:
+        """What ``says`` tells of each square of the map, and of those just
+        off one that does not go round; the squares it says nothing true of
+        are left out. It is asked once for each, and again for one that
+        becomes known or another (``_put``): ``says`` may hang on nothing but
+        its square of this map. For reading only."""
+        tables = self._tables.setdefault(map_id, {})
+        if name not in tables:
+            squares = nexts(True) if self.wraps(map_id) else _WITH_EDGE
+            tables[name] = {at: said for at in squares if (said := says(at))}, says
+        return tables[name][0]
+
+    def open_squares(self, map_id: int, craft: Transport) -> dict[Square, Any]:
+        """Every square ``open_to`` the craft, with no Mark."""
+        return self.table(map_id, ("open", craft), lambda at: self.open_to(map_id, *at, craft))
+
+    def away_squares(self, map_id: int) -> dict[Square, Any]:
+        """Every square that ``takes_away``."""
+        return self.table(map_id, "away", lambda at: self._leads_away(map_id, *at))
+
+    def locked_squares(self, map_id: int) -> dict[Square, Any]:
+        """Every locked door."""
+        return self.table(map_id, "locked", lambda at: self.locked(map_id, *at))
+
+    def burning_squares(self, map_id: int) -> dict[Square, Any]:
+        """Every known square of lava."""
+        return self.table(map_id, "burning", lambda at: (ground := self.ground(map_id, *at)) and ground.burns)
 
     # --- asking ----------------------------------------------------------------
 
@@ -148,8 +185,10 @@ class Chart:
         return None if name is None else self._assets.get_tile_by_name(name)
 
     def wraps(self, map_id: int) -> bool:
-        land = self._assets.map_defs.get(map_id)
-        return land is not None and land.border_behavior == "wrap"
+        if map_id not in self._round:  # asked for every square looked at
+            land = self._assets.map_defs.get(map_id)
+            self._round[map_id] = land is not None and land.border_behavior == "wrap"
+        return self._round[map_id]
 
     def on_map(self, map_id: int, x: int, y: int) -> Square:
         """The square's own name on a map that goes round."""
@@ -181,6 +220,11 @@ class Chart:
         """A step onto it ends somewhere else: a castle's gate, and a town's
         edge, which is row 0, column 0 and all that is off the map. Ambrosia's
         edge is taken for one too, though it takes the party nowhere."""
+        if 0 <= x < SIZE and 0 <= y < SIZE:
+            return (x, y) in self.away_squares(map_id)
+        return self._leads_away(map_id, x, y)
+
+    def _leads_away(self, map_id: int, x: int, y: int) -> bool:
         if not self.wraps(map_id) and not (0 < x < SIZE and 0 < y < SIZE):
             return True
         ground = self.ground(map_id, x, y)
@@ -283,6 +327,31 @@ class Chart:
             land[y * SIZE + x] = name
             self._asked.pop(map_id, None)
             self.changes += 1
+            for table, says in tuple(self._tables.get(map_id, {}).values()):
+                if said := says((x, y)):
+                    table[x, y] = said
+                else:
+                    table.pop((x, y), None)
+
+
+@lru_cache(maxsize=32)
+def _flood(
+    chart: Chart, map_id: int, start: tuple[Square, ...], craft: Transport, off: frozenset[Square], _changes: int
+) -> dict[Square, int]:
+    """Worked out once for the chart as it is (``_changes``, its count): a
+    talk asks for the same ones at every step. For reading only."""
+    steps = {chart.on_map(map_id, *at): 0 for at in start}
+    queue, beside = list(steps), nexts(chart.wraps(map_id))
+    ground, away = chart.open_squares(map_id, craft), chart.away_squares(map_id)
+    for at in queue:
+        if at in away or at not in beside:  # off the map
+            continue
+        on = steps[at] + 1
+        for to in beside[at]:
+            if to in ground and to not in steps and to not in off:
+                steps[to] = on
+                queue.append(to)
+    return steps
 
 
 @lru_cache(maxsize=8)

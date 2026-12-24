@@ -6,7 +6,7 @@ pictures are written down, by ``note``; no job writes here.
 """
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Hashable, Iterator
 from copy import copy
 from itertools import product
 from typing import Any
@@ -39,6 +39,7 @@ Place = tuple[int, int, int, int]  # dungeon, level from 0, x, y
 #: a ladder, each with the ladder it wants.
 STEP_KEYS = {"up": 1, "down": -1}
 LADDER_KEYS = {"k": "up", "d": "down"}
+_FACINGS = tuple(way.name.lower() for way in Direction)
 #: The squares a route prices above a step (``step_cost``): a trap, gremlins.
 DANGERS = (DungeonTile.PIT_TRAP, DungeonTile.GREMLINS)
 _LADDERS = {"": DungeonTile.NOTHING, "up": DungeonTile.LADDER_UP, "down": DungeonTile.LADDER_DOWN}
@@ -50,6 +51,17 @@ FOUND = frozenset(
 ) | {DungeonTile.TIME_LORD}  # fmt: skip
 
 
+class Tables:
+    """What is worked out of the levels, and kept while they stay as they
+    are: ``Levels._changed`` drops what hangs on a square that may be another."""
+
+    def __init__(self) -> None:
+        #: What each place leads to, for the ways below ground (below.py), by
+        #: the dungeon and what else it hangs on.
+        self.led: dict[tuple[int, *tuple[Hashable, ...]], dict[tuple[int, int, int, str], Any]] = {}
+        self.known: dict[int, tuple[tuple[tuple[int, int, int], DungeonTile], ...]] = {}  # ``Levels.known``
+
+
 class Levels:
     def __init__(self, assets: AssetManager) -> None:
         self._assets = assets
@@ -58,6 +70,7 @@ class Levels:
         #: What this visit has changed: a chest taken, a trap sprung, a
         #: chest a fight left.
         self._visit: dict[Place, DungeonTile] = {}
+        self.tables, self._anew = Tables(), Tables()  # of the levels as they are now, and as ``anew`` has them
         self._plans: set[tuple[int, int]] = set()  # dungeon and level: its plan is known
         self.changes = 0  # how often what a visit begins with has been known better
         #: By dungeon, ``way_out``'s squares, and how often the levels had changed then.
@@ -78,6 +91,7 @@ class Levels:
                 self._plans.add((map_id, z))
                 self._tiles.update({(map_id, z, x, y): t for y, row in enumerate(level) for x, t in enumerate(row)})
         self.changes += 1
+        self.tables, self._anew = Tables(), Tables()
 
     def holds(self, map_id: int) -> bool:
         """The map is a dungeon's."""
@@ -90,6 +104,7 @@ class Levels:
         """A visit is new every time: chests, traps, gremlins, writings and
         the Time Lord are all back."""
         self._visit.clear()
+        self.tables = Tables()
         self._marks = ()  # the party may be another by now
 
     def anew(self) -> Levels:
@@ -98,12 +113,24 @@ class Levels:
         plans, the words, the rods) with these levels, and a note written on it
         would be written on both."""
         fresh = copy(self)
-        fresh._visit = {}
+        fresh._visit, fresh.tables = {}, self._anew
         return fresh
 
     def _learn(self, place: Place, tile: DungeonTile) -> None:
         self.changes += self._tiles.get(place) != tile
         self._tiles[place] = tile
+        self._changed(place)
+
+    def _changed(self, place: Place) -> None:
+        """The square may be another now: what it leads to, and what leads
+        onto it, is worked out again when it is next asked for."""
+        map_id, z, x, y = place
+        near = [self._on(map_id, z, x + dx, y + dy)[2:] for dx, dy in ((0, 0), (0, -1), (-1, 0), (1, 0), (0, 1))]
+        for tables in (self.tables, self._anew):
+            tables.known.pop(map_id, None)
+            for led in (led for asked, led in tables.led.items() if asked[0] == map_id):
+                for at, facing in product(near, _FACINGS):
+                    led.pop((*at, z, facing), None)
 
     def note(self, sight: Sight, key: str = "") -> None:
         """What a picture taken in a dungeon tells; ``key`` is the one that
@@ -122,6 +149,7 @@ class Levels:
         self._told(sight, here, key)
         if self.tile(*here) in ONCE_TILES:
             self._visit[here] = DungeonTile.NOTHING
+            self._changed(here)
 
     def _see(self, place: Place, shown: DungeonTile, *looks: Any) -> None:
         """``shown`` is there, unless what is known there looks like it. A
@@ -135,6 +163,7 @@ class Levels:
         else:
             self._learn(place, shown)
             self._visit.pop(place, None)
+        self._changed(place)
 
     def _told(self, sight: Sight, here: Place, key: str) -> None:
         """What the square under the party turned out to be: by the line the
@@ -178,6 +207,15 @@ class Levels:
         """What is there now; None: not known. A level goes round at its edges."""
         place = self._on(map_id, z, x, y)
         return self._visit.get(place, self._tiles.get(place))
+
+    def known(self, map_id: int) -> tuple[tuple[tuple[int, int, int], DungeonTile], ...]:
+        """Each square of the dungeon that is known (x, y, level), the top
+        level first, and what is there now."""
+        if map_id not in self.tables.known:
+            squares = product(range(DungeonMap.levels), range(DungeonMap.height), range(DungeonMap.width))
+            tiles = (((x, y, z), self.tile(map_id, z, x, y)) for z, y, x in squares)
+            self.tables.known[map_id] = tuple((at, tile) for at, tile in tiles if tile is not None)
+        return self.tables.known[map_id]
 
     def may_be(self, rod: Place) -> frozenset[str]:
         """The Marks a rod of no known Mark can be one of: any, until a touch

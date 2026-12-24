@@ -136,7 +136,8 @@ def view_of(
     there below ground (View.below). ``over``: those of a walk over Sosaria
     by moongate (View.over). ``fed_for_gate``: whether it has the food for a
     step through one (View.fed_for_gate)."""
-    members = tuple(party.members)
+    # Asked of the characters, not through the party's hold on them: at every look.
+    members = tuple(getattr(m, "character", m) for m in party.members)
     seen = tuple(map(_member, members, stats_short(members)))
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
     gear = {smith: _gear(living, smith, gold) for smith in SMITH_KINDS}
