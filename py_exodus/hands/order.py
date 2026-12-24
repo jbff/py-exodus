@@ -17,7 +17,7 @@ from py_exodus.world.map import DungeonMap
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
 #: Of an order, what the hands keep as the Book has it at each look.
-_OF_THE_BOOK = ("sites", "towns", "no_talk", "looked", "looked_now", "unheard", "lines", "guards")
+_OF_THE_BOOK = ("sites", "towns", "bribes", "no_talk", "looked", "looked_now", "unheard", "lines", "guards")
 
 
 @dataclass
@@ -34,8 +34,8 @@ class Order:
     [kind, map, x, y, level]. ``sites`` the hands keep as the Book has them
     at each look: the moongates' sites known by now, each [number, x, y];
     and so ``towns``: where on Sosaria a town or a castle is entered that is a
-    shelter (Book.towns); ``no_talk``: who in the town the party is in has been heard, or
-    has come at it to fight; ``looked``, the squares of it that have been in
+    shelter (Book.towns); ``bribes``: whether it has heard of bribes;
+    ``no_talk``: who in the town the party is in has been heard, or has come at it to fight; ``looked``, the squares of it that have been in
     sight, and ``looked_now``, on this visit; ``unheard``, of each who is still to be talked to there, where
     they were first seen and whether to look there; and ``guards``, each
     guard there it knows of (known.py), as [number, tile, x, y]. These
@@ -62,6 +62,7 @@ class Order:
     word: str = ""
     sites: list[list[int]] = field(default_factory=list)
     towns: frozenset[Square] = frozenset()
+    bribes: bool = False
     no_talk: list[int] = field(default_factory=list)
     looked: frozenset[Square] = frozenset()
     looked_now: frozenset[Square] = frozenset()

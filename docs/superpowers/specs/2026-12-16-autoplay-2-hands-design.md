@@ -141,7 +141,9 @@ locked door, into and out of towns.
   the Mark of Fire on all its living walks on the lava; else it bribes him, if
   it knows of bribes and has the gold; and with neither it takes its chances on
   the lava. The guard in Lord British's castle follows the party and never
-  leaves its side, so waiting is no way past him.
+  leaves its side, so waiting is no way past him. He is paid on the spot from
+  the gold the party has, as a guard behind a locked door is and one who hunts
+  it: whatever the walk in the town is for, and no gold is packed for him.
 - It may wait only for something with a name: the wind, the moon, a person.
 
 ### 3.3 Command

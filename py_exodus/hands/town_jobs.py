@@ -296,9 +296,9 @@ def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | N
     """In a town: the bribe for a guard beside the party who stands in the
     way on, when the only way round him is over lava (the user, 2026-12-24).
     None: no guard does; or the party walks on lava unhurt, by the Mark of
-    Fire; or it has not the gold, or has tried in vain, and takes its chances
-    on the lava. To wait is no help: a guard who follows stays beside it."""
-    if sight.place != "town" or walk.map_id != sight.map_id or "fire" in sight.marks:
+    Fire; or it has not heard of bribes, has not the gold, or has tried in
+    vain, and takes its chances on the lava. To wait is no help: a guard who follows stays beside it."""
+    if not order.bribes or sight.place != "town" or walk.map_id != sight.map_id or "fire" in sight.marks:
         return None
     guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
     if not guards or not (burning := set(chart.burning_squares(sight.map_id))):

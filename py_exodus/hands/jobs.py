@@ -22,23 +22,25 @@ from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
 from py_exodus.hands.sea_jobs import dig, dig_isle
 from py_exodus.hands.talk_jobs import oracle_line, pray, pub_line, talk
-from py_exodus.hands.town_jobs import bribe, buy, pay_healer, ready, sell, share_food
+from py_exodus.hands.town_jobs import bribe, buy, past_a_guard, pay_healer, ready, sell, share_food
 
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
-    """What the job wants done, on a map."""
-    return JOBS[order.does](order, sight, chart)
+    """What the job wants done, on a map: of a walk in a town, whatever it is
+    for, first the bribe for a guard who leaves it only lava."""
+    part = JOBS[order.does](order, sight, chart)
+    return isinstance(part, Walk) and past_a_guard(order, sight, chart, part) or part
 
 
-def count(order: Order, part: Do, again: Callable[[], Next]) -> None:
+def count(order: Order, part: Do, sight: Sight, chart: Chart) -> None:
     """The last key of a command is about to be pressed. It counts as tried if
-    the hands, asked ``again``, would still give it: nobody has been moved since its first key.
-    Asking them again is harmless: a job notes only what this sight shows."""
+    the job would still give it: nobody has been moved since its first key.
+    Asking the job again is harmless: it notes only what this sight shows."""
     if not part.trial:
         return
     tries = order.memory.setdefault("tries", {})
     tries.pop("not taken", None)
-    if again() == part:
+    if what_next(order, sight, chart) == part:
         tries[part.trial] = tries.get(part.trial, 0) + 1
 
 

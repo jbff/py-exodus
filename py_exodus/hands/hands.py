@@ -14,7 +14,6 @@ from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.known import known
 from py_exodus.hands.order import Next, Order, Walk
-from py_exodus.hands.town_jobs import past_a_guard
 from py_exodus.quest.book import Book
 
 
@@ -110,7 +109,7 @@ class Hands:
             self.note(sight)
             sight = replace(sight, figures=self._known)  # the picture the jobs choose by
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
-            order.towns = self._book.towns()
+            order.towns, order.bribes = self._book.towns(), self._book.knows("bribe")
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
             order.looked, order.looked_now = self._book.looked(sight.map_id), self._book.looked_now(sight.map_id)
             order.unheard, order.lines = self._book.unheard(sight.map_id), self._book.lines(order.shop)
@@ -129,21 +128,13 @@ class Hands:
             return Press("return")
         if sight.waiting != "command" or sight.place == "fight":
             return Wait()
-        return self._do(order, self._what_next(order, sight), sight)
-
-    def _what_next(self, order: Order, sight: Sight) -> Next:
-        """What the job wants done; and of a walk in a town, the bribe for a
-        guard who leaves it only lava, if he must be paid first."""
-        part = what_next(order, sight, self._chart)
-        if isinstance(part, Walk) and self._book.knows("bribe"):
-            return past_a_guard(order, sight, self._chart, part) or part
-        return part
+        return self._do(order, what_next(order, sight, self._chart), sight)
 
     def _carry_on(self, order: Order, command: Command, sight: Sight) -> Answer:
         answer = command.step(sight)
         if self._doing and command.given:
             self._known = pursuit.paid(self._known, self._doing, sight)
-            count(order, self._doing, lambda: self._what_next(order, sight))
+            count(order, self._doing, sight, self._chart)
             self._doing = None
         return answer
 
@@ -154,7 +145,7 @@ class Hands:
             walk, part = part, self._walk(part, sight, order.word)
             if walk.skips and part == Failed("no way"):  # the job may have something else to do
                 order.memory.setdefault("passed", []).extend(walk.skips)
-                return self._do(order, self._what_next(order, sight), sight)
+                return self._do(order, what_next(order, sight, self._chart), sight)
             if walk.instead and part == Failed("no way"):
                 self._trip, self._go = under_way  # it may be on that one already, with its own patience
                 return self._do(order, walk.instead, sight)
