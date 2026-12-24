@@ -337,8 +337,10 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
 def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     """Someone near death under a shooter's fire: whichever is nearer, the
     shooter, if the party can get at it, to fight it, or a town, to go in;
-    or else a square out of its reach (the user, 2026-12-24). Looked at
-    afresh at every turn."""
+    or else a square out of its reach (the user, 2026-12-24). Of two as near
+    it is the town, also with a monster beside the party, which is fought on
+    the way to the shooter: one on the other side only steps after the
+    party, and can't go in. Looked at afresh at every turn."""
     if not shot_in_sight(sight, chart):
         return Done()
     off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
@@ -348,7 +350,7 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     towns = order.towns - off if sight.map_id == SOSARIA else frozenset()
     prey, stands = (fight.prey, set(fight.goals)) if isinstance(fight, Walk) else (frozenset(), {(sight.x, sight.y)})
     into, up = (_way(sight, chart, goals, off, prey=prey) for goals in (set(towns), stands))
-    if not into or len(into.squares) > len(up.squares):  # the shooter is a square further than where it is fought from
+    if not into or len(into.squares) > len(up.squares) + 1:  # who is fought is a step on from where it is fought from
         return fight
     return Walk(SOSARIA, tuple(sorted(towns)), off=off) if into.squares else go_back_in(order, sight, chart)
 

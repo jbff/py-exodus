@@ -1197,6 +1197,8 @@ BRITAIN, CASTLE = (46, 19), (45, 18)  # where each is entered
 @pytest.mark.parametrize("stand, them, goes_in", [
     ((46, 21), ("pirate", 46, 18), True),  # Britain's gate is two steps off, the pirate a square further
     ((46, 19), ("dragon", 46, 22), True),  # on the gate: in
+    ((46, 21), ("dragon", 46, 23), True),  # as near as the town: the town
+    ((46, 22), ("dragon", 46, 24), False),  # a square nearer than the town
     ((38, 34), ("dragon", 38, 31), False),
 ])  # fmt: skip
 def test_near_death_under_fire_it_goes_into_a_town_that_is_nearer_than_the_shooter(play, full, stand, them, goes_in):
@@ -1208,6 +1210,44 @@ def test_near_death_under_fire_it_goes_into_a_town_that_is_nearer_than_the_shoot
         assert turn == Do("e", trial="enter")
     else:
         assert isinstance(turn, Walk) and (set(turn.goals) == order.towns) == goes_in and (turn.trip == "shooter") != goes_in
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_with_a_monster_on_one_side_and_a_town_on_the_other_it_gets_into_the_town(play, full, seed):
+    """The monster only steps after the party, and can't go in (the user, 2026-12-24)."""
+    at(play, 45, 19)
+    monsters(play, ("orc", 44, 19), ("dragon", 42, 19))
+    for m in play.party.members:
+        m.character.max_hp, m.hp = 2000, 400
+    random.seed(seed)
+    order, screen = Order("end_shooting", "under_fire", None), play.screen
+    hands = Hands(full, everything())
+    hands.give(order)
+    for _ in range(2000):
+        answer = hands.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or isinstance(answer, (Done, Failed)):
+            break
+    assert look(play.sm).place == "town" and look(play.sm).map_id == 3, answer
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_with_the_monster_alongside_it_is_fought_at_the_towns_gate(play, full, seed):
+    """After the step it is diagonal to the party, and so attacks: the party
+    stands at the gate then."""
+    at(play, 46, 20)
+    monsters(play, ("orc", 47, 20), ("dragon", 49, 20))
+    for m in play.party.members:
+        m.character.max_hp, m.hp = 2000, 400
+    random.seed(seed)
+    hands, screen = Hands(full, everything()), play.screen
+    hands.give(Order("end_shooting", "under_fire", None))
+    for _ in range(2000):
+        answer = hands.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or isinstance(answer, (Done, Failed)):
+            break
+    assert look(play.sm).place == "fight" and (play.party.x, play.party.y) == BRITAIN, answer
 
 
 def test_the_hands_give_an_order_the_towns_the_book_has(play, full):
