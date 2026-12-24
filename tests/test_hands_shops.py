@@ -19,6 +19,7 @@ from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
+from py_exodus.player.player import Player
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import load
@@ -876,7 +877,7 @@ def test_the_worst_off_is_healed_first(play, full):
         m.hp = hp
     town(play, HEALERS[1])
     end, _ = run(play, ordered(full, healer("hp", amount=100)))
-    assert end == Failed("no gold") and member(play, 0).hp == 150 and member(play, 2).hp < 60
+    assert end == Done() and member(play, 0).hp == 150 and member(play, 2).hp < 60
 
 
 @pytest.mark.parametrize("poisoned", [1, 2, 3, 4])
@@ -907,7 +908,31 @@ def test_the_worst_off_is_first_though_poisoned(play, full):
     member(play, CLERIC).hp, member(play, WIZARD).hp = 30, 35
     town(play, HEALERS[1])
     end, _ = run(play, ordered(full, healer("hp", amount=100)))
-    assert end == Failed("no gold") and member(play, CLERIC).hp > 90 and member(play, WIZARD).hp < 40
+    assert end == Done() and member(play, CLERIC).hp > 90 and member(play, WIZARD).hp < 40
+
+
+def test_a_healer_who_cured_one_before_the_gold_ran_out_is_not_set_aside(play, assets):
+    """Discovery seed 881 died of poison with 419 gold, as the healer who
+    had cured one of three was closed to it till it had 500 more."""
+    rich(play, FEES[CURE], 0, 0, 0)
+    struck(play, *[Status.POISONED] * 3)
+    town(play, HEALERS[1])
+    player = Player.new(assets)
+    for _ in range(400):
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.party.gold < FEES[CURE] and player.choices and player.choices[-1].way == "pay_cure":
+            break
+    assert [m.status for m in play.party.members].count(Status.POISONED) == 2
+    assert player.choices[-1].result == "done"
+    assert not [way for way, *_ in player.planner._aside if way == "pay_cure"]
+
+
+def test_a_healer_there_is_no_gold_for_has_failed(play, full):
+    rich(play, FEES[CURE] - 1, 0, 0, 0)
+    struck(play, Status.POISONED)
+    town(play, HEALERS[1])
+    assert run(play, ordered(full, healer("cured")))[0] == Failed("no gold")
 
 
 def test_one_dead_and_one_in_ashes(play, full):
@@ -924,7 +949,7 @@ def test_gold_for_the_dead_but_not_for_the_ashes(play, full):
     struck(play, Status.ASHES, Status.GOOD, Status.GOOD, Status.DEAD)
     town(play, HEALERS[1])
     end, keys = run(play, ordered(full, healer("alive")))
-    assert end == Failed("no gold") and alive(play) == [False, True, True, True]
+    assert end == Done() and alive(play) == [False, True, True, True]
     assert keys.count("j") == 1 and play.party.gold == 0
 
 

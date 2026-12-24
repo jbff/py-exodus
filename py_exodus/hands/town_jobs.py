@@ -150,7 +150,9 @@ def sell(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     """Nobody lacks ``order.need``. One is served at a visit: who needs it
-    most of those there is gold for, or else the first in the party."""
+    most of those there is gold for, or else the first in the party. With
+    the gold run out it is done, if any was paid at this counter: the others
+    are another errand's, which the planner packs anew."""
     services = SERVICES.get((order.shop, order.need))
     if not services:
         return Failed("not built")
@@ -164,13 +166,15 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done()
     paid = [(i, s) for i, s in lacks if s.price <= sight.gold]
     if not paid:
-        return Failed("no gold")
+        return Done() if sight.gold < order.memory.get("purse", 0) else Failed("no gold")
     who, service = max(paid, key=lacks.__getitem__)
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")
     serving = visit(order, sight, chart, speaker, service.price, asked, trials[who, service])
     at_the_counter = isinstance(serving, Do) and serving.key == "t"
+    if at_the_counter:
+        order.memory["purse"] = sight.gold  # less than this at a later look: it was paid
     return (at_the_counter and fed_first(order, sight)) or serving
 
 
