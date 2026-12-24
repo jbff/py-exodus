@@ -23,7 +23,7 @@ party learns its square as it lands, and the way is worked out again.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence, Set
-from functools import cache, partial
+from functools import cache, lru_cache, partial
 from heapq import heappop, heappush
 from itertools import count as counting, pairwise
 from types import MappingProxyType
@@ -334,7 +334,22 @@ def _ashore(chart: Chart, start: Square) -> set[Square]:
     on = lands(chart, SOSARIA)
     if start in on:
         return {on[start]}
-    return {on[at] for at in chart.beside(SOSARIA, chart.walks(SOSARIA, {start}, Transport.SHIP)) if at in on}
+    shores = _shores(chart, chart.land(SOSARIA))
+    if start not in shores:
+        sea = chart.walks(SOSARIA, {start}, Transport.SHIP)
+        touched = {on[at] for at in chart.beside(SOSARIA, sea) if at in on}
+        # The same from every square of that sea, but one the party can't sail on from.
+        away, open_ = chart.away_squares(SOSARIA), chart.open_squares(SOSARIA, Transport.SHIP)
+        whole = start in open_ and start not in away
+        shores.update(dict.fromkeys(sea - away.keys() if whole else {start}, touched))
+    return shores[start]
+
+
+@lru_cache(maxsize=2)
+def _shores(chart: Chart, land: tuple[str | None, ...]) -> dict[Square, set[Square]]:
+    """By square of the water, the lands its sea touches, as ``_ashore`` has
+    worked it out for ``land``, the map as it is known: once for each sea."""
+    return {}
 
 
 def _by_gates(

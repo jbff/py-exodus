@@ -422,3 +422,19 @@ def test_from_a_ship_it_goes_ashore_only_where_it_can_stand(full):
     assert gates._ashore(full, (11, 54)) == {on[at] for at in shore} and (12, 54) in shore
     assert (7, 54) not in shore and all(full.open_to(SOSARIA, *at, "foot") for at in shore)
     assert gates._ashore(full, (12, 54)) == {on[12, 54]}
+
+
+def test_every_square_of_a_sea_has_the_lands_worked_out_for_it_once(assets, monkeypatch):
+    """Of the whole map, and of one known in part."""
+    part = Chart.blank(assets)
+    whole = Chart.full(assets)
+    for x, y in ((x, y) for y in range(20, 60) for x in range(5, 40)):
+        part._put(SOSARIA, x, y, whole.tile(SOSARIA, x, y))
+    for chart in (whole, part):
+        on, floods = lands(chart, SOSARIA), []
+        walks = chart.walks
+        monkeypatch.setattr(chart, "walks", lambda *a: floods.append(a) or walks(*a))
+        water = [at for at in chart.open_squares(SOSARIA, Transport.SHIP) if at not in on]
+        told = {at: gates._ashore(chart, at) for at in water}
+        assert len(floods) < len(water) / 10
+        assert told == {at: {on[to] for to in chart.beside(SOSARIA, walks(SOSARIA, {at}, Transport.SHIP))} for at in water}
