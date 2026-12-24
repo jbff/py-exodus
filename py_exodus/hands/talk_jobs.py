@@ -47,8 +47,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     not yet in sight; with none left, the town has ``no_more``. Someone
     lost on the way fails it, "not there": another visit is due. So does a
     guard on his round who has walked into the only way on. Nobody is
-    attacked. A town of the streets with a locked door that leads where the
-    party has not seen is ``found`` "locked".
+    attacked. A town of the streets with a locked door, and ground behind it
+    that goes on where the party has not seen, is ``found`` "locked".
 
     Of a spot of the kind "locked", behind the town's locked doors too: a
     door is opened only when the party has looked through every one it can
@@ -117,7 +117,9 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
         return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
     if not doors and _cut_off(order, sight, chart, street, guards, shut):
         return Failed("not there")
-    if not doors and (behind or left):
+    # More behind the doors: as the visit there sees it, wherever the ground goes on past what has been seen.
+    beyond = set() if doors else _unseen(order, sight, chart, streets(chart, sight.map_id, here, True, shut), True) - street
+    if not doors and (beyond or left):
         _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
     return Done()

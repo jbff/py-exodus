@@ -37,6 +37,7 @@ from tests.test_hands_lord_british import SPOT, new_game, run, speakers
 from tests.quest_helpers import shop
 
 BRITAIN, YEW, MONTOR_W, GULCH, FAWN = (MAP_NAME_TO_ID[name] for name in ("LCB", "YEW", "MONTOR_W", "DEATH", "FAWN"))
+CASTLE = MAP_NAME_TO_ID["BRITISH"]
 PUB, ORACLE = shop("pub", "LCB"), shop("oracle", "BRITISH")
 
 
@@ -141,6 +142,21 @@ def test_a_town_with_locked_doors_is_found_to_have_more(assets):
     party(play)
     order = Order("talk", "learn", into(play, MONTOR_W), shop="untalked")
     end, _, _ = talked(play, order)
+    assert end == Done() and ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
+
+
+def test_a_room_that_goes_on_past_the_square_seen_through_its_door_is_more(assets):
+    """The castle, whose doors the party has seen one square past: the rooms
+    go on from there out of sight, and in one is who tells where Dawn is."""
+    play = new_game(assets, seed=3)
+    party(play)
+    chart, full = Chart.blank(assets), Chart.full(assets)
+    order = Order("talk", "learn", into(play, CASTLE), shop="untalked")
+    chart.enter(CASTLE)
+    for x, y in ((27, 18), (46, 32)):
+        assert full.locked(CASTLE, x + (1 if x < 32 else -1), y)
+        chart._put(CASTLE, x, y, full.tile(CASTLE, x, y))
+    end, _, _ = talked(play, order, chart)
     assert end == Done() and ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
 
 
