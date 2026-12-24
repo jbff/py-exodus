@@ -14,6 +14,7 @@ from py_exodus.autoplay.batch import build_party
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, ArmorType, Status, WeaponType
 from py_exodus.entities.character import CARD_SLOTS
+from py_exodus.hands import talk_jobs
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -24,17 +25,20 @@ from py_exodus.player import player as player_module
 from py_exodus.player.orders import CLOSED, opened, order_for
 from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
-from py_exodus.quest import tree
+from py_exodus.quest import fill, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.clues import FACTS
 from py_exodus.quest.fill import everything
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.quest.planner import Errand
 from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.world.loader import load_map
 from py_exodus.world.map import DungeonMap
+from py_exodus.special_commands import PRAY_SQUARE
 from py_exodus.state_machine import StateMachine
 from tests.play_driver import PlaySession
 from tests.test_hands_lord_british import new_game
+from tests.test_hands_talk import into
 from tests.test_hands_shops import CLERIC, WEAPONS, carry, party, town
 from tests.quest_helpers import GULCH_GROCER
 
@@ -344,6 +348,36 @@ def test_poison_behind_a_door_and_the_food_is_gone_back_to(assets):
     assert struck and ways(player)[:2] == ["cast_cure", "grocer"], player.choices
     assert given[2] is given[0]  # the grocer for starving: an emergency too
     assert [c.result for c in player.choices[:2]] == ["done", "done"]
+
+
+def test_what_is_said_as_an_emergency_breaks_in_is_noted_all_the_same(assets):
+    """The planner goes on to the cure in the very look that shows the line:
+    it still answers the talk (discovery seed 808 lost one of the four who
+    stand round the circle to hunger, and never learned the word)."""
+    game = new_game(assets, 4, exp=0)
+    party(game, (900,) * 4, (0,) * 4)
+    cleric = game.party.members[CLERIC].character
+    cleric.max_mp = cleric.mp = 99
+    yew = MAP_NAME_TO_ID["YEW"]
+    book, gate = fill.new(), into(game, yew)
+    for kind in ("town", "untalked"):
+        book.add(kind, gate)
+    book.note_heard(yew, {n.number for n in load_map(yew, assets).npcs if Book.CIRCLE_SAID not in (n.conversation or "")})
+    game.screen.avatar_x, game.screen.avatar_y = PRAY_SQUARE  # in the middle of the four
+    player, broken = Player(assets, book, Chart.blank(assets)), []
+
+    def trouble(_):
+        sight = player.hands.look(game.sm)  # with what was said
+        here = (sight.x, sight.y)
+        if sight.waiting == "command" and talk_jobs.said(sight, Book.CIRCLE_SAID) and here not in broken:
+            broken.append(here)
+            cleric.mp = 99
+            poison(game)
+
+    given = gives(player)
+    play(game.sm, player, 1500, trouble, limit=20000)
+    assert len(broken) == 4 and [o.does for o in given].count("cast") >= 4, player.choices
+    assert book.spots("circle") == (Spot(yew, *PRAY_SQUARE),)
 
 
 # --- what the player decides on its own: nothing but these ---------------------

@@ -104,6 +104,7 @@ class Player:
         ``Failed("over")`` once the game is."""
         sight = self.hands.look(sm)
         on_a_map = sight.place in MAPS and not sight.over
+        asked = self._now and self._now.order  # the last key was its, and this look the answer
         if on_a_map:
             self.hands.note(sight)  # first: the planner is asked by what this look shows
             self._ask(sm, sight)
@@ -111,7 +112,7 @@ class Player:
         if self._now is None:
             return over if sight.over else Done() if on_a_map else Wait()
         answer = self.hands.step(sm, sight)
-        self.pen.write(sight, self._now.order)  # the hands have noted the look; the errand's end is heard after
+        self.pen.write(sight, self._now.order, asked)  # the hands have noted the look; the errand's end is heard after
         if answer == Failed("over"):  # the hands can't tell a win from a dead party
             answer = over
         if isinstance(answer, Press):
