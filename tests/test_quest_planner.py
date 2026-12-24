@@ -3030,3 +3030,17 @@ def test_no_powders_in_an_emergency_nor_from_the_gold_for_a_raising(p, full):
     p._view = mourning
     assert not p._beside(p.tree.ways[e.way], kept(mourning.members) + 89)
     assert p._beside(p.tree.ways[e.way], kept(mourning.members) + 90)
+
+
+@pytest.mark.parametrize("gold, left", [(457, 0), (700, 200)])
+def test_the_quests_errands_leave_a_raising_for_each_of_the_dead_in_the_purse(p, full, gold, left):
+    """Discovery seed 914: one dead, 457 gold, 43 short of the raising; with
+    no plan for it just then, a quest errand took 447 of it to a grocer
+    (design 4.8). An emergency has all there is."""
+    v = view(at=Spot(0, 45, 18), hp=(189, 175, 0, 234), gold=gold)
+    members = tuple(replace(m, alive=m.hp > 0) for m in v.members)
+    p.now(replace(v, members=members), full)
+    urgent = p._served[-1][0] if p._served else p.tree.emergencies[0]
+    assert p._purse(urgent) == gold
+    p._served.clear()
+    assert p._purse() == left

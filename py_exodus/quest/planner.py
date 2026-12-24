@@ -215,7 +215,7 @@ class Planner:
                 self._served.pop()
             return
         for ask in filter(self._unmet, self._quest()):
-            plan = self._choose(ask, NO_PATH, self._view.gold, None)
+            plan = self._choose(ask, NO_PATH, self._purse(), None)
             if plan:
                 self._send(ask, plan)
                 return
@@ -251,10 +251,10 @@ class Planner:
         for ask in asks:
             if ask.need == self.errands[base].need:
                 break
-            if self._choose(ask, NO_PATH, self._view.gold, urgent):
+            if self._choose(ask, NO_PATH, self._purse(), urgent):
                 self.errands.clear()
                 return None
-        path, gold = NO_PATH, self._view.gold
+        path, gold = NO_PATH, self._purse()
         for i, errand in enumerate(self.errands[base:], base):
             ask = next((a for a in asks if a.need == errand.need), None)
             if ask is None:
@@ -270,7 +270,7 @@ class Planner:
             # What earns gold for it may spend the gold reserved for it.
             earns = self.errands[i + 1 : i + 2] and self.errands[i + 1].need == GOLD
             # A gate is planned with the gold its way has reserved, as when chosen.
-            gold = self._view.gold if earns else max(0, gold - (0 if plan.needs else errand.reserved))
+            gold = self._purse() if earns else max(0, gold - (0 if plan.needs else errand.reserved))
         return ask, plan
 
     def _send(self, ask: Ask, plan: _Plan, errand: Errand | None = None) -> None:
@@ -310,6 +310,18 @@ class Planner:
         self._aside[way.id, spot or self._view.at, spot is None] = stand
         self._aside = {k: aside for k, aside in self._aside.items() if self._clock < aside[3]}
         self._look(self._view, self._book)
+
+    def _purse(self, urgent: Emergency | None = None) -> int:
+        """The gold the errands have to count on. What an emergency is served
+        with is all there is; the quest's own have what is left once a
+        raising for each of the dead is kept back (design 4.8: what a party
+        short of that gold has is reserved for the raising, and only an
+        emergency may spend it)."""
+        return self._view.gold if urgent or self._served else self._spare(self._view.gold)
+
+    def _spare(self, gold: int) -> int:
+        """What is left of ``gold`` with a raising for each of the dead kept back."""
+        return max(0, gold - kept(self._view.members))
 
     def _base(self) -> int:
         """How many errands wait for the emergency served. It owes them nothing."""
@@ -463,7 +475,7 @@ class Planner:
         if total > gold:
             # In all, with what is spoken for; but to earn it, all may be spent.
             lack = Ask(GOLD, self._view.gold + total - gold)
-            plan = self._choose(lack, below, self._view.gold, urgent, limit - cost)
+            plan = self._choose(lack, below, self._purse(urgent), urgent, limit - cost)
             earner = plan and self.tree.ways[plan.way]  # no way to the rest, or one that risks more than it brings:
             staked = earner is None or at_stake(self._view, earner) > (earner.brings or {}).get(GOLD, 0)
             wants = earner and any(a.need in way.yields for a in earner.pack)  # it packs itself what this one sells: a hunt, food
@@ -488,13 +500,13 @@ class Planner:
         test, unit, used = self.tree.test_of(ask), self.costs.price(way.buys), self._used(way, spot)
         bar = bar_reached(self._view, test, 0, test.at_least, paid // unit - used)
         top = max(bar, way.stock or 0) if bar == test.at_least else bar
-        return bar_reached(self._view, test, bar, top, (gold - kept(self._view.members)) // unit - used)
+        return bar_reached(self._view, test, bar, top, self._spare(gold) // unit - used)
 
     def _beside(self, way: Way, gold: int) -> list[list]:
         """What else the shop sells to stock, each with the bar it buys up to
         with ``gold`` to spare, a raising for each of the dead kept back;
         none in an emergency."""
-        gold, also = gold - kept(self._view.members), []
+        gold, also = self._spare(gold), []
         for other in self.tree.ways.values() if way.spot and not self._served else ():
             if other.stock and other.spot == way.spot and other is not way:
                 test, unit = self.tree.test_of(Ask(other.yields[0])), self.costs.price(other.buys)
