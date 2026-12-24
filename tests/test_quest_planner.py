@@ -418,6 +418,11 @@ def test_experience_is_counted_in_outings_too(t, c, full):
     assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience"
     p = Planner(t, costing(c, raid=200, hunt=100))
     assert p.now(v, full).way == "raid" and p.errands[-1].need == "experience"
+    # And so does a short raid, where it brings the most for its steps.
+    short = tuple({**band, "exp": 48} for band in c.outcomes["raid_short"])
+    c = costing(c, raid=2000, raid_short=200, hunt=2000)
+    p = Planner(t, replace(c, outcomes={**c.outcomes, "raid_short": short}))
+    assert p.now(v, full).way == "raid_short" and p.errands[-1].need == "experience"
 
 
 def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):

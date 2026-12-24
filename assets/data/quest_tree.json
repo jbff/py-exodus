@@ -23,7 +23,7 @@
   "level": {"label": "a higher level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["see_lord_british"]},
   "risen": {"label": "the levels it has earned", "sort": "earned", "test": ["risen", 1, "everyone"], "ways": ["rise_early"]},
   "top_level": {"label": "the highest level", "sort": "earned", "test": ["level", "top_level", "everyone"], "ways": ["rise"]},
-  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": "exp_a_level", "ways": ["raid", "hunt"]},
+  "experience": {"label": "experience", "sort": "earned", "test": ["rise_seen", 1, "any"], "counted": "exp", "piece": "exp_a_level", "ways": ["raid", "raid_short", "hunt"]},
   "held_back": {"label": "experience", "sort": "earned", "test": ["held_back", 1, "any"], "ways": ["hunt"]},
   "max_hp": {"label": "the strength for sea fights", "sort": "earned", "test": ["max_hp", 450, "living"], "ways": ["see_lord_british"]},
   "mark:kings": {"label": "the Mark of Kings", "sort": "earned", "test": ["mark:kings", 1, "everyone"], "ways": ["touch_kings"]},
