@@ -4,7 +4,7 @@
  "starving": 25,
  "near_death": 25,
  "fit": 70,
- "fed": 50,
+ "fed": 100,
  "depths_level": 9,
  "depths_torches": 30,
  "top_torches": 4,
@@ -107,7 +107,7 @@
   "raid": {
    "label": "Raiding a dungeon", "does": "raid", "cost": "raid", "spot": "dungeon",
    "needs": [["level", "depths_level", "living"]],
-   "pack": [["alive"], ["torches"], ["hp", "fit", "living"], ["food", "trip", "living"]],
+   "pack": [["alive"], ["torches"], ["hp", "fit", "living"], ["food"]],
    "yields": ["gold", "experience"]
   },
   "raid_short": {
