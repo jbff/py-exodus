@@ -189,7 +189,7 @@ class Go:
             return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
-            if found and (found.steps <= cost(self._route) or here in hit):
+            if found and (found.steps <= cost(self._route) or here in hit | dear):  # never a wait by the whirlpool
                 self._route = found.squares
         prey = self._quarry()
         if here in hit and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
@@ -199,6 +199,8 @@ class Go:
         if self._route[0] in people and here in hit:  # never a wait in a shot's reach
             return Failed("in the way")
         if self._windbound(sight, chart, here):  # the wind's turns are not the party's
+            if here in dear:  # a calm, or no other way: never a wait where the whirlpool may drift onto the ship
+                return Failed("by the whirlpool")
             self._since += 1
             shot = "" if sight.wind else in_line(sight)
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")

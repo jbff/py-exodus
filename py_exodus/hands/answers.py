@@ -28,6 +28,7 @@ class Failed:
       "no way"        no way there is known
       "in the way"    someone is, with no way around, in a shot's reach
       "no headway"    the party got no closer for too long
+      "by the whirlpool"  aboard beside it, with no wind to sail on or no other way round
       "elsewhere"     it was taken to another map
     A command:
       "interrupted"   the place changed under it, as when a fight begins
@@ -64,7 +65,7 @@ class Failed:
 
 #: Of those words, the ones about the square the party stands on, not the
 #: place it was going to: a step away, the same order may well be done.
-STANDING = frozenset({"in the way", "in reach"})
+STANDING = frozenset({"in the way", "in reach", "by the whirlpool"})
 
 Answer = Press | Wait | Done | Failed
 
