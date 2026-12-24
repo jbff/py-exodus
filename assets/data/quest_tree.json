@@ -4,7 +4,7 @@
  "starving": 25,
  "near_death": 25,
  "fit": 70,
- "fed": 100,
+ "fed": 50,
  "depths_level": 9,
  "depths_torches": 30,
  "top_torches": 4,
