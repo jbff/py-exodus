@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from py_exodus.entities.party import POISON_HURT, STARVING_HURT
 from py_exodus.hands.eyes import _where
 from py_exodus.player.player import Choice
 from py_exodus.quest.costs import level_of
@@ -13,10 +14,13 @@ from py_exodus.screens.combat_screen import CombatScreen
 from py_exodus.screens.dungeon_screen import DungeonScreen
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
+from py_exodus.world.dungeon import FOUNTAIN_TILES, SAYS
 from py_exodus.world.shots import SHOOTERS, SHOT_RANGE
 
 HURTING_TRAPS = ("ACID TRAP!", "BOMB TRAP!")  # a chest's, as the game says them
 MAP_SCREENS = (OverworldScreen, TownScreen, DungeonScreen)
+CARRIED = ("torches", "keys", "gems", "powder")
+DRUNK = {SAYS[tile]: tile.name.lower() for tile in FOUNTAIN_TILES if tile in SAYS}  # what a fountain says -> its kind
 
 
 class Deaths:
@@ -102,7 +106,15 @@ class Outings:
     """What each errand did to the party while its order was being done
     (opening_figures.py measures the costs from them): when another takes
     over, it stops, keeping what happened, and goes on if its order is given
-    again. One still open when the game ends is kept as "over"."""
+    again. One still open when the game ends is kept as "over".
+
+    For the tuning (scripts/ap2_measures.py) each says besides what the
+    planner reckoned (``estimate``, and ``walk`` of it the way there) and
+    the keys it had by the time it was there: on its spot's map (``door``)
+    and within a square of its spot (``there``); the turn it set out and the
+    turn it ended; the least health and food as it set out (``set_out``,
+    ``food_out``) and as it ended; and what it did to the ``supplies``, to
+    the most HP and to the facts in the Book."""
 
     def __init__(self, party: Any, player: Any) -> None:
         self.party, self.player, self.done = party, player, []
@@ -112,8 +124,9 @@ class Outings:
     def _party(self) -> dict:
         return _party(self.party)
 
-    def look(self) -> None:
-        """At every frame: the worst the errand being done has come to."""
+    def look(self, sm: Any = None) -> None:
+        """At every frame: the worst the errand being done has come to, and
+        whether it is there."""
         out, now = self.player._now, self._party()
         if self._now and self._now[0] is not out:
             self._stop(now)
@@ -124,13 +137,26 @@ class Outings:
             sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
             planner, e = self.player.planner, out.errand
             walk = planner._travel(e.spot, planner.tree.ways[e.way].spot)  # as the planner has just counted it
-            self._kept.setdefault(
-                id(out), (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk})
-            )
+            if id(out) not in self._kept:
+                held = _held(self.party)
+                self._kept[id(out)] = (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk,
+                                "turn": out.turn, "need": e.need, "emergency": e.emergency, "estimate": e.steps,
+                                "food_out": held["least_food"], "gold_out": now["gold"], "ship": out.view["ship"],
+                                "facts": -len(self.player.book.facts), "began": held, "door": None, "there": None})
         r, s = self._kept[id(out)][1], self._now[1]
         r["least"] = min(r["least"], _least(now))
         r["poisoned"] |= any(b and not a for a, b in zip(s["poisoned"], now["poisoned"]))
         r["died"] |= any(a and not b for a, b in zip(s["alive"], now["alive"]))
+        if r["there"] is None and sm is not None and out.errand.spot:
+            self._arrived(r, out, sm)
+
+    def _arrived(self, r: dict, out: Any, sm: Any) -> None:
+        screen, spot = next((s for s in reversed(sm.screen_stack) if isinstance(s, MAP_SCREENS)), None), out.errand.spot
+        map_id, x, y, z, _facing = _where(screen)
+        if map_id == spot.map_id:
+            r["door"] = out.keys if r["door"] is None else r["door"]
+            if z == spot.z and max(abs(x - spot.x), abs(y - spot.y)) <= 1:
+                r["there"] = out.keys
 
     def _stop(self, e: dict) -> None:
         """Another order takes over: what this one's stretch did."""
@@ -160,9 +186,15 @@ class Outings:
         if self._now and id(self._now[0]) == key:
             self._stop(self._party())
         out, r = self._kept.pop(key)
-        hurt = int(r.pop("set_out") > self.player.planner.tree.near_death >= r.pop("least"))
+        hurt = int(r["set_out"] > self.player.planner.tree.near_death >= r["least"])
+        now, began = _held(self.party), r.pop("began")
+        r["facts"] += len(self.player.book.facts)
         self.done.append({**r, "way": out.errand.way, "spot": out.errand.spot, "at": out.view["at"],
-                          "result": result, "keys": keys, "hurt": hurt})
+                          "result": result, "keys": keys, "hurt": hurt, "until": self.party.moves,
+                          "spent": out.errand.spent, "budget": out.errand.budget,
+                          "food_end": now["least_food"], "least_end": _least(self._party()),
+                          "grown": now["most"] - began["most"], "most": began["most"],
+                          "supplies": {c: d for c in CARRIED if (d := now[c] - began[c])}})
 
 
 class Visits:
@@ -173,7 +205,8 @@ class Visits:
     the game ends in is kept too. And its light: the torches it went in with
     and those left; its turns, and the dark ones (the game's IT'S DARK!),
     those with no torch left by themselves; and the turn of the visit by
-    which the last torch was lit or lost (None: some were left)."""
+    which the last torch was lit or lost (None: some were left). And the
+    lowest level it came to, counted from 1."""
 
     def __init__(self, party: Any, player: Any) -> None:
         self.party, self.player, self.done = party, player, []
@@ -184,11 +217,14 @@ class Visits:
         inside = next((s for s in sm.screen_stack if isinstance(s, DungeonScreen)), None)
         if inside is not None and self._in is None:
             errands = self.player.planner.errands
-            light = {"torches": self.party.torches, "dark": 0, "dark_none": 0, "none_at": None}
-            self._in = {"map": inside.map_id, "way": errands[-1].way if errands else None, **light}, keys, _party(self.party)
+            light = {"torches": self.party.torches, "dark": 0, "dark_none": 0, "none_at": None, "deepest": 0,
+                     "turn": self.party.moves}
+            began = _party(self.party)
+            self._in = {"map": inside.map_id, "way": errands[-1].way if errands else None, **light, "set_out": _least(began)}, keys, began
             self._turn = self.party.moves
         if inside is not None:
             self._light(inside.state.is_torch_on)
+            self._in[0]["deepest"] = max(self._in[0]["deepest"], inside.state.z + 1)
         elif inside is None and self._in is not None:
             self.over(keys)
 
@@ -217,6 +253,51 @@ class Visits:
         })  # fmt: skip
 
 
+class Marches:
+    """For the tuning, a row (its kind, what it says) as each happens: the
+    party goes to another map (``place``), with the keys the errand had by
+    then; a blow outside a fight (``blow``: a shot, a trap, a rod, an acid
+    fountain; more than hunger and poison take at once), with the game's
+    last words and the shooters in reach; and a drink at a fountain
+    (``drink``). It only reads."""
+
+    def __init__(self, party: Any, player: Any = None) -> None:
+        self.party, self.player = party, player
+        self._map: int | None = None
+        self._hp: list[int] | None = None  # at the last look; None: in a fight
+        self._said = ""
+
+    def _on(self) -> dict:
+        out = self.player and self.player._now
+        errand = out.errand if out else None
+        return {"way": errand and errand.way, "emergency": errand and errand.emergency, "keys": out.keys if out else None}
+
+    def look(self, sm: Any) -> list[tuple[str, dict]]:
+        rows: list[tuple[str, dict]] = []
+        if any(isinstance(s, CombatScreen) for s in sm.screen_stack):
+            self._hp = None
+            return rows
+        screen = next((s for s in reversed(sm.screen_stack) if isinstance(s, MAP_SCREENS)), None)
+        if screen is None:
+            return rows
+        map_id, x, y, z, _facing = _where(screen)
+        members, at = self.party.members, {"turn": self.party.moves, "at": (map_id, x, y, z)}
+        if map_id != self._map:
+            rows.append(("place", {**at, "from": self._map, **self._on(), "food": _least_food(members)}))
+            self._map = map_id
+        lines = getattr(getattr(screen, "text_log", None), "lines", ())
+        said = next((words for line in reversed(lines[-4:]) if (words := line.strip())), "")
+        hp = [0 if m.is_disabled() else m.hp for m in members]
+        lost = [max(0, a - b) for a, b in zip(self._hp or hp, hp)]
+        if max(lost, default=0) > STARVING_HURT + POISON_HURT:
+            by = {str(c.get("tile_name", "")).lower() for c in getattr(screen, "creatures", ()) if _in_reach(c, self.party)}
+            rows.append(("blow", {**at, "lost": lost, "hp": self._hp, "said": said, "shooters": sorted(by & set(SHOOTERS)), **self._on()}))
+        if said != self._said and said in DRUNK:
+            rows.append(("drink", {**at, "fountain": DRUNK[said], "lost": lost, **self._on()}))
+        self._hp, self._said = hp, said
+        return rows
+
+
 def _party(party: Any) -> dict:
     members = party.members
     return {
@@ -226,6 +307,19 @@ def _party(party: Any) -> dict:
         "poisoned": [m.status.name == "POISONED" for m in members],
         "level": level_of(m.level for m in members if not m.is_disabled()),
     }
+
+
+def _held(party: Any) -> dict:
+    """What an outing begins and ends with, besides: looked at only then."""
+    members = party.members
+    return {"most": sum(m.max_hp for m in members), "least_food": _least_food(members)} | {
+        c: sum(getattr(m, c) for m in members) for c in CARRIED
+    }
+
+
+def _least_food(members: Any) -> int:
+    """The food of the living member who has the least."""
+    return min((int(m.food) for m in members if not m.is_disabled()), default=0)
 
 
 def _least(p: dict) -> int:

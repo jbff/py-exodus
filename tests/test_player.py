@@ -725,11 +725,12 @@ def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
     """An emergency breaks in: what it does is not the hunt's, what the hunt
     did up to then is, the fall to a quarter too. Then the hunt goes on."""
     member = SimpleNamespace(level=1, hp=100, max_hp=100, food=50, exp=0, status=SimpleNamespace(name="GOOD"),
-                             is_disabled=lambda: False)
+                             is_disabled=lambda: False, torches=3, keys=0, gems=0, powder=0)
     party = SimpleNamespace(members=[member], gold=10, moves=0)
-    hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None), view={"at": [1, 1]}, keys=k)
-                  for w, k in (("hunt", 9), ("cast_heal", 1)))
-    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], planner=SimpleNamespace(tree=tree.load(), _travel=lambda spot, kind: 0))
+    hunt, heal = (SimpleNamespace(turn=0, errand=SimpleNamespace(way=w, spot=None, need="exp", emergency="", steps=5, spent=k, budget=200),
+                                  view={"at": [1, 1], "ship": False}, keys=k) for w, k in (("hunt", 9), ("cast_heal", 1)))
+    player = SimpleNamespace(_now=hunt, _outs=[hunt, heal], book=SimpleNamespace(facts=()),
+                             planner=SimpleNamespace(tree=tree.load(), _travel=lambda spot, kind: 0))
     outings = watch.Outings(party, player)
     outings.look()
     party.moves, party.gold, member.hp, member.exp = 5, 40, 20, 8  # the hunt's fight
@@ -741,12 +742,13 @@ def test_an_outing_keeps_what_happened_while_it_was_the_order(watch):
     player._now, player._outs = hunt, [hunt]
     outings.look()
     outings.ended(watch.Choice(0, "cast_heal", "hp", None, "", "done", 1, {}))
-    party.moves, party.gold = 9, 30  # and the hunt's own spending
+    party.moves, party.gold, member.torches = 9, 30, 1  # and the hunt's own spending
     outings.over()
     heal_, hunt_ = outings.done
     assert (heal_["way"], heal_["turns"], heal_["hp"], heal_["healed"], heal_["hurt"]) == ("cast_heal", 1, 70, 70, 0)
     assert (hunt_["way"], hunt_["result"], hunt_["keys"]) == ("hunt", "over", 9)
     assert (hunt_["turns"], hunt_["gold"], hunt_["hp"], hunt_["exp"], hunt_["hurt"]) == (8, 20, -80, 8, 1)
+    assert (hunt_["keys"], hunt_["supplies"]["torches"], hunt_["estimate"], hunt_["until"]) == (9, -2, 5, 9)
 
 
 def test_the_figures_of_the_opening(short_game):
