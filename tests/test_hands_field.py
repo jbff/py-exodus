@@ -19,6 +19,7 @@ from py_exodus.hands.field_jobs import SPELLS
 from py_exodus.hands.field_jobs import engage as engaging
 from py_exodus.hands.field_jobs import hunt as hunting
 from py_exodus.hands.fire import in_reach, toll, under_fire
+from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
 from py_exodus.quest.fill import everything
@@ -1232,3 +1233,23 @@ def test_it_does_not_go_to_and_fro_under_fire(play, assets, monkeypatch, stand, 
     ways = [way for _, way in picks]
     turned = sum(a != b for a, b in zip(ways, ways[1:]))
     assert picks and turned <= 1, picks
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_whoever_stands_between_it_and_the_shooter_is_fought_not_gone_round(play, full, seed):
+    """Two chests hold the monsters off: they step along with the party, up
+    and down, for as long as it looks for a way round the wizard."""
+    at(play, 21, 39)
+    monsters(play, ("wizard", 19, 39), ("dragon", 18, 39))
+    chests(play, (20, 38), (20, 39))
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 2000
+    random.seed(seed)
+    hands, screen, start = Hands(full), play.screen, play.party.moves
+    hands.give(Order("engage", "shooter", None))
+    for _ in range(2000):
+        answer = hands.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or isinstance(answer, (Done, Failed)):
+            break
+    assert play.screen is not screen and play.party.moves - start <= 3, answer

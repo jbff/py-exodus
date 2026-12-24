@@ -87,7 +87,7 @@ class Go:
     cost on the way, not a wall (fire.py). Whoever sends it may keep it
     ``off`` some squares, and make it ``wary`` of others; and name the
     ``prey`` it goes up to, whose shots are no cost on the way: no way goes
-    round them.
+    round them, nor round any other monster, who is fought when it is met.
 
     In a dungeon a goal is a square and a level (below.Goal), and the way
     out is a goal one level above the top. There the route is of places
@@ -134,6 +134,8 @@ class Go:
             return self._meet(sight.turn) if self.meet else Done()
 
         people = in_the_way(sight)
+        if self.prey:  # to a fight: whoever is in between is fought, not gone round
+            people = people - {(f.x, f.y) for f in sight.figures if f.hostile}
         if here in self._route:
             self._route = self._route[self._route.index(here) + 1 :]
         if self._route and self._route[0] in CHANGES.values() and self._route[0] != CHANGES.get(sight.craft):
@@ -278,7 +280,9 @@ class Go:
         return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
-        """``wary``, and every square beside a monster."""
+        """``wary``, and every square beside a monster, but on the way to a fight."""
+        if self.prey:
+            return self.wary
         return self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile
