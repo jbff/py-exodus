@@ -105,7 +105,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), TRIP_FOOD))),
+        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), Ask("food")))),
         ("raid_short", ((), (LEVEL_5,), (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), TRIP_FOOD))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), TOUCH_PACK)),
         ("touch_fire", DEEP),
@@ -253,7 +253,7 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert (w.needs, full.needs) == ((LEVEL_5,), DEEP[1][1:])  # the raid to the bottom opens with the depths
     assert (w.depth, full.depth) == (t.top_levels, None)  # with none: every level
     packed = {a.need: a.at_least for a in w.pack}
-    assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and TRIP_FOOD in full.pack
+    assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and Ask("food") in full.pack
     for level in (MARK_LEVEL, 12, TOP_LEVEL):
         walk, inside = 40, c.do("raid_short", level)  # a walk of 40 steps to the dungeon
         food = t.packed(TRIP_FOOD, walk, inside, view()).at_least
@@ -262,9 +262,10 @@ def test_a_short_raid_packs_what_it_uses(t, c):
 
 
 def test_what_is_bought_to_stock(t):
-    """Food, more than ends starving; and, the user's word (2026-12-23), 2
-    powders: for a party that is there with gold to spare."""
-    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 150, "powder": 2} and t.ways["grocer"].stock > t.fed
+    """Food, more than ends starving; torches for one raid and the next; and,
+    the user's word (2026-12-23), 2 powders: for a party that is there with
+    gold to spare."""
+    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 150, "powder": 2, "torch": 30} and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):
@@ -863,7 +864,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt", "explore"]
-    trips = ["raid", "raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"]
+    trips = ["raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"]
     assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))
