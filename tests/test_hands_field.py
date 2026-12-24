@@ -15,7 +15,7 @@ from py_exodus.hands import jobs, look_round
 from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.field_jobs import SPELLS
+from py_exodus.hands.field_jobs import SPELLS, to_a_shooter
 from py_exodus.hands.field_jobs import engage as engaging
 from py_exodus.hands.field_jobs import hunt as hunting
 from py_exodus.hands.fire import aimed_at, in_reach, toll, under_fire
@@ -1375,6 +1375,15 @@ def test_what_a_shooter_can_hit_is_closed_to_who_had_better_rest_first(play, ass
     reach = aimed_at(sight, full)
     assert reach and ((sight.x, sight.y) in reach) == (trouble == "in reach")
     assert player.hands.closed == player.trips.closed == (reach if closes else frozenset())
+
+
+def test_aboard_a_shooter_out_of_reach_is_searched_for_once(play, full, monkeypatch):
+    at(play, *next((x, y) for x in range(64) for y in range(64) if full.tile(SOSARIA, x, y) == "water"))
+    play.party.transport = Transport.SHIP
+    sight, tried = look(play.sm), []
+    monkeypatch.setattr("py_exodus.hands.field_jobs._way", lambda going, *a, **k: tried.append(going.craft))
+    assert to_a_shooter(sight, full, frozenset(), frozenset({(38, 30)})) is None
+    assert tried == [Transport.SHIP]
 
 
 def test_a_walk_goes_round_what_is_closed_or_not_at_all(play, full):

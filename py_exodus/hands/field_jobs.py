@@ -272,7 +272,9 @@ def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: 
     if sight.place != "surface":
         return None
     prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) or frozenset(last_seen)
-    crafts = (sight.craft, Transport.SHIP) if afloat(chart, sight.map_id, (sight.x, sight.y)) else (sight.craft,)
+    crafts = [sight.craft]
+    if sight.craft != Transport.SHIP and afloat(chart, sight.map_id, (sight.x, sight.y)):
+        crafts.append(Transport.SHIP)
     for going in (replace(sight, craft=craft) for craft in crafts):
         goals = _stands(going, chart, prey) - off
         if _way(going, chart, goals, off, prey=prey):
