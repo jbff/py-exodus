@@ -84,6 +84,7 @@ ALIVE = Ask("alive")
 STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (tree.STEPS, tree.TRIP))
 RISEN = Ask("risen")
 FIT = Ask("hp", T.fit, "living")
+FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
@@ -124,8 +125,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, STEPS_FOOD))),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
-        ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, Ask("food")))),
-        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), GEMS, Ask("food")))),
+        ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, FED))),
+        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), GEMS, FED))),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -1112,6 +1113,17 @@ def test_a_gem_is_packed_for_each_level_not_mapped(t):
     assert t.packed(GEMS, 5, 100, view(unmapped=unmapped), door, None).at_least == 2
     assert asked == [(door, t.top_levels), (door, None)]
     assert t.packed(GEMS, 5, 100, view(), door, None).at_least == 0  # a view that knows no dungeon: none
+
+
+def test_the_food_known_gremlins_will_take_is_packed_to_explore(t):
+    """On top of the need's own bar. Discovery seeds 808 and 911 went back
+    into one dungeon for 170,000 turns with food for none of them."""
+    assert {w.id for w in t.ways.values() if FED in w.pack} == {"explore_dungeon", "explore_depths"}
+    door, own = Spot(0, 10, 10), t.needs["food"].test.at_least
+    robbed = {(door, t.top_levels): 25, (door, None): 125}
+    for depth, taken in ((t.top_levels, 25), (None, 125)):
+        assert t.packed(FED, 5, 100, view(robbed=lambda *asked: robbed[asked]), door, depth).at_least == own + taken
+    assert t.packed(FED, 5, 100, view(), door, None).at_least == own
 
 
 def test_the_taster_is_the_trees(t):

@@ -36,6 +36,9 @@ STEPS, TRIP, REST = "steps", "trip", "rest"
 #: A pack's bar of gems for a visit below ground: one for each of its levels
 #: whose plan is not known (View.unmapped).
 UNMAPPED = "unmapped"
+#: A pack's bar of food for such a visit: the need's own, and what the
+#: gremlins known on its way will take (View.robbed).
+ROBBED = "robbed"
 #: A pack's bar of gold for a line of a pub or an oracle: the price of the
 #: cheapest the party has not heard (Book.next_line).
 LINE = "line"
@@ -57,7 +60,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, LINE (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, LINE (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -191,10 +194,13 @@ class Tree:
         already has none to come back over: the food of a hunt for the
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
-        all) whose plan is not known. The gold for a line: its price, ``line``.
+        all) whose plan is not known; its food, with what the gremlins known
+        there take. The gold for a line: its price, ``line``.
         A rest's food is sized for what it is asked (``rested``)."""
         if ask.outing == UNMAPPED:
             return replace(ask, at_least=view.unmapped(spot, depth))
+        if ask.outing == ROBBED:
+            return replace(ask, at_least=self.test_of(ask).at_least + view.robbed(spot, depth))
         if ask.outing == LINE:
             return replace(ask, at_least=line)
         if ask.outing == POISON_TOLL:
@@ -276,7 +282,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, LINE, *PER_ASK):
+    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, LINE, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 

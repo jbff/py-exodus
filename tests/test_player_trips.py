@@ -8,7 +8,7 @@ from functools import partial
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA, START
+from py_exodus.constants import SOSARIA, START, Status
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.hands import below, gates, look_round
@@ -27,7 +27,7 @@ from py_exodus.quest.planner import Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, no_trips
 from py_exodus.world.chests import bomb_hits
-from py_exodus.world.dungeon import NO_STEP, fight_odds
+from py_exodus.world.dungeon import GREMLINS_TAKE, NO_STEP, fight_odds
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
 from tests.quest_helpers import BRITAIN_GATE, PERINIAN_ROD, YEW_GATE
@@ -35,6 +35,7 @@ from tests.test_hands_below import play  # noqa: F401 (a fixture)
 from tests.test_hands_eyes import DARDIN, PERINIAN, TIME
 from tests.test_hands_eyes import below as underground
 
+CORRIDOR = 15  # the dungeon with the longest row of gremlins
 MINE = MAP_NAME_TO_ID["MINE"]
 ROD = PERINIAN_ROD  # a rod of Kings on Perinian's level 1
 DEEP_ROD = Spot(DARDIN, 3, 3, 7)  # one on the bottom of Dardin's Pit, past twelve traps
@@ -538,6 +539,30 @@ def test_the_frontiers_are_worked_out_once_for_the_chart_as_it_is(play, t_blank,
     patched(t_blank, [(sight.x + 6, sight.y)])
     t_blank.toll(look(play.sm), "explore", home)
     assert len(counted) == 2
+
+
+def test_the_food_the_gremlins_known_on_the_way_will_take(play, assets, t):
+    """Level 5 of the dungeon behind them has 27 gremlins in a row, along its
+    east wall and its south wall. Known as far as (15, 5) from the north and
+    (2, 15) from the west: 5 on the ways to what is left to see. They rob one
+    member of 100 at a time, and the living share what is left."""
+    chart = Chart.full(assets)
+    tiles, z = chart.levels._tiles, 4
+    row = [(15, y) for y in range(2, 16)] + [(x, 15) for x in range(14, 1, -1)]
+    assert all(tiles[CORRIDOR, z, x, y] == DungeonTile.GREMLINS for x, y in row) and len(row) == 27
+    trips, sight, mouth = Trips(chart, t), look(play.sm), door(chart, CORRIDOR)
+    assert trips.robbed(sight, mouth, None) == 0  # nothing left to see
+    tiles[CORRIDOR, z, 15, 6] = DungeonTile.NOTHING  # it looks like floor
+    for x, y in row[5:-1]:
+        del tiles[CORRIDOR, z, x, y]
+    chart = Chart.full(assets)
+    chart.levels._tiles = tiles
+    trips = Trips(chart, t)
+    assert trips.robbed(sight, mouth, None) == 5 * GREMLINS_TAKE // 4
+    assert trips.robbed(sight, mouth, t.top_levels) == 0  # not on the levels it goes to
+    play.party.members[3].status = Status.DEAD
+    assert trips.robbed(look(play.sm), mouth, None) == math.ceil(5 * GREMLINS_TAKE / 3)
+    assert trips.robbed(sight, None, None) == trips.robbed(sight, Spot(SOSARIA, *START), None) == 0
 
 
 def test_a_gem_is_packed_for_each_level_not_mapped(play, assets, chart, t):

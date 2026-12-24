@@ -265,13 +265,13 @@
   "explore_dungeon": {
    "label": "Exploring a dungeon", "does": "explore_dungeon", "cost": "explore_dungeon", "spot": "unexplored", "depth": "top_levels",
    "needs": [["level", 3, "all_but_two"]],
-   "pack": [["alive"], ["hp", "fit", "living"], ["torches", "top_torches"], ["gems", "unmapped"], ["food"]],
+   "pack": [["alive"], ["hp", "fit", "living"], ["torches", "top_torches"], ["gems", "unmapped"], ["food", "robbed"]],
    "yields": ["learn", "gold", "experience"]
   },
   "explore_depths": {
    "label": "Exploring the depths of a dungeon", "does": "explore_dungeon", "cost": "explore_depths", "spot": "undelved",
    "needs": [["mark:kings"], ["level", "depths_level", "living"]],
-   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["gems", "unmapped"], ["food"]],
+   "pack": [["alive"], ["torches", "depths_torches"], ["hp"], ["healers_mp"], ["gems", "unmapped"], ["food", "robbed"]],
    "yields": ["learn", "gold", "experience"]
   },
   "dawn_wizard": {

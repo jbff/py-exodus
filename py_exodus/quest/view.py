@@ -115,6 +115,9 @@ class View:
     #: The levels of the dungeon behind the door ``spot``, of its top
     #: ``depth`` (None: all), whose plan is not known. Asked for as ``trips`` is.
     unmapped: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
+    #: The food each of the living loses to the gremlins the party knows on
+    #: the ways of a visit that explores there. Asked for as ``unmapped`` is.
+    robbed: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
     #: Whether the living hold the food for a step through a moongate and the
     #: way home after it. Asked for as ``trips`` is.
     fed_for_gate: Callable[[], bool] = field(default=lambda: False, compare=False)

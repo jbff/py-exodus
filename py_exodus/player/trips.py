@@ -26,7 +26,8 @@ out from where the party stands, as ``leave`` would. A trip into a dungeon
 whose way in is not known yet costs nothing: nothing is known against it.
 
 A visit to explore a dungeon packs a gem for each of its levels whose plan
-is not known (``unmapped``).
+is not known (``unmapped``), and the food that the gremlins it knows on its
+way will take (``robbed``).
 
 A trip to look a region of Sosaria over (the Book's ``unseen`` and
 ``unseen_sea``) goes to its frontier (hands/look_round.py), on foot or by
@@ -76,7 +77,7 @@ from py_exodus.quest.book import GROUND, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree, Way
 from py_exodus.quest.view import Spot
 from py_exodus.world import moons
-from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, fight_odds
+from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, GREMLINS_TAKE, fight_odds
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
@@ -293,27 +294,55 @@ class Trips:
         dungeon = self._chart.leads_to(spot.x, spot.y) if door else spot.map_id
         if dungeon is None or not levels.holds(dungeon):
             return 0
-        inside = sight.place == "dungeon" and sight.map_id == dungeon
-        if not inside and self._no_way(sight, self._chart.ways_in(dungeon)):
+        if not self._inside(sight, dungeon) and self._no_way(sight, self._chart.ways_in(dungeon)):
             return NO_WAY
-        levels = levels if inside else levels.anew()
         depth = way.depth or Order.depth if door else Order.depth  # a visit keeps to its levels
-        crossed = self._from_here if inside else self._from_the_door
-        crossed = crossed(sight, levels, dungeon, depth)
-        if crossed is None:
-            return 0
-        goals = VISITS[way.does](levels, dungeon, depth, sight.members) if door else [(spot.x, spot.y, spot.z)]
-        met = [crossed[at].dangers for at in goals if at in crossed]
-        if not met and door and inside:  # nothing left of the visit but the walk out, as the hands walk it
-            out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)
-            met = [frozenset(at[:3] for at in out.squares)] if out else []
-        if not met:
+        does, goals = (way.does, []) if door else (None, [(spot.x, spot.y, spot.z)])
+        tiles = self._dangers(sight, dungeon, depth, does, goals)
+        if tiles is None:
             return NO_WAY
-        tiles = [(levels.tile(dungeon, z, x, y), z) for x, y, z in frozenset().union(*met)]
-        tiles = [(tile, z) for tile, z in tiles if tile in DANGERS]
         traps = [z for tile, z in tiles if tile == DungeonTile.PIT_TRAP]
         hps = [m.hp for m in sight.living.values()]
         return risk.crossing(hps, sight.members[0].disarm, traps, len(tiles) - len(traps), len(sight.members))
+
+    @staticmethod
+    def _inside(sight: Sight, dungeon: int) -> bool:
+        return sight.place == "dungeon" and sight.map_id == dungeon
+
+    def _dangers(
+        self, sight: Sight, dungeon: int, depth: int, does: str | None, goals: list[below.Goal]
+    ) -> list[tuple[DungeonTile, int]] | None:
+        """The traps and gremlins, each with its level, on the hands' ways to
+        all the goals of a visit that ``does`` that, or to ``goals``. None:
+        no way to any is known; empty too where the way in is not known."""
+        levels, inside = self._chart.levels, self._inside(sight, dungeon)
+        levels = levels if inside else levels.anew()
+        crossed = self._from_here if inside else self._from_the_door
+        crossed = crossed(sight, levels, dungeon, depth)
+        if crossed is None:
+            return []
+        goals = VISITS[does](levels, dungeon, depth, sight.members) if does else goals
+        met = [crossed[at].dangers for at in goals if at in crossed]
+        if not met and does and inside:  # nothing left of the visit but the walk out, as the hands walk it
+            out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)
+            met = [frozenset(at[:3] for at in out.squares)] if out else []
+        if not met:
+            return None
+        tiles = [(levels.tile(dungeon, z, x, y), z) for x, y, z in frozenset().union(*met)]
+        return [(tile, z) for tile, z in tiles if tile in DANGERS]
+
+    def robbed(self, sight: Sight, spot: Spot | None, depth: int | None) -> int:
+        """The food each of the living packs for the gremlins known on the
+        ways of an exploration through the door ``spot``: they rob one member
+        at a time, never of more than ``GREMLINS_TAKE``, and what is left is
+        shared out, so what counts is what all the living carry."""
+        dungeon = self._chart.leads_to(spot.x, spot.y) if spot and spot.map_id == SOSARIA else None
+        if dungeon is None or not self._chart.levels.holds(dungeon) or not sight.living:
+            return 0
+        self._look_from(sight)
+        tiles = self._dangers(sight, dungeon, depth or Order.depth, "explore_dungeon", []) or []
+        met = sum(tile == DungeonTile.GREMLINS for tile, _ in tiles)
+        return math.ceil(met * GREMLINS_TAKE / len(sight.living))
 
     def unmapped(self, sight: Sight, spot: Spot | None, depth: int | None) -> int:
         """The gems a visit through the door ``spot`` on Sosaria wants: one

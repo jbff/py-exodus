@@ -205,7 +205,7 @@ class Player:
         rest = self.planner.tree.ways[_REST]
         rests = all(measure(seen, self.planner.tree.test_of(ask)) for ask in (*rest.needs, *rest.pack))
         self.hands.closed = self.trips.closed = aimed_at(sight, self.chart) if rests else frozenset()
-        return replace(seen, unmapped=partial(self.trips.unmapped, sight))
+        return replace(seen, unmapped=partial(self.trips.unmapped, sight), robbed=partial(self.trips.robbed, sight))
 
     # --- saving ---
     def to_dict(self) -> dict:
