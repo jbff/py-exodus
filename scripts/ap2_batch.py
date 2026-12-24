@@ -3,6 +3,7 @@
 
     uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-walk
     uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-disco --discovery
+    uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap1-walk --ap1
     uv run python scripts/ap2_batch.py wipes traces/ap2-walk traces/ap2-disco
     uv run python scripts/ap2_batch.py same traces/before traces/after
 
@@ -13,10 +14,27 @@ round in circles) and writes a file a game, seedNNN.jsonl, a line each:
   torches, keys, gems and powders, where it is and the errand it is on;
 - ``errand``: each as it sets out, and why; ``fight``: each, with the party
   before and after; ``death``: who, of what, where, on which errand;
+- ``place``, ``blow``, ``drink``: the party goes to another map, is hurt
+  outside a fight, drinks at a fountain (ap2_records.Marches);
+- ``outing``, ``visit``: what each errand and each visit to a dungeon did to
+  the party, against what the planner reckoned (ap2_records.Outings and
+  Visits), written at the end; what is 0 or none is left out, but
+  for the keys it took to arrive;
 - ``mark``: every 500 keys, a digest of all the game has come to since its
   beginning: the party after every key, and the dice;
 - ``end``: how it ended, the turn, what was had when, the seconds it took,
   and the whole game's digest.
+
+``scripts/ap2_measures.py`` reads the settings of Autoplay 2.0 against them.
+Nothing here is read by the game or its player: a seed plays the same game,
+key for key, whatever is written down.
+
+``--ap1`` plays the old autoplay instead, by its own batch runner
+(py_exodus/autoplay/batch.py, untouched), and writes the same lines, but for
+those about errands. The two are compared in the game's own turns
+(``turn``), which both read off the party; ``presses`` are the keys the game
+was sent, in both; ``cpu`` is the whole game's processor time, in both, with
+the writing of its files (the old one's trace too).
 
 A seed whose file has its end is not played again, so a batch that was cut
 off goes on. ``wipes`` counts the ends and groups the wipes by cause and
@@ -43,16 +61,22 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ["SDL_VIDEODRIVER"] = os.environ["SDL_AUDIODRIVER"] = "dummy"
 
+import pygame  # noqa: E402
 import watch_ap2  # noqa: E402  (first: it points the saves at a temp folder)
+from ap2_records import CARRIED, MAP_SCREENS, Marches  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL  # noqa: E402
+from py_exodus.autoplay import batch as ap1  # noqa: E402
+from py_exodus.hands.eyes import _where  # noqa: E402
 from py_exodus.player.player import Player  # noqa: E402
 from py_exodus.screens.combat_screen import CombatScreen  # noqa: E402
+from py_exodus.state_machine import StateMachine  # noqa: E402
 
 EVERY_TURNS, EVERY_KEYS = 100, 500
+ARRIVED = ("door", "there")  # 0 there is on the spot at once; none is never
 #: Discovery wins have taken up to 221,000 turns (2026-12-23).
 MOST_TURNS = 300_000
-CARRIED = ("torches", "keys", "gems", "powder")
+ENDS = {"WON": "reached", "WIPED": "dead"}  # the old autoplay's words for them; any other is "neither"
 
 
 def _party(party: Any) -> dict:
@@ -66,8 +90,13 @@ def _party(party: Any) -> dict:
     return told | {c: sum(getattr(m, c) for m in members) for c in CARRIED}
 
 
+def _exp(party: Any) -> list[int]:
+    return [m.exp for m in party.members]
+
+
 class Record:
-    """One game's lines, written as it is played."""
+    """One game's lines, written as it is played. ``player``: Autoplay 2.0's;
+    None while the old autoplay plays."""
 
     def __init__(self, seed: int, path: Path) -> None:
         self.seed, self.file = seed, path.open("w", encoding="utf-8", buffering=1)
@@ -76,6 +105,7 @@ class Record:
         self.digest, self.keys, self.next = hashlib.sha256(), 0, 0
         self.out: Any = None  # the errand that was on at the last look
         self.fight: dict | None = None
+        self.marches: Marches | None = None
 
     def line(self, kind: str, **what: Any) -> None:
         self.file.write(json.dumps({"kind": kind, **what}, default=str) + "\n")
@@ -88,16 +118,20 @@ class Record:
         """After every frame of the game."""
         party = self.party = self.party or next(s.party for s in sm.screen_stack if getattr(s, "party", None))
         at = (party.map_id, party.x, party.y)
-        if self.player._now is not None and self.player._now is not self.out:
+        if self.player and self.player._now is not None and self.player._now is not self.out:
             self.out = self.player._now
             self.line("errand", turn=party.moves, at=at, **self._errand(), why=self.out.why, **_party(party))
         fight = next((s for s in reversed(sm.screen_stack) if isinstance(s, CombatScreen)), None)
         if fight is not None and self.fight is None:
             foes = sorted(m.name.lower() for m in fight.arena.monsters)
-            self.fight = {"turn": party.moves, "at": at, **self._errand(), "foes": foes, "before": _party(party)}
+            z = _where(next((s for s in reversed(sm.screen_stack) if isinstance(s, MAP_SCREENS)), None))[3]
+            self.fight = {"turn": party.moves, "at": at, "z": z, **self._errand(), "foes": foes,
+                          "before": _party(party), "exp": _exp(party)}
         elif fight is None and self.fight is not None:
-            self.line("fight", **self.fight, after=_party(party))
-            self.fight = None
+            self._fought()
+        self.marches = self.marches or Marches(party, self.player)
+        for kind, row in self.marches.look(sm):
+            self.line(kind, **row)
         if party.moves >= self.next:
             self.line("state", turn=party.moves, at=at, **self._errand(), **_party(party))
             self.next = party.moves + EVERY_TURNS
@@ -107,15 +141,21 @@ class Record:
             if self.keys % EVERY_KEYS == 0:
                 self.mark()
 
+    def _fought(self) -> None:
+        exp = [b - a for a, b in zip(self.fight.pop("exp"), _exp(self.party))]
+        self.line("fight", **self.fight, after=_party(self.party), exp=exp, until=self.party.moves)
+        self.fight = None
+
     def mark(self) -> None:
         self.digest.update(repr(random.getstate()).encode())
         self.line("mark", presses=self.keys, turn=self.party.moves, digest=self.digest.hexdigest()[:16])
 
     def end(self, game: Any, cpu: float) -> dict:
         if self.fight is not None:  # a wipe ends the fight and the game at once
-            self.line("fight", **self.fight, after=_party(self.party))
-        for death in game.dead:
-            self.line("death", **death)
+            self._fought()
+        for kind, rows in (("death", game.dead), ("outing", game.outings), ("visit", game.visits)):
+            for row in rows:
+                self.line(kind, **({k: v for k, v in row.items() if v or v == "" or (k in ARRIVED and v == 0)} if kind != "death" else row))
         self.mark()
         told = {
             "seed": self.seed, "end": game.end, "why": game.why, "turn": game.turns, "presses": self.keys, "had": game.kit,
@@ -140,6 +180,34 @@ def play(seed: int, out: Path, discovery: bool, turns: int) -> dict:
         game = watch_ap2.opening(seed, args, watch_ap2.load_assets(), record.look)
     finally:
         Player.new = classmethod(new)
+    return record.end(game, time.process_time() - began)
+
+
+def play_ap1(seed: int, out: Path, discovery: bool, turns: int) -> dict:
+    """The old autoplay's game, as its own batches play it, ended after
+    ``turns`` turns if it hasn't by then. Its keys are counted where the game
+    takes them, as Autoplay 2.0's hands send them."""
+    record = Record(seed, out / f"seed{seed:03}.jsonl")
+    sent, take, began, clock = 0, StateMachine.handle_event, time.process_time(), time.monotonic()
+
+    def counted(sm: StateMachine, event: Any) -> None:
+        nonlocal sent
+        sent += event.type == pygame.KEYDOWN
+        take(sm, event)
+
+    def look(sm: StateMachine, steps: int) -> bool:
+        record.look(sm, sent > record.keys)
+        record.keys = sent
+        return record.party.moves >= turns
+
+    StateMachine.handle_event = counted
+    try:
+        told = ap1.run_seed(seed, out, max_steps=sys.maxsize, discovery=discovery, stop_at=look)
+    finally:
+        StateMachine.handle_event = take
+    how = told["outcome"].split("@")[0]
+    game = watch_ap2.Game(seed, end=ENDS.get(how, "neither"), why="" if how in ENDS else how, turns=record.party.moves)
+    game.secs = time.monotonic() - clock
     return record.end(game, time.process_time() - began)
 
 
@@ -239,6 +307,7 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--discovery", action="store_true")
+    p.add_argument("--ap1", action="store_true", help="the old autoplay plays")
     p.add_argument("--turns", type=int, default=MOST_TURNS)
     sub.add_parser("wipes").add_argument("batches", type=Path, nargs="+")
     p = sub.add_parser("same")
@@ -254,7 +323,7 @@ def main() -> int:
     else:
         args.out.mkdir(parents=True, exist_ok=True)
         left = [s for s in args.seeds if not ended(args.out / f"seed{s:03}.jsonl")]
-        one = functools.partial(play, out=args.out, discovery=args.discovery, turns=args.turns)
+        one = functools.partial(play_ap1 if args.ap1 else play, out=args.out, discovery=args.discovery, turns=args.turns)
         with multiprocessing.Pool(args.workers, maxtasksperchild=1) as pool:
             for told in pool.imap_unordered(one, left):
                 print(f"seed {told['seed']}: {told['end']}, turn {told['turn']:,}, {told['seconds']} s", flush=True)

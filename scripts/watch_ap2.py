@@ -236,7 +236,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         answer = player.step(sm)
         sm.update(FRAME)
         deaths.look(sm)
-        outings.look()
+        outings.look(sm)
         sm.autoplay_goal, sm.autoplay_subgoal = player.why(), SimpleNamespace(rows=player.said())
         game.keys += (pressed := isinstance(answer, Press))
         visits.look(sm, game.keys)
