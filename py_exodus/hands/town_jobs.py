@@ -167,7 +167,7 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
     paid = [(i, s) for i, s in lacks if s.price <= sight.gold]
     if not paid:
         return Done() if sight.gold < order.memory.get("purse", 0) else Failed("no gold")
-    who, service = max(paid, key=lacks.__getitem__)
+    who, service = max(paid, key=lambda p: (lacks[p], -sight.members[p[0] - 1].hp))  # of two as badly off, the weaker
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")

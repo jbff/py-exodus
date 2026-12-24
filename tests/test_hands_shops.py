@@ -911,6 +911,18 @@ def test_the_worst_off_is_first_though_poisoned(play, full):
     assert end == Done() and member(play, CLERIC).hp > 90 and member(play, WIZARD).hp < 40
 
 
+def test_of_the_poisoned_the_weakest_is_cured_first(play, full):
+    """With gold for one cure: all lack it alike, and the poison takes the
+    one with the fewest hit points first (discovery seed 993)."""
+    rich(play, FEES[CURE], 0, 0, 0)
+    struck(play, Status.POISONED, Status.GOOD, Status.POISONED, Status.POISONED)
+    for m, hp in zip(play.party.members, (140, 150, 80, 110)):
+        m.hp = hp
+    town(play, HEALERS[1])
+    run(play, ordered(full, healer("cured")))
+    assert [m.status for m in play.party.members] == [Status.POISONED, Status.GOOD, Status.GOOD, Status.POISONED]
+
+
 def test_a_healer_who_cured_one_before_the_gold_ran_out_is_not_set_aside(play, assets):
     """Discovery seed 881 died of poison with 419 gold, as the healer who
     had cured one of three was closed to it till it had 500 more."""
