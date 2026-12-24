@@ -25,12 +25,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.constants import SOSARIA
 from py_exodus.hands.answers import Failed, Press
 
 #: Screens the player doesn't play: the old autoplay's menu steps do.
 MENUS = ("StartScreen", "RosterScreen")
-#: Castle of Death's gate on Sosaria (the old autoplay's own square).
-EXODUS_GATE = (10, 53)
 
 
 class Ap2Controller:
@@ -180,9 +180,12 @@ class Ap2Controller:
         party = getattr(screen, "party", None)
         if (
             type(screen).__name__ != "OverworldScreen"
-            or getattr(screen, "map_id", 0) != 0
+            or getattr(screen, "map_id", SOSARIA) != SOSARIA
             or party is None
-            or (party.x, party.y) != EXODUS_GATE
+            or not any(
+                gate.dest_map_id == MAP_NAME_TO_ID["EXODUS"] and (gate.x, gate.y) == (party.x, party.y)
+                for gate in sm.asset_mgr.map_defs[SOSARIA].portals
+            )
         ):
             return False
         self._stopped_before_exodus = True

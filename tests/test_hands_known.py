@@ -66,9 +66,14 @@ def test_a_new_map_begins_with_those_in_sight(full, sight):  # noqa: F811
     assert known(was, sight, replace(sight, map_id=BRITISH + 1, figures=()), full) == ()
 
 
-def test_the_book_keeps_the_ships(full, sight):  # noqa: F811
-    ship, *_, hidden = Figure("frigate", *THERE), *looks(full, sight, ([Figure("frigate", *THERE)], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE))
-    assert ship and hidden == ()
+@pytest.mark.parametrize("ship", ["frigate", "pirate"])
+def test_no_ship_is_kept_out_of_sight(full, sight, ship):  # noqa: F811
+    """The Book has the ships. And the planner's signal of a shooter to engage
+    is told from those in sight, the hands' way to it from this picture: a
+    ship only one of them had could send the party out and back for ever."""
+    him = Figure(ship, *THERE)
+    *_, hidden = looks(full, sight, ([him], (), OUR_SQUARE), ([], {THERE}, OUR_SQUARE))
+    assert hidden == ()
 
 
 def test_twins_seen_one_at_a_time_are_not_taken_for_each_other(full, sight):  # noqa: F811

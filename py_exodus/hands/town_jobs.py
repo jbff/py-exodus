@@ -263,14 +263,17 @@ def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
     return pay_off(order, sight, direction)
 
 
-def _bribe_for(at: Square) -> str:
-    return f"bribe for {at[0]},{at[1]}"
+_BRIBE = "bribe at "  # the trial of one, and the guard's square
+
+
+def _bribe_at(at: Square) -> str:
+    return f"{_BRIBE}{at[0]},{at[1]}"
 
 
 def forget_paid(order: Order, guards: Collection[Square]) -> None:
     """A bribe that took a guard away counts no more as a try: only those
     for the squares where one of the ``guards`` stands are kept."""
-    forget_served(order, {_bribe_for(at) for at in guards})
+    forget_served(order, {_bribe_at(at) for at in guards}, _BRIBE)
 
 
 def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
@@ -281,7 +284,7 @@ def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
     dx, dy = next(way for way, key in KEYS.items() if key == direction)
     speaker = next((i for i, m in living.items() if m.gold >= BRIBE), min(living))
     asked = ("other:word", "bribe"), ("bribe:member", str(speaker)), ("bribe:direction", direction)
-    bribing = attempt(order, Do("o", asked, _bribe_for((sight.x + dx, sight.y + dy))))
+    bribing = attempt(order, Do("o", asked, _bribe_at((sight.x + dx, sight.y + dy))))
     if isinstance(bribing, Failed):
         return bribing
     if sight.gold < BRIBE:

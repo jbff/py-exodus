@@ -11,7 +11,7 @@ from py_exodus import __main__ as entry
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.autoplay.batch import build_party
 from py_exodus.autoplay.discovery import SOSARIA_SIZE, seen_count
-from py_exodus.ap2_controller import EXODUS_GATE, Ap2Controller
+from py_exodus.ap2_controller import Ap2Controller
 from py_exodus.entities.party import Party
 from py_exodus.screens.overworld import OverworldScreen
 
@@ -171,6 +171,9 @@ def test_f8_says_there_is_no_one_goal_mode(app):
     _key(a, pygame.K_F8)
     assert not a.autoplay.enabled and not a.state_machine.autoplay_one_goal
     assert "no one-goal mode" in " ".join(map(str, a.state_machine.current_screen.text_log.lines))
+
+
+EXODUS_GATE = (10, 53)
 
 
 def test_it_stops_at_the_castle_of_death(app):

@@ -270,7 +270,7 @@ def test_the_circle_is_the_middle_of_the_four_who_stand_round_it(assets, play):
 
 def test_who_was_talked_to_is_written_down_by_town(assets, play):
     book, town = fill.new(), Chart.blank(assets).leads_to(BRITAIN.x, BRITAIN.y)
-    memory = {"tries": {"talk 9": 1, "talk 30": 1, "enter": 1, "bribe for 3,4": 1}, "passed": ["talk 12"]}
+    memory = {"tries": {"talk 9": 1, "talk 30": 1, "enter": 1, "bribe at 3,4": 1}, "passed": ["talk 12"]}
     pen(book, Chart.blank(assets)).write(at(look(play.sm), SOSARIA, "surface"), Order("talk", "learn", BRITAIN, memory=memory))
     assert book.heard_in(town) == {9, 30} and not book.heard_in(town + 1) and not book.foes(town)
     again = Book.from_dict(book.to_dict())

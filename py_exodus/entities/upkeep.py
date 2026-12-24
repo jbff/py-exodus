@@ -3,8 +3,8 @@ the paper game: the healer's prices, the gold kept back for the dead, the
 food bought at a grocer and eaten on the way, how a poisoned member counts
 as hurt, and the gold a chest brings.
 
-The prices are the game's own (data/shops.json). Neither half of Autoplay
-2.0 imports the other; both read these.
+The prices are the game's own (data/shops.json). The planner and the hands
+of Autoplay 2.0 each read these here, and neither asks the other for them.
 """
 from __future__ import annotations
 

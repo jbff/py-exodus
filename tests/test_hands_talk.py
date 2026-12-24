@@ -172,15 +172,6 @@ def test_one_who_walked_off_is_heard_on_the_next_visit(assets):
     assert end == Done() and [n.number for n in talks] == gone
 
 
-def test_a_talk_saved_when_people_were_counted_begins_afresh():
-    """Its counts are nobody's numbers: none gets into the Book."""
-    old = Order("talk", "learn", SPOT, shop="untalked").to_dict()
-    old["memory"] = {"people": [[3, 4], [5, 6]], "tries": {"talk 0": 1, "talk 1": 1}, "square": [9, 9]}
-    assert not Order.from_dict(old).memory
-    new = {**old, "memory": {"people": {"3": [3, 4]}, "tries": {"talk 3": 1}}}
-    assert talk_jobs.heard(Order.from_dict(new)) == [3]
-
-
 def test_nobody_the_book_has_heard_is_talked_to(assets):
     """Nor one who came at the party to fight: he is hostile to the hands,
     and no reason to come again."""

@@ -73,12 +73,8 @@ class Order:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Order:
-        """What an order no longer has is dropped; and so is the memory of a
-        talk from when people were counted as they were seen: those counts
-        are nobody's numbers."""
+        """What an order no longer has is dropped."""
         kept = {k: v for k, v in data.items() if k in {f.name for f in fields(cls)}}
-        if isinstance(kept.get("memory", {}).get("people"), list):
-            kept["memory"] = {}
         return cls(**{**kept, "spot": data["spot"] and Spot(*data["spot"])})
 
 
@@ -107,12 +103,12 @@ def attempt(order: Order, part: Do, why: str = "refused") -> Do | Failed:
     return part if tries.get(part.trial, 0) < TRIES else Failed(why)
 
 
-def forget_served(order: Order, lacking: Collection[str]) -> None:
-    """A trial for a member counts no more once what was lacking is not:
-    only those in ``lacking`` are kept. A trial is for a member when its
-    name has " for " in it ("<what> for <whom>"); the others are left."""
+def forget_served(order: Order, lacking: Collection[str], kind: str = " for ") -> None:
+    """A trial counts no more once what was lacking is not: of its ``kind``,
+    told by what its name has in it, only those in ``lacking`` are kept. One
+    for a member is "<what> for <whom>"."""
     tries = order.memory.get("tries", {})
-    for trial in [t for t in tries if " for " in t and t not in lacking]:
+    for trial in [t for t in tries if kind in t and t not in lacking]:
         del tries[trial]
 
 
