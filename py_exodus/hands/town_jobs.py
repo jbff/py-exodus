@@ -301,8 +301,7 @@ def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | N
     if sight.place != "town" or walk.map_id != sight.map_id or "fire" in sight.marks:
         return None
     guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
-    burning = set(chart.burning_squares(sight.map_id))
-    if not guards or not burning:
+    if not guards or not (burning := set(chart.burning_squares(sight.map_id))):
         return None
     people = in_the_way(sight)
     way = partial(find, chart, sight.map_id, (sight.x, sight.y), walk.goals, craft=sight.craft, keys=sight.keys)
