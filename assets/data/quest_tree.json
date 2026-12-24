@@ -217,6 +217,7 @@
   },
   "explore_castle": {
    "label": "Looking over the Castle of Death", "short": "Castle's plan", "does": "explore_castle", "cost": "castle", "spot": "castle", "knows": ["insert", "card_order"],
+   "needs": [["at_castle"]],
    "yields": ["castle_plan"]
   },
   "talk": {

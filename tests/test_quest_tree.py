@@ -554,7 +554,7 @@ def _nothing_to_share(t, v, need):
 
 
 #: What a party with no ship has no way to.
-NO_SHIP = {"exotic:weapon", "exotic:armour", "at_castle", "win"}
+NO_SHIP = {"exotic:weapon", "exotic:armour", "at_castle", "castle_plan", "win"}
 
 PARTIES = {
     "new": dict(gold=600),
@@ -1085,6 +1085,15 @@ def test_learning_has_the_gates_and_the_isles_last(t):
     assert t.ways["explore_gate"].spot == "unstepped" and t.ways["dig_isle"].spot == "isle"
     assert t.ways["buy_gems"].buys == "gem" and t.needs["gems"].ways == ("buy_gems",)
     assert t.needs["castle_plan"].ways == ("explore_castle",)
+
+
+def test_nobody_looks_round_the_last_castle_but_who_set_out_for_it(t):
+    """With no way to a Card a party went to look the Castle over without it,
+    hurt and short of magic (seed 736, 2026-12-24): the look round asks for
+    all that setting out does."""
+    assert t.ways["explore_castle"].needs == (Ask("at_castle"),) and t.needs["at_castle"].ways == ("set_out",)
+    assert {Ask(f"card:{card}") for card in CARDS} < set(t.ways["set_out"].needs)
+    assert {a.need for a in t.ways["set_out"].pack} == {"alive", "hp", "mp_pct", "food"}
 
 
 def test_a_gem_is_packed_for_each_level_not_mapped(t):
