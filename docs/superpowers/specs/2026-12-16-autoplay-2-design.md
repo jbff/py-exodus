@@ -124,6 +124,8 @@ An errand ends when its need is met, when its one outing is over, when it fails,
 
 **An errand is done at a place of its own kind.** A hunt for an errand inside a castle is at the castle's gate, and a raid for a rod begins at the dungeon's. Nobody hunts in a town.
 
+**Before the last resort, a party that does not yet know what the end asks it to know goes to find out (2026-12-24).** It did so by way of the look round the Castle of Death, while that asked for nothing itself.
+
 **The last resort is always a hunt** near a known town. It needs nothing, so it is always open. It passes over towns where a hunt has just failed, and when all of them are set aside the party hunts where it stands, or at the gate if it stands in a town. That settles needs that go in a circle (raiding needs food, food needs gold, gold means raiding) and a party whose every other way is set aside.
 
 **When no way is known,** finding one out is the errand. That is all curiosity is.

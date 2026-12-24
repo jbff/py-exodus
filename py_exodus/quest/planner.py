@@ -90,7 +90,7 @@ class Planner:
         # errands were waiting when it set in.
         self._served: list[tuple[Emergency, int]] = []
         end = tree.ways[tree.needs[tree.root].ways[0]]
-        self._quest = (*end.needs, Ask(tree.root))
+        self._end = end
         # Needs whose ways cost more the more is asked.
         self._sized = {n.id for n in tree.needs.values() if n.counted or any(tree.ways[w].sized for w in n.ways)}
         # Good for one choice (``_look``).
@@ -208,7 +208,7 @@ class Planner:
             else:
                 self._served.pop()
             return
-        for ask in filter(self._unmet, self._quest):
+        for ask in filter(self._unmet, self._quest()):
             plan = self._choose(ask, NO_PATH, self._view.gold, None)
             if plan:
                 self._send(ask, plan)
@@ -218,6 +218,12 @@ class Planner:
         here = gate if gate in self._book.spots(TOWN) else self._view.at
         spot = self._nearest(way, (s for s in self._known(way) if not self._is_aside(way, s))) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
+
+    def _quest(self) -> tuple[Ask, ...]:
+        """What the end of the quest needs, in order; then what it asks the
+        party to know, as of any way (``_look_at``); then the end itself."""
+        learn = () if self._book.knows(*self._end.knows) else (LEARN,)
+        return (*self._end.needs, *learn, Ask(self.tree.root))
 
     def _go_on(self) -> None:
         """An errand that waited is the last again: it sets out, or sends the
@@ -232,7 +238,7 @@ class Planner:
         earlier need with an open way: ``_begin`` then takes that one. If all
         stand, what the last is asked for, and its plan."""
         base, urgent = self._base(), self._served[-1][0] if self._served else None
-        asks = [a for a in self._quest if self._unmet(a)]
+        asks = [a for a in self._quest() if self._unmet(a)]
         if self._served:
             emergency, _ = self._served[-1]
             asks = [] if self._passed(emergency) else [self._ask_of(emergency)]

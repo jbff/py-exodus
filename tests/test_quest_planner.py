@@ -2603,6 +2603,16 @@ def test_on_ambrosia_with_someone_dead_it_goes_to_a_healer_of_sosaria(p, full, a
     assert done[-1].way == ("pay_recall" if ashes else "pay_raise")
 
 
+def test_with_nothing_else_open_a_party_that_does_not_know_the_end_finds_out(p, full):
+    """It has someone dead, no gold, and nothing to sell; every way to earn
+    is set aside. A walkthrough knows all there is, and hunts."""
+    v = view(at=Spot(0, 45, 18), levels=(3,) * 4)
+    for book, needs in ((full, {"win"}), (discovery_book(), {"learn"})):
+        q = Planner(p.tree, p.costs)
+        q._choose = lambda ask, *a, **k: Planner._choose(q, ask, *a, **k) if ask.need == "learn" else None
+        assert q.now(v, book).need in needs
+
+
 # --- in the last castle ------------------------------------------------------------------
 
 
