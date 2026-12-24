@@ -327,7 +327,9 @@ offering of nothing: the Card found and the welcome say which shrine it is
 only where the points are wanted: the trip for the cure buys the cure first, as
 `Member.cure` says today (`entities/stat_targets.cure_points`). The way home is
 Ambrosia's whirlpool once its tile has been seen; until then leaving means looking
-round. The 8 keys of the trip cover doors opened in error. The gem stays the fallback
+round. To any of these shrines with no way on foot it goes along the waters that lead
+there for a pirate, whose ship is the way, whether it knows which shrine it is or not
+(2026-12-24). The 8 keys of the trip cover doors opened in error. The gem stays the fallback
 you named, not built.
 
 **The Castle of Death.** A new need, `castle_plan` (your ruling of 2026-12-16: a need

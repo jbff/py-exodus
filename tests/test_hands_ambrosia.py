@@ -8,7 +8,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START, Direction, Transport
-from py_exodus.entities.character import max_hp_at
+from py_exodus.entities.character import CARD_SLOTS, max_hp_at
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.hands import look_round
 from py_exodus.hands.answers import Do, Done, Failed
@@ -21,6 +21,7 @@ from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk, enter
 from py_exodus.hands.sea import waters_to, way_outs_water
 from py_exodus.screens.overworld import AMBROSIA_LANDING as LANDING
+from py_exodus.special_commands import CARD_SQUARES
 from py_exodus.quest.book import Book
 from py_exodus.quest.tree import load
 from py_exodus.quest.tree import Ask
@@ -369,6 +370,29 @@ def test_a_shrine_with_no_way_by_land_is_gone_to_in_a_pirates_ship(assets, full,
 
     end, _ = run(play, ordered(full, order), well)
     assert end == Done() and (play.party.x, play.party.y) == FOURTH and "passed" not in order.memory
+
+
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("card, there", [("moons", (6, 6)), ("sol", FOURTH)])
+def test_a_shrine_seen_over_water_and_not_known_which_is_gone_to_in_a_pirates_ship(assets, full, card, there, seed):  # noqa: F811
+    """A shrine the party has seen and not entered, over water, is gone to as
+    one it knows is (discovery seed 701's 71 trips): along the waters that
+    lead there till a pirate is in sight, and in his ship."""
+    random.seed(seed)
+    play = PlaySession(assets).start(party=_build_test_party())
+    on_ambrosia(play)
+    monsters(play, ("pirate", 43, 60), ("pirate", 28, 9))
+    known = {c: [*at] for c, at in zip(CARD_SLOTS, CARD_SQUARES) if c != card}
+    order = Order("ambrosia", f"card:{card}", Spot(AMBROSIA, *LANDING), shrines=known)
+    play.party.members[0].cards = [int(c != card) for c in CARD_SLOTS]
+    play.party.members[0].keys = 8  # doors shut the north bay and the shrine of Moons
+
+    def well(_):
+        for m in play.party.members:
+            m.hp, m.max_hp, m.food = 950, 950, 150
+
+    end, _ = run(play, ordered(full, order), well)
+    assert end == Done() and [f"shrine:{card}", AMBROSIA, *there, 0] in order.memory["found"] and "passed" not in order.memory
 
 
 def test_with_no_pirate_there_the_look_round_ends(play, assets, full):  # noqa: F811

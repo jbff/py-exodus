@@ -66,11 +66,7 @@ def visit(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done() if served else Failed("no gold")
     if left and not (look and first in unseen):
         goals = tuple(left[:1] if _for_stats(order) else left)
-        squares = tuple(known[card] for card in goals)
-        waters = sea.waters_to(chart, AMBROSIA, frozenset(squares), sight.keys > 0)
-        along = look_round.along_the_water(order, sight, chart, waters, "shore to " + " ".join(goals))
-        walk = Walk(AMBROSIA, squares, trip=" ".join(goals), skips=goals)
-        return replace(walk, instead=replace(along, skips=goals), skips=()) if along else walk
+        return _to(order, sight, chart, tuple(known[card] for card in goals), " ".join(goals), goals)
     return look or (Done() if served else Failed("no way"))
 
 
@@ -83,8 +79,18 @@ def _look(order: Order, sight: Sight, chart: Chart, known: dict[str, Square]) ->
     squares = ((i % SIZE, i // SIZE) for i, name in enumerate(land) if name == SHRINE)
     seen = tuple(at for at in squares if at not in named | entered and f"{at[0]},{at[1]}" not in passed)
     if seen:
-        return Walk(AMBROSIA, seen, trip="shrines", skips=tuple(f"{x},{y}" for x, y in seen))
+        return _to(order, sight, chart, seen, "shrines", tuple(f"{x},{y}" for x, y in seen))
     return look_round.about(order, sight, chart)
+
+
+def _to(order: Order, sight: Sight, chart: Chart, squares: tuple[Square, ...], trip: str, skips: tuple[str, ...]) -> Walk:
+    """To the nearest of the shrines on ``squares``; with no way to any, along
+    the waters that lead there for a pirate, whose ship is the way; with
+    none on all their shore they are passed over."""
+    waters = sea.waters_to(chart, AMBROSIA, frozenset(squares), sight.keys > 0)
+    along = look_round.along_the_water(order, sight, chart, waters, "shore to " + trip)
+    walk = Walk(AMBROSIA, squares, trip=trip, skips=skips)
+    return replace(walk, instead=replace(along, skips=skips), skips=()) if along else walk
 
 
 def _known(order: Order) -> dict[str, Square]:
