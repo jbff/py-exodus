@@ -12,7 +12,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
 from py_exodus.hands import jobs, look_round
-from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
@@ -1282,3 +1282,28 @@ def test_whoever_stands_between_it_and_the_shooter_is_fought_not_gone_round(play
         if play.screen is not screen or isinstance(answer, (Done, Failed)):
             break
     assert play.screen is not screen and play.party.moves - start <= 3, answer
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_it_changes_ships_to_get_at_a_pirate_and_does_not_think_better_of_it(play, full, seed):
+    """Walkthrough seed 742 (2026-12-24): an empty ship lay between the
+    party's and the pirate. Off its own on the way to the other, the party saw no way
+    to him, and went aboard again for its errand, till he had shot it dead."""
+    at(play, 55, 41)
+    monsters(play, ("pirate", 57, 41))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 56, "y": 41}]
+    play.party.transport = Transport.SHIP
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 2000
+    random.seed(seed)
+    hands, screen = Hands(full), play.screen
+    hands.give(Order("engage", "shooter", None))
+    keys = []
+    for _ in range(2000):
+        answer = hands.step(play.sm)
+        if isinstance(answer, Press):
+            keys.append(answer.key)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or isinstance(answer, (Done, Failed)):
+            break
+    assert keys[0] == "x" and play.screen is not screen, (answer, keys)

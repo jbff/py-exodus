@@ -174,6 +174,12 @@ def lands(chart: Chart, map_id: int) -> dict[Square, Square]:
     return _lands(chart, map_id, chart.land(map_id))
 
 
+def afloat(chart: Chart, map_id: int, at: Square) -> bool:
+    """Whether a party on ``at`` is on the water: aboard, or on foot on a
+    ship's square, where it can go aboard."""
+    return at not in lands(chart, map_id)
+
+
 @lru_cache(maxsize=4)
 def _lands(chart: Chart, map_id: int, land: tuple[str | None, ...]) -> dict[Square, Square]:
     """Worked out once for ``land``, the map as it is known."""

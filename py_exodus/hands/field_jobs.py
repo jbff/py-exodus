@@ -19,6 +19,7 @@ from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
+from py_exodus.hands.sea import afloat
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
@@ -260,7 +261,9 @@ def engage(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: Set[Square] = frozenset()) -> Walk | Do | None:
     """The attack on a pirate or a dragon in sight, or the walk up to one,
-    as the party goes now: ashore to a pirate that lies by the coast. As on
+    as the party goes now: ashore to a pirate that lies by the coast; and
+    on foot on a ship's square also as aboard, or a party that changes
+    ships on its way to one would think better of it in between. As on
     a hunt, whoever stands beside the party is fought on the way. Never
     onto ``off``, the moongates' sites. Its shots are no reason against it:
     it is no hazard, but prey (the user, 2026-12-23). With none
@@ -269,10 +272,13 @@ def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: 
     if sight.place != "surface":
         return None
     prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) or frozenset(last_seen)
-    goals = _stands(sight, chart, prey) - off
-    if not _way(sight, chart, goals, off, prey=prey):
-        return None
-    return _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}) or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
+    crafts = (sight.craft, Transport.SHIP) if afloat(chart, sight.map_id, (sight.x, sight.y)) else (sight.craft,)
+    for going in (replace(sight, craft=craft) for craft in crafts):
+        goals = _stands(going, chart, prey) - off
+        if _way(going, chart, goals, off, prey=prey):
+            attack = _attack(sight, chart, {(f.x, f.y) for f in foes(sight)})
+            return attack or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
+    return None
 
 
 def _or_else(walk: Walk, last: Walk | Do) -> Walk:

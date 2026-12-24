@@ -33,7 +33,7 @@ from py_exodus.constants import MOON_FACES, SOSARIA, Transport, sosaria_offset
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, Ways
-from py_exodus.hands.sea import lands
+from py_exodus.hands.sea import afloat, lands
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.world import moons
@@ -332,7 +332,7 @@ def _ashore(chart: Chart, start: Square) -> set[Square]:
     """The land ``start`` is on, as ``lands`` has it. A party on the water, aboard or
     on foot on a ship's square, has every land it can step onto from there or sail to."""
     on = lands(chart, SOSARIA)
-    if start in on:
+    if not afloat(chart, SOSARIA, start):
         return {on[start]}
     shores = _shores(chart, chart.land(SOSARIA))
     if start not in shores:
@@ -366,7 +366,7 @@ def _by_gates(
     landed = partial(look, craft=Transport.FOOT) if aboard else look  # no gate takes the ship along
 
     def walks(at: Square, look: Callable[..., Route | None] = landed) -> Walks:
-        ashore, by = _ashore(chart, at), None if at in on else ships  # from the water, it may sail to the shore
+        ashore, by = _ashore(chart, at), ships if afloat(chart, SOSARIA, at) else None  # from the water, it may sail to the shore
         near = {n: site for n, site in table.items() if on.get(site) in ashore}
         found = ((n, look(at, {site}, frozenset(table.values()) - {site}, by)) for n, site in near.items())
         return [(n, walk) for n, walk in found if walk]
