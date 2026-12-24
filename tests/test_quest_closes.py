@@ -188,7 +188,7 @@ class Learner:
                 self.look(town, figures=(Figure(n.tile_name, n.x, n.y, lord_british=True),))
                 continue
             order.memory["to"] = [n.x, n.y]
-            talk_jobs._hear_the_circle(order, self.look(town, said=(n.conversation or "",)))
+            self.look(town, order, said=(n.conversation or "",))
         if locked:  # what is behind the doors, each of them open
             seen = {(x + dx, y + dy) for x, y in street for dx, dy in AROUND}
             seen |= {(n.x, n.y) for n in people if n.vendor and not street.isdisjoint(self.full.stands(town, (n.x, n.y)))}

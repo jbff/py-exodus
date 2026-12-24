@@ -348,18 +348,6 @@ def test_with_the_mark_of_fire_the_burning_ground_is_walked_to_see_more(assets):
     assert talk_jobs._unseen(order, marked, chart, {lava}, False) == {lava}
 
 
-def test_those_who_stand_round_the_circle_are_found(assets):
-    """The pen works out its middle (tests/test_player_pen.py)."""
-    play = new_game(assets, seed=4)
-    party(play)
-    order = Order("talk", "learn", into(play, YEW), shop="untalked")
-    end, talks, _ = talked(play, order)
-    assert end in (Done(), Failed("not there"))  # one more walks about in the woods, and may be lost there
-    four = [n for n in talks if Book.CIRCLE_SAID in (n.conversation or "")]
-    around = [(x, y) for kind, _, x, y, _ in order.memory["found"] if kind == "in_circle"]
-    assert len(four) == 4 and sorted(around) == sorted((n.x, n.y) for n in four)
-
-
 # --- lines -----------------------------------------------------------------------
 
 
@@ -393,6 +381,15 @@ def bought(play, way, book, *gold):
 
 def gold(play):
     return sum(m.gold for m in play.party.members)
+
+
+def test_the_four_round_the_circle_are_heard_on_one_visit(assets):
+    play, book = new_game(assets, seed=4), Book()
+    party(play)
+    order = Order("talk", "learn", into(play, YEW), shop="untalked")
+    end = run(play, _WithPen(play, order, book), limit=4000)[0]
+    assert end in (Done(), Failed("not there"))  # one more walks about in the woods, and may be lost there
+    assert len(book.spots("in_circle")) == 4 and book.spots("circle") == (Spot(YEW, *PRAY_SQUARE),)
 
 
 AT_THE_PUB, AT_THE_ORACLE = ("pub_line", PUB, "pub"), ("oracle_line", ORACLE, "oracle")

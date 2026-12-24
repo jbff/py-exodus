@@ -258,14 +258,15 @@ def test_a_jobs_notes_are_written(assets, play):
 
 
 def test_the_circle_is_the_middle_of_the_four_who_stand_round_it(assets, play):
-    """Though it took two orders to hear them all."""
-    book = fill.new()
-    around = [["in_circle", 4, x, y, 0] for x, y in ((45, 51), (51, 51), (51, 45), (45, 45))]
-    out = at(look(play.sm), SOSARIA, "surface")
-    for part in (around[:3], around[2:]):
+    """Each is noted in the look that shows what they say, though the talk is
+    broken off right then: hunger took over from the fourth, and the word was
+    never prayed for (discovery seed 808)."""
+    book, yew = fill.new(), at(look(play.sm), MAP_NAME_TO_ID["YEW"])
+    for x, y in ((45, 51), (51, 51), (51, 45), (45, 45)):
         assert not book.spots("circle")
-        pen(book, Chart.blank(assets)).write(out, Order("talk", "learn", BRITAIN, shop="untalked", memory={"found": part}))
-    assert book.spots("circle") == (Spot(4, *PRAY_SQUARE),)
+        order = Order("talk", "learn", BRITAIN, shop="untalked", memory={"to": [x, y]})
+        pen(book, Chart.blank(assets)).write(replace(yew, said=(Book.CIRCLE_SAID,)), order)
+    assert book.spots("circle") == (Spot(yew.map_id, *PRAY_SQUARE),)
 
 
 def test_who_was_talked_to_is_written_down_by_town(assets, play):

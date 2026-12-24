@@ -74,7 +74,6 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     here = (sight.x, sight.y)
     people = _folk(memory, sight)
     _first(memory, "guards", (f for f in sight.figures if f.name == GUARD))
-    _hear_the_circle(order, sight)
     doors = order.shop == LOCKED
     if doors:  # those of the way in: a door it opens later makes no street of what is behind it
         plain = set(map(tuple, memory.setdefault("streets", sorted(map(list, streets(chart, sight.map_id, here))))))
@@ -372,11 +371,10 @@ def said(sight: Sight, line: str) -> bool:
     return line in " ".join(" ".join(sight.said).split()).upper()
 
 
-def _hear_the_circle(order: Order, sight: Sight) -> None:
-    """The one talked to last says the circle's line: they stand round it,
-    and their square is ``found``. The pen works out its middle."""
-    if "to" in order.memory and said(sight, Book.CIRCLE_SAID):
-        _found(order.memory, ["in_circle", sight.map_id, *order.memory["to"], 0])
+def in_the_circle(order: Order, sight: Sight) -> Square | None:
+    """Where the one talked to last stands, if they say the circle's line:
+    they stand round it. The pen works out its middle."""
+    return tuple(order.memory["to"]) if "to" in order.memory and said(sight, Book.CIRCLE_SAID) else None
 
 
 def _found(memory: dict, note: list) -> None:

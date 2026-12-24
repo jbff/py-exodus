@@ -74,6 +74,9 @@ class Pen:
         self._hear(sight, here)
         if order is not None:
             self._notes(order, sight.turn)
+            if order.does == "talk" and (at := talk_jobs.in_the_circle(order, sight)):
+                self._book.add("in_circle", Spot(sight.map_id, *at), sight.turn)
+                self._circle(sight.map_id, sight.turn)
             for price, line in lines_sold(order.shop).items() if order.shop in LINE_SELLERS else ():
                 if talk_jobs.said(sight, " ".join(line.split()).upper()):
                     self._book.note_line(order.shop, price)
@@ -128,8 +131,6 @@ class Pen:
             self._book.add(kind, Spot(map_id, x, y, z), turn)
             if kind in _SHRINES and Spot(map_id, x, y, z) in self._book.spots("shrine"):
                 self._book.cross_off("shrine", Spot(map_id, x, y, z))  # it is known which
-            if kind == "in_circle":
-                self._circle(map_id, turn)
 
     def _circle(self, map_id: int, turn: int) -> None:
         """The middle of those who stand round the circle, once all are found."""
