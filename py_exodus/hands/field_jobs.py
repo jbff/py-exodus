@@ -9,7 +9,7 @@ from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import Spell, Transport, sosaria_steps
+from py_exodus.constants import Spell, Transport, sosaria_offset, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
@@ -18,11 +18,12 @@ from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
-from py_exodus.hands.route import Route, find
+from py_exodus.hands.route import CHANGES, Route, find
 from py_exodus.hands.sea import afloat
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
+from py_exodus.world.realtime import WHIRL_CTR_RESET
 from py_exodus.world.shots import SHOOTERS
 
 
@@ -384,13 +385,31 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
 
 def to_a_chest(sight: Sight, chart: Chart) -> Route | None:
     """The cheapest way onto a chest lying on Sosaria in sight: from aboard,
-    ashore too. A chest in a town is the town's. Whether its shots are worth the chest is the
+    ashore too, but not where the whirlpool may take the empty ship
+    meanwhile (``_ship_lost``). A chest in a town is the town's. Whether its shots are worth the chest is the
     planner's to weigh (fire.toll). Below ground the chest in reach is the
     one seen underfoot: G and the chest spell open no other."""
     if sight.place == "dungeon":
         return Route((), 0) if sight.underfoot == "chest" else None
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
-    return _way(sight, chart, chests, ships=frozenset())
+    while (route := _way(sight, chart, chests, ships=frozenset())) and _ship_lost(sight, route):
+        chests.discard(route.squares[-1])
+    return route
+
+
+def _ship_lost(sight: Sight, route: Route) -> bool:
+    """Whether the whirlpool in sight can get to the ship that the ``route``
+    to a chest leaves, before the party has opened the chest and is back
+    aboard. It moves a square, any way, every WHIRL_CTR_RESET turns, the
+    first perhaps at once, and an empty ship it comes to is sunk."""
+    leaves = CHANGES[Transport.SHIP]
+    if leaves not in route.squares:
+        return False
+    ashore = route.squares.index(leaves)
+    ship = ((sight.x, sight.y), *route.squares)[ashore]
+    empty = 1 + 2 * len(route.squares[ashore + 1 :]) + 1  # off it, there and back, and the turn that opens the chest
+    moves = -(-empty // WHIRL_CTR_RESET)
+    return any(f.name == "whirlpool" and max(map(abs, sosaria_offset((f.x, f.y), ship))) <= moves for f in sight.figures)
 
 
 def _way(

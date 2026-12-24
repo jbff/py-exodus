@@ -376,6 +376,7 @@ def test_from_aboard_it_lands_for_a_chest_on_the_shore(play, full):  # noqa: F81
     """What a monster beaten along the coast leaves."""
     aboard(play, BAY)
     monsters(play)
+    play.screen.whirlpool.x, play.screen.whirlpool.y = FAR
     chest = next((x, y) for x in range(43, 48) for y in range(15, 20) if full.tile(SOSARIA, x, y) == "grass")
     play.party.dynamic_objects = [{"tile": "chest", "x": chest[0], "y": chest[1]}]
     route = to_a_chest(look(play.sm), full)
@@ -390,6 +391,31 @@ def test_from_aboard_it_lands_for_a_chest_on_the_shore(play, full):  # noqa: F81
         play.sm.update(1 / 60)
     assert end == Done() and play.party.transport == Transport.FOOT
     assert not any(o["tile"] == "chest" for o in play.party.dynamic_objects)
+
+
+def test_it_does_not_land_for_a_chest_where_the_whirlpool_can_take_the_ship(play, full):  # noqa: F811
+    """Seeds 947 and 959 (2026-12-24): ashore for one chest on an isle of two
+    squares, the whirlpool beside the ship; it sank it that same turn, and
+    the party stood there to the end. For a chest a step from it the ship is
+    empty for four turns: one move of the whirlpool."""
+    aboard(play, (21, 44))
+    monsters(play)
+    play.party.dynamic_objects = [{"tile": "chest", "x": 20, "y": 44}]
+
+    def goes(whirl):
+        play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
+        return to_a_chest(look(play.sm), full)
+
+    assert goes((21, 43)) is None and "chest" not in view(look(play.sm), play.party, full).signals
+    assert goes((22, 45)) is None
+    assert goes((21, 42)).squares == ("x", (20, 44))
+    play.party.dynamic_objects = [{"tile": "chest", "x": 19, "y": 44}]
+    assert goes((21, 42)) is None  # a step further: six turns, two moves
+    play.party.dynamic_objects.append({"tile": "chest", "x": 20, "y": 44})
+    assert goes((21, 42)).squares[-1] == (20, 44)
+    play.party.transport = Transport.FOOT  # ashore already: it has no ship to stay on
+    play.party.x = 19
+    assert goes((21, 43)) is not None
 
 
 def test_home_from_an_isle(play, full):  # noqa: F811
