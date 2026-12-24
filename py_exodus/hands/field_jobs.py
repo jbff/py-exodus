@@ -15,7 +15,7 @@ from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.fire import foes, in_reach, met, toll, under_fire
+from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under_fire
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import Route, find
@@ -326,6 +326,16 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     stands = (at for at in sight.seen if at not in sites and chart.open_to(sight.map_id, *at, craft))
     out = tuple(at for at in stands if not in_reach(sight, at, chart) and not met(sight, at, chart))
     return Walk(sight.map_id, out) if out else Failed("no way")
+
+
+def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
+    """Someone near death under a shooter's fire: the fight with the shooter,
+    if the party can get at it, or else a square out of its reach (the user,
+    2026-12-24). Looked at afresh at every turn."""
+    if not shot_in_sight(sight, chart):
+        return Done()
+    off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
+    return to_a_shooter(sight, chart, off) or step_out(order, sight, chart)
 
 
 def go_home(order: Order, sight: Sight, chart: Chart) -> Next:

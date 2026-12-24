@@ -63,6 +63,12 @@ def _shot_at(sight: Sight, square: Square, chart: Chart, but: Collection[Square]
     return any(at and _hits(sight, at, square, chart) for at in stood)
 
 
+def shot_in_sight(sight: Sight, chart: Chart) -> bool:
+    """Whether a shooter in sight could hit the party where it stands, not
+    one that may be behind a forest."""
+    return sight.place == "surface" and _shot_at(sight, (sight.x, sight.y), chart)
+
+
 def met(sight: Sight, square: Square, chart: Chart) -> bool:
     """Whether a shooter in sight would step onto the party on ``square``:
     no shot, but a fight."""

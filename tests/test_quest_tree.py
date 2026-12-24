@@ -395,7 +395,7 @@ def test_emergencies_in_the_specs_order(t):
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "hunted", "unlit", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
+        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
         "dying", "dying_held_in", "no_light", "death", "shooter", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -411,6 +411,9 @@ def test_emergencies_in_the_specs_order(t):
     assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
         "shooter", ("engage",), (Ask("not_dying"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
     )  # none of the dangers above it, also one nothing can be done about
+    assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (
+        "under_fire", ("end_shooting",), (Ask("near_death"),),
+    )  # someone near death while a shooter can hit the party: that ends first (the user, 2026-12-24)
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
@@ -763,7 +766,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 7, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 8, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -772,13 +775,13 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 7, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 7, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 7, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 8, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 8, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 8, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 7, "need", value=None), "dying"),
+        (_set("emergencies", 8, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
     ],

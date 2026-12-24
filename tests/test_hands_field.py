@@ -1169,3 +1169,66 @@ def test_the_heal_before_a_cure_goes_to_the_poisoned_alone(play, full):
     magic_of(play, CLERIC, Spell.SANCTU.cost)
     turn = jobs.JOBS["cast"](Order("cast", "lasting", None, 80), look(play.sm), full)
     assert isinstance(turn, Do) and ("cast:target", "4") in turn.answers
+
+
+# --- near death under fire (the user, 2026-12-24) -----------------------------
+
+
+@pytest.mark.parametrize("stand, them, reachable", [
+    ((38, 34), ("dragon", 38, 31), True),  # though one step aside is out of its reach
+    ((38, 34), ("dragon", 40, 32), True),
+    ((56, 60), ("pirate", 53, 60), True),  # by the coast
+    ((56, 60), ("pirate", 53, 63), False),  # out at sea
+    ((56, 60), ("pirate", 56, 63), False),
+])  # fmt: skip
+def test_near_death_under_fire_it_fights_the_shooter_it_can_reach_or_gets_out_of_its_reach(play, full, stand, them, reachable):
+    at(play, *stand)
+    monsters(play, them)
+    sight = look(play.sm)
+    turn = jobs.JOBS["end_shooting"](Order("end_shooting", "under_fire", None), sight, full)
+    assert isinstance(turn, Walk) and turn.goals and (turn.trip == "shooter") == reachable
+    assert reachable or not any(in_reach(sight, g, full) for g in turn.goals)
+
+
+def test_with_no_shooter_that_can_hit_it_there_is_no_shooting_to_end(play, full):
+    at(play, 38, 34)
+    monsters(play, ("orc", 38, 32))
+    sight = look(play.sm)
+    assert "under_fire" not in view_at(sight, play.party, full).signals
+    assert jobs.JOBS["end_shooting"](Order("end_shooting", "under_fire", None), sight, full) == Done()
+
+
+@pytest.mark.parametrize("stand, them", [
+    ((38, 34), ("dragon", 38, 31)),
+    ((38, 34), ("dragon", 40, 32)),
+    ((56, 60), ("pirate", 53, 60)),
+    ((56, 60), ("pirate", 53, 63)),
+    ((42, 5), ("pirate", 42, 3)),
+])  # fmt: skip
+def test_it_does_not_go_to_and_fro_under_fire(play, assets, monkeypatch, stand, them):
+    """The choice is made afresh as the shooter moves, and nothing holds it:
+    so the party must not turn from the one way to the other and back."""
+    monkeypatch.setattr("py_exodus.screens.overworld.OverworldScreen._spawn_wandering_creature", lambda self: None)
+    at(play, *stand)
+    monsters(play, them)
+    for m in play.party.members:
+        m.character.max_hp = 350
+        m.hp, m.mp, m.gold, m.food = 80, 0, 0, 140
+    player, screen, picks = Player.new(assets, discovery=True), play.screen, []
+    job = jobs.JOBS["end_shooting"]
+
+    def spy(order, sight, chart):
+        turn = job(order, sight, chart)
+        if turn != Done() and (not picks or picks[-1][0] != sight.turn):
+            picks.append((sight.turn, "fight" if isinstance(turn, Do) or getattr(turn, "trip", "") == "shooter" else "out"))
+        return turn
+
+    monkeypatch.setitem(jobs.JOBS, "end_shooting", spy)
+    for _ in range(2500):
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or play.party.moves >= 100:
+            break
+    ways = [way for _, way in picks]
+    turned = sum(a != b for a, b in zip(ways, ways[1:]))
+    assert picks and turned <= 1, picks
