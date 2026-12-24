@@ -7,7 +7,9 @@ from py_exodus.constants import Status
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import SOSARIA, Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
+from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.special_commands import BRIBE
 from tests.play_driver import PlaySession
@@ -223,3 +225,70 @@ def test_a_fight_in_the_middle(play, full):
 def test_a_saved_and_loaded_order_goes_on(play, full):
     shut_in(play, *(("guard", (45 - i, 32), "FOLLOW_AVATAR") for i in reversed(range(3))))
     assert run_loading(play, full, bribe())[0] == Failed("refused") and play.party.gold == RICH - 2 * BRIBE
+
+
+# --- the guard by the lava (the user, 2026-12-24) ------------------------------
+
+#: Lord British's castle: the passage beside the lava, one square wide, and
+#: the guard who follows the party, between it and the way out.
+IN_THE_PASSAGE, BEHIND = (24, 40), (25, 40)
+
+
+def by_the_lava(play):
+    """The way out is past the guard, or over the lava. The order leads out of the castle."""
+    game_map = castle(play, IN_THE_PASSAGE).game_map
+    follower = next(n for n in game_map.npcs if n.tile_name == "guard" and n.movement == "FOLLOW_AVATAR")
+    follower.x, follower.y = BEHIND
+    game_map.npcs = [follower]
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 2000
+        m.keys = 5  # for the door before the way out
+
+
+def walks_out(play, full, *facts):
+    """The keys up to the way out of the castle, or the first 150."""
+    book, keys = Book(), []
+    for fact in facts:
+        book.learn(fact)
+    hands = Hands(full, book)
+    hands.give(Order("go_home", "sosaria", Spot(SOSARIA, 45, 18)))
+    screen = play.screen
+    for n in range(20000):
+        answer = hands.step(play.sm)
+        if play.screen is not screen or len(keys) >= 150 or isinstance(answer, (Done, Failed)):
+            break
+        if isinstance(answer, Press):
+            keys.append(answer.key)
+        play.sm.update(1 / 60)
+    return keys
+
+
+def burnt(play):
+    return any(m.hp < 1990 for m in play.party.members)
+
+
+def test_a_guard_who_shuts_the_way_round_the_lava_is_bribed(play, full):
+    by_the_lava(play)
+    keys = walks_out(play, full, "bribe")
+    assert "".join(k for k in keys if len(k) == 1).count("bribe") == 1 and not burnt(play)
+    assert sum(golds(play)) == RICH - BRIBE and play.screen.map_id == SOSARIA
+
+
+@pytest.mark.parametrize("gold, facts", [(0, ("bribe",)), (RICH, ())])
+def test_without_the_gold_or_not_told_of_bribes_it_takes_its_chances(play, full, gold, facts):
+    purses(play, gold, 0, 0, 0)
+    by_the_lava(play)
+    assert "b" not in walks_out(play, full, *facts) and burnt(play) and sum(golds(play)) == gold
+
+
+def test_with_the_mark_of_fire_on_all_it_walks_on_the_lava(play, full):
+    by_the_lava(play)
+    for m in play.party.members:
+        m.marks[1] = True
+    assert "b" not in walks_out(play, full, "bribe") and not burnt(play) and sum(golds(play)) == RICH
+
+
+def test_the_mark_on_one_of_them_is_not_enough(play, full):
+    by_the_lava(play)
+    play.party.members[0].marks[1] = True
+    assert "b" in walks_out(play, full, "bribe") and not burnt(play)

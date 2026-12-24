@@ -12,8 +12,8 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.gear import BEST, best_of, hand_on, prices
-from py_exodus.hands.go import KEYS
-from py_exodus.hands.order import Next, Order, attempt, forget_served
+from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands.order import Next, Order, Walk, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 from py_exodus.special_commands import BRIBE
@@ -290,6 +290,31 @@ def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
     if sight.gold < BRIBE:
         return Failed("no gold")
     return join_gold(order, sight, speaker, BRIBE) or bribing
+
+
+def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | None:
+    """In a town: the bribe for a guard beside the party who stands in the
+    way on, when the only way round him is over lava (the user, 2026-12-24).
+    None: no guard does; or the party walks on lava unhurt, by the Mark of
+    Fire; or it has not the gold, or has tried in vain, and takes its chances
+    on the lava. To wait is no help: a guard who follows stays beside it."""
+    if sight.place != "town" or walk.map_id != sight.map_id or "fire" in sight.marks:
+        return None
+    guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
+    burning = set(chart.burning_squares(sight.map_id))
+    if not guards or not burning:
+        return None
+    people = in_the_way(sight)
+    way = partial(find, chart, sight.map_id, (sight.x, sight.y), walk.goals, craft=sight.craft, keys=sight.keys)
+    if way(blocked=people | burning | walk.off) or not way(blocked=people | walk.off):
+        return None
+    past = way(blocked=people - set(guards) | burning | walk.off)
+    guard = past and next((at for at in past.squares if at in guards), None)
+    if not guard:
+        return None
+    forget_paid(order, guards)
+    paying = pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])
+    return paying if isinstance(paying, Do) else None
 
 
 def in_our_way(guards: list[Square], goals: list[Square], sight: Sight, chart: Chart) -> Square | None:

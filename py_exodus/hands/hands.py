@@ -14,6 +14,7 @@ from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.known import known
 from py_exodus.hands.order import Next, Order, Walk
+from py_exodus.hands.town_jobs import past_a_guard
 from py_exodus.quest.book import Book
 
 
@@ -139,6 +140,8 @@ class Hands:
 
     def _do(self, order: Order, part: Next, sight: Sight) -> Answer:
         """The first or next key of a part."""
+        if isinstance(part, Walk) and self._book.knows("bribe"):
+            part = past_a_guard(order, sight, self._chart, part) or part
         if isinstance(part, Walk):
             under_way = self._trip, self._go
             walk, part = part, self._walk(part, sight, order.word)

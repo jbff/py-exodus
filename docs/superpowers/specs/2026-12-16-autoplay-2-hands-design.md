@@ -132,6 +132,11 @@ locked door, into and out of towns.
   rule (user, 2026-12-23): it goes round the people who stand about, and where
   they shut every way it goes through them and waits. That there was no way
   is never remembered.
+- Lava is the only other way round a guard (user, 2026-12-24): a party with
+  the Mark of Fire on all its living walks on the lava; else it bribes him, if
+  it knows of bribes and has the gold; and with neither it takes its chances on
+  the lava. The guard in Lord British's castle follows the party and never
+  leaves its side, so waiting is no way past him.
 - It may wait only for something with a name: the wind, the moon, a person.
 
 ### 3.3 Command
