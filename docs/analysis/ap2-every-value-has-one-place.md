@@ -194,6 +194,7 @@ These equal a listed value's number or name by chance. Each means something else
 | - | `tests/test_ui_layout.SIZE` | a window, in pixels | Sosaria's size |
 | 12 | `ui/party_panel.SPREAD_MAX` | the most the party panel's rows are spread by | the row of the Castle's panels |
 | 8, 9,000 | `scripts/watch_ambrosia.KEYS`, `GOLD` | what the trial party holds | what a wind counts for on a route; the paper game's most errands |
+| 100 | `scripts/ap2_batch.EVERY_TURNS` | how often a batch notes the party down, in turns | a bribe |
 | 9 | `scripts/watch_ambrosia.LEVEL`, `tests/test_discovery_prisoners.MONTOR_WEST` | the trial party's level; a map's id | the points a shrine sells at a time |
 | 8 | `constants.MOON_FACES` | faces of each moon, and moongates | what a wind counts for on a route |
 | 4 | `world/moons.TURNS_PER_PHASE` | turns a moon keeps its phase | members in a party; the turns of eating off Sosaria |

@@ -15,8 +15,8 @@ from py_exodus.hands.levels import Levels
 from py_exodus.world.map import DungeonTile
 from tests.play_driver import PlaySession
 
-TOWN, PERINIAN = MAP_NAME_TO_ID["BRITISH"], MAP_NAME_TO_ID["PERINIAN"]
-START = (1, 1, 0, "east")
+BRITISH, PERINIAN = MAP_NAME_TO_ID["BRITISH"], MAP_NAME_TO_ID["PERINIAN"]
+BEGINS = (1, 1, 0, "east")
 MEMBERS = tuple(SimpleNamespace(alive=True, disarm=40) for _ in range(4))
 
 
@@ -31,7 +31,7 @@ def _tables(chart, map_id):
     return crafts, ground, chart.locked_squares(map_id), chart.burning_squares(map_id), chart._steps(map_id, {(30, 30)})
 
 
-@pytest.mark.parametrize("map_id", [SOSARIA, TOWN])
+@pytest.mark.parametrize("map_id", [SOSARIA, BRITISH])
 def test_the_charts_tables_stay_true(assets, map_id):
     rng, chart = random.Random(5), Chart.full(assets)
     kinds = [t for t in assets.tile_defs_by_name.values() if t.burns or t.throws or t.rule in ("energy", "locked_door")]
@@ -46,7 +46,7 @@ def test_the_charts_tables_stay_true(assets, map_id):
 
 def test_the_levels_tables_stay_true(assets):
     def ways(levels):
-        costs = {at: cost for cost, at, _ in below.spread(levels, PERINIAN, START, MEMBERS)}
+        costs = {at: cost for cost, at, _ in below.spread(levels, PERINIAN, BEGINS, MEMBERS)}
         return costs, levels.known(PERINIAN)
 
     rng, levels = random.Random(5), Levels(assets)
