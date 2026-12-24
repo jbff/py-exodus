@@ -577,7 +577,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "no_chest_spell", "ship_at_hand", "heal_ready")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_raise", "no_chest_spell", "ship_at_hand", "heal_ready")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -897,14 +897,14 @@ def test_each_smith_is_sold_his_own_kind(t):
 
 
 @pytest.mark.parametrize("hold", (Spot(2, 32, 62), Spot(11, 1, 32)))
-def test_in_the_last_castle_and_in_dawn_nothing_calls_the_party_out(t, hold):
+def test_in_the_last_castle_and_in_dawn_nothing_but_a_death_calls_the_party_out(t, hold):
     """They have emergencies of their own, which are met where the party
     stands; the others are gated shut there."""
     inside, outside = view(at=hold), view(at=Spot(0, 10, 53))
     inn = {e.id for e in t.emergencies if e.needs == (Ask("held_in"),)}
     out = {e.id for e in t.emergencies if e.needs == (Ask("free_to_go"),)}
     assert (inn, out) == (
-        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "poisoned", "starving", "death"}
+        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "poisoned", "starving"}
     )  # fmt: skip
     for at, yes, no in ((inside, "held_in", "free_to_go"), (outside, "free_to_go", "held_in")):
         assert measure(at, t.needs[yes].test) and not measure(at, t.needs[no].test)

@@ -33,7 +33,8 @@ DUNGEONS = range(MAP_NAME_TO_ID["PERINIAN"], MAP_NAME_TO_ID["TIME"] + 1)  # thei
 AMBROSIA = MAP_NAME_TO_ID["AMBROSIA"]
 #: The places a party can't just walk out of: the Castle of Death, and Dawn,
 #: where after the fight the guards hunt it, and only the errand there stops time.
-HOLDS = (MAP_NAME_TO_ID["EXODUS"], MAP_NAME_TO_ID["DAWN"])
+CASTLE = MAP_NAME_TO_ID["EXODUS"]
+HOLDS = (CASTLE, MAP_NAME_TO_ID["DAWN"])
 
 
 class Spot(NamedTuple):
@@ -270,9 +271,11 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "chest_seen": lambda v, n: int("chest" in v.signals),
     "gate_seen": lambda v, n: int("gate" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
-    "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, *DUNGEONS)),  # or a castle
+    "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)),  # or Lord British's castle
     "held_in": lambda v, n: int(v.at.map_id in HOLDS),
     "free_to_go": lambda v, n: int(v.at.map_id not in HOLDS),
+    # Who knows the way to Exodus goes on: one living member can win (the user, 2026-12-24).
+    "free_to_raise": lambda v, n: int(v.at.map_id not in HOLDS or v.at.map_id == CASTLE and "castle_plan" not in v.done),
 }
 
 #: Who of the members a test asks for: how many may fall short.

@@ -250,11 +250,21 @@ def test_what_holds_the_party_in():
         assert (measure(v, Test("held_in")), measure(v, Test("free_to_go"))) == (held, not held), name
 
 
+def test_a_party_leaves_to_raise_its_dead_but_not_past_the_way_to_exodus():
+    """The user, 2026-12-24: from the Castle of Death only while it does not
+    know the way to Exodus; from Dawn never."""
+    for name, map_id in MAP_NAME_TO_ID.items():
+        for plan in (False, True):
+            v = replace(view(at=Spot(map_id, 1, 1)), done=frozenset({"castle_plan"} if plan else ()))
+            assert measure(v, Test("free_to_raise")) == (name != "DAWN" and not (name == "EXODUS" and plan)), (name, plan)
+
+
 def test_in_a_town_is_neither_sosaria_nor_a_dungeon():
     """A rest in a town is for a party in one: off Sosaria it may be below
     ground, where there is no such rest, or on Ambrosia, where the hands take none."""
-    where = {name: measure(view(at=Spot(MAP_NAME_TO_ID[name], 1, 1)), Test("in_town")) for name in ("MOON", "BRITISH", "PERINIAN", "FIRE", "AMBROSIA")}
-    assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0, "AMBROSIA": 0}
+    where = {name: measure(view(at=Spot(MAP_NAME_TO_ID[name], 1, 1)), Test("in_town")) for name in ("MOON", "BRITISH", "PERINIAN", "FIRE", "AMBROSIA", "EXODUS")}
+    # Nor is the Castle of Death a place to rest: its ball falls on who stands about.
+    assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0, "AMBROSIA": 0, "EXODUS": 0}
     assert not measure(view(at=Spot(0, 42, 20)), Test("in_town"))
     assert tree.load().needs["indoors"].test == Test("in_town")
 

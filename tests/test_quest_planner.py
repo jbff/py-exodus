@@ -2628,6 +2628,27 @@ def test_a_death_in_the_last_castle_does_not_call_the_party_out(p, full):
     assert p.now(beaten, full).emergency == "death"
 
 
+def test_a_death_calls_the_party_out_while_it_does_not_know_the_way_to_exodus(p, full):
+    """The user, 2026-12-24. It raises by spell where it stands if it can,
+    never rests for the magic there, and once all are alive it sets out
+    again, with all that asks for. Near death it stays."""
+    _, v = at_the_end(p, full)
+    lost = replace(v, done=v.done - {"castle_plan"})
+    p = Planner(p.tree, p.costs)
+    assert p.now(lost, full).way == "explore_castle"
+    hurt = replace(lost, members=(replace(v.members[0], hp=100), *v.members[1:]))
+    assert p.now(hurt, full).way == "explore_castle"
+    dead = replace(lost, members=(replace(v.members[0], alive=False, hp=0), *v.members[1:]))
+    raising = p.now(dead, full)
+    assert (raising.emergency, raising.way) == ("death", "pay_raise") and raising.spot.map_id != THRONE.map_id
+    caster = replace(dead.members[3], can_raise=True, mp=99, max_mp=99)
+    assert Planner(p.tree, p.costs).now(replace(dead, members=(*dead.members[:3], caster)), full).way == "cast_raise"
+    spent = replace(dead, members=(*dead.members[:3], replace(caster, mp=0)))
+    assert Planner(p.tree, p.costs).now(spent, full).way not in ("rest_town", "rest_heal_town")
+    out = replace(lost, at=full.spots("castle")[0], done=lost.done - {"at_castle"})
+    assert Planner(p.tree, p.costs).now(everyone(out, food=250), full).need == "at_castle"
+
+
 def test_the_badly_hurt_are_healed_by_spells_alone_in_the_last_castle(p, full):
     """The user, 2026-12-21. A rest there loses more than it heals: with no
     magic in hand the party carries on, whatever its food."""

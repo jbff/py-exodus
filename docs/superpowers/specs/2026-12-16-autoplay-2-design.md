@@ -145,7 +145,7 @@ Only these interrupt **(proposed list)**, in this order. Each is a node: what se
 | Poisoned | the poison would kill before the errand ends | cured | the ways to cure |
 | Starving | food under 25 | 50 food each | the ways to get food |
 | No light | in a dungeon, dark, and none to make | light, or outside | leave |
-| Someone has died | a death, outside the final castle | everyone alive | the ways to raise (4.8) |
+| Someone has died | a death; in the final castle, only while the way to Exodus is not known | everyone alive | the ways to raise (4.8) |
 
 Changed **(after the build, 2026-12-16)**:
 
@@ -153,7 +153,7 @@ Changed **(after the build, 2026-12-16)**:
 - **Starving ends at 50 food, not at food for the errand.** A broke party saved up for the whole amount and starved beside the grocer with 360 gold in hand.
 - **After the dark the party does not go straight back in.** It packs again at the door (4.5), so it has torches.
 - **A fountain in a dungeon is closed to a party with someone dead,** unless it is in a dungeon already (4.8).
-- **Nothing calls the party out of the final castle (after the final review).** Inside it, "about to die" is met by casting or resting only, poison by casting, and hunger by sharing food; with none of these open the party carries on. A death sets off nothing until it is outside. In the tree an emergency can have gates of its own, and these have "inside" or "outside the Castle of Death".
+- **Only a death calls the party out of the final castle, and only while it does not know the way to Exodus (user, 2026-12-24; before, nothing did).** One living member with the Cards can win, so who knows the way goes on, as a walkthrough always does. Who does not leaves, raises the dead, and sets out again with all that setting out asks for; what it saw of the castle it still knows. Being near death does not call it out. For the rest nothing has changed: inside, "about to die" is met by casting or resting only, poison by casting, and hunger by sharing food; with none of these open the party carries on. In the tree an emergency can have gates of its own, and these have "inside" or "outside the Castle of Death".
 
 - **Two numbers, never one.** The line that sets it off is well short of the line that ends it, or a party heals one point, walks back in, and is stopped again.
 - **Only an emergency higher on the list may interrupt one lower down.** They cannot take turns.
