@@ -18,6 +18,8 @@
 > **Watch a whole game:** `uv run python scripts/watch_ap2.py --seed 1 --win` (`--kit` stops it at all the Marks and Exotics, `--level 6` sooner still; `--discovery` lets it find out everything for itself)
 >
 > **Play with it in the game itself:** `uv run python -m py_exodus --ap2` puts Autoplay 2.0 behind the usual keys (`F9`, `[` and `]`, the Autoplay screen's Watch actions); it picks up any game, a loaded one too. Add `--autoplay-mode discovery` for a party that finds everything out: what it has learned is saved with the game.
+>
+> **Take over where it got into trouble:** `uv run python scripts/ap2_moment.py --seed 913 --play` plays one of its batch seeds to the first death and opens the game there: choose Journey Onward (`--discovery` for a discovery game).
 
 A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richard Garriott and Origin Systems. It plays the whole game, from forming a party to the fall of Exodus, and adds two helpers: **Auto-Combat**, which fights battles for you, and **Full Autoplay**, a watch mode that plays the entire game on its own.
 

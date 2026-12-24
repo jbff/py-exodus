@@ -120,7 +120,7 @@ Shown = Callable[[Any, bool], None]
 @dataclass
 class Game:
     seed: int
-    end: str = ""  # one of ENDS
+    end: str = ""  # one of ENDS, or "stopped" (opening's stop_at)
     why: str = ""  # for "neither": what stopped it
     turns: int = 0
     keys: int = 0
@@ -217,8 +217,10 @@ class Shadow:
 
 
 def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Shown,
-            say: Callable[..., None] = lambda *words, **how: None) -> Game:
-    """One game, from the new party to its end."""
+            say: Callable[..., None] = lambda *words, **how: None,
+            stop_at: Callable[[Any, Player], bool] | None = None) -> Game:
+    """One game, from the new party to its end, or to the frame at which
+    ``stop_at(state machine, player)`` says yes ("stopped"; ap2_moment.py)."""
     random.seed(seed)
     party = build_party(world_seed=seed)
     sm = StateMachine(asset_mgr=assets, audio=None)
@@ -265,6 +267,8 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
             game.end, game.why = "neither", f"{args.turns:,} turns"
         elif still >= STILL:
             game.end, game.why = "neither", f"no key in {STILL:,} frames"
+        elif stop_at is not None and stop_at(sm, player):
+            game.end = "stopped"
         if game.end:
             break
     game.turns, game.gold, game.deaths, game.dead = party.moves, party.gold, deaths.causes, deaths.details

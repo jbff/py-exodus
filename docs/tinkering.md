@@ -166,6 +166,14 @@ This replays a batch seed up to its first death, saves it there and opens the ga
 
 It takes the batch's party options too. Give it the same ones the batch had, or it will be a different game. Moments are kept under `traces/moments`.
 
+For a seed of Autoplay 2.0's batches (`scripts/ap2_batch.py`) there is a tool of its own, used the same way:
+
+```
+uv run python scripts/ap2_moment.py --seed 913 --discovery --play
+```
+
+It plays the batch's game, key for key, tells of the first death (who, of what, where, on which errand) and opens the game with `--ap2`, so `F9` gives the party back to Autoplay 2.0; in discovery what the party has found out goes with it. When the party dies out in a town or below before it is back on the surface, the moment is its last turn there before the first death. It counts in the game's turns, as those batches do: `--turn N` stops at turn N instead, and `--max-turns` is how long to look. Moments are kept under `traces/ap2-moments`. A batch played by an older version of the code needs that version to be the same game.
+
 ## Choose a party
 
 The standard party is a Thief, a Fighter, a Cleric and a Wizard. To test others:
@@ -331,6 +339,7 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `costs_recordings.py` | Not run on its own: reads the outings out of recorded games, for `quest_costs.py` | |
 | `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--kit` plays on until the party has all four Marks and both Exotics; `--win` plays the whole game, and tells the turns of the cure, each trip for stats, the Cards, level 25 and the win; `--discovery` starts it knowing nothing, and with `--win` prints its Book by page at the end: each fact with its line, place and turn, and each town, dungeon and gate with the turn it was seen; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
 | `ap2_batch.py` | Plays whole games of Autoplay 2.0 by the batch (`play --seeds 0-49 --workers 8 --out traces/DIR`, `--discovery`), each to a win or a wipe, and writes each down: the party every 100 turns, every errand, fight and death, and how a wipe came about, and what each errand, dungeon visit and blow did, for the tuning. `--ap1` plays the old autoplay on the same seeds, with turns, keys and time counted the same way. `same DIR DIR` tells whether two runs of the seeds are the same games, key for key | |
+| `ap2_moment.py` | Plays a seed of `ap2_batch.py` to its first death and opens the game there for you to take over ([Step into a game](#step-into-a-game)) | |
 | `ap2_measures.py` | Reads the games `ap2_batch.py` wrote and prints each of Autoplay 2.0's settings beside what the games measured: costs, walks, food and torches packed, health lines, budgets ([every setting](analysis/ap2-tunables.md)). `--won` takes the won games only, `--seeds 0-49` a part of them | |
 | `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, each visit to a dungeon, and each new map, blow and fountain | |
 | `watch_sea.py` | The sea day: the trials of the hands aboard a ship. `--voyages 0-19` sails real seas instead, `--gates 0-23` goes to the Dungeon of the Snake and home by moongate from each phase of the moons; `--headless` for no window | |
