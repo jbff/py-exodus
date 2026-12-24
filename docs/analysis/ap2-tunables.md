@@ -139,6 +139,9 @@ file. The common measure is the game's own turn counter (`party.moves`, the
 Sosaria, in a town and below ground alike; rounds of a fight are not in it.
 The old one's *steps* are not turns: they count its waits and a fight's rounds
 too. `presses` is the keys sent to the game, counted alike in both, and `cpu`
-the processor time of the whole game, files and all. Batches of the old
+the processor time of the whole game, files and all. On a machine with
+fast and slow cores the same game has taken from 160 to 220 seconds, by the
+core it ran on and what else was running: for a fair time play both on the
+fast cores (`taskset`) at the same load, or count instructions (`perf stat`). Batches of the old
 autoplay from before 2026-12-21 can't be set beside it: until then the counter
 stood still below ground.
