@@ -128,6 +128,10 @@ class Book:
     def spots(self, kind: str) -> tuple[Spot, ...]:
         return tuple(self._spots.get(kind, ()))
 
+    def towns(self) -> frozenset[tuple[int, int]]:
+        """Where on Sosaria each town or castle known that is a shelter is entered."""
+        return frozenset((at.x, at.y) for at in self.spots(TOWN))
+
     def crossed(self, kind: str) -> tuple[Spot, ...]:
         """Those of the kind crossed off."""
         return tuple(self._crossed.get(kind, ()))

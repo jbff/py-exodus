@@ -1191,6 +1191,35 @@ def test_near_death_under_fire_it_fights_the_shooter_it_can_reach_or_gets_out_of
     assert reachable or not any(in_reach(sight, g, full) for g in turn.goals)
 
 
+BRITAIN, CASTLE = (46, 19), (45, 18)  # where each is entered
+
+
+@pytest.mark.parametrize("stand, them, goes_in", [
+    ((46, 21), ("pirate", 46, 18), True),  # Britain's gate is two steps off, the pirate a square further
+    ((46, 19), ("dragon", 46, 22), True),  # on the gate: in
+    ((38, 34), ("dragon", 38, 31), False),
+])  # fmt: skip
+def test_near_death_under_fire_it_goes_into_a_town_that_is_nearer_than_the_shooter(play, full, stand, them, goes_in):
+    at(play, *stand)
+    monsters(play, them)
+    order = Order("end_shooting", "under_fire", None, towns=frozenset({BRITAIN, CASTLE}))
+    turn = jobs.JOBS["end_shooting"](order, look(play.sm), full)
+    if stand == BRITAIN:
+        assert turn == Do("e", trial="enter")
+    else:
+        assert isinstance(turn, Walk) and (set(turn.goals) == order.towns) == goes_in and (turn.trip == "shooter") != goes_in
+
+
+def test_the_hands_give_an_order_the_towns_the_book_has(play, full):
+    """Never the Castle of Death, nor Dawn's forest: they are no shelter."""
+    at(play, 46, 21)
+    hands, order = Hands(full, everything()), Order("engage", "shooter", None)
+    hands.give(order)
+    hands.step(play.sm)
+    assert {BRITAIN, CASTLE} <= order.towns and not {(10, 53), (37, 53)} & order.towns
+    assert "towns" not in order.to_dict()
+
+
 def test_with_no_shooter_that_can_hit_it_there_is_no_shooting_to_end(play, full):
     at(play, 38, 34)
     monsters(play, ("orc", 38, 32))
