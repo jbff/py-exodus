@@ -22,7 +22,10 @@ through where it is not, or where there is no other way. There is no way
 around a shooter the walk goes up to, to fight it: it turns with the party
 at every step, so its reach is no cost on that walk (``under_fire``). What
 the shots of a walk may cost in all, deaths counted, is ``toll``: whoever
-sends the walk weighs it (entities/risk.py).
+sends the walk weighs it (entities/risk.py). But to a party that had better
+rest where it stands, since someone is near death, the squares a shooter in
+sight can hit are closed (``aimed_at``; the user, 2026-12-24): whoever sends
+the walk says so.
 """
 from __future__ import annotations
 
@@ -109,6 +112,14 @@ def under_fire(sight: Sight, chart: Chart, prey: Collection[Square] = ()) -> fro
     shooters = [f for f in sight.figures if f.name in SHOOTERS]
     around = {((f.x + dx) % SIZE, (f.y + dy) % SIZE) for f in shooters for dx in near for dy in near}
     return frozenset(at for at in around if _shot_at(sight, at, chart, prey)) | unseen_reach(chart, sight.map_id)
+
+
+def aimed_at(sight: Sight, chart: Chart) -> frozenset[Square]:
+    """The squares a shooter in sight can hit, without those that one who may
+    be behind a forest could: the map has those everywhere."""
+    if not any(f.name in SHOOTERS for f in sight.figures):
+        return frozenset()
+    return under_fire(sight, chart) - unseen_reach(chart, sight.map_id)
 
 
 def foes(sight: Sight) -> list[Figure]:

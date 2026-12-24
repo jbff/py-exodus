@@ -120,7 +120,7 @@ locked door, into and out of towns.
 - A shot that can now reach the route is a reason to look again (user,
   2026-12-20): a route chosen before the pirate came into sight was priced
   without it. *Go* prices the ways again by the rule it chose the route by
-  (a shot's reach is a cost, never a wall) and changes only to one cheaper
+  (a shot's reach is a cost, and a wall only to a party with someone near death that could rest) and changes only to one cheaper
   than what is left of its own. The new route is a new walk: its count of
   headway starts again (section 4).
 - People move, so they are no wall to the route chosen. With someone on the

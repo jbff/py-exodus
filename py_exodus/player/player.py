@@ -35,6 +35,7 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import STANDING, Answer, Done, Failed, Press, Wait
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import MAPS, Sight, look
+from py_exodus.hands.fire import aimed_at
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
@@ -47,6 +48,9 @@ from py_exodus.quest.book import GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
+
+#: The way that rests outside until nobody is near death.
+_REST = "rest_near_death"
 
 
 @dataclass(frozen=True)
@@ -192,10 +196,15 @@ class Player:
 
     def _view(self, sm: Any, sight: Sight) -> View:
         sea.note(sight, self.book)  # a ship in sight counts at once
+        self.trips.closed = frozenset()
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
         over, isle, known = partial(self.trips.over, sight), self.trips.on_isle(sight), self.trips.known(sight)
         fed = partial(self.trips.fed_for_gate, sight)
         seen = view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known, fed)
+        # With someone near death who could rest here, the squares a shooter can hit are no way (the user, 2026-12-24).
+        rest = self.planner.tree.ways[_REST]
+        rests = all(measure(seen, self.planner.tree.test_of(ask)) for ask in (*rest.needs, *rest.pack))
+        self.hands.closed = self.trips.closed = aimed_at(sight, self.chart) if rests else frozenset()
         return replace(seen, unmapped=partial(self.trips.unmapped, sight))
 
     # --- saving ---

@@ -100,6 +100,7 @@ class Go:
         self.goals = goals
         self.meet = meet
         self.off: Set[Square] = frozenset()  # squares never to step on
+        self.closed: Set[Square] = frozenset()  # nor on these, while a shot can hit there: but for the prey's
         self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
@@ -151,15 +152,16 @@ class Go:
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = sight.phase
         opened = {gates.opened(sight)} - goals - {None}  # a gate in sight that is no goal would throw the party far away
-        way = partial(self._way, sight, chart, here, opened, people, terms)
+        shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
+        closed = self.closed & hit  # by one who follows too: it had better wait for him than turn its back
+        way = partial(self._way, sight, chart, here, opened, people, terms, closed)
 
         def cost(squares: tuple[Step, ...]) -> float:
             toll = price(chart, self._map_id, squares, **terms, pirates=self.pirates)
             return toll + gates.wait(self.sites, (here, *squares), phase)
 
-        shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
-        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here)
+        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here) or not closed.isdisjoint(self._route)
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
@@ -248,14 +250,14 @@ class Go:
 
     def _way(
         self, sight: Sight, chart: Chart, here: Square, blocked: Set[Square], people: Set[Square],
-        terms: dict[str, Any], shut: Set[Square] = frozenset(),
+        terms: dict[str, Any], closed: Set[Square], shut: Set[Square] = frozenset(),
     ) -> Route | None:  # fmt: skip
         """The cheapest way by land, if there is any; else, and from aboard,
         the cheapest by ship or gate (gates.way); else by a pirate's ship.
         Any goes around ``people`` if it can; else through them, to wait for them. A square beside a monster
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more. No
-        way is over a ``blocked`` square, unless it is to it, nor over ``off``.
+        way is over a ``blocked`` square, unless it is to it, nor over ``off`` or ``closed``.
         ``shut``: round a head wind, not by those squares, nor by a pirate."""
         keys = sight.keys
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
@@ -263,7 +265,7 @@ class Go:
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
         ) -> Route | None:
-            walls, how = blocked - goals | self.off | shut | off, {**terms, "ships": ships, "craft": craft}
+            walls, how = blocked - goals | self.off | closed | shut | off, {**terms, "ships": ships, "craft": craft}
             through = look_for(start, goals, blocked=walls, **how)
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
             if around and around.steps // DOOR > through.steps // DOOR:

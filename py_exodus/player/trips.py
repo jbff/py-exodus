@@ -118,6 +118,7 @@ class Trips:
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
+        self.closed: frozenset[Square] = frozenset()  # squares the hands take no way over (Hands.closed)
         self._plan: tuple[tuple, bool] = ((), False)  # the Castle's: what it was asked for, and whether it is known
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
@@ -146,7 +147,8 @@ class Trips:
             return 0
         if goals not in self._shot:
             walk = self._walk(sight, goals) if self._under_fire(sight) else None
-            self._shot[goals] = toll(sight, walk.turns(self._start(sight)), self._chart) if walk else 0
+            none = NO_WAY if self.closed else 0
+            self._shot[goals] = toll(sight, walk.turns(self._start(sight)), self._chart) if walk else none
         return self._shot[goals]
 
     def _under_fire(self, sight: Sight) -> frozenset[Square]:
@@ -182,11 +184,11 @@ class Trips:
         found by is the same: for the whole of a visit to a town or a dungeon."""
         ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
         start, fire, said = self._start(sight), self._under_fire(sight), word(self._book)
-        found_by = start, said, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA)
+        found_by = start, said, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA), self.closed
         if found_by != self._found_by:
             self._found_by, self._walks, self._begun = found_by, {}, {}
         if goals not in self._walks:
-            over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites, self._begun, said)
+            over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites, self._begun, said, self.closed)
             self._walks[goals] = over() if start and goals else None
         return self._walks[goals]
 
@@ -199,7 +201,7 @@ class Trips:
         """The hands would find none over Sosaria. False: nothing is known of
         where the walk begins, or where to."""
         start = self._start(sight)
-        return bool(start and goals) and not self._by_land(start, goals) and self._walk(sight, goals) is None
+        return bool(start and goals) and (bool(self.closed) or not self._by_land(start, goals)) and self._walk(sight, goals) is None
 
     def on_isle(self, sight: Sight) -> bool:
         """No way by land or by the moongates to the hunting grounds, from

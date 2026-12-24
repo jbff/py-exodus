@@ -18,7 +18,8 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS
 from py_exodus.hands.field_jobs import engage as engaging
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import in_reach, toll, under_fire
+from py_exodus.hands.fire import aimed_at, in_reach, toll, under_fire
+from py_exodus.hands.go import KEYS, Go
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
 from py_exodus.quest.costs import load as load_costs
@@ -1347,3 +1348,93 @@ def test_it_changes_ships_to_get_at_a_pirate_and_does_not_think_better_of_it(pla
         if play.screen is not screen or isinstance(answer, (Done, Failed)):
             break
     assert keys[0] == "x" and play.screen is not screen, (answer, keys)
+
+
+# --- near death out of a shooter's reach: it does not walk into it (the user, 2026-12-24) ---
+
+
+def weak(play, hp=80, food=140):
+    for m in play.party.members:
+        m.character.max_hp = 350
+        m.hp, m.mp, m.gold, m.food = hp, 0, 500, food
+
+
+@pytest.mark.parametrize("trouble, closes", [
+    ("near death", True), ("hurt", False), ("poisoned", False), ("starving", False), ("in reach", False),
+])  # fmt: skip
+def test_what_a_shooter_can_hit_is_closed_to_who_had_better_rest_first(play, assets, full, trouble, closes):
+    """Not to a party that is well enough to engage; nor to one that can't
+    rest, as it is poisoned or starves; nor to one that stands in it."""
+    at(play, 38, 35 - (trouble == "in reach"))
+    monsters(play, ("dragon", 38, 30 + (trouble == "in reach")))
+    weak(play, hp=200 if trouble == "hurt" else 80, food=0 if trouble == "starving" else 140)
+    if trouble == "poisoned":
+        struck(play, Status.POISONED)
+    sight, player = look(play.sm), Player.new(assets)
+    player._view(play.sm, sight)
+    reach = aimed_at(sight, full)
+    assert reach and ((sight.x, sight.y) in reach) == (trouble == "in reach")
+    assert player.hands.closed == player.trips.closed == (reach if closes else frozenset())
+
+
+def test_a_walk_goes_round_what_is_closed_or_not_at_all(play, full):
+    """Through it, were it only a cost: there is no other way to a square in it."""
+    at(play, 38, 35)
+    monsters(play, ("dragon", 38, 30))
+    sight = look(play.sm)
+    reach = aimed_at(sight, full)
+    inside = min(reach, key=lambda s: (abs(s[0] - 38) + abs(s[1] - 35), s))
+    for closed in (frozenset(), reach):
+        go = Go([inside], SOSARIA)
+        go.closed = closed
+        assert (go.step(sight, full) == Failed("no way")) == bool(closed)
+    beyond = [s for s in sight.seen if s not in reach and s[1] < 34 and full.open_to(SOSARIA, *s, Transport.FOOT)]
+    ways = 0
+    for goal in beyond:
+        go = Go([goal], SOSARIA)
+        go.closed = reach
+        if go.step(sight, full) != Failed("no way"):
+            ways += 1
+            assert reach.isdisjoint(go._route)
+    assert ways
+
+
+def test_one_who_walks_when_a_shooter_comes_in_sight_turns_off_before_its_reach(play, full):
+    """The way it is on is taken anew, though every square of it is open."""
+    at(play, 38, 35)
+    go = Go([(38, 31)], SOSARIA)
+    clear = look(play.sm)
+    go.step(clear, full)
+    monsters(play, ("dragon", 38, 30))
+    sight = look(play.sm)
+    go.closed = aimed_at(sight, full)
+    assert not go.closed.isdisjoint(go._route)
+    go.step(sight, full)
+    assert go.closed.isdisjoint(go._route) or go.step(sight, full) == Failed("no way")
+
+
+@pytest.mark.parametrize("seed", range(2))
+@pytest.mark.parametrize("stand, them", [((35, 20), (38, 18)), ((40, 15), (42, 18)), ((23, 13), (25, 16)), ((29, 13), (31, 16))])
+def test_near_death_no_step_goes_into_a_shooters_reach(play, assets, full, monkeypatch, stand, them, seed):
+    """On its way to a healer, with a dragon in between that comes at it.
+    It goes round, or waits for him where it stands. Only one that is in reach
+    already may step within it, to end the shooting."""
+    monkeypatch.setattr("py_exodus.screens.overworld.OverworldScreen._spawn_wandering_creature", lambda self: None)
+    at(play, *stand)
+    monsters(play, ("dragon", *them))
+    weak(play)
+    for m in play.party.members:
+        m.character.max_hp, m.hp, m.gold = 2000, 480, 2500
+    random.seed(seed)
+    player, screen, steps = Player.new(assets), play.screen, 0
+    for _ in range(2000):
+        sight = look(play.sm)
+        answer = player.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or play.party.moves >= 60:
+            break
+        if isinstance(answer, Press) and answer.key in KEYS.values() and not in_reach(sight, (sight.x, sight.y), full):
+            dx, dy = next(way for way, key in KEYS.items() if key == answer.key)
+            steps += 1
+            assert (sight.x + dx, sight.y + dy) not in aimed_at(sight, full), (sight.turn, sight.x, sight.y, answer.key)
+    assert steps

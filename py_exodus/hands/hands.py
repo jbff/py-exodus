@@ -6,7 +6,7 @@ from typing import Any
 
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands import gates, pursuit, sea, talk_jobs
-from py_exodus.hands.chart import SOSARIA, Chart
+from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.command import Command
 from py_exodus.hands.eyes import Figure, Sight, look
 from py_exodus.hands.go import Go
@@ -31,6 +31,7 @@ class Hands:
         # The part at work.
         self._command: Command | None = None
         self._doing: Do | None = None  # what the command is, until its last key
+        self.closed: frozenset[Square] = frozenset()  # squares a shot can hit, closed to the walks: whose orders these are says it
         self._go: Go | None = None
         self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
         # What has changed since the last look at a map.
@@ -163,6 +164,7 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
+        self._go.closed = self.closed
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
