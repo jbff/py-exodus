@@ -341,14 +341,16 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
 def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     """Someone near death under a shooter's fire: whichever is nearer, the
     shooter, if the party can get at it, to fight it, or a town, to go in;
-    or else a square out of its reach (the user, 2026-12-24). Of two as near
-    it is the town, also with a monster beside the party, which is fought on
-    the way to the shooter: one on the other side only steps after the
-    party, and can't go in. Looked at afresh at every turn under fire; once
-    out of it on the way to the town, the party goes on in (918 was out of
-    reach after a step, and turned back into the fire). In the town it rests
-    until nobody is near death (the user, 2026-12-24), or as far as its food
-    goes over the starving line; not poisoned, which is seen to first."""
+    or else, with no way to the shooter, a square out of its reach, or a
+    town as near as that, or with no way to such a square (the user,
+    2026-12-24). Of two as near it is the town, also with a monster beside
+    the party, which is fought on the way to the shooter: one on the other
+    side only steps after the party, and can't go in. Looked at afresh at
+    every turn under fire; once out of it on the way to the town, the party
+    goes on in (918 was out of reach after a step, and turned back into the
+    fire). In the town it rests until nobody is near death (the user,
+    2026-12-24), or as far as its food goes over the starving line; not
+    poisoned, which is seen to first."""
     if sight.place == "town":
         if isinstance(heal := cast(order, sight, chart), Do):
             return heal  # the magic a rest gives back heals sooner than the rest
@@ -361,13 +363,12 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
         return _into(order, sight, chart, on, off) if on else Done()
     order.memory["to_town"] = False
     fight = to_a_shooter(sight, chart, off)
-    if not fight:
-        return step_out(order, sight, chart)
+    other = fight or step_out(order, sight, chart)
     towns = order.towns - off if sight.map_id == SOSARIA else frozenset()
-    prey, stands = (fight.prey, set(fight.goals)) if isinstance(fight, Walk) else (frozenset(), {(sight.x, sight.y)})
+    prey, stands = (other.prey, set(other.goals)) if isinstance(other, Walk) else (frozenset(), {(sight.x, sight.y)})
     into, up = (_way(sight, chart, goals, off, prey=prey) for goals in (set(towns), stands))
-    if not into or len(into.squares) > len(up.squares) + 1:  # who is fought is a step on from where it is fought from
-        return fight
+    if not into or up and isinstance(other, (Walk, Do)) and len(into.squares) > len(up.squares) + bool(fight):
+        return other  # who is fought is a step on from where it is fought from
     order.memory["to_town"] = True
     return _into(order, sight, chart, into, off)
 

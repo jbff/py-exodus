@@ -1230,6 +1230,36 @@ def test_near_death_under_fire_it_goes_into_a_town_that_is_nearer_than_the_shoot
         assert isinstance(turn, Walk) and (set(turn.goals) == order.towns) == goes_in and (turn.trip == "shooter") != goes_in
 
 
+@pytest.mark.parametrize("stand, them, goes_in", [
+    (BRITAIN, ("pirate", 46, 16), True),  # on the gate: in (discovery seed 964 stepped off it and back, four volleys)
+    ((46, 20), ("pirate", 46, 17), True),  # the gate is a step off, as the nearest square out of reach is at best
+    ((56, 60), ("pirate", 56, 63), False),  # out of reach is nearer
+])  # fmt: skip
+def test_near_death_under_fire_from_a_shooter_it_cant_get_at_a_town_as_near_as_out_of_reach_is_gone_into(play, full, stand, them, goes_in):
+    at(play, *stand)
+    monsters(play, them)
+    sight = look(play.sm)
+    assert in_reach(sight, stand, full) and to_a_shooter(sight, full, frozenset()) is None
+    order = Order("end_shooting", "under_fire", None, towns=frozenset({BRITAIN, CASTLE}))
+    turn = jobs.JOBS["end_shooting"](order, sight, full)
+    if stand == BRITAIN:
+        assert turn == Do("e", trial="enter")
+    else:
+        assert isinstance(turn, Walk) and (set(turn.goals) == order.towns) == goes_in
+
+
+def test_near_death_under_fire_with_no_way_to_a_square_out_of_reach_it_goes_to_the_town(play, full, monkeypatch):
+    """Such a square is picked by sight: there may be no way to it, as across water."""
+    from py_exodus.hands import field_jobs
+
+    at(play, 56, 60)
+    monsters(play, ("pirate", 56, 63))
+    order, sight, way = Order("end_shooting", "under_fire", None, towns=frozenset({BRITAIN, CASTLE})), look(play.sm), field_jobs._way
+    monkeypatch.setattr(field_jobs, "_way", lambda s, c, goals, *a, **k: way(s, c, goals, *a, **k) if goals == order.towns else None)
+    turn = jobs.JOBS["end_shooting"](order, sight, full)
+    assert isinstance(turn, Walk) and set(turn.goals) == order.towns
+
+
 @pytest.mark.parametrize("seed", range(4))
 def test_with_a_monster_on_one_side_and_a_town_on_the_other_it_gets_into_the_town(play, full, seed):
     """The monster only steps after the party, and can't go in (the user, 2026-12-24)."""
