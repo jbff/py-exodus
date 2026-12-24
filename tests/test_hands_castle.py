@@ -30,7 +30,7 @@ from py_exodus.screens.town import TownScreen
 from tests.quest_helpers import gate
 from tests.test_hands_go import assets, full, monsters, play, town, walk  # noqa: F401
 from tests.test_hands_lord_british import run
-from tests.test_hands_shops import ordered
+from tests.test_hands_shops import healer, ordered
 
 CASTLE = MAP_NAME_TO_ID["EXODUS"]
 DOOR = gate("EXODUS")
@@ -416,6 +416,60 @@ def test_the_unknown_castle_is_looked_over_with_everybody_in_it(ready, assets, f
             chart._put(CASTLE, i % 64, i // 64, name)
     end, _ = run(ready, ordered(chart, Order("explore_castle", "castle_plan", SPOT)), well)
     assert end == Done() and plan_known(chart, ALL)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_with_someone_dead_it_walks_out_and_later_looks_on_where_it_left_off(ready, assets, calm, seed):  # noqa: F811
+    """The user, 2026-12-24. The Castle is fought through on the way out as
+    on the way in: no powder is spent, as time does not stand still there.
+    What it saw of it is still known at the next visit."""
+    random.seed(seed)
+    party, chart = ready.party, Chart.blank(assets)
+    party.x, party.y = DOOR
+    for m in party.members:
+        m.powders, m.gold = 2, 500
+    ready.sm.push_screen(TownScreen(party=party, map_id=CASTLE, asset_mgr=assets, start_x=32, start_y=62, return_screen=ready.screen))
+
+    def well(_):
+        for m in party.members[1:]:
+            m.hp = 2000
+
+    hands = ordered(chart, Order("explore_castle", "castle_plan", SPOT))
+    for _ in range(40_000):
+        hands.step(ready.sm)
+        ready.sm.update(1 / 60)
+        well(None)
+        if look(ready.sm).place == "town" and look(ready.sm).y < 30 and 12 < look(ready.sm).x < 52:  # past the outer walls
+            break
+    party.members[0].hp, party.members[0].status = 0, Status.DEAD
+    before = sum(m.powders for m in party.members)
+    hands = ordered(chart, healer("alive"))
+    for _ in range(20000):
+        hands.step(ready.sm)
+        ready.sm.update(1 / 60)
+        well(None)
+        if look(ready.sm).place == "surface":
+            break
+    assert look(ready.sm).place == "surface" and (party.x, party.y) == DOOR
+    assert sum(m.powders for m in party.members) == before
+    again = Chart.from_dict(chart.to_dict(), assets)  # as a saved game has it
+    assert not plan_known(again, ALL)
+    inside(ready)
+    sight = look(ready.sm)
+    walk_ = JOBS["explore_castle"](Order("explore_castle", "castle_plan", SPOT), sight, again)
+    way = find(again, CASTLE, INSIDE, walk_.goals, marks=sight.marks)
+    assert len(way.squares) > 10 and way.squares[-1][1] < 52  # past the outer wall: not round the lawn by the door
+
+
+def test_what_is_built_is_looked_at_before_the_open_country(ready, assets, calm):  # noqa: F811
+    """In at the gate, not round the outside first (the user, 2026-12-24)."""
+    chart = Chart.blank(assets)
+    inside(ready)
+    squares = []
+    end, _ = run(ready, ordered(chart, Order("explore_castle", "castle_plan", SPOT)), lambda _: squares.append(look(ready.sm)))
+    assert end == Done() and plan_known(chart, ALL)
+    walked = {(s.x, s.y) for s in squares if s.place == "town"}
+    assert not {(x, y) for x, y in walked if x < 5 or x > 58 or y < 5}  # never round the outside of the walls
 
 
 def test_one_who_follows_shuts_the_court_whichever_square_of_the_gate_the_party_is_on(ready, assets, full):  # noqa: F811
