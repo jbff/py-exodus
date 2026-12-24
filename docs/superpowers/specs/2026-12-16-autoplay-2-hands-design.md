@@ -92,6 +92,15 @@ seldom on the screen. The hands have what a player has:
 | A town, Lord British's castle | Every street and shop that can be walked to | What is behind a locked door, such as the castle's oracle: once the door is opened |
 | Sosaria, Ambrosia, the Castle of Death | Nothing but what is in sight | Everything else |
 
+**How any town or castle is walked through (user, 2026-12-24):** "START by going
+through the gate, and then once you have no more guidance (gates, roads, walls, water,
+other impassables) then you can revert to the algorithm to find the places you didn't
+get to yet." First comes what is inside: all that is built, and the open ground that
+walls, trees or mountains close in on every side. Then a round of what is left. It is
+one rule for every town and both castles (`hands/rounds.py`), read off the map, with
+no list of towns. It need not be the shortest walk; it must make sense to someone
+watching. Behind locked doors the party cannot plan, and goes to the nearest.
+
 The line between them: a party can stroll round a place where people leave it alone.
 Which kind a place is stands in the data with the place; the code has no exception
 for it. The Castle of Death measured on its map, without its monsters: 95 steps to

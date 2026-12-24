@@ -26,6 +26,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart, Square, nexts
 from py_exodus.hands.eyes import REACH, Figure, Sight
 from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands import rounds
 from py_exodus.hands.look_round import frontier
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, onto
 from py_exodus.hands.route import find
@@ -43,8 +44,8 @@ _TALK = "talk "
 def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone in the town whose way in is ``order.spot`` is talked to
     once, but the guards, the keepers and Lord British: the nearest in
-    sight first; with none, the party walks to the nearest street square
-    not yet in sight; with none left, the town has ``no_more``. Someone
+    sight first; with none, the party goes on with its round of the town
+    (``_go_on``); with all of it seen, the town has ``no_more``. Someone
     lost on the way fails it, "not there": another visit is due. So does a
     guard on his round who has walked into the only way on. Nobody is
     attacked. A town of the streets with a locked door, and ground behind it
@@ -91,8 +92,10 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     shut = judged.shut
     for through in (False, True)[: doors + 1]:  # a door only when nothing else leads on
         street = streets(chart, sight.map_id, here, through, shut)
-        # In the streets a guard in the way is a wall; behind the doors he is bribed.
-        guards = frozenset() if doors else {(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS}
+        # In the streets a guard in the way is a wall, and one who stands is from afar too; behind the doors he is bribed.
+        guards = frozenset() if doors else {
+            (f.x, f.y) for f in sight.figures if f.name == GUARD and (f.stands or (f.x - sight.x, f.y - sight.y) in KEYS)
+        }
         if through and looks:
             return _bribing(order, sight, chart, looks, shut) or Walk(sight.map_id, tuple(sorted(looks)), off=shut, trip="doors")
         near = partial(nearest, sight, chart, keys=sight.keys if through else 0, blocked=guards | shut)
@@ -112,7 +115,8 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
             looks = {(x + dx, y) for x, y in behind for dx in (-1, 1)} & street  # from there one sees through
     left = [{first, *_around(first)} & street for who, (first, _) in order.unheard.items() if not _over(order, who)]
     if any(left):  # someone who could be got to has walked off, and may be anywhere: it is not talked through
-        lost = _go_on(order, _unburnt(sight, chart, (street - order.looked_now).difference(sight.seen)), near)
+        searched = order.looked_now.union(sight.seen)
+        lost = _go_on(order, sight, chart, street, _unburnt(sight, chart, street - searched), searched, near)
         return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
     if not doors and _cut_off(order, sight, chart, street, guards, shut):
         return Failed("not there")
@@ -133,20 +137,43 @@ def note(sight: Sight, book: Book) -> None:
 def to_see(
     order: Order, sight: Sight, chart: Chart, street: set[Square], near: Callable[[dict], Any], doors: bool = False
 ) -> Square | None:
-    """The square of the ``street`` to walk to next, to see what is there:
-    the nearest (``near``) not yet looked over, or where the Chart ends, as a
-    room does that was seen through its door (``doors``: at a locked door
-    too). It is kept while there is a way to it, so a guard who steps to and
-    fro does not turn the party to and fro. None: there is none."""
-    return _go_on(order, _unseen(order, sight, chart, street, doors), near)
+    """The square of the ``street`` to walk to next, to see what is not yet
+    looked over, or where the Chart ends, as a room does that was seen
+    through its door (``doors``: at a locked door too): the next of the
+    party's round of the town (``_go_on``). None: there is none."""
+    return _go_on(order, sight, chart, street, _unseen(order, sight, chart, street, doors), order.looked.union(sight.seen), near)
 
 
-def _go_on(order: Order, squares: set[Square], near: Callable[[dict], Any]) -> Square | None:
-    """The one of the ``squares`` the party was going to, or the nearest."""
-    kept = tuple(order.memory.get("square") or ())
-    square = kept if kept in squares and near({kept: {kept}}) else near({at: {at} for at in squares})
-    order.memory["square"] = square and list(square)
-    return square
+def _go_on(
+    order: Order, sight: Sight, chart: Chart, street: set[Square], squares: set[Square], seen: Collection[Square], near: Callable[[dict], Any]
+) -> Square | None:  # fmt: skip
+    """The next stop of the round (rounds.py) that shows the party any of
+    the ``squares``: one already ``seen`` is walked to. The memory has the
+    rest of the round, that one first: it is gone on with whoever was talked
+    to on the way, and one with no way to it now comes last, so a guard who
+    steps to and fro does not turn the party to and fro. The first round is
+    in at the gate, for what is inside (rounds.inside); the next for all that
+    is left. Behind the locked doors the party does not know what there is
+    before it sees it, so there is no round to lay out: there, the nearest,
+    until it is seen."""
+    if not squares:
+        return None
+    here = (sight.x, sight.y)
+    unseen, taken = squares.difference(seen), {(f.x, f.y) for f in sight.figures}
+
+    def next_of(stops: Collection[Square]) -> list[Square]:
+        good = squares if order.shop == LOCKED else squares | rounds.showing(chart, sight.map_id, stops, unseen) - taken - {here}
+        left = [at for at in stops if at in good]
+        on = next((i for i, at in enumerate(left) if near({at: {at}})), None)
+        return [] if on is None else left[on:] + left[:on]
+
+    left = next_of([*map(tuple, order.memory.get("round", ()))])
+    for part in () if order.shop == LOCKED else (squares & rounds.inside(chart, sight.map_id), squares):
+        left = left or next_of(rounds.plan(chart, sight.map_id, here, street, part, seen, taken))
+    if not left and (square := near({at: {at} for at in squares})):
+        left = [square]
+    order.memory["round"] = list(map(list, left))
+    return left[0] if left else None
 
 
 def _unseen(order: Order, sight: Sight, chart: Chart, street: set[Square], doors: bool) -> set[Square]:

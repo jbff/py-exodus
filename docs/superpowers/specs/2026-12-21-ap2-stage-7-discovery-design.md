@@ -336,9 +336,8 @@ you named, not built.
 of its own, with exploring as its one way): the Chart knows a way from the door to the
 four panels. It stands last in `enter_castle`'s needs, after `at_castle`. Its way,
 `explore_castle`, looks round inside, and asks for `at_castle` itself: so nobody looks
-round without all that setting out for the Castle asks for, the Cards with it (2026-12-24). It looks
-at what is built first, in at the gate, and at the open country round the walls last
-(user, 2026-12-24). In the walkthrough it is met from the start. The
+round without all that setting out for the Castle asks for, the Cards with it (2026-12-24). It goes in
+at the gate first, as in every town (user, 2026-12-24; the hands' design, 3.1). In the walkthrough it is met from the start. The
 panels are the squares under the machine's four tiles, known when seen. The Cards go
 in by the Time Lord's order, the first at the westmost panel (section 3).
 

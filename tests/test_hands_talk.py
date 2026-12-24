@@ -185,7 +185,8 @@ def test_one_who_walked_off_is_heard_on_the_next_visit(assets):
     book.leave_all_but(SOSARIA)
     into(play, BRITAIN)
     end, talks, _ = talked(play, Order("talk", "learn", spot, shop="untalked"), chart, book)
-    assert end == Done() and [n.number for n in talks] == gone
+    heard = [n.number for n in talks]  # and whoever else was not met on the visit before
+    assert end == Done() and gone[0] in heard and len(heard) == len(set(heard)) < 5
 
 
 @pytest.mark.parametrize("walks, end", [(True, Failed("not there")), (False, Done())])

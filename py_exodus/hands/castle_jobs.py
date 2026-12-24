@@ -9,7 +9,7 @@ from dataclasses import replace
 
 from py_exodus.constants import SIZE
 from py_exodus.entities.character import CARD_SLOTS
-from py_exodus.hands import look_round
+from py_exodus.hands import look_round, rounds
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
@@ -19,7 +19,6 @@ from py_exodus.screens.final import CARD_LETTER_TO_NAME, EXODUS_MAP_ID
 from py_exodus.world.chests import floor_tile
 
 MACHINE = "exodus"  # the machine's tile
-COUNTRY = frozenset(("grass", "water"))  # the open country's, inside the moat and beyond it
 #: The letter the game asks for, by Card.
 _LETTERS = {card: letter for letter, card in CARD_LETTER_TO_NAME.items()}
 
@@ -57,17 +56,16 @@ def plan_known(chart: Chart, marks: Set[str], keys: int = 0) -> bool:
 
 
 def explore_castle(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Inside the Castle, look round until its plan is known: what is built
-    first, the open country round it last. A party that comes back would
-    else walk all round the outside before it went on where it had been."""
+    """Inside the Castle, look round until its plan is known: in at the gate
+    first, as in a town (rounds.inside)."""
     way = enter(order, sight, chart, EXODUS_MAP_ID)
     if way:
         return way
     if plan_known(chart, sight.marks, sight.keys):
         return Done()
     look = look_round.about(order, sight, chart)
-    built = tuple(at for at in look.goals if chart.tile(EXODUS_MAP_ID, *at) not in COUNTRY) if look else ()
-    return replace(look, goals=built, trip=f"{look.trip} in", instead=look) if built else look or Failed("no way")
+    inside = tuple(at for at in look.goals if at in rounds.inside(chart, EXODUS_MAP_ID)) if look else ()
+    return replace(look, goals=inside, trip=f"{look.trip} in", instead=look) if inside else look or Failed("no way")
 
 
 def insert_cards(order: Order, sight: Sight, chart: Chart) -> Next:
