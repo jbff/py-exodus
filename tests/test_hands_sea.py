@@ -298,6 +298,19 @@ def test_with_the_near_one_gone_it_goes_to_the_other(bay, full):  # noqa: F811
     assert end == Done() and squares[keys.index("b")] == other
 
 
+@pytest.mark.parametrize("gone", [((53, 33), (53, 32)), ((53, 33),), ((53, 32),)])
+def test_a_way_on_foot_over_ships_is_no_way_once_one_of_them_is_gone(bay, full, gone):  # noqa: F811
+    """Discovery seed 1079, 2026-12-25: off its own ship to walk ashore over
+    two that lay there no more, and the whirlpool took its own meanwhile."""
+    two = ((53, 33), (53, 32))
+    aboard(bay, (55, 41))
+    bay.party.dynamic_objects = [{"tile": "frigate", "x": x, "y": y} for x, y in two if (x, y) not in gone]
+    way, book = trip((45, 18), two), knows(*two)
+    assert way.step(look(bay.sm), full) == Press("up") and way._route[8:13] == ((53, 34), "x", *two, (52, 32))
+    end, keys, squares = walk(bay, way, full, noting(bay, way, book))
+    assert end == Done() and keys.count("x") == 1 and len(keys) == len(squares) - 1 == len(set(squares))  # never at the water
+
+
 # --- the wind on the way ----------------------------------------------------------------
 
 

@@ -153,7 +153,7 @@ The "sea day" is a set of trials like the dungeon day's: a party at a set place 
 1. **Go becomes the new controller.** The guard: finding the way stays apart from pressing the keys, land trips run as today, and Go remembers only its route.
 2. **No pirate comes,** and the Exotics come late. 11 of 48 games had no ship by the Mark of Kings. How many have none by level 9 is not known; round 3 counts it. If it is many, a better coast circuit is data, simulated and shown to you first.
 3. **The party lands in Ambrosia by accident.** A becalmed ship can't dodge the whirlpool. Until stage 6 such a game is stuck, and the runs must report it as that.
-4. **The whirlpool takes a moored ship.** The party finds it gone and needs another. On a dig islet it would be stranded, but only a few turns are at risk. (It happened: discovery seed 1044, 2026-12-25, stranded to the turn limit. See "no ship is left for it" above.)
+4. **The whirlpool takes a moored ship.** The party finds it gone and needs another. On a dig islet it would be stranded, but only a few turns are at risk. (It happened: discovery seed 1044, 2026-12-25, stranded to the turn limit. See "no ship is left for it" above.) A way on foot may lead over empty ships, from one to the next; it is no way any more once one of them is gone, like the ship it was to go aboard, and Go takes a new one at that look (discovery seed 1079, 2026-12-25: it got off to walk over two that were gone, and the whirlpool took its own).
 5. **Level 8 is too hard at level 9.** Nobody has seen AP2 try. If it fails, the answer is a number in the tree, not a rule.
 6. **Speed.** The larger search must run only when a route is chosen, never at every key.
 

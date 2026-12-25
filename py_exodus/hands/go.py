@@ -65,8 +65,8 @@ class Go:
 
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
-    where to leave the ship; it takes a new one when the ship it goes to is
-    gone. A walk it comes straight back from (``stay``) never leaves a ship
+    where to leave the ship; it takes a new one when a ship it goes to, or on
+    foot over, is gone. A walk it comes straight back from (``stay``) never leaves a ship
     the whirlpool in sight would take meanwhile (``ship_lost``): that fails
     as "by the whirlpool", about the square, and the party stays aboard. A voyage is priced again too when its next square is one by the whirlpool.
     That drifts about, so where it is now says nothing of the squares further
@@ -165,7 +165,7 @@ class Go:
             return toll + gates.wait(self.sites, (here, *squares), phase)
 
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
-        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(here) or not closed.isdisjoint(self._route)
+        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not closed.isdisjoint(self._route)
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
@@ -338,9 +338,21 @@ class Go:
         """A locked door is next."""
         return not isinstance(self._route[0], str) and chart.locked(self._map_id, *self._route[0])
 
-    def _ship_gone(self, here: Square) -> bool:
-        """No ship lies any more, nor a pirate, where the route goes aboard one."""
-        return any(key == "b" and at not in self.ships | self.pirates for at, key in zip((here, *self._route), self._route))
+    def _ship_gone(self, sight: Sight, chart: Chart, here: Square) -> bool:
+        """No ship lies any more, nor a pirate, where the route goes aboard
+        one, or on foot over one: its square is water again."""
+        there, water = self.ships | self.pirates, chart.open_squares(self._map_id, Transport.SHIP)
+        at, on_foot = here, sight.craft == Transport.FOOT
+        for step in self._route:
+            if step in CHANGES.values():
+                if step == CHANGES[Transport.FOOT] and at not in there:
+                    return True
+                on_foot = step == CHANGES[Transport.SHIP]
+            else:
+                at = step
+                if on_foot and at in water and at not in there:
+                    return True
+        return False
 
     def _quarry(self) -> Set[Square]:
         """Where the pirate is, or was, that the route goes up to, if to any."""
