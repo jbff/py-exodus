@@ -73,15 +73,17 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 |---|---|---|
 | hunt | steps: measured to level 4, old above; what it brings: old | new |
 | raid | old in every band; to level 4 a guess | new |
-| raid_short | measured: 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
+| raid_short | steps and gold: measured in its own games, 2026-12-25; the rest 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
 | mark, mark_kings | measured: 90 and 30 trials, one band; the rest guesses | new |
 | fight, dig | old; dig in one band | new |
-| fountain, light_torch, leave | measured: 134 and 168 errands and 5 trials, one band | new |
-| town, talk, ambrosia, explore, explore_dungeon | old | new |
+| fountain | steps: measured in its own games, 2026-12-25; what it brings: 134 errands, one band | new |
+| light_torch, leave | measured: 168 errands and 5 trials, one band | new |
+| town, talk, sell, ambrosia, explore, explore_dungeon | steps: measured in its own games, 2026-12-25; what they do to the party: old, sell a guess | new |
 | explore_depths | steps: 1,834, measured: the median of 73 won discovery games (it was a guessed 658); what it does to the party: a guess, the old autoplay's trips to the rods | new |
 | talk_locked, dawn | measured: 20 and 10 trials a band; talk_locked a 90th percentile on purpose | new |
-| cast, cast_heal, here, step, wait, open_cast, open_hand | guess, or worked out from the game's rules | new |
-| sell, set_out, castle | guess; sell is dear on purpose | new |
+| cast_heal | the casting: measured in its own games, 2026-12-25; the wait for its magic is the game's own rule, added at the look | new |
+| cast, here, step, wait, open_cast, open_hand | guess, or worked out from the game's rules | new |
+| set_out, castle | guess | new |
 | gate, explore_gate, dawn_gate | worked out from the moons, not a choice | new |
 | ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
 | gold_per_1000_steps | old | new |
