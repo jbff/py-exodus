@@ -163,6 +163,7 @@ def _healers_mp(m: Member, at_least: int) -> int:
 _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "level": lambda m, n: m.level,
     "max_hp": lambda m, n: m.max_hp,
+    "hp": lambda m, n: m.hp,
     "hp_pct": lambda m, n: _pct(m.hp, m.max_hp),
     "heal_pct": lambda m, n: _pct(m.hp, m.max_hp) + POISON * m.poisoned,
     "lasts": lambda m, n: _pct(m.hp, m.max_hp) + POISON if m.poisoned else 100,

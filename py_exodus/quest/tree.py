@@ -333,7 +333,8 @@ def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
     the healer's prices, the magic of the healing and chest spells, a bribe, two and six,
     the levels Lord British stops at, the experience a level takes, a
-    chest's gold, by the spell and by hand, and what a lost game counts for."""
+    chest's gold, by the spell and by hand, what a lost game counts for,
+    and the hit points two shots of a pirate or dragon cannot take."""
     prices = healer_prices()
     spells = {"sanctu": Spell.SANCTU, "alcort": Spell.ALCORT, "surmandum": Spell.SURMANDUM, "appar_unem": Spell.APPAR_UNEM}
     return {
@@ -349,6 +350,7 @@ def game_bars() -> dict[str, int]:
         "chest_gold_spell": chest_gold_spell(),
         "chest_gold_hand": chest_gold_hand(),
         "lost_game": risk.lost_game(),
+        "two_shots": risk.two_shots(),  # more hit points than two shots can take
     }
 
 

@@ -21,6 +21,7 @@ from py_exodus.entities.upkeep import (
 from py_exodus.quest.view import CARDS, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
+from py_exodus.world.shots import SURFACE_MOST
 from tests.quest_helpers import discovery_book, eaten, everyone, paper_game, view
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -391,7 +392,8 @@ def test_emergencies_in_the_specs_order(t):
     """Poison first, as it takes 1 HP a turn and hunger 5 every 10; then food
     before wounds: starving before dying (the user, 2026-12-18). A shooter it
     can get at is fought before anything but a danger (the user, 2026-12-23:
-    "ENGAGE [if no emergency]"): no bar of health of its own. A chest in sight is opened last (round 4). A torch in hand
+    "ENGAGE [if no emergency]"), by a party two shots can't kill (measured,
+    2026-12-25). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
     food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
     guards hunt the party is left before its food, wounds and poison are seen
@@ -411,8 +413,9 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
-        "shooter", ("engage",), (Ask("not_dying"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
-    )  # none of the dangers above it, also one nothing can be done about
+        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
+    )  # none of the dangers above it, also one nothing can be done about; and the hit points for two shots
+    assert t.needs["shot_proof"].test == Test("hp", 2 * SURFACE_MOST + 1, "living") and not t.needs["shot_proof"].ways
     assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (
         "under_fire", ("end_shooting",), (Ask("near_death"),),
     )  # someone near death while a shooter can hit the party: that ends first (the user, 2026-12-24)

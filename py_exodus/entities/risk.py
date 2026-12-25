@@ -68,6 +68,16 @@ def shots(hps: Sequence[int], turns: int) -> int:
     return ceil(sum(cases))
 
 
+def two_shots() -> int:
+    """The hit points that two shots cannot take: one more than twice the
+    most a shot takes. A member with as many is not killed on a walk up to
+    a shooter that draws two volleys, and few draw more (the tree's
+    ``shot_proof``)."""
+    from py_exodus.world.shots import SURFACE_MOST
+
+    return 2 * SURFACE_MOST + 1
+
+
 def trap(hps: Sequence[int], opener: int, disarm: int, level: int = 0) -> int:
     """The toll of a chest opened by hand by the member at ``opener`` of
     these living, who dodges a trap ``disarm`` times in ``ROLLS``

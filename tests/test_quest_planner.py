@@ -27,6 +27,7 @@ from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Erran
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, kept, measure, rest_turns, shortfall, unmet
 from py_exodus.world.grounds import circuits
+from py_exodus.world.shots import SURFACE_HITS
 from tests.quest_helpers import (
     AMBROSIA_GOLD, ARMS, BRITAIN_GATE, BRITISH_GATE, DEPTHS_LEVEL, DEPTHS_TORCHES, FED, KEYS, STARVING, TORCHES, YEW_GATE,
     capturing, discovery_book, eaten, everyone, nearest_ground, outcome, play, view,
@@ -1506,25 +1507,56 @@ def trap(v, disarm=20):
 
 
 SHOOTER = frozenset({"shooter"})
+TWO_SHOTS = risk.two_shots()  # more hit points than two shots can take
 
 
-@pytest.mark.parametrize("kw", [{}, {"gold": 600}, {"levels": (20,) * 4, "gold": 3000}, {"hp": (40,) * 4}])
+def sound(**kw):
+    """A party two shots can't kill: at level 2 or more, with all its hit points."""
+    v = view(**kw)
+    full = (max_hp_at(max(2, m.level)) for m in v.members)
+    return replace(v, members=tuple(replace(m, level=max(2, m.level), max_hp=hp, hp=hp) if m.alive else m for m, hp in zip(v.members, full)))
+
+
+@pytest.mark.parametrize("kw", [{}, {"gold": 600}, {"levels": (20,) * 4, "gold": 3000}])
 def test_a_shooter_it_can_get_at_is_engaged_whatever_the_errand(p, full, kw):
     """THE USER'S RULE (2026-12-23): "reachable, firing monster in sight,
     ENGAGE [if no emergency]". It is prey, no hazard: never go back to
     walking round it, or to looking ahead at its shots. The errand goes on after."""
-    p.now(view(**kw), full)
+    p.now(sound(**kw), full)
     were = ways(p)
-    e = p.now(view(**kw, signals=SHOOTER), full)
+    e = p.now(sound(**kw, signals=SHOOTER), full)
     assert (e.way, e.emergency) == ("engage", "shooter") and ways(p) == [*were, "engage"]
-    p.over("done", view(**kw), full, 5)
-    p.now(view(**kw), full)
+    p.over("done", sound(**kw), full, 5)
+    p.now(sound(**kw), full)
     assert ways(p) == were
+
+
+@pytest.mark.parametrize("hp, engaged", [(TWO_SHOTS, True), (TWO_SHOTS - 1, False), (max_hp_at(1), False)])
+def test_healthy_for_a_shooter_is_more_hit_points_than_two_shots_can_take(p, full, hp, engaged):
+    """Measured (the user, 2026-12-25: "seems like something we could
+    simulate/measure"): a shot takes the same from a member of any level, so
+    a quarter of one's own hit points is 38 for a new Cleric and no health at
+    all. In 2,887 walks up to a shooter, 8 of the 9 with a death began with a
+    member under 150, and no walk drew more than two volleys but 26. So the
+    line is in hit points, from the game's own shots: everyone living with
+    more than two can take. A new party has 150 each: it is not sent. Below
+    the line the party does what it did when it was not healthy: its errand."""
+    assert p.tree.needs["shot_proof"].test == Test("hp", TWO_SHOTS, "living") and TWO_SHOTS == 2 * max(SURFACE_HITS) + 1
+    weak = replace(sound(), members=tuple(replace(m, hp=hp if i == 2 else m.hp) for i, m in enumerate(sound().members)))
+    p.now(weak, full)
+    were = ways(p)
+    e = p.now(replace(weak, signals=SHOOTER), full)
+    assert (e.emergency == "shooter") == engaged and ways(p) == [*were, *(["engage"] if engaged else [])]
+
+
+def test_the_line_for_a_shooter_is_for_the_living(p, full):
+    """A death is an emergency of its own, above the shooter."""
+    assert measure(sound(dead=(2,)), p.tree.needs["shot_proof"].test)
 
 
 @pytest.mark.parametrize("other", ["chest", "gate"])
 def test_the_shooter_comes_before_the_chest_and_the_gate(p, full, other):
-    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20), signals=frozenset({other, "shooter"}))
+    v = replace(chest_in_sight(can_open=True, mp=5, max_mp=20, level=2, max_hp=max_hp_at(2), hp=TWO_SHOTS), signals=frozenset({other, "shooter"}))
     assert p.now(v, full).way == "engage"
 
 

@@ -875,12 +875,12 @@ def _shooter_by(assets, seed, at, shooter, hp, mp=None):
 CHEST_WAYS = {"cast_open", "open_by_hand"}
 
 
-@pytest.mark.parametrize("hp, food, taken", [
-    (300, 150, False),  # no emergency: the pirate, by the coast, is engaged first (the user, 2026-12-23)
-    (100, 150, False),
-    (100, 0, True),  # but not when the danger needs its gold: starving, it is walked to
+@pytest.mark.parametrize("hp, food, taken, engaged", [
+    (300, 150, False, True),  # no emergency: the pirate, by the coast, is engaged first (the user, 2026-12-23)
+    (100, 150, False, False),  # two shots could kill: neither the pirate (2026-12-25) nor the chest in its reach
+    (100, 0, True, False),  # but not when the danger needs its gold: starving, it is walked to
 ])
-def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
+def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken, engaged):
     """Under the bay north of Yew, a chest two squares up the shore, both in
     the reach of the pirate at (26, 6). The view prices the walk and the
     trap by the game's odds (entities/risk.py); the planner weighs them
@@ -900,7 +900,7 @@ def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken):
     assert risk.worth(sum(seen.tolls.values()), chest_gold_hand()) == (hp == 300)
     player.step(sm)
     ways = {e.way for e in player.planner.errands}
-    assert bool(ways & CHEST_WAYS) == taken and ("engage" in ways) != taken, ways
+    assert bool(ways & CHEST_WAYS) == taken and ("engage" in ways) == engaged, ways
     if food == 0:
         assert {e.emergency for e in player.planner.errands} == {"starving"}
 

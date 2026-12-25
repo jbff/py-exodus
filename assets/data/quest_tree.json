@@ -71,6 +71,7 @@
   "near_death": {"label": "someone near death", "sort": "earned", "test": ["near_death", "near_death"], "ways": []},
   "no_heal": {"label": "no magic in hand for a heal", "sort": "earned", "test": ["no_heal"], "ways": []},
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
+  "shot_proof": {"label": "a party two shots can't kill", "sort": "earned", "test": ["hp", "two_shots", "living"], "ways": []},
   "out_of_reach": {"label": "a party out of every shot's reach, where a rest may pass turns", "sort": "packed", "test": ["out_of_reach"], "ways": ["step_out"]},
   "ashore": {"label": "a party on the mainland, where the loss of its ship cannot strand it", "sort": "packed", "test": ["ashore"], "ways": ["go_home"]},
   "in_shelter": {"label": "a party out of every shot's reach, or back in the town at whose gate it stands", "sort": "packed", "test": ["out_of_reach"], "ways": ["go_back_in", "step_out"]},
@@ -508,7 +509,7 @@
   {"id": "dying_held_in", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["held_in"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp", "ways": ["cast_heal"]},
   {"id": "no_light", "label": "to get out of the dark", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "state": "Someone dead", "short": "Raising", "needs": [["free_to_raise"]], "off": ["alive", 1, "everyone"], "need": "alive"},
-  {"id": "shooter", "label": "to get rid of the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "needs": [["not_dying"], ["cured"], ["food", "starving", "living"], ["alive"]], "signal": "shooter", "ways": ["engage"]},
+  {"id": "shooter", "label": "to get rid of the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "needs": [["not_dying"], ["shot_proof"], ["cured"], ["food", "starving", "living"], ["alive"]], "signal": "shooter", "ways": ["engage"]},
   {"id": "chest", "label": "to open the chest in sight", "state": "Chest in sight", "short": "Chest", "signal": "chest", "need": "opened"},
   {"id": "gate", "label": "to step through the moongate in sight", "state": "Moongate in sight", "short": "Moongate", "signal": "gate", "ways": ["step_through"]}
  ]
