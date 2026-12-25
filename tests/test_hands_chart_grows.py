@@ -133,6 +133,20 @@ def test_a_town_filled_in_two_orders_has_the_same_pens_and_ways(assets, full, sh
     assert asked(chart) == asked(full)
 
 
+@pytest.mark.parametrize("map_id, craft", [(SOSARIA, Transport.FOOT), (SOSARIA, Transport.SHIP), (BRITAIN, Transport.FOOT)])
+def test_a_walk_is_the_same_from_every_square_of_it(assets, full, map_id, craft):
+    """``Chart.walks`` keeps one for all its squares: it is what a search
+    from each of them finds, off some squares too, and as the chart grows."""
+    dice, chart = random.Random(7), Chart.blank(assets)
+    squares = dice.sample([(x, y) for y in range(SIZE) for x in range(SIZE)], SIZE * SIZE)
+    for part in (squares[:3000], squares[3000:3900], squares[3900:]):
+        for x, y in part:
+            chart._put(map_id, x, y, full.tile(map_id, x, y))
+        for off in ((), frozenset(dice.sample(squares, 300))):
+            for at in dice.sample(squares, 150):
+                assert chart.walks(map_id, {at}, craft, off) == set(chart._steps(map_id, {at}, craft, off))
+
+
 def test_the_hunts_shore_is_the_charts_as_it_is_now(assets, full):
     near = sorted(HOME, key=lambda at: abs(at[0] - BRITISH_GATE[0]) + abs(at[1] - BRITISH_GATE[1]))
     chart, order = Chart.blank(assets), hunt()

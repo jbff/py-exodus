@@ -128,8 +128,17 @@ class Chart:
         self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT, off: Collection[Square] = ()
     ) -> set[Square]:
         """Every square that can be walked, or sailed, to from ``start``
-        without a step onto those ``off``."""
-        return set(self._steps(map_id, start, craft, off))
+        without a step onto those ``off``. Between open squares every way
+        goes both ways, so it is the same from each of them."""
+        at = self.on_map(map_id, *next(iter(start))) if len(start) == 1 else None
+        away = self.away_squares(map_id)
+        if at not in self.open_squares(map_id, craft) or at in away or at in off:
+            return set(self._steps(map_id, start, craft, off))
+        walked = _walked(self, map_id, craft, frozenset(off), self.changes)
+        if at not in walked:
+            walk = self._steps(map_id, start, craft, off).keys()
+            walked.update(dict.fromkeys(walk - away.keys(), walk))
+        return set(walked[at])
 
     def _steps(
         self, map_id: int, start: set[Square], craft: Transport = Transport.FOOT, off: Collection[Square] = ()
@@ -352,6 +361,13 @@ def _flood(
                 steps[to] = on
                 queue.append(to)
     return steps
+
+
+@lru_cache(maxsize=32)
+def _walked(chart: Chart, map_id: int, craft: Transport, off: frozenset[Square], _changes: int) -> dict[Square, Set[Square]]:
+    """By square, what ``Chart.walks`` has from it, filled in there as it is
+    asked for: for the chart as it is (``_changes``, its count)."""
+    return {}
 
 
 @lru_cache(maxsize=8)

@@ -7,7 +7,7 @@ from functools import lru_cache
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA
+from py_exodus.constants import SOSARIA, Transport
 from py_exodus.entities import risk
 from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import Chart
@@ -96,5 +96,8 @@ def _shut_in(sight: Sight, chart: Chart) -> bool:
 
 @lru_cache(maxsize=64)
 def _way_out(chart: Chart, map_id: int, here: tuple[int, int], craft: str, keys: int, _changes: int) -> bool:
-    """Worked out once for the chart as it is (``_changes``, its count)."""
+    """Worked out once for the chart as it is (``_changes``, its count). A
+    way with no door on it needs no search: the walks have it."""
+    if not chart.walks(map_id, {here}, Transport(craft)).isdisjoint(chart.ways_out(map_id)):
+        return True
     return find(chart, map_id, here, chart.ways_out(map_id), craft=craft, keys=keys) is not None
