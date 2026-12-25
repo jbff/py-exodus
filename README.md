@@ -69,6 +69,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 - **[A whole game in Walkthrough mode](https://youtu.be/onaR90_jIc4)** (1 h 5 min, with chapters), with a party rolled at random, recorded on beta 5. The same game **[in the C64 original's look](https://youtu.be/GRbeHl31TB8)**, or as a timelapse **[in py-exodus's look](https://youtu.be/zFIQWPly5_8)** or **[the C64's](https://youtu.be/uXXPsL3qsRA)**.
 - **[The Tinker's Trailer](https://youtu.be/l9_E0DbpNhw)** (4 minutes): taking the game apart, from a lost batch game to its fix, for people who like a terminal. The guide to the tools is [here](docs/tinkering.md).
 - **[A Very Ultima III Christmas](https://youtu.be/uNPG6ZoilZI)** (1 minute): the Ranger paints a Christmas scene in the game's tiles, one step for each eighth note of Jingle Bells. [`examples/christmas.py`](examples/christmas.py) plays it on your own screen, and `--c64` draws it in the Commodore 64's tiles.
+- **[Santa Visits Ultima III](https://youtu.be/henr2SS0X5w)** (2 minutes): the same scene in the Commodore 64's tiles, with a sleigh at the windows and Santa bringing the presents by moongate.
 
 ## Download
 
