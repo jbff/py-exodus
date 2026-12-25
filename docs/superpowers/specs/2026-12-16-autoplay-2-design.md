@@ -108,7 +108,7 @@ Everything learned adds ways or crosses them off **(user)**:
 
 ### 4.5 Errands
 
-The party chooses when it has no errand, and looks at the quest again whenever an errand ends **(after the game on paper, 2026-12-16)**: if a need earlier in the quest's order than the one the waiting errands are for can be met, those errands are dropped and it chooses afresh. An errand that has set out is always finished. While an emergency is served nobody looks; after it, the same rule holds for the errands that only waited. To choose:
+The party chooses when it has no errand, and looks at the quest again whenever an errand ends **(after the game on paper, 2026-12-16)**: if a need earlier in the quest's order than the one the waiting errands are for can be met, those errands are dropped and it chooses afresh. An errand that has set out is always finished. In an emergency it looks at the ways out instead **(user, 2026-12-25)**: whenever an errand ends there, a way out that lacks nothing and costs less takes the place of one that still waits for something. The quest is not looked at until the emergency is over; then the same rule holds for the errands that only waited. To choose:
 
 1. Work back from "EXODUS has fallen" and take **the first unmet need, in the order of the tree, that has an open way (user)**.
 2. Take its cheapest known way.

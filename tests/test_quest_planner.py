@@ -697,6 +697,38 @@ def test_sharing_out_the_food_costs_what_is_still_to_be_bought_after_it(p, full)
     assert dear - cheap == pytest.approx(p.costs.gold_steps(p._left_to_buy(share, many), 2)) and dear > cheap
 
 
+def test_in_an_emergency_what_waits_gives_place_to_a_cheaper_way_that_lacks_nothing(t, c, full):
+    """Match seeds 1045 and 1064. Near death with no gold the party hunts for
+    what its way out lacks, and gets to know a fountain. It finishes the hunt,
+    then drinks: it went on earning gold for the first way."""
+    dry = fill.everything()
+    for spot in list(dry.spots("fountain:heal")):
+        dry.cross_off("fountain:heal", spot)
+    v = everyone(replace(hurt_by_a_fountain(), at=Spot(SOSARIA, *BRITAIN_GATE)), hp=20, food=STARVING + 5)
+    p = Planner(t, c)
+    hunt = p.now(v, dry)
+    assert (len(p.errands), hunt.way, hunt.emergency) == (2, "hunt_hurt", "dying"), ways(p)
+    assert p.now(v, full) is hunt  # it has set out: it is finished
+    p.over("done", v, full, 50)
+    assert p.now(v, full).way == "fountain" and ways(p) == ["fountain"]
+
+
+def test_in_an_emergency_what_waits_stays_for_a_cheaper_way_that_lacks_something(t, c, full):
+    """With gold for the grocer a short rest is now the cheapest, but its food
+    is still to be bought: the party keeps to the magic it is resting for."""
+    def hurt(gold):
+        v = everyone(view(levels=(5,) * 4, gold=gold, at=Spot(SOSARIA, *BRITAIN_GATE), max_mp=(0, 0, 25, 0)), hp=20, food=STARVING + 5)
+        return replace(v, members=(*v.members[:2], replace(v.members[2], can_heal=True), v.members[3]))
+    p = Planner(t, c)
+    p.now(hurt(0), full)
+    assert ways(p) == ["cast_heal", "rest"]
+    p.over("done", hurt(100), full, 50)
+    p.now(hurt(100), full)
+    afresh = Planner(t, c)
+    afresh.now(hurt(100), full)
+    assert ways(p) == ["cast_heal", "rest"] and ways(afresh) == ["rest_near_death", "grocer"]
+
+
 def test_the_raised_one_is_fed_before_a_healer_is_paid(t, c, full):
     """The same with 54 gold and no fountain: shared out, each has 30 food,
     over the starving line but not fed. The gold buys food first, what it

@@ -76,6 +76,11 @@ class _Plan(NamedTuple):
     needs: list[tuple[Ask, "_Plan"]]  # gates unmet, in order
     shop: list[tuple[Ask, "_Plan"]]  # gold if there is too little, then items
 
+    @property
+    def ready(self) -> bool:
+        """It lacks nothing."""
+        return not self.needs and not self.shop
+
 
 class Planner:
     def __init__(self, tree: Tree, costs: Costs) -> None:
@@ -241,8 +246,10 @@ class Planner:
         """Look at the errands that wait, from the one all the others are
         for. One whose need is met is dropped and one whose way has closed
         fails, each with those above it. All are dropped if the quest has an
-        earlier need with an open way: ``_begin`` then takes that one. If all
-        stand, what the last is asked for, and its plan."""
+        earlier need with an open way: ``_begin`` then takes that one. An
+        emergency has one need: there all give place to a way out that lacks
+        nothing and costs less than the one they wait for. If all stand, what
+        the last is asked for, and its plan."""
         base, urgent = self._base(), self._served[-1][0] if self._served else None
         asks = [a for a in self._quest() if self._unmet(a)]
         if self._served:
@@ -267,6 +274,11 @@ class Planner:
                 del self.errands[i + 1 :]
                 self._fail()
                 return None
+            if urgent and i == base and not plan.ready:
+                other = self._relief(urgent)
+                if other and other.ready and other.cost < plan.cost:
+                    del self.errands[base:]
+                    return None
             asks = [a for a, _ in plan.needs + plan.shop]
             path |= {errand.way}
             # What earns gold for it may spend the gold reserved for it.
@@ -288,7 +300,7 @@ class Planner:
         test = self.tree.test_of(ask, way) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
         errand.steps = self._steps(way, errand.spot, ask) * self.tree.slowed(way, self._view)
-        errand.out = not plan.needs and not plan.shop
+        errand.out = plan.ready
         errand.reserved = plan.gold  # from the start, also while its gates are seen to
         if errand.out:
             if way.buys:  # with the gold no other errand has reserved
@@ -355,7 +367,7 @@ class Planner:
         if not e.ways:
             return self._choose(ask, NO_PATH, gold, e)
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold, e) for w in e.ways)
-        return min((p for p in plans if p and not p.needs and not p.shop), key=lambda p: p.cost, default=None)
+        return min((p for p in plans if p and p.ready), key=lambda p: p.cost, default=None)
 
     # --- needs and ways ---
     def _look(self, view: View, book: Book) -> None:
