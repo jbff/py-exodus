@@ -955,6 +955,23 @@ def test_a_step_out_of_the_fire_is_no_failure(assets, to, result):
     assert any("end_shooting" in key for key in player.planner._aside) == (result != "done")
 
 
+@pytest.mark.parametrize("food, poison, flees", [(150, False, True), (20, False, False), (27, False, False), (150, True, False)])
+def test_only_a_party_that_could_rest_gets_out_of_the_fire(assets, food, poison, flees):
+    """Getting out of a shooter's fire is for the rest it ends in. A party
+    that starves, has not the food for that rest or is poisoned could not take
+    it: 1126 went into the town, came out for a grocer, was shot and went in
+    again, 17 times, to its death. It goes on to what it needs."""
+    sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 30, mp=0)
+    for m in party.members:
+        m.food, m.gold = food, 100
+        if poison:
+            m.character.status = Status.POISONED
+    player = Player(assets, everything())
+    assert "under_fire" in player._view(sm, look(sm)).signals
+    player._ask(sm, look(sm))
+    assert (player.planner.errands[-1].way == "end_shooting") == flees, player.planner.errands
+
+
 def test_a_party_at_a_towns_gate_is_seen_there(assets):
     """The gates of the towns and castles; no dungeon's, nor the Castle of
     Death's, nor Dawn's forest, where there is none to go back into, and

@@ -423,6 +423,8 @@ def test_emergencies_in_the_specs_order(t):
         "under_fire", ("end_shooting",), (Ask("near_death"),),
     )  # someone near death while a shooter can hit the party: that ends first (the user, 2026-12-24)
     assert by_id["under_fire"].need == "hp" and t.ways["end_shooting"].up_to == t.near_death and t.ways["end_shooting"].rests
+    # Out of the fire only for the rest it ends in: all that rest packs, but being out of reach, which it sees to.
+    assert t.ways["end_shooting"].pack == tuple(a for a in t.ways["rest_near_death"].pack if a != Ask("out_of_reach"))
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]

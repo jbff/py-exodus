@@ -206,7 +206,7 @@ class Player:
         seen = view(sight, _party(sm), self.chart, trips, below, self.book, over, isle, known, fed)
         # With someone near death who could rest here, the squares a shooter can hit are no way (the user, 2026-12-24).
         rest = self.planner.tree.ways[_REST]
-        rests = all(measure(seen, self.planner.tree.test_of(ask)) for ask in (*rest.needs, *rest.pack))
+        rests = self.planner.tree.open_to(rest, seen, Ask("hp"))
         self.hands.closed = self.trips.closed = aimed_at(sight, self.chart) if rests else frozenset()
         return replace(seen, unmapped=partial(self.trips.unmapped, sight), robbed=partial(self.trips.robbed, sight))
 

@@ -446,6 +446,7 @@
   },
   "end_shooting": {
    "label": "Ending the shooting: a fight, a rest in town, or out of reach", "short": "Ending the shooting", "does": "end_shooting", "cost": "rest_heal",
+   "pack": [["cured"], ["ashore"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "ends_in_rest": true, "up_to": "near_death",
    "yields": ["hp"]
   },

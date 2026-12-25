@@ -1343,10 +1343,17 @@ def test_in_the_town_it_flees_into_it_rests_until_nobody_is_near_death(play, ass
     assert inside and min(inside[0][2]) < 350 / 4 <= min(inside[-1][2])
 
 
-def test_the_rest_in_the_town_breaks_off_at_the_starving_line(play, assets):
-    line = load().starving
-    inside = _flees_into_britain(play, assets, food=line + 1)
-    assert inside and min(inside[-1][3]) >= line - 1 and min(inside[-1][2]) < 350 / 4
+def test_a_party_without_the_food_for_the_rest_does_not_flee_into_the_town(play, assets):
+    """It went in, broke the rest off at the starving line, came out for a
+    grocer into the same fire and went in again (1126, 17 times, to its death)."""
+    at(play, *BRITAIN)
+    monsters(play, ("dragon", 46, 22))
+    for m in play.party.members:
+        m.character.max_hp = 350
+        m.hp, m.mp, m.gold, m.food = 80, 0, 0, load().starving + 1
+    player = Player.new(assets)
+    player.step(play.sm)
+    assert player.planner.errands and player.planner.errands[-1].way != "end_shooting"
 
 
 def test_in_the_town_it_casts_the_heals_it_has_the_magic_for(play, full):
@@ -1471,13 +1478,20 @@ def weak(play, hp=80, food=140):
 
 @pytest.mark.parametrize("trouble, closes", [
     ("near death", True), ("hurt", False), ("poisoned", False), ("starving", False), ("in reach", False),
+    ("fed for the rest", True), ("short for the rest", False),
 ])  # fmt: skip
 def test_what_a_shooter_can_hit_is_closed_to_who_had_better_rest_first(play, assets, full, trouble, closes):
     """Not to a party that is well enough to engage; nor to one that can't
-    rest, as it is poisoned or starves; nor to one that stands in it."""
+    rest, as it is poisoned or starves; nor to one that stands in it. The
+    food is what this rest eats and the starving line (1133 had 75 each for
+    a rest that eats four, and walked back in for a chest)."""
     at(play, 38, 35 - (trouble == "in reach"))
     monsters(play, ("dragon", 38, 30 + (trouble == "in reach")))
-    weak(play, hp=200 if trouble == "hurt" else 80, food=0 if trouble == "starving" else 140)
+    food = {"starving": 0, "fed for the rest": 40, "short for the rest": 26}.get(trouble, 140)
+    weak(play, hp=200 if trouble == "hurt" else 80, food=food)
+    if trouble == "short for the rest":
+        for m in play.party.members:
+            m.hp = 20  # 68 short of the line: 680 turns, 68 rations
     if trouble == "poisoned":
         struck(play, Status.POISONED)
     sight, player = look(play.sm), Player.new(assets)

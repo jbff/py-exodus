@@ -255,6 +255,15 @@ class Tree:
             return ask
         return replace(ask, at_least=self.starving + rations_eaten(int(turns), slow))
 
+    def open_to(self, way: Way, view: View, asked: Ask) -> bool:
+        """Whether the party as it is could take ``way`` for ``asked`` where it
+        stands: all it needs is so and all it packs is in hand, a rest's food
+        as that rest eats it (``rested``). The one test of "could it rest?":
+        the planner's own, for whoever else asks (the player, of the squares
+        a shooter can hit)."""
+        asks = (*way.needs, *(self.rested(a, view, asked, way) for a in way.pack))
+        return all(measure(view, self.test_of(a)) for a in asks)
+
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
         """The turns ``way``, a rest, takes for ``asked``: the game's
         (quest/view ``rest_turns``), four times as many in a town or on Ambrosia,
