@@ -106,8 +106,9 @@ class Costs:
     def leaving(self, a: Spot, b: Spot | None, below: int | None = None) -> int:
         """The steps of ``travel`` that are spent off Sosaria before the walk
         over it: from inside Ambrosia to a spot off it, the way to its way
-        out, as whoever walks it knows (``below``), and with none the
-        table's figure. They eat a quarter of the food."""
+        out, as whoever walks it knows (``below``: with the way in a dungeon
+        to the spot, which eats the same), and with none the table's figure.
+        They eat a quarter of the food."""
         if b is None or a.map_id != AMBROSIA or b.map_id == AMBROSIA:
             return 0
         return self.way_out if below is None else below

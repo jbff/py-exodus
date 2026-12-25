@@ -149,7 +149,7 @@ class Trips:
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
         self._fed: bool | None = None  # food for a step through a moongate
-        self._out: tuple[Route | None] | None = None  # the way out of Ambrosia, if there is one
+        self._out: tuple[Passage | None] | None = None  # the way out of Ambrosia, if there is one
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
@@ -398,14 +398,11 @@ class Trips:
         the hit points its fights take, on the average: out
         of the dungeon the party is in, and into the spot's; or from the one
         to the other in one dungeon. From inside Ambrosia to a spot off it,
-        the sail to its way out. None: neither is in a dungeon, or no
-        such way is known."""
+        the sail to its way out, in the place of the way out of a dungeon.
+        None: neither is in a dungeon or on Ambrosia, or no such way is known."""
         if spot is None:
             return None
         self._look_from(sight)
-        if sight.map_id == AMBROSIA != spot.map_id:  # to the way out, by a ship it knows of
-            out = self._sail(sight)
-            return (out.steps, 0) if out else None
         levels, inside = self._chart.levels, sight.place == "dungeon"
         into = levels.holds(spot.map_id)
         goal, ways = (spot.x, spot.y, spot.z), []
@@ -415,16 +412,19 @@ class Trips:
             goals = (goal,) if here else below.way_out(levels, sight.map_id)
             ways.append(min(filter(None, map(found.get, goals)), key=lambda p: p.turns + p.hurt, default=None))
             into = into and not here
+        elif sight.map_id == AMBROSIA != spot.map_id:
+            ways.append(self._sail(sight))
         if into:
             found = self._from_the_door(sight, levels.anew(), spot.map_id, Order.depth)
             ways.append(found.get(goal) if found else None)
         return None if not ways or None in ways else (sum(p.turns for p in ways), sum(p.hurt for p in ways))
 
-    def _sail(self, sight: Sight) -> Route | None:
+    def _sail(self, sight: Sight) -> Passage | None:
         """The hands' way from where the party is on Ambrosia to its way out: found once a look."""
         if self._out is None:
             ships, exits = sea.ships(self._book, AMBROSIA), self._chart.exits(AMBROSIA)
-            self._out = (route.find(self._chart, AMBROSIA, (sight.x, sight.y), exits, craft=sight.craft, ships=ships),)
+            way = route.find(self._chart, AMBROSIA, (sight.x, sight.y), exits, craft=sight.craft, ships=ships)
+            self._out = (Passage(way.steps, 0, frozenset()) if way else None,)
         return self._out[0]
 
     def _look_from(self, sight: Sight) -> None:

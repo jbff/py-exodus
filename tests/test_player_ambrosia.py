@@ -7,7 +7,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START, TOP_LEVEL, Direction, Status
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.stat_targets import stats_short
-from py_exodus.hands import route, sea
+from py_exodus.hands import below, route, sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.eyes import look
 from py_exodus.player.player import Player
@@ -173,6 +173,20 @@ def test_from_ambrosia_the_way_to_a_place_on_sosaria_is_priced_with_the_way_out(
     by_ship = trips.below(look(play.sm), healer)
     assert by_ship is not None and 0 < by_ship < 20  # to the frigate by the shore, aboard, and out
     assert trips.below(look(play.sm), Spot(AMBROSIA, 6, 6)) is None  # a shrine: nothing to leave
+
+
+def test_from_ambrosia_a_place_in_a_dungeon_is_priced_with_the_way_down_to_it_too(play, full):  # noqa: F811
+    """It was priced as if it stood at the dungeon's door."""
+    on_ambrosia(play)
+    book = Book()
+    book.note_ships(AMBROSIA, (), {(POND[0], POND[1] - 2)})
+    trips, sight = Trips(full, load(), book=book), look(play.sm)
+    rod = next(s for s in everything().spots("rod:kings") if s.z == 0)
+    door = Spot(rod.map_id, 1, 1)
+    x, y = next(iter(full.ways_in(rod.map_id)))
+    sail = trips.below(sight, Spot(SOSARIA, x, y))
+    way = below.find(full.levels, rod.map_id, (1, 1, 0, "east"), [tuple(rod[1:])], sight.members)
+    assert trips.below(sight, door) == sail and trips.below(sight, rod) >= sail + len(way.squares)
 
 
 def test_the_way_out_of_ambrosia_is_looked_for_once_a_look(play, full, monkeypatch):  # noqa: F811
