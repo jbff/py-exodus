@@ -187,7 +187,7 @@ def test_no_heal_in_hand_is_nobody_living_with_its_magic(t):
 def test_a_chest_is_the_spells_while_someone_can_cast_it_or_rest_for_it(t):
     """By hand with no caster living, or with the casters spent and someone
     poisoned or starving: a rest passes its turns in that."""
-    test, cost, line = t.needs["no_chest_spell"].test, Spell.APPAR_UNEM.cost, t.starving
+    test, cost, line = t.needs["by_hand"].test, Spell.APPAR_UNEM.cost, t.starving
     assert test.at_least == line
     for can, mp, alive, food, poisoned, is_so in (
         (False, 99, True, line, False, True), (True, cost, True, 0, True, False), (True, cost - 1, True, line, False, False),
@@ -197,6 +197,7 @@ def test_a_chest_is_the_spells_while_someone_can_cast_it_or_rest_for_it(t):
         first = replace(v.members[0], mp=mp, max_mp=99, alive=alive, can_open=can)
         v = replace(v, members=(first, replace(v.members[1], poisoned=poisoned), *v.members[2:]))
         assert measure(v, test) == is_so, (can, mp, alive, food, poisoned)
+        assert measure(replace(v, at=Spot(17, 5, 5, 1)), test)  # below ground always: its toll decides
 
 
 def test_whoever_can_cure_can_heal_for_less():
@@ -584,7 +585,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_raise", "no_chest_spell", "ship_at_hand", "heal_ready")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_raise", "by_hand", "ship_at_hand", "heal_ready")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -991,7 +992,7 @@ def test_a_chest_in_sight_is_opened_by_the_spell_else_by_hand(t):
     assert t.needs["open_mp"].test == Test("open_mp", Spell.APPAR_UNEM.cost, "any")
     assert t.needs["open_mp"].ways == ("rest_by_chest",)
     assert Ask("out_of_reach") in t.ways["rest"].pack
-    assert t.ways["open_by_hand"].needs == (seen, Ask("no_chest_spell"))
+    assert t.ways["open_by_hand"].needs == (seen, Ask("by_hand"))
     assert t.ways["open_by_hand"].pack == ()
     assert t.ways["cast_open"].risks == ("chest_walk",)
     assert t.ways["open_by_hand"].risks == ("chest_walk", "chest_trap")

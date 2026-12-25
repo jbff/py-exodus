@@ -245,11 +245,16 @@ def too_poor(view: View) -> bool:
     return bool(fees) and view.gold < min(fees)
 
 
-def no_chest_spell(view: View, food: int) -> bool:
-    """Nobody living can cast the chest spell now, nor rest for its magic as
+def by_hand(view: View, food: int) -> bool:
+    """Whether a chest may be opened by hand. Below ground always (the user,
+    2026-12-25): magic comes back every fourth turn there, and what a trap may
+    cost is weighed by the risk rule (the toll ``chest_trap``). Else when
+    nobody living can cast the chest spell now, nor rest for its magic as
     the party stands: nobody ever can, or the casters are out of magic and
     someone is poisoned or under the starving line, ``food`` (the user,
     2026-12-19: starving, the best at it opens the chest by hand)."""
+    if view.at.map_id in DUNGEONS:
+        return True
     living = [m for m in view.members if m.alive]
     casters = [m for m in living if m.can_open]
     if any(m.mp >= Spell.APPAR_UNEM.cost for m in casters):
@@ -270,7 +275,7 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     # share would bring the hungriest that much.
     "uneven_food": lambda v, n: share_would_bring(v),
     "shared": lambda v, n: n * (share_would_bring(v) < n),
-    "no_chest_spell": lambda v, n: n * no_chest_spell(v, n),  # the bar is the starving line
+    "by_hand": lambda v, n: n * by_hand(v, n),  # the bar is the starving line
     "too_poor": lambda v, n: int(too_poor(v)),
     "fed_for_gate": lambda v, n: int(v.fed_for_gate()),
     "no_heal": lambda v, n: int(not any(m.alive and _able(m, m.can_heal) >= Spell.SANCTU.cost for m in v.members)),

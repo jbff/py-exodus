@@ -1711,7 +1711,17 @@ def test_a_danger_that_does_not_need_its_gold_leaves_a_dear_chest(p, full):
     assert e.emergency == "poisoned" and not {"cast_open", "open_by_hand"} & set(ways(p))
 
 
-def test_never_by_hand_while_someone_living_can_cast_it(p, full):
+@pytest.mark.parametrize("mp", (0, 20))
+@pytest.mark.parametrize("trap, way", [(5, "open_by_hand"), (5000, "cast_open")])
+def test_below_ground_by_hand_while_the_trap_may_cost_less_than_the_chest_brings(p, full, trap, way, mp):
+    """The user, 2026-12-25: the Thief opens a dungeon's chests, and the
+    Cleric's magic is kept. One too dangerous by hand is still the spell's."""
+    v = replace(chest_in_sight(tolls={"chest_trap": trap}, can_open=True, mp=mp, max_mp=20), at=Spot(17, 5, 5, 1))
+    p.now(v, full)
+    assert ways(p)[0] == way
+
+
+def test_never_by_hand_outside_while_someone_living_can_cast_it(p, full):
     v = chest_in_sight()
     v = replace(v, members=(replace(v.members[0], can_open=True, max_mp=20), *v.members[1:]))
     assert p.now(v, full).way != "open_by_hand"
