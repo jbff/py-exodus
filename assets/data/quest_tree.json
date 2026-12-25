@@ -507,13 +507,13 @@
   {"id": "poisoned", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["free_to_cure"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_by_fountain", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["poison_waits"]], "off": ["cured", 1, "living"], "need": "cured", "best": "cure_fountain"},
   {"id": "poisoned_held_in", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["held_in"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
+  {"id": "shooter", "label": "to get rid of the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "needs": [["not_dying"], ["shot_proof"], ["cured"], ["alive"]], "signal": "shooter", "ways": ["engage"]},
   {"id": "starving", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["free_to_go"]], "off": ["food", "starving", "living"], "fill": ["food", "fed", "living"], "need": "food"},
   {"id": "starving_held_in", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["held_in"]], "off": ["food", "starving", "living"], "fill": ["food", "fed", "living"], "need": "food", "ways": ["share_food"]},
   {"id": "dying", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["free_to_go"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp"},
   {"id": "dying_held_in", "label": "to keep someone alive", "state": "Someone dying", "short": "Healing", "needs": [["held_in"]], "off": ["hp_pct", "near_death", "living"], "fill": ["heal_pct", "fit", "living"], "need": "hp", "ways": ["cast_heal"]},
   {"id": "no_light", "label": "to get out of the dark", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["leave"]},
   {"id": "death", "label": "to raise the dead", "state": "Someone dead", "short": "Raising", "needs": [["free_to_raise"]], "off": ["alive", 1, "everyone"], "need": "alive"},
-  {"id": "shooter", "label": "to get rid of the shooter in sight", "state": "Shooter in sight", "short": "Shooter", "needs": [["not_dying"], ["shot_proof"], ["cured"], ["food", "starving", "living"], ["alive"]], "signal": "shooter", "ways": ["engage"]},
   {"id": "chest", "label": "to open the chest in sight", "state": "Chest in sight", "short": "Chest", "signal": "chest", "need": "opened"},
   {"id": "gate", "label": "to step through the moongate in sight", "state": "Moongate in sight", "short": "Moongate", "signal": "gate", "ways": ["step_through"]}
  ]
