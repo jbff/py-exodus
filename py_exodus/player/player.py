@@ -199,7 +199,7 @@ class Player:
 
     def _view(self, sm: Any, sight: Sight) -> View:
         sea.note(sight, self.book)  # a ship in sight counts at once
-        self.trips.closed = frozenset()
+        self.trips.closed = self.trips.shunned = frozenset()
         trips, below = partial(self.trips.toll, sight), partial(self.trips.below, sight)
         over, isle, known = partial(self.trips.over, sight), self.trips.on_isle(sight), self.trips.known(sight)
         fed = partial(self.trips.fed_for_gate, sight)
@@ -207,7 +207,11 @@ class Player:
         # With someone near death who could rest here, the squares a shooter can hit are no way (the user, 2026-12-24).
         rest = self.planner.tree.ways[_REST]
         rests = self.planner.tree.open_to(rest, seen, Ask("hp"))
-        self.hands.closed = self.trips.closed = aimed_at(sight, self.chart) if rests else frozenset()
+        aimed = aimed_at(sight, self.chart)
+        self.hands.closed = self.trips.closed = aimed if rests else frozenset()
+        # And a party two shots could kill a member of goes round them where there is a way (the user, 2026-12-25).
+        proof = measure(seen, self.planner.tree.test_of(Ask("shot_proof")))
+        self.hands.shunned = self.trips.shunned = frozenset() if proof or rests else aimed
         return replace(seen, unmapped=partial(self.trips.unmapped, sight), robbed=partial(self.trips.robbed, sight))
 
     # --- saving ---
