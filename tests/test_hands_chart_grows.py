@@ -147,6 +147,17 @@ def test_a_walk_is_the_same_from_every_square_of_it(assets, full, map_id, craft)
                 assert chart.walks(map_id, {at}, craft, off) == set(chart._steps(map_id, {at}, craft, off))
 
 
+def test_no_square_off_a_towns_edge_is_open_but_as_a_way_out(assets, full):
+    """``Chart.walks`` takes every open square that takes nobody away for one
+    the party can come back from: none off the map may be."""
+    for chart in (full, Chart.blank(assets)):
+        for map_id in (m for m in assets.map_defs if chart._holds(m) and not chart.wraps(m)):
+            for craft in Transport:
+                for x, y in chart.open_squares(map_id, craft).keys() - chart.away_squares(map_id).keys():
+                    assert 0 <= x < SIZE and 0 <= y < SIZE, (map_id, craft, x, y)
+            assert all(chart.takes_away(map_id, *at) for i in range(-1, SIZE + 1) for at in ((i, -1), (-1, i), (i, SIZE), (SIZE, i)))
+
+
 def test_the_hunts_shore_is_the_charts_as_it_is_now(assets, full):
     near = sorted(HOME, key=lambda at: abs(at[0] - BRITISH_GATE[0]) + abs(at[1] - BRITISH_GATE[1]))
     chart, order = Chart.blank(assets), hunt()

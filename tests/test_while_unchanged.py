@@ -1,5 +1,7 @@
 """What is said of the characters is worked out again as soon as anything of
 theirs is another (entities/character.while_unchanged)."""
+from enum import Enum
+
 import pytest
 
 from py_exodus.constants import ArmorType, Profession, Race, Sex, Status, WeaponType
@@ -47,3 +49,12 @@ def test_one_who_leaves_or_changes_places_is_seen(asked):
     assert ask() == 2
     people.pop()
     assert ask() == 3
+
+
+def test_what_is_kept_shares_nothing_that_changes_in_place():
+    """The values are copied one level deep: a set, or a list in a dict or in
+    a list, would change in what is kept too, and nobody would see it."""
+    for field, value in vars(Character()).items():
+        inside = value if isinstance(value, list) else value.values() if isinstance(value, dict) else (value,)
+        for one in inside:
+            assert isinstance(one, (int, str, Enum, type(None))), f"{field}: while_unchanged does not copy {one!r}"
