@@ -139,7 +139,10 @@ class Trips:
         #: walked to, and all those ways, as far as they are found.
         self._found_by: tuple = ()
         self._walks: dict[tuple, Route | None] = {}
+        #: The searches those walks have begun, and what all of them hang on
+        #: but where they start. The party moves on; the moongates stay.
         self._begun: gates.Begun = {}
+        self._begun_by: tuple = ()
         # Good for one look: the tolls asked for, and the ways from where
         # the party stands in a dungeon.
         self._sight: Sight | None = None
@@ -219,9 +222,12 @@ class Trips:
         found by is the same: for the whole of a visit to a town or a dungeon."""
         ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
         start, fire, said = self._start(sight), self._under_fire(sight), word(self._book)
-        found_by = start, said, sight.craft, sight.marks, sight.moons, fire, ships, sites, self._chart.land(SOSARIA), self.closed
+        begun_by = said, sight.marks, fire, ships, self._chart.land(SOSARIA), self.closed
+        found_by = start, sight.craft, sight.moons, sites, begun_by
         if found_by != self._found_by:
-            self._found_by, self._walks, self._begun = found_by, {}, {}
+            from_gates = set(sites.values()) if begun_by == self._begun_by else ()
+            self._begun = {terms: ways for terms, ways in self._begun.items() if terms[0] in from_gates}
+            self._found_by, self._begun_by, self._walks = found_by, begun_by, {}
         if goals not in self._walks:
             over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites, self._begun, said, self.closed)
             self._walks[goals] = over() if start and goals else None

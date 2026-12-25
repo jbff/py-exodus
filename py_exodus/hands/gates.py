@@ -177,6 +177,11 @@ def may_try(table: Sites, site: int, phase: int) -> bool:
     return _safe(site, _NUMBERS.difference(table), phase)
 
 
+def _unknown(table: Sites, site: int) -> frozenset[int]:
+    """The numbers a gate of ``site`` may lead to whose site is not known."""
+    return _NUMBERS.difference(table, {site})
+
+
 def news(table: Sites, site: int, phase: int, walk: int, last: int | None = None) -> frozenset[tuple[int, int]]:
     """When a gate of the site numbered ``site`` may carry a party that has
     ``walk`` turns to it to a number whose site is not known: the turn,
@@ -184,7 +189,7 @@ def news(table: Sites, site: int, phase: int, walk: int, last: int | None = None
     show. None is later than ``last`` turns (none given: than a whole round of
     the moons after the walk); empty: no gate will."""
     last = walk + moons.CYCLE if last is None else last
-    unknown = _NUMBERS.difference(table, {site})
+    unknown = _unknown(table, site)
     turns = {(_turn(site, unknown, _clock(phase, count), walk), count) for count in _COUNTS}
     return frozenset((t, moons.phase_after(phase, count, t)) for t, count in turns if t is not None and t <= last)
 
@@ -203,7 +208,7 @@ def in_sight(
     for a party that goes there by land or with one of ``ships`` (and the
     ``word`` it may have heard)."""
     site, here = opened(sight), (sight.x, sight.y)
-    if site is None:
+    if site is None or not _unknown(table, sight.moons[0]):
         return frozenset()
     way = _HERE if site == here else way_over(sight, chart, here, chart.beside(SOSARIA, {site}), ships=ships, word=word)
     if way is None:

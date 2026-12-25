@@ -26,6 +26,7 @@ from py_exodus.quest.fill import everything
 from py_exodus.quest.planner import Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, no_trips
+from py_exodus.world import moons
 from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import GREMLINS_TAKE, NO_STEP, fight_odds
 from py_exodus.world.map import DungeonTile
@@ -311,6 +312,24 @@ def test_the_walk_by_gate_is_as_long_as_the_hands_take(play, chart, t, phase):
     go.sites = gates.sites(book, SOSARIA)
     end, keys, _ = walk(play, go, chart)
     assert end == Done() and outside - 4 < len(keys) <= outside
+
+
+def test_the_searches_from_the_gates_kept_on_a_walk_change_no_way(play, chart, t):
+    """The party walks and the moons turn: the ways it has are those of
+    one that looks for the first time."""
+    book = everything()
+    trips, asked = Trips(chart, t, book), (SNAKE_ROD, door(chart, SNAKE_ROD.map_id), *book.spots("shrine"), *book.spots("grocer"))
+    by_the_gate(play, 0)
+    play.screen.creatures.clear()
+    x, y, gates_taken = play.party.x, play.party.y, 0
+    street = sorted(chart.walks(SOSARIA, {(x, y)}), key=lambda at: abs(at[0] - x) + abs(at[1] - y))[:40:5]
+    for phase, at in enumerate(street):
+        play.party.x, play.party.y = at
+        sight = replace(look(play.sm), moons=moons.phases(phase))
+        ways = [trips.over(sight, spot) for spot in asked]
+        assert ways == [Trips(chart, t, book).over(replace(sight), spot) for spot in asked]
+        gates_taken += any(ways)
+    assert gates_taken > 3
 
 
 def test_no_gate_where_there_is_a_way_by_land_or_none_is_known(play, chart, t):
