@@ -182,7 +182,7 @@ class Shadow:
         self.book, self.chart, self.full = fill.new(), Chart.blank(assets), player.book
         self.pen = Pen(self.book, self.chart, player.planner.tree)
         self._last = None
-        hands, notice, write = player.hands, player.hands._notice, player.pen.write
+        hands, notice, write, answered = player.hands, player.hands._notice, player.pen.write, player.pen.answered
 
         def noticed(sight: Any) -> None:
             arrives = sight.map_id != hands._map_id
@@ -198,7 +198,11 @@ class Shadow:
             write(sight, order)
             self.pen.write(sight, order)
 
-        hands._notice, player.pen.write = noticed, written
+        def heard(sight: Any, asked: Any) -> None:
+            answered(sight, asked)
+            self.pen.answered(sight, asked)
+
+        hands._notice, player.pen.write, player.pen.answered = noticed, written, heard
 
     def lines(self) -> list[str]:
         out = []

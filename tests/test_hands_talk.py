@@ -380,6 +380,7 @@ class _WithPen:
 
     def step(self, sm):
         sight = self.hands.look(sm)
+        self.pen.answered(sight, self.order)
         answer = self.hands.step(sm, sight)
         self.pen.write(sight, self.order)
         return answer
@@ -409,6 +410,22 @@ def test_the_four_round_the_circle_are_heard_on_one_visit(assets):
     end = run(play, _WithPen(play, order, book), limit=4000)[0]
     assert end in (Done(), Failed("not there"))  # one more walks about in the woods, and may be lost there
     assert len(book.spots("in_circle")) == 4 and book.spots("circle") == (Spot(YEW, *PRAY_SQUARE),)
+
+
+def test_the_circles_line_is_noted_of_who_said_it_with_somebody_else_beside_the_party_too(assets):
+    """Match seed 1053: the next one to talk to was chosen by the look that
+    showed the line, and the line was noted of them; the party prayed a
+    square off for the rest of the game."""
+    play, book = new_game(assets, seed=4), Book()
+    party(play)
+    spot, town = into(play, YEW), play.sm.current_screen
+    (x, y), folk = PRAY_SQUARE, town.game_map.npcs
+    round_it = [n for n in folk if abs(n.x - x) == abs(n.y - y) == 3]
+    other = next(n for n in folk if n.movement == "WANDER")
+    town.avatar_x, town.avatar_y, other.x, other.y, other.movement = x + 3, y - 4, x + 3, y - 5, "FIXED"
+    run(play, _WithPen(play, Order("talk", "learn", spot, shop="untalked"), book), limit=4000)
+    assert {(s.x, s.y) for s in book.spots("in_circle")} == {(n.x, n.y) for n in round_it}
+    assert book.spots("circle") == (Spot(YEW, x, y),)
 
 
 AT_THE_PUB, AT_THE_ORACLE = ("pub_line", PUB, "pub"), ("oracle_line", ORACLE, "oracle")

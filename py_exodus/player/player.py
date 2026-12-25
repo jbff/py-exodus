@@ -108,11 +108,13 @@ class Player:
         if on_a_map:
             self.hands.note(sight)  # first: the planner is asked by what this look shows
             self._ask(sm, sight)
+        if asked is not None:
+            self.pen.answered(sight, asked)
         over = Done() if sight.over and _party(sm).exodus_defeated else Failed("over")
         if self._now is None:
             return over if sight.over else Done() if on_a_map else Wait()
         answer = self.hands.step(sm, sight)
-        self.pen.write(sight, self._now.order, asked)  # the hands have noted the look; the errand's end is heard after
+        self.pen.write(sight, self._now.order)  # the hands have noted the look; the errand's end is heard after
         if answer == Failed("over"):  # the hands can't tell a win from a dead party
             answer = over
         if isinstance(answer, Press):

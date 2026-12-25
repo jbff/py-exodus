@@ -265,7 +265,7 @@ def test_the_circle_is_the_middle_of_the_four_who_stand_round_it(assets, play):
     for x, y in ((45, 51), (51, 51), (51, 45), (45, 45)):
         assert not book.spots("circle")
         order = Order("talk", "learn", BRITAIN, shop="untalked", memory={"to": [x, y]})
-        pen(book, Chart.blank(assets)).write(replace(yew, said=(Book.CIRCLE_SAID,)), order)
+        pen(book, Chart.blank(assets)).answered(replace(yew, said=(Book.CIRCLE_SAID,)), order)
     assert book.spots("circle") == (Spot(yew.map_id, *PRAY_SQUARE),)
 
 

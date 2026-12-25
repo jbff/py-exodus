@@ -68,21 +68,22 @@ class Pen:
         self._mapped: tuple = ()  # the map, the chart's and the Book's changes at the last writing of a map
         self._below = -1  # the levels' changes at the last writing from them
 
-    def write(self, sight: Sight, order: Order | None = None, asked: Order | None = None) -> None:
-        """What is new in this look, and in the order's notes. ``asked``: the
-        order whose key the look answers, if the planner has gone on to another."""
-        asked = asked or order
+    def answered(self, sight: Sight, asked: Order) -> None:
+        """What is said in answer to ``asked``, whose key was the last: before
+        its job goes on, whose notes are then of the next one it talks to."""
+        if asked.does == "talk" and (at := talk_jobs.in_the_circle(asked, sight)):
+            self._book.add("in_circle", Spot(sight.map_id, *at), sight.turn)
+            self._circle(sight.map_id, sight.turn)
+        for price, line in lines_sold(asked.shop).items() if asked.shop in LINE_SELLERS else ():
+            if talk_jobs.said(sight, " ".join(line.split()).upper()):
+                self._book.note_line(asked.shop, price)
+
+    def write(self, sight: Sight, order: Order | None = None) -> None:
+        """What is new in this look, and in the order's notes."""
         here = Spot(sight.map_id, sight.x, sight.y, sight.level)
         self._hear(sight, here)
         if order is not None:
             self._notes(order, sight.turn)
-        if asked is not None:
-            if asked.does == "talk" and (at := talk_jobs.in_the_circle(asked, sight)):
-                self._book.add("in_circle", Spot(sight.map_id, *at), sight.turn)
-                self._circle(sight.map_id, sight.turn)
-            for price, line in lines_sold(asked.shop).items() if asked.shop in LINE_SELLERS else ():
-                if talk_jobs.said(sight, " ".join(line.split()).upper()):
-                    self._book.note_line(asked.shop, price)
         if sight.foe is not None and self._in_a_town(sight.map_id):
             self._book.note_foe(sight.map_id, sight.foe)
         if self._chart.levels.changes != self._below:

@@ -133,6 +133,8 @@ class Learner:
             figures=what.pop("figures", ()), seen=what.pop("seen", {}), craft="foot", members=(), turn=1, over=False, **what,
         )  # fmt: skip
         self.chart.note(sight)
+        if order is not None:
+            self.pen.answered(sight, order)
         self.pen.write(sight, order)
         for _, facts in clues.read(" ".join(sight.said)):
             for fact in facts:
