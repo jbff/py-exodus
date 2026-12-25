@@ -295,7 +295,7 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "rods", "trials"}
     for key, row in home.BELOW.items():
         few = row["n"] < script.MIN_SAMPLES
-        assert ("steps" in row) == (key not in script.costs_games.STEPS)  # one home for each
+        assert ("steps" in row) == (key not in script.costs_games.OUTINGS)  # one home for each
         if "steps" in row:
             assert script.ESTIMATES[key] == row["steps"]
             measured = data["do"][key][home.MEASURED_IN]
@@ -318,8 +318,8 @@ def test_what_its_outings_take_is_from_its_own_whole_games():
     home = script.costs_games
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert home.games(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
-    assert "gold" not in script.costs_below.BELOW["raid_short"] and not set(home.STEPS) & set(script.costs_towns.LONG_VISITS)
-    for key, bands in home.STEPS.items():
+    assert "gold" not in script.costs_below.BELOW["raid_short"] and not set(home.OUTINGS) & set(script.costs_towns.LONG_VISITS)
+    for key, bands in home.OUTINGS.items():
         assert tuple(bands) == script.LABELS and script.ESTIMATES[key] == tuple(steps for steps, _n in bands.values())
         for label, (steps, n) in bands.items():
             guess = {"guess": True} if n < script.MIN_SAMPLES else {}

@@ -19,7 +19,7 @@ with either, in about 3% fewer turns.
 from __future__ import annotations
 
 #: By key and band: the turns, and how many outings they are from.
-STEPS = {
+OUTINGS = {
     "ambrosia": {"1-4": (385, 0), "5-9": (385, 47), "10-17": (510, 60), "18-25": (340, 745)},
     "explore": {"1-4": (52, 117), "5-9": (37, 394), "10-17": (37, 0), "18-25": (56, 31)},
     "explore_dungeon": {"1-4": (242, 0), "5-9": (242, 389), "10-17": (249, 124), "18-25": (249, 0)},
@@ -35,9 +35,9 @@ RAID_SHORT_GOLD = {"1-4": 610, "5-9": 610, "10-17": 380, "18-25": 325}
 
 
 def games(data: dict, least: int) -> dict:
-    """The table with STEPS and RAID_SHORT_GOLD in; a figure from fewer than
+    """The table with OUTINGS and RAID_SHORT_GOLD in; a figure from fewer than
     ``least`` outings is marked a guess."""
-    for key, bands in STEPS.items():
+    for key, bands in OUTINGS.items():
         for label, (steps, n) in bands.items():
             guess = {"guess": True} if n < least else {}
             data["do"].setdefault(key, {})[label] = {"steps": steps, "n": n, "from": "ap2 games", **guess}

@@ -41,7 +41,7 @@ ESTIMATES = {
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items() if "steps" in row}  # as Autoplay 2.0 makes them
-ESTIMATES |= {key: tuple(steps for steps, _n in bands.values()) for key, bands in costs_games.STEPS.items()}
+ESTIMATES |= {key: tuple(steps for steps, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.GUESS.items()}
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
