@@ -4,9 +4,13 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import ap2_batch  # noqa: E402
+
+from py_exodus.autoplay.batch import build_party  # noqa: E402
 
 PARTY = {"hp": [90, 80], "max": [150, 150], "mp": [0, 0], "food": [40, 30], "gold": [10, 5], "level": [1, 2]}
 
@@ -57,3 +61,19 @@ def test_a_game_that_was_cut_off_has_no_end(tmp_path):
     assert ap2_batch.ended(tmp_path / "none.jsonl") is None
     assert ap2_batch.ended(written(tmp_path, 1, state(100), cut='{"kind": "end", "se')) is None
     assert ap2_batch.ended(written(tmp_path, 2, end(100)))["turn"] == 100
+
+
+@pytest.mark.parametrize("discovery", [False, True])
+def test_a_randomish_game_has_the_old_autoplays_party_of_the_seed(tmp_path, discovery):
+    """So the two can be compared seed by seed; and the file says who they are."""
+    def dealt(**how):
+        return [(m.name, m.race.name, m.profession.name, m.strength) for m in build_party(world_seed=4, **how).members]
+
+    def played(*party):
+        ap2_batch.play(4, tmp_path, discovery, 20, *party)
+        first = ap2_batch.lines(tmp_path / "seed004.jsonl")[0]
+        assert first["kind"] == "party"
+        return [(m["name"], m["race"], m["class"], m["strength"]) for m in first["members"]]
+
+    assert played("randomish") == dealt(random_party=True) != dealt()
+    assert played() == played("standard") == dealt()

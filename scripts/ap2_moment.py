@@ -61,6 +61,7 @@ class Moment:
 
 def make_moment(
     seed: int, out: Path, *, discovery: bool = False, turn: int | None = None, most: int = ap2_batch.MOST_TURNS,
+    party: str = watch_ap2.STANDARD,
 ) -> Moment:
     """Save seed ``seed``'s game at the moment, in a folder under ``out``."""
     if out.resolve() == OWN.resolve():
@@ -70,30 +71,30 @@ def make_moment(
 
     def stop_at(sm: Any, player: Player) -> bool:
         nonlocal due, folder, stood
-        party = getattr(sm.current_screen, "party", None)
-        if party is None:
+        ours = getattr(sm.current_screen, "party", None)
+        if ours is None:
             return False
-        due = due or (any(m.is_disabled() for m in party.members) if turn is None else party.moves >= turn)
+        due = due or (any(m.is_disabled() for m in ours.members) if turn is None else ours.moves >= turn)
         if not _on_the_surface(sm):
             return False
         if not due:
-            stood = party.moves
+            stood = ours.moves
             return False
         player.hands.stop(sm)  # the game's switches go back, as F9 does it
         if discovery:
-            party.autoplay2 = player.known()  # as the game's window saves it (ap2_controller.py)
-        folder = out / f"{seed}-{mode}-{party.moves}"
-        SaveSystem.save_game(party, folder / PARTY_FILE, extra={"overworld": sm.current_screen.world_block()})
+            ours.autoplay2 = player.known()  # as the game's window saves it (ap2_controller.py)
+        folder = out / f"{seed}-{mode}-{ours.moves}"
+        SaveSystem.save_game(ours, folder / PARTY_FILE, extra={"overworld": sm.current_screen.world_block()})
         return True
 
     # Without --headless the notebook is kept too, for the mini map and F5.
-    args = watch_ap2.arguments(["--win", "--turns", str(most)] + ["--discovery"] * discovery)
+    args = watch_ap2.arguments(["--win", "--turns", str(most), "--party", party] + ["--discovery"] * discovery)
     game = watch_ap2.opening(seed, args, watch_ap2.load_assets(), lambda sm, pressed: None, stop_at=stop_at)
     if folder is not None:
         look = load_settings(OWN / SETTINGS_FILE)  # the player's look and sound
         save_settings({**look, "trace": "on", "autoplay_mode": mode}, folder / SETTINGS_FILE)
     elif turn is None and game.dead and stood is not None:
-        again = make_moment(seed, out, discovery=discovery, turn=stood, most=most)
+        again = make_moment(seed, out, discovery=discovery, turn=stood, most=most, party=party)
         return Moment(again.game, again.folder, game.dead, before=True)
     return Moment(game, folder, game.dead)
 
@@ -119,6 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-turns", type=int, default=ap2_batch.MOST_TURNS, help="give up looking after this many turns")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "traces" / "ap2-moments")
     ap.add_argument("--discovery", action="store_true", help="the discovery batch's game of the seed")
+    ap.add_argument("--party", choices=watch_ap2.PARTIES, default=watch_ap2.STANDARD, help="the batch's party of the seed")
     ap.add_argument("--play", action="store_true", help="open the game on it at once")
     args = ap.parse_args(argv)
 
@@ -131,7 +133,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.seed is None:
         ap.error("--seed or --resume is needed")
     print(f"Playing seed {args.seed} to the moment...", flush=True)
-    got = make_moment(args.seed, args.out_dir, discovery=args.discovery, turn=args.turn, most=args.max_turns)
+    got = make_moment(args.seed, args.out_dir, discovery=args.discovery, turn=args.turn, most=args.max_turns,
+                      party=args.party)
     game = got.game
     for death in got.dead:
         print(death_line(death))

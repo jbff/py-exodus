@@ -4,12 +4,14 @@
     uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-walk
     uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-disco --discovery
     uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap1-walk --ap1
+    uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-rand --party randomish
     uv run python scripts/ap2_batch.py wipes traces/ap2-walk traces/ap2-disco
     uv run python scripts/ap2_batch.py same traces/before traces/after
 
 ``play`` plays each seed to the win or the wipe (or ``--turns``: a game going
 round in circles) and writes a file a game, seedNNN.jsonl, a line each:
 
+- ``party``: who they are, as they set out: name, race, class and stats;
 - ``state``: the party every 100 turns: its gold, food, health, magic, levels,
   torches, keys, gems and powders, where it is and the errand it is on;
 - ``errand``: each as it sets out, and why; ``fight``: each, with the party
@@ -28,6 +30,9 @@ round in circles) and writes a file a game, seedNNN.jsonl, a line each:
 ``scripts/ap2_measures.py`` reads the settings of Autoplay 2.0 against them.
 Nothing here is read by the game or its player: a seed plays the same game,
 key for key, whatever is written down.
+
+``--party randomish`` gives each seed a random party of its own, the one the
+old autoplay's batches give it (``--random-party``). Keep each kind in a folder of its own.
 
 ``--ap1`` plays the old autoplay instead, by its own batch runner
 (py_exodus/autoplay/batch.py, untouched), and writes the same lines, but for
@@ -90,6 +95,12 @@ def _party(party: Any) -> dict:
     return told | {c: sum(getattr(m, c) for m in members) for c in CARRIED}
 
 
+def _who(member: Any) -> dict:
+    """What a member was made as."""
+    return {"name": member.name, "race": member.race.name, "class": member.profession.name,
+            **{s: getattr(member, s) for s in ("strength", "dexterity", "intelligence", "wisdom")}}  # fmt: skip
+
+
 def _exp(party: Any) -> list[int]:
     return [m.exp for m in party.members]
 
@@ -116,7 +127,10 @@ class Record:
 
     def look(self, sm: Any, pressed: bool) -> None:
         """After every frame of the game."""
-        party = self.party = self.party or next(s.party for s in sm.screen_stack if getattr(s, "party", None))
+        if self.party is None:
+            self.party = next(s.party for s in sm.screen_stack if getattr(s, "party", None))
+            self.line("party", members=[_who(m) for m in self.party.members])
+        party = self.party
         at = (party.map_id, party.x, party.y)
         if self.player and self.player._now is not None and self.player._now is not self.out:
             self.out = self.player._now
@@ -166,9 +180,9 @@ class Record:
         return told
 
 
-def play(seed: int, out: Path, discovery: bool, turns: int) -> dict:
+def play(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_ap2.STANDARD) -> dict:
     record = Record(seed, out / f"seed{seed:03}.jsonl")
-    args = watch_ap2.arguments(["--win", "--headless", "--turns", str(turns)] + ["--discovery"] * discovery)
+    args = watch_ap2.arguments(["--win", "--headless", "--turns", str(turns), "--party", party] + ["--discovery"] * discovery)
     new = Player.new.__func__
 
     def noted(cls: type[Player], *a: Any, **k: Any) -> Player:
@@ -183,7 +197,7 @@ def play(seed: int, out: Path, discovery: bool, turns: int) -> dict:
     return record.end(game, time.process_time() - began)
 
 
-def play_ap1(seed: int, out: Path, discovery: bool, turns: int) -> dict:
+def play_ap1(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_ap2.STANDARD) -> dict:
     """The old autoplay's game, as its own batches play it, ended after
     ``turns`` turns if it hasn't by then. Its keys are counted where the game
     takes them, as Autoplay 2.0's hands send them."""
@@ -202,7 +216,8 @@ def play_ap1(seed: int, out: Path, discovery: bool, turns: int) -> dict:
 
     StateMachine.handle_event = counted
     try:
-        told = ap1.run_seed(seed, out, max_steps=sys.maxsize, discovery=discovery, stop_at=look)
+        told = ap1.run_seed(seed, out, max_steps=sys.maxsize, discovery=discovery, stop_at=look,
+                            random_party=party == watch_ap2.RANDOMISH)
     finally:
         StateMachine.handle_event = take
     how = told["outcome"].split("@")[0]
@@ -238,8 +253,9 @@ def wipe(path: Path) -> dict:
     whole = max((x["turn"] for x in states if not set(x["status"]) & set("DA")), default=0)
     before = next((x for x in reversed(states) if x["turn"] <= end["turn"] - 200), states[0])
     at = last.get("at") or states[-1]["at"]
+    party = next((" ".join(m["class"].capitalize() for m in x["members"]) for x in told if x["kind"] == "party"), "?")
     return {
-        "seed": end["seed"], "turn": end["turn"], "cause": last.get("cause", "?"), "way": last.get("way"),
+        "seed": end["seed"], "party": party, "turn": end["turn"], "cause": last.get("cause", "?"), "way": last.get("way"),
         "emergency": last.get("emergency"), "place": MAP_ID_TO_LABEL.get(at[0], str(at[0])), "at": at[1:3],
         "level": max(end["level"]), "gold": sum(end["gold"]), "food": max(end["food"]), "short_for": end["turn"] - whole,
         "before": {k: before[k] for k in ("turn", "way", "hp", "max", "food", "status")} | {"gold": sum(before["gold"])},
@@ -269,7 +285,7 @@ def wipes(batches: list[Path]) -> str:
         for name, w in group:
             b = w["before"]
             text.append(
-                f"  {name} seed {w['seed']}, turn {w['turn']:,}, {w['place']} {tuple(w['at'])}, on {w['way']}, level {w['level']}, "
+                f"  {name} seed {w['seed']} ({w['party']}), turn {w['turn']:,}, {w['place']} {tuple(w['at'])}, on {w['way']}, level {w['level']}, "
                 f"{w['gold']} gold, {w['food']} food, someone dead for the last {w['short_for']:,} turns; "
                 f"200 turns before: hp {b['hp']} of {b['max']}, food {b['food']}, {b['gold']} gold, {b['status']}, on {b['way']}"
             )
@@ -307,6 +323,7 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--discovery", action="store_true")
+    p.add_argument("--party", choices=watch_ap2.PARTIES, default=watch_ap2.STANDARD, help="randomish: a random one for each seed")
     p.add_argument("--ap1", action="store_true", help="the old autoplay plays")
     p.add_argument("--turns", type=int, default=MOST_TURNS)
     sub.add_parser("wipes").add_argument("batches", type=Path, nargs="+")
@@ -323,7 +340,8 @@ def main() -> int:
     else:
         args.out.mkdir(parents=True, exist_ok=True)
         left = [s for s in args.seeds if not ended(args.out / f"seed{s:03}.jsonl")]
-        one = functools.partial(play_ap1 if args.ap1 else play, out=args.out, discovery=args.discovery, turns=args.turns)
+        one = functools.partial(play_ap1 if args.ap1 else play, out=args.out, discovery=args.discovery, turns=args.turns,
+                                party=args.party)
         with multiprocessing.Pool(args.workers, maxtasksperchild=1) as pool:
             for told in pool.imap_unordered(one, left):
                 print(f"seed {told['seed']}: {told['end']}, turn {told['turn']:,}, {told['seconds']} s", flush=True)

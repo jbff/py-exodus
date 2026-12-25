@@ -9,7 +9,8 @@
     uv run python scripts/watch_ap2.py --seed 1 --discovery --win
     uv run python scripts/watch_ap2.py --seeds 0-7 --win --headless --shadow
 
-A new standard party starts beside Lord British's castle. The planner chooses
+A new standard party (``--party randomish``: each seed's own random one)
+starts beside Lord British's castle. The planner chooses
 each errand and the hands carry it out: it readies its gear, hunts, eats,
 heals and goes to Lord British for its levels. The game ends when all but one
 of the living are at the level (the one past which Lord British wants the
@@ -108,6 +109,9 @@ WIN_TURNS = 200_000
 #: "neither", stuck. A watcher's guard; it has never happened.
 STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
+#: Whose game it is: the standard party, or the seed's own sensible random one,
+#: the same that the old autoplay's batches play with ``--random-party``.
+PARTIES = STANDARD, RANDOMISH = "standard", "randomish"
 #: The needs of the tree a game with ``--kit`` is played for.
 KIT = (*(f"mark:{m}" for m in MARKS), *(f"exotic:{k}" for k in EXOTIC_KINDS))
 
@@ -226,7 +230,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     """One game, from the new party to its end, or to the frame at which
     ``stop_at(state machine, player)`` says yes ("stopped"; ap2_moment.py)."""
     random.seed(seed)
-    party = build_party(world_seed=seed)
+    party = build_party(world_seed=seed, random_party=args.party == RANDOMISH)
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player.new(assets, discovery=args.discovery)
@@ -375,6 +379,8 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--win", action="store_true", help="play till Exodus has fallen instead")
     ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, {WIN_TURNS:,})")
     ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
+    ap.add_argument("--party", choices=PARTIES, default=STANDARD, help="randomish: each seed's own random party, with a "
+                    "Wizard-book caster, one who can learn ALCORT and good stats (standard)")
     ap.add_argument("--shadow", action="store_true", help="a walkthrough with a second Book, written as discovery would")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")
