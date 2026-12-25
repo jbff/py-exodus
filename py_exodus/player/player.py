@@ -49,7 +49,7 @@ from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
 
-#: The way that rests outside until nobody is near death.
+#: The way that rests until nobody is near death.
 _REST = "rest_near_death"
 
 

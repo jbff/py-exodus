@@ -1,6 +1,7 @@
 """The planner's errands done by the hands, in the real game."""
 import pytest
 
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import RAISE, healer_prices
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
@@ -28,7 +29,7 @@ class Trip:
     wants gold or nobody is left; it is asked again after every key.
     ``trouble`` may change the party once an errand has gone on for so many keys."""
 
-    def __init__(self, play, way="", after=0, trouble=None, limit=3000):
+    def __init__(self, play, way="", after=0, trouble=None, limit=3000 * AGE_EVERY_OFF_SOSARIA):  # a rest in a town takes that many times the turns
         self.play, self.sent, self.unfed, self.keys, self.refused, self.short = play, [], [], 0, [], []
         planner, book, chart = Planner(tree.load(), costs.load()), fill.everything(), Chart.full(play.asset_mgr)
         hands, orders, errand, here = Hands(chart), {}, None, 0

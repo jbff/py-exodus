@@ -253,7 +253,7 @@ needs none.
 | `leave` | On Sosaria? Done. Else walk to the way out and K. It works in the dark | The walk's, K | The party is on Sosaria | "no way". "no headway" |
 | `open_cast`, `open_hand` (existing) | Below ground the chest in reach is the one underfoot. The rest is as on Sosaria: one try, by the caster with the most magic, or by the member with the best `disarm` | C and the cast questions; G and `get:member` | As today | As today |
 | `cast`, `ready`, `share_food` (existing) | Work where the party stands; the same keys and questions below ground | As today | As today | As today |
-| `rest` (existing) | Out of the dungeon first, as out of a town: the game ages the party at every 4th turn below ground too. See the open questions | As today | As today | As today |
+| `rest` (existing) | Out of the dungeon first (in a town it stays, user, 2026-12-25): the game ages the party at every 4th turn below ground too. See the open questions | As today | As today | As today |
 
 Notes on them:
 

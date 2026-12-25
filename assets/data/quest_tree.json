@@ -298,12 +298,12 @@
    "yields": ["lasting"]
   },
   "rest": {
-   "label": "Resting outside", "does": "rest", "cost": "rest",
+   "label": "Resting", "does": "rest", "cost": "rest",
    "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["heal_mp", "raise_mp", "healers_mp", "mp_pct"]
   },
   "rest_to_cure": {
-   "label": "Resting outside to cure", "does": "rest", "cost": "rest",
+   "label": "Resting to cure", "does": "rest", "cost": "rest",
    "pack": [["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["cure_mp"]
   },
@@ -325,12 +325,12 @@
    "yields": ["open_mp"]
   },
   "rest_heal": {
-   "label": "Resting outside until healed", "does": "rest", "cost": "rest_heal",
+   "label": "Resting until healed", "does": "rest", "cost": "rest_heal",
    "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["hp"]
   },
   "rest_near_death": {
-   "label": "Resting outside until nobody is near death", "does": "rest", "cost": "rest_heal",
+   "label": "Resting until nobody is near death", "does": "rest", "cost": "rest_heal",
    "needs": [["near_death"]],
    "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]], "up_to": "near_death",
    "yields": ["hp"]

@@ -239,6 +239,13 @@ class Tree:
         slow = indoors or view.at.map_id == MAP_NAME_TO_ID["AMBROSIA"]
         return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if slow else 1)
 
+    def slowed(self, way: Way, view: View) -> int:
+        """How many times its price in turns ``way`` takes where the party
+        is: a rest is taken in the town it is in, four turns for one. The
+        price stays the one outside, as the food is the same and it is taken
+        there on purpose (the user, 2026-12-25)."""
+        return AGE_EVERY_OFF_SOSARIA if way.does == "rest" and measure(view, Test("in_town")) else 1
+
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them, and every
         way that may go without what it packs: none of them leads to what

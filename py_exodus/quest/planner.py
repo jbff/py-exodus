@@ -285,7 +285,7 @@ class Planner:
         self._aside.pop((way.id, errand.spot, False), None)  # taken up again there: no longer set aside
         test = self.tree.test_of(ask, way) if ask.need in self.tree.needs else None
         errand.amount = test.at_least if test else 0
-        errand.steps = self._steps(way, errand.spot, ask)
+        errand.steps = self._steps(way, errand.spot, ask) * self.tree.slowed(way, self._view)
         errand.out = not plan.needs and not plan.shop
         errand.reserved = plan.gold  # from the start, also while its gates are seen to
         if errand.out:

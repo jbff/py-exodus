@@ -10,10 +10,10 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch, discovery, services
-from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Spell
+from py_exodus.constants import MARK_LEVEL, SOSARIA, TOP_LEVEL, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
-from py_exodus.entities.party import HEAL_EVERY
+from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY
 from py_exodus.entities.upkeep import (
     LINE_SELLERS,
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, healer_prices, piece_prices, rations_eaten, rations_to_buy,
@@ -1016,6 +1016,19 @@ def test_with_no_way_to_its_food_there_is_no_rest(t, c):
     p = Planner(t, c)
     e = p.now(_cut(30, 0), no_fountains())
     assert (p.tree.ways[e.way].does, e.out) == ("hunt", True)
+
+
+def test_a_rest_has_four_times_the_turns_in_a_town(t, c, full):
+    """The same choice at the same price as at its gate, and time to end it."""
+    yew = Spot(MAP_NAME_TO_ID["YEW"], 20, 20)
+    steps = []
+    for at in (Spot(SOSARIA, *c.gate(yew)), yew):
+        v = everyone(view(at=at, gold=0), hp=100, max_hp=450, food=140)
+        p = Planner(t, c)
+        e = p.now(v, no_fountains())
+        assert t.ways[e.way].does == "rest", ways(p)
+        steps.append(e.steps)
+    assert steps[1] == AGE_EVERY_OFF_SOSARIA * steps[0] > 0
 
 
 def test_short_of_a_whole_rests_food_it_rests_till_nobody_is_near_death(t, c):

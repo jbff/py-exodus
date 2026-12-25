@@ -110,11 +110,12 @@ def _caster(sight: Sight, spell: Prayer) -> int | None:
 
 
 def rest(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Outside: out of a town or a dungeon first, as the game ages the party
-    at every turn on Sosaria and only at every 4th anywhere else. Never a
-    turn passed in a shot's reach (``shot_at``)."""
+    """In a town or castle where the party is in one, and else on Sosaria:
+    out of a dungeon first. A town takes four times the turns for the same
+    food, but nobody attacks there (the user, 2026-12-25). Never a turn
+    passed in a shot's reach (``shot_at``)."""
     end = rest_here(order, sight, chart)
-    out = isinstance(end, Do) and sight.place in ("dungeon", "town")
+    out = isinstance(end, Do) and sight.place == "dungeon"
     return out and enter(order, sight, chart, SOSARIA) or end
 
 

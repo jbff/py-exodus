@@ -872,8 +872,8 @@ class Game:
             yield self.costs.do("cast", self._level())
 
     def _rest(self, e: Errand) -> Iterator[int]:
-        """Outside: out of a town first (to its gate), then as ``_rest_in``."""
-        if self.at.map_id != SOSARIA:
+        """Where the party is in a town, and else outside, out of a dungeon first; as ``_rest_in``."""
+        if self.at.map_id not in (SOSARIA, *world().people):
             self.at = Spot(SOSARIA, *self.costs.gate(self.at))
         return (yield from self._rest_in(e))
 

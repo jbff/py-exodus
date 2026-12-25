@@ -344,16 +344,15 @@ def test_a_rest_that_can_never_be_met(play, full, need, amount):
     assert run(play, ordered(full, rest(need, amount))) == (NO_MAGIC, [])
 
 
-def test_a_rest_outside_leaves_the_town_first(play, full):
-    """On Sosaria the game ages the party at every turn, in a town at every
-    4th: the magic comes four times as fast outside."""
+def test_a_party_in_a_town_takes_its_rest_there(play, full):
+    """The user, 2026-12-25: slow, but outside is a step more and a risk. It
+    went out, 14 times a game, and in 7 games of 100 into a shooter's fire."""
     fed(play)
     magic_of(play, CLERIC, 5)
     castle(play)
-    end, keys = run(play, ordered(full, rest("heal_mp", 60)))
-    assert end == Done() and look(play.sm).place == "surface" and member(play, CLERIC).mp == 60
-    passed = keys.index("space")  # out of the castle, then the turns
-    assert passed > 20 and set(keys[passed:]) == {"space"} and len(keys) - passed < 55 - passed // AGE_EVERY_OFF_SOSARIA
+    end, keys = run(play, ordered(full, rest("heal_mp", 20)))
+    assert end == Done() and look(play.sm).place == "town" and member(play, CLERIC).mp == 20
+    assert set(keys) == {"space"} and AGE_EVERY_OFF_SOSARIA * 14 <= len(keys) <= AGE_EVERY_OFF_SOSARIA * 15
 
 
 def test_a_rest_in_a_town_stays_there(play, full):
@@ -762,16 +761,15 @@ def test_a_saved_and_loaded_hunt_goes_on(play, full):
     assert loaded == run(play, ordered(full, hunt()), upto=WALKS)  # the round goes on as it was
 
 
-def test_a_rest_in_a_town_with_no_way_out_known_looks_round_for_one(play, assets):  # noqa: F811
-    """As every job that has to be outside does (order.enter)."""
+def test_a_rest_in_a_town_needs_no_way_out(play, assets):  # noqa: F811
+    """Where none is known yet it used to look round for one."""
     in_town(play, BRITISH, SOUTH_GATE)
     for m in play.party.members:
         m.hp, m.max_hp, m.food = 500, 1000, 50
     chart, sight = Chart.blank(assets), look(play.sm)
     chart.enter(BRITISH)
     chart.note(sight)
-    walk = jobs.JOBS["rest"](rest("hp", 100), sight, chart)
-    assert walk.goals == chart.ways_out(BRITISH) and walk.instead.trip.startswith("look")
+    assert jobs.JOBS["rest"](rest("hp", 100), sight, chart) == Do("space")
 
 
 # --- every order ---------------------------------------------------------------
