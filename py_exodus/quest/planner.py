@@ -17,11 +17,13 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.upkeep import LINE_SELLERS, bill
+from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, rations_eaten
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept, measure, shared_out, shortfall, unmet, worth
+from py_exodus.quest.view import (
+    Spot, View, at_stake, bar_reached, heads, kept, measure, rest_turns, shared_out, shortfall, unmet, worth,
+)  # fmt: skip
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -484,6 +486,8 @@ class Planner:
         items = [i for i in (self.tree.rested(a, self._view, ask, way, out) for a in look.items) if self._unmet(i)]
         for lack in look.needs + items:
             plan = self._choose(lack, below, gold, urgent, limit - cost)
+            if plan and lack in items and ask.need == GOLD and self._kept_home(way, lack) and self._rest_eats(plan, lack) > brings:
+                continue  # a rest whose food costs more than the outing brings: it sets out as it is
             if plan is None and (not lack.may_lack or self._choose(lack, self.tree.alike(way), gold, urgent)):
                 return None  # but what may be lacking, with no way to it but the like, is gone without
             cost += plan.cost if plan else 0
@@ -544,6 +548,19 @@ class Planner:
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
         walk, slow = self._travel(spot, way.spot), self._leaving(spot)
         return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, walk, slow)
+
+    def _kept_home(self, way: Way, lack: Ask) -> bool:
+        """Whether ``way``'s own needs keep home a party in the emergency of
+        what ``lack`` asks: only then may a rest for it be gone without."""
+        lines = {e.off for e in self.tree.emergencies if e.need == lack.need and e.off}
+        return any(self.tree.test_of(a) in lines for a in way.needs)
+
+    def _rest_eats(self, plan: _Plan, lack: Ask) -> int:
+        """The gold's worth of food that ``plan`` eats, if it is a rest for what an outing packs."""
+        if not self.tree.ways[plan.way].rests:
+            return 0
+        turns = rest_turns(self._view, self.tree.test_of(lack))
+        return 0 if turns == math.inf else rations_eaten(int(turns)) * self._view.living * self.costs.price(FOOD)
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A

@@ -3140,3 +3140,33 @@ def test_a_rest_on_ambrosia_ends_with_the_food_to_leave_it(t, c):
     for gold, way, emergency in ((500, "pay_heal", "dying"), (0, "hunt", None)):
         e = Planner(t, c).now(there(t.starving + way_out, gold), book)
         assert (e.way, e.emergency) == (way, emergency) and e.spot.map_id != AMBROSIA
+
+
+def test_no_rest_for_a_hunt_for_gold_whose_food_costs_more_than_the_hunt_brings(p, full):
+    """Trial (seed 1043, 2026-12-25): the cleric dead, three living under the
+    fit line, no gold. A rest to the line by ten turns a point eats more
+    food, at the grocer's price, than the hunt it is for brings: the hunt
+    sets out as it is. A short rest, which eats less, is still taken."""
+    hurt = view(levels=(5,) * 4, dead=(2,), hp=(405, 325, 0, 343), food=(93,) * 4, at=Spot(0, 45, 18))
+    hurt = everyone(hurt, armed=True, armoured=True, max_hp=550)
+    p.now(hurt, full)
+    assert p.errands[0].emergency == "death" and "hunt" in ways(p) and "rest_heal" not in ways(p)
+    nearly = replace(hurt, members=tuple(replace(m, hp=max(m.hp, 380)) if m.alive else m for m in hurt.members))
+    q = Planner(p.tree, p.costs)
+    q.now(nearly, full)
+    assert ways(q)[-2:] == ["hunt", "rest_heal"]  # 5 points: 50 turns, 15 rations for three
+
+
+def test_the_rest_before_a_raid_for_gold_is_never_gone_without(t, c, full):
+    """Only a way whose own needs keep a near-death party home may set out
+    without its rest (the hunt: "a party not near death"). A raid has no such
+    line of its own: the health it packs is its only guard, so it rests,
+    whatever the rest eats."""
+    hp = Ask("hp")
+    p = Planner(replace(t, needs={**t.needs, "hp": replace(t.needs["hp"], ways=("rest_heal",))}), c)  # no other healing
+    assert {w.id for w in p.tree.ways.values() if p._kept_home(w, hp)} >= {"hunt"}
+    assert not any(p._kept_home(p.tree.ways[w], hp) for w in ("raid", "raid_short"))
+    v = everyone(seafarer(torches=TORCHES), level=6)
+    v = replace(v, members=tuple(replace(m, hp=m.max_hp * 13 // 20) for m in v.members))  # under the fit line
+    p.now(v, full)
+    assert ways(p) == ["ambrosia_stats", "raid_short", "rest_heal"]
