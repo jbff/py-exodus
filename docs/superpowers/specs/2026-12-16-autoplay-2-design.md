@@ -199,7 +199,7 @@ Starting values come from today's numbers. The user expects this to be the hard 
 | Before | Earned | Packed |
 |---|---|---|
 | A hunt | nothing; which monsters it takes on depends on level | nothing |
-| A raid | level for the floors it goes to | everyone alive, torches and food for the floors, HP |
+| A raid to the bottom | level for the floors it goes to | everyone alive, 20 torches, 100 food each, HP |
 | Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 10 torches, food for the trip |
 | Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, MP enough to heal with |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
