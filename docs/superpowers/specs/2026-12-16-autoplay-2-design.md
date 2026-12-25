@@ -239,7 +239,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Healing is counted by how much one outing heals.** A rest and a spell no longer look as good as a fountain.
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
 - **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.
-- **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
+- **Talking in a town has no level gate,** as that is where the grocers are found. **It packs one bribe, 100 gold** (J. B. to try it, 2026-12-25): every town but Yew has guards, one of Grey's people attacks whoever comes in, and the fight sets the guards on the party. Like all that is packed it is asked for once, as the party sets out. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
 - **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). So are the pubs, the oracles, the Circle of Light and Dawn once they have told everything, or the party pays Dawn's guards again for nothing. Whoever carries out the errands must write these down.
 
 Changed **(after the hands, 2026-12-17)**:

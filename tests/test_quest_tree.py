@@ -121,7 +121,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
-        ("talk", ((), (), ())),
+        ("talk", ((), (), (Ask("gold", BRIBE),))),  # one, for the guards of any town
         ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
         ("oracle_line", ((), (), (Ask("gold", outing=tree.LINE), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
