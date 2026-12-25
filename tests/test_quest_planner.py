@@ -382,14 +382,14 @@ def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
 
 
 def test_gold_is_spent_to_earn_more(t, c, full):
-    """24 of the 4,400 set aside go on torches, if raiding is the way."""
+    """180 of the 4,400 in hand go on 30 torches, the guild's stock, if raiding is the way."""
     p = Planner(t, costing(c, hunt=5000))
     v = seafarer(gold=4400, torches=0)
     e = p.now(v, full)
-    assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short", "buy_torches"], 4)
+    assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short", "buy_torches"], 30)
     v = outcome(e, v, t, c)
     p.over("done", v, full, 100)
-    assert v.gold == 4376
+    assert v.gold == 4400 - 30 * 6
     assert p.now(v, full).way == "raid_short" and p.errands[0].reserved == AMBROSIA_GOLD
 
 
@@ -1816,14 +1816,22 @@ def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, am
     assert (p.errands[0].way, p.errands[0].amount) == ("grocer", amount)
 
 
-def test_a_reserved_errand_keeps_its_gold_through_a_food_pack(p, full):
-    """The stats at Ambrosia wait for 4,740 gold, and a raid will earn it:
-    the raid's food is bought to its bar, the food for the trip (39), and no
-    further, though the 100 gold in hand would stock each to 57."""
-    v = seafarer(gold=100, food=(36,) * 4)
-    p.now(v, full)
+def test_what_earns_a_trips_gold_is_stocked_from_the_gold_in_hand(p, full):
+    """While the raid earns the gold for Ambrosia, its food is bought past
+    its bar of 100 with all the gold in hand (the user, 2026-12-24)."""
+    v = seafarer(gold=400, food=(30,) * 4)
+    e = p.now(v, full)
     assert ways(p) == ["ambrosia_stats", "raid", "grocer"] and p.errands[0].reserved > AMBROSIA_GOLD
-    assert (p.errands[-1].amount, p.errands[-1].out) == (39, True)
+    assert (e.amount, e.out) == (125, True) and 4 * (e.amount - 30) <= v.gold < 4 * (e.amount - 30) + 40
+
+
+def test_a_trip_that_has_its_gold_keeps_it_through_a_food_pack(p, full):
+    """With the 4,500 in hand they stay untouched: no more food is bought than
+    the gold beyond them pays for."""
+    v = seafarer(gold=AMBROSIA_GOLD + 300, food=(30,) * 4)
+    e = p.now(v, full)
+    assert (ways(p), e.out, p.errands[0].reserved) == (["ambrosia_stats", "grocer"], True, AMBROSIA_GOLD)
+    assert e.amount < 150 and v.gold - 4 * (e.amount - 30) >= AMBROSIA_GOLD
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
