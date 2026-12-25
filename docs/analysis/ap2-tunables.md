@@ -1,6 +1,6 @@
 # Autoplay 2.0's settings, and what measures each
 
-Written on 2026-12-24 (user: "build anything you need to to collect the data
+Written on 2026-12-24, the numbers as they are in the code on 2026-12-25 (user: "build anything you need to to collect the data
 for tuning from real games"). Every number of Autoplay 2.0 that is a choice
 and not a rule of the game, where it came from, and what the games of a batch
 say about it. Nothing here is a proposal to change one.
@@ -26,13 +26,13 @@ The values are not kept up to date here: the script reads them where they live
 
 | setting | now | from | what tells whether it is right | logged |
 |---|---|---|---|---|
-| `starving`, the food each at which hunger is an emergency | 25 | design draft, a guess | food left as each trip ended, and how often that was under the line; hunger errands a game | part |
-| `fed`, the food that ends it | 50 | guess, after a run where 100 starved a poor party | how soon the next hunger errand comes; grocer visits a game | new |
+| `starving`, the food each under which hunger is an emergency | 25 | design draft, a guess | food left as each trip ended, and how often that was under the line; hunger errands a game | part |
+| `fed`, the food that ends it | 50 | guess, after runs where 100 starved a poor party; 100 was tried again on 2026-12-24 and sent a robbed party out to a grocer where sharing was enough | how soon the next hunger errand comes; grocer visits a game | new |
 | `near_death`, percent of HP | 25 | design draft (old); user, 2026-12-18, kept it as the one line | the worst hit member's loss in one fight, 90th and 99th percentile by level; deaths by health at setting out | before |
 | `fit`, percent of HP healed up to before a fight | 70 | old (its rests began at 70) | lowest health and deaths of the outings that set out at 70 to 84 against 85 and up; then *play* | new |
 | `depths_level`, for the depths and the full raid | 9 | old | lowest health and deaths of raids and rod trips by level | new |
-| `depths_torches` | 30 | old | torches burnt a visit; dark turns; visits that ran out | new |
-| `torches` of a full raid | 20 | the user asked for more light, 2026-12-21; the 20 is a guess | the same | new |
+| `depths_torches`, for the rods and to explore the depths | 30 | old | torches burnt a visit; dark turns; visits that ran out | new |
+| `torches` of a full raid | 20 | the user asked for more light, 2026-12-21; the 20 is a guess, and a raid that set out with 17 ran out below | the same | new |
 | `top_torches` | 4 | old, a guess for a short raid | the same | new |
 | `top_levels`, how deep a short raid goes | 3 | guess | gold, experience and HP a visit by the lowest level it came to; the cost of a fight by level | new |
 | `fountain_near`, steps | 84 | paper (60), then 24 more for the way in | keys for a member's whole HP by fountain, rest, spell and healer; how far fountains were walked to | new |
@@ -51,10 +51,12 @@ The values are not kept up to date here: the script reads them where they live
 | `max_hp` for Ambrosia | 450 | old (its sea-fight rule worked out) | HP and deaths on the trips; then *play* | new |
 | gold for a trip for stats | 4,500 | old | gold spent and points bought a visit; keys a trip; then *play*, for fewer and richer trips | part |
 | `keys` for Ambrosia, and behind locked doors | 8 | counted on the map (7 and one home) | keys used a trip | new |
-| food for the rods, digging, the sea, a dungeon's top | 100 | old | food eaten, and left at the end | new |
+| food for the rods, digging, the sea and a full raid | 100 | old | food eaten, and left at the end | new |
+| food to explore a dungeon | 100, and what the gremlins known on the way take | old; the gremlins' part is the game's rule | the same | new |
 | food to set out for the castle | 200 | old | the same | new |
 | grocer's `stock` | 400 (was 150) | Autoplay 1's figure with 1,500 gold; seven discovery games took 11% fewer turns with it, and half the trips to a grocer | grocer visits a game, what each bought, what the party had left | new |
 | `rations` spare, percent | 10 | guess | what was left after a raising | new |
+| torches' `stock`, what a guild sells up to with gold to spare | 30 | since 2026-12-21; the same number as `depths_torches` | torches bought a visit, and in hand as each trip set out | new |
 | powders' `stock` | 2 | user, 2026-12-23 | powders used in towns; bribes | new |
 | `time_stops` for Dawn | 3 | user, 2026-12-22, after 26 trials | powders used there | new |
 | `two_bribes`, `six_bribes` | 2, 6 | trials, 2026-12-22 | gold used there | new |
@@ -73,16 +75,18 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 | raid | old in every band; to level 4 a guess | new |
 | raid_short | measured: 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
 | mark, mark_kings | measured: 90 and 30 trials, one band; the rest guesses | new |
+| fight, dig | old; dig in one band | new |
 | fountain, light_torch, leave | measured: 134 and 168 errands and 5 trials, one band | new |
 | town, talk, ambrosia, explore, explore_dungeon | old | new |
-| explore_depths | guess (the old autoplay's trips to the rods) | new |
+| explore_depths | steps: 1,834, measured: the median of 73 won discovery games (it was a guessed 658); what it does to the party: a guess, the old autoplay's trips to the rods | new |
 | talk_locked, dawn | measured: 20 and 10 trials a band; talk_locked a 90th percentile on purpose | new |
 | cast, cast_heal, here, step, wait, open_cast, open_hand | guess, or worked out from the game's rules | new |
 | sell, set_out, castle | guess; sell is dear on purpose | new |
 | gate, explore_gate, dawn_gate | worked out from the moons, not a choice | new |
-| ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess | new |
+| ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
 | gold_per_1000_steps | old | new |
 | travel: sea | 100, guess | new |
+| travel: way_out, from inside Ambrosia with no way home known | 1,800, measured: the middle of 8 visits in 200 discovery games | new |
 | travel: level, only where the way below is not known | 20, guess | *play* |
 | travel: whirlpool | 500, measured: 400 searches; the user asked for the 85th to 90th percentile | new |
 | travel: fight_hp, by dungeon level | measured: 100 staged fights a level, at level 9 | new |
@@ -98,6 +102,7 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 | `ASIDE_TIMES`, `ASIDE_STEPS` | 10, 2,000 | paper | when a failed way was tried again, and whether it was done then | new |
 | `ASIDE_GOLD` | 500 | paper | gold gained by then | new |
 | `STEPS_A_HIT_POINT` (so `SHOT_COST`) | 1 | guess | HP lost to shots; then *play* | new |
+| `two_shots`, the hit points every living member needs to go for a shooter (the tree's `shot_proof`) | 171 | two of the hardest shots and one more, worked out from the game's shot table; that it is two: 2,887 walks up to a shooter (user, 2026-12-25) | deaths on the way to a shooter, by hit points as it set out; first ship | new |
 | `LOST_IN_RAISINGS` | 10 | guess | last resorts taken, and how they ended | new |
 
 ## The hands, and the stats
@@ -112,7 +117,7 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 | `POISON` (entities/upkeep), percent | 10 | guess | a cure's HP lost on the way | new |
 | `BUYING_ORDER`, the stats bought first | - | user, 2026-12-21 (the cure first) | the turn each thing was had | before |
 | `MELEE_STR`, `MELEE_DEX`, `SECOND_STR`, `SECOND_DEX`, `CASTER_DEX` | 66, 74, 55, 60, 40 | old (an experiment of 2026-12-02) | points bought and what they cost; then *play* | before |
-| the hunting circuits (hunting_circuits.json) | 3 | simulation of the game's monsters | gold, experience and deaths by circuit | new |
+| the hunting circuits (hunting_circuits.json) | 3, and the coasts for a hunt for a ship | simulation of the game's monsters; the coasts for a ship: user, 2026-12-25 | gold, experience and deaths by circuit; for the coasts, the ships a hunt leaves | new |
 
 Left out, as they are walls and not settings: `DOOR`, `PIRATE`, `_WHIRL`,
 `_FIGHT` ("more than any way round") and `_LOOKED_AT` (a limit on the search).

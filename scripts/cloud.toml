@@ -1,0 +1,24 @@
+# What the runner for rented servers needs to know about py-exodus.
+# How to use it: docs/cloud-runs.md
+name = "py-exodus"
+minutes = 20
+
+# No private files: the game and its tests need nothing but what is in git. The original's
+# files (refs/, .sid, .d64) are ignored by git, so they are never sent.
+private = []
+# Batches write here (--out traces/...). Ignored by git: a run starts with it empty.
+results = ["traces"]
+
+setup = [
+  "command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/0.13.14/install.sh | sh",
+  # The sound library, which the server has not; ffmpeg for one test.
+  # One run at a time installs them: two at once would fail on apt's lock.
+  "exec 8> /tmp/py-exodus-apt.lock; flock 8; dpkg -s libportaudio2 ffmpeg > /dev/null 2>&1 || { sudo apt-get update -qq; sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends -o DPkg::Lock::Timeout=180 libportaudio2 ffmpeg > /dev/null; }; exec 8>&-",
+  "mkdir -p traces",
+  # An exact version, so that all runs there have the same. This uv knows no newer 3.15.
+  "uv sync -q --frozen --python 3.15.2",
+]
+
+[env]
+SDL_VIDEODRIVER = "dummy"
+SDL_AUDIODRIVER = "dummy"
