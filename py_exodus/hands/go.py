@@ -161,6 +161,9 @@ class Go:
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = sight.phase
         opened = {gates.opened(sight)} - goals - {None}  # a gate in sight that is no goal would throw the party far away
+        # Nor is the whirlpool's own square a way for a ship, in a strait either: only its goal.
+        whirls = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals if aboard else set()
+        opened |= whirls
         shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         closed = self.closed & hit  # by one who follows too: it had better wait for him than turn its back
         way = partial(self._way, sight, chart, here, opened, people, terms, closed)
@@ -172,7 +175,7 @@ class Go:
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
         boards = {at for at, key in zip((here, *self._route), self._route) if key == CHANGES[Transport.FOOT]}
         off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not closed.isdisjoint(self._route)
-        off = off or bool(boards & (self.ships - ships))  # the whirlpool has come to the ship it was going to
+        off = off or bool(boards & (self.ships - ships)) or not whirls.isdisjoint(self._route)  # the whirlpool has come to the ship it was going to, or into its way
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
