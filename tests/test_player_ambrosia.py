@@ -7,7 +7,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, START, TOP_LEVEL, Direction, Status
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.stat_targets import stats_short
-from py_exodus.hands import sea
+from py_exodus.hands import route, sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.eyes import look
 from py_exodus.player.player import Player
@@ -173,3 +173,14 @@ def test_from_ambrosia_the_way_to_a_place_on_sosaria_is_priced_with_the_way_out(
     by_ship = trips.below(look(play.sm), healer)
     assert by_ship is not None and 0 < by_ship < 20  # to the frigate by the shore, aboard, and out
     assert trips.below(look(play.sm), Spot(AMBROSIA, 6, 6)) is None  # a shrine: nothing to leave
+
+
+def test_the_way_out_of_ambrosia_is_looked_for_once_a_look(play, full, monkeypatch):  # noqa: F811
+    """The same for every place of Sosaria: it was found anew for each one asked about."""
+    on_ambrosia(play)
+    trips, find, looked = Trips(full, load()), route.find, []
+    monkeypatch.setattr(route, "find", lambda *a, **k: looked.append(a) or find(*a, **k))
+    sight = look(play.sm)
+    assert trips.below(sight, Spot(SOSARIA, 44, 20)) is trips.below(sight, Spot(SOSARIA, 10, 10)) is None and len(looked) == 1
+    trips.below(look(play.sm), Spot(SOSARIA, 44, 20))
+    assert len(looked) == 2

@@ -116,6 +116,7 @@ class Trips:
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
         self._fed: bool | None = None  # food for a step through a moongate
+        self._out: tuple[route.Route | None] | None = None  # the way out of Ambrosia, if there is one
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
@@ -370,7 +371,7 @@ class Trips:
             return None
         self._look_from(sight)
         if sight.map_id == AMBROSIA != spot.map_id:  # to the way out, by a ship it knows of
-            out = route.find(self._chart, AMBROSIA, (sight.x, sight.y), self._chart.exits(AMBROSIA), craft=sight.craft, ships=sea.ships(self._book, AMBROSIA))
+            out = self._sail(sight)
             return (out.steps, 0) if out else None
         levels, inside = self._chart.levels, sight.place == "dungeon"
         into = levels.holds(spot.map_id)
@@ -386,10 +387,17 @@ class Trips:
             ways.append(found.get(goal))
         return None if not ways or None in ways else (sum(p.turns for p in ways), sum(p.hurt for p in ways))
 
+    def _sail(self, sight: Sight) -> route.Route | None:
+        """The hands' way from where the party is on Ambrosia to its way out: found once a look."""
+        if self._out is None:
+            ships, exits = sea.ships(self._book, AMBROSIA), self._chart.exits(AMBROSIA)
+            self._out = (route.find(self._chart, AMBROSIA, (sight.x, sight.y), exits, craft=sight.craft, ships=ships),)
+        return self._out[0]
+
     def _look_from(self, sight: Sight) -> None:
         if sight is not self._sight:
             self._sight, self._tolls, self._here, self._fire = sight, {}, {}, None
-            self._shot, self._lands, self._fed = {}, None, None
+            self._shot, self._lands, self._fed, self._out = {}, None, None, None
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:
