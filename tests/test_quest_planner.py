@@ -2069,15 +2069,20 @@ def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
 def test_lord_british_has_no_counter(p, t, c, full):
     """He raises who has earned it, and the next level takes a hunt. With his
     visits cheap, hungry parties sought the third level, to go exploring for a
-    grocer, and starved beside Britain with 1,700 gold."""
+    grocer, and starved beside Britain with 1,700 gold. A party knows a grocer
+    from the moment it enters his town, as each new one does to buy its first
+    gear (the user, 2026-12-25), so a starving one goes there, not to him."""
     throne = full.spots("lord_british")[0]
     p.now(view(at=throne), full)
     assert p._steps(t.ways["see_lord_british"], throne) == c.do("town", 1)
     v = everyone(view(levels=(1, 1, 1, 2), food=(STARVING - 1,) * 4, gold=1504, at=throne), armed=True, armoured=True)
     v = replace(v, members=(*v.members[:2], replace(v.members[2], ready_to_rise=True), v.members[3]))
     book = discovery_book()
+    grocer = min(full.spots("grocer"), key=lambda s: p.costs.travel(throne, s))
     book.add("untalked", book.spots("town")[0])
-    assert p.now(v, book).way == "talk" and p.errands[-1].emergency == "starving"
+    book.add("grocer", grocer)
+    e = p.now(v, book)
+    assert (e.way, e.spot) == ("grocer", grocer) and p.errands[-1].emergency == "starving"
 
 
 def test_a_new_party_readies_its_gear_before_anything(p, full):
