@@ -30,14 +30,13 @@ def dig(order: Order, sight: Sight, chart: Chart) -> Next:
     if not lacking:
         return Done()
     if way := onto(order, sight, chart):
-        return _and_back(way, len(lacking))
+        return _in_the_clear(way)
     return _dig(order, lacking[0])
 
 
-def _and_back(way: Next, digs: int) -> Next:
-    """The walk to the site is one the party comes straight back from, after
-    its ``digs``, a turn each: it leaves no ship for the whirlpool (Walk.stay)."""
-    return replace(way, stay=digs) if isinstance(way, Walk) else way
+def _in_the_clear(way: Next) -> Next:
+    """The walk to the site leaves no ship with the whirlpool in sight (Walk.clear)."""
+    return replace(way, clear=True) if isinstance(way, Walk) else way
 
 
 def _dig(order: Order, who: int) -> Do | Failed:
@@ -70,7 +69,7 @@ def dig_isle(order: Order, sight: Sight, chart: Chart) -> Next:
             order.memory["found"] = [[f"dig:{new[0]}", SOSARIA, order.spot.x, order.spot.y, 0]]
         return Done()
     if way := onto(order, sight, chart):
-        return _and_back(way, 1)
+        return _in_the_clear(way)
     lacking = {i: lacks(m) for i, m in sight.living.items()}
     who = max((i for i in lacking if lacking[i]), key=lambda i: (len(lacking[i]), -i), default=None)
     if who is None:

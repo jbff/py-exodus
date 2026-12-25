@@ -67,8 +67,9 @@ class Go:
     the whole way left is cheapest. Its route says where to go aboard and
     where to leave the ship; it takes a new one when a ship it goes to, or on
     foot over, is gone. A walk it comes straight back from (``stay``) never leaves a ship
-    the whirlpool in sight would take meanwhile (``ship_lost``): that fails
-    as "by the whirlpool", about the square, and the party stays aboard. A voyage is priced again too when its next square is one by the whirlpool.
+    the whirlpool in sight would take meanwhile (``ship_lost``), and one to
+    dig (``clear``) none while the whirlpool is in sight: that fails as "by
+    the whirlpool", about the square, and the party stays aboard. A voyage is priced again too when its next square is one by the whirlpool.
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other but by a
@@ -111,6 +112,7 @@ class Go:
         self.sites: gates.Sites = {}  # the moongates' sites it knows of
         self.word = ""  # what is yelled past the serpent, once heard
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
+        self.clear = False  # of a walk that leaves a ship only with no whirlpool in sight (Walk.clear)
         self.stay = 0  # of a walk it comes straight back from: the turns at the goal (Walk.stay)
         self._map_id = map_id
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
@@ -213,8 +215,10 @@ class Go:
         if self._route[0] in people:  # no way around at all: aboard, a monster in reach is fired at
             shot = in_line(sight) if aboard else ""
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
-        if self.stay and self._route[0] == CHANGES[Transport.SHIP] and ship_lost(sight, here, self._route[1:], self.stay):
-            return Failed("by the whirlpool")  # never off a ship the whirlpool would take before the party is back
+        if self._route[0] == CHANGES[Transport.SHIP]:  # never off a ship the whirlpool would take before the party is back
+            near = self.clear and any(f.name == "whirlpool" for f in sight.figures)
+            if near or self.stay and ship_lost(sight, here, self._route[1:], self.stay):
+                return Failed("by the whirlpool")
         key = self._key(chart, here)
         if self._locked(chart):
             owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)

@@ -266,15 +266,15 @@ def moor(play, at, whirl):
 
 @pytest.mark.parametrize("job, whirl, lands", [
     (isle, (30, 4), False),  # discovery seed 1044: beside the ship, which it took three turns later
-    (isle, (29, 3), False),  # two squares off, and the ship is empty for six turns: two moves
-    (isle, (28, 3), True),
-    (lambda at: order("weapon"), (28, 3), False),  # all four dig: nine turns, three moves
-    (lambda at: order("weapon"), (27, 3), True),
+    (lambda at: order("weapon"), (28, 3), False),  # discovery seed 1134: it took the ship while they dug both squares
+    (isle, (26, 3), False),  # at the edge of the picture
+    (isle, (25, 3), True),
+    (lambda at: order("weapon"), (25, 3), True),
 ])  # fmt: skip
-def test_it_does_not_leave_its_ship_to_dig_where_the_whirlpool_can_take_it(play, full, job, whirl, lands):
-    """Discovery seed 1044 (2026-12-25): off the ship at (31, 3) to dig two
-    squares away, the whirlpool beside it; the ship was sunk, and the party
-    stood on the isle to the turn limit. The rule the chests have (go.ship_lost)."""
+def test_it_does_not_leave_its_ship_to_dig_with_the_whirlpool_in_sight(play, full, job, whirl, lands):
+    """The user, 2026-12-25. Discovery seeds 1044 and 1134: off the ship at
+    (31, 3) to dig on the isle, the whirlpool near; the ship was sunk, and
+    the party stood there to the turn limit."""
     site = SITES["weapon"][1:3]
     end, keys = run(moor(play, (31, 3), whirl), ordered(full, job(site)))
     if lands:
