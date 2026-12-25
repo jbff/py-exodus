@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 
 import costs_below
+import costs_games
 from costs_recordings import BANDS
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
@@ -28,21 +29,19 @@ TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 #: Plain estimates, in steps, for what the recordings do not say. Searching,
 #: capturing and the rest are not outings the walkthrough makes; a spell, a
 #: rest or a step is a few keys, and so is ``here``, the counter of a shop in
-#: the town the party is in already. ``sell`` is priced dear on purpose (twice a
-#: hunt, see ``table``): the View says that there is spare gear, not what it
-#: brings.
+#: the town the party is in already.
 ESTIMATES = {
-    "cast": 6, "dig": 150, "explore": 200,
-    "explore_dungeon": 300, "set_out": 400,
-    "step": 1, "talk": 40, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
-    "ambrosia": 800, "town": 60, "hunt": 150, "raid": 400,
+    "cast": 6, "dig": 150, "set_out": 400,
+    "step": 1, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
+    "hunt": 150, "raid": 400,
     "fight": 12,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
-ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items()}  # as Autoplay 2.0 makes them
+ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items() if "steps" in row}  # as Autoplay 2.0 makes them
+ESTIMATES |= {key: tuple(steps for steps, _n in bands.values()) for key, bands in costs_games.STEPS.items()}
 ESTIMATES |= {key: row["steps"] for key, row in costs_below.GUESS.items()}
 #: A chest in sight: the walk to it, at most half the screen across, and the
 #: spell or the G.
@@ -108,7 +107,7 @@ HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
 #: (579 turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27
 #: died in 1000) is a record here, not its length.
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
-#: there is spare gear, not what it brings (see ESTIMATES). The hunt's row
+#: there is spare gear, not what it brings. The hunt's row
 #: has no steps here: its one home is HUNT_FIRST_FIGHT (a median of the
 #: hunts that found a fight, where these rows are means of all outings).
 PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
@@ -149,7 +148,7 @@ PAPER = {
     },
     "castle": {"hurt": 500, "died": 200, "wiped": 50},
 }
-KEYS = tuple(sorted({*ESTIMATES, "sell", *RESTS}))
+KEYS = tuple(sorted({*ESTIMATES, *RESTS}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
 NOTE = (
     "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by "
@@ -182,9 +181,11 @@ NOTE = (
     "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
     "the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig, ap2 rods and ap2 trials "
+    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 100 whole games of its own, "
+    "by band (Ambrosia, exploring, talking, a fountain, a town, selling, the short raid and its gold: "
+    "scripts/costs_games.py), and lighting a torch. from: ap2 games, ap2 rig, ap2 rods and ap2 trials "
     "mark the trips below ground as Autoplay 2.0 makes them (the Marks, "
-    "the short raid, lighting a torch, a fountain, leaving), measured in band "
+    "what else a short raid brings, lighting a torch, leaving), measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "
     "trials, and a guess from there in the other bands (scripts/costs_below.py); "
     "what such a row brings is marked in risk, with how many outings it is from. "

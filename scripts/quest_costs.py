@@ -13,7 +13,8 @@ from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
 same file, byte for byte. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
-(``scripts/costs_below.py``), its long visits to towns
+(``scripts/costs_below.py``), what its outings took in whole games
+(``scripts/costs_games.py``), its long visits to towns
 (``scripts/costs_towns.py``) and the ships its hunts bring
 (``scripts/costs_ships.py``), which the recordings do not show.
 
@@ -69,6 +70,7 @@ from py_exodus.world.moons import CYCLE, TURNS_PER_PHASE
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import costs_below  # noqa: E402
+import costs_games  # noqa: E402
 import costs_recordings  # noqa: E402,F401
 import costs_ships  # noqa: E402
 import costs_towns  # noqa: E402
@@ -143,7 +145,6 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
     do: dict[str, dict] = {}
     outcome: dict[str, dict] = {}
     risk: dict[str, dict] = {}
-    rows: dict[tuple[str, int], dict] = {}
     for key in KEYS:
         # steps, gold, food, hp, exp: the walkthrough's, but discovery's for the
         # keys only it shows, and wherever the walkthrough has too few
@@ -160,10 +161,6 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
             if pick:
                 src, from_disc = usable[pick], pick[0]
                 n = src["n"] if band == b else n
-            elif key == "sell":
-                hunt = rows[("hunt", b)]
-                src = {"steps": 2 * hunt["steps"], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
-                from_disc = False
             else:
                 steps = ESTIMATES.get(key, 0)  # none for a rest: it keeps no steps
                 src = {"steps": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
@@ -176,7 +173,6 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
             if key not in RESTS:
                 do.setdefault(key, {})[LABELS[b]] = entry
             outcome.setdefault(key, {})[LABELS[b]] = {**src["outcome"], "healed": HEALED.get(key, (0,) * 4)[b]}
-            rows[(key, b)] = src
     for key in RISKY:  # poisoned and died: discovery's, in every band, as a pair
         good = [b for b in range(len(BANDS)) if n_of(md, key, b) >= MIN_SAMPLES]
         for b in range(len(BANDS)):
@@ -271,7 +267,7 @@ def gates() -> dict[str, dict]:
 def _own(data: dict) -> dict:
     """The table with what was counted in Autoplay 2.0's own games in, and
     the moongates' rows."""
-    own = costs_towns.towns(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES)
+    own = costs_towns.towns(costs_games.games(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES), MIN_SAMPLES)
     return costs_ships.ships(_moons(own), MIN_SAMPLES)
 
 

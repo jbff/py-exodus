@@ -73,11 +73,6 @@ def test_an_unknown_key_is_refused(table):
         table.do("teleport", 5)
 
 
-def test_selling_is_dearer_than_a_hunt(table):
-    for level in BANDS:
-        assert table.do("sell", level) > table.do("hunt", level)
-
-
 def test_a_hunt_outing_is_capped_at_300_steps(table):
     assert all(table.do("hunt", level) <= 300 for level in BANDS)
 
@@ -221,10 +216,10 @@ def test_poisoned_and_died_are_outings_in_a_thousand_and_small_risks_show():
     assert max(deaths) < 100
 
 
-def test_the_figures_from_discovery_games_are_marked():
+def test_the_figures_from_its_own_games_are_marked():
     data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
     for key in ("talk", "explore_dungeon", "explore"):
-        assert data["do"][key]["5-9"]["from"] == "discovery", key
+        assert data["do"][key]["5-9"]["from"] == "ap2 games", key
         assert data["do"][key]["5-9"]["n"] >= 10, key
     assert "from" not in data["do"]["raid"]["5-9"]
     # and from scripts/costs_below.py the short raid's, the rod of Kings', and a guess for the depths;

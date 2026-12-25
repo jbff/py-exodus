@@ -465,7 +465,8 @@ def test_a_visit_is_not_charged_its_way_twice(play, chart, t):
     sight = look(play.sm)
     at = door(chart, DARDIN)
     p, walk = deep(chart, t, sight, at, play.party)
-    assert p._steps(t.ways["raid_short"], at) == p.costs.travel(p._view.at, at) + p.costs.do("raid_short", 1) == walk + 174
+    assert p._steps(t.ways["raid_short"], at) == p.costs.travel(p._view.at, at) + p.costs.do("raid_short", 1)
+    assert walk == p.costs.travel(p._view.at, at)
 
 
 @pytest.mark.parametrize("at", [(46, 28), (10, 39), YEW_GATE, BRITAIN_GATE])

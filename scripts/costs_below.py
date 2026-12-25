@@ -10,17 +10,13 @@ Measured on 2026-12-20 with a party at the Mark of Kings' level (band
 
 ``games``: real games of Autoplay 2.0, seeds 0-47 played to level 6
 (``scripts/opening_figures.py --seeds 0-47 --level 6``), which replay by
-seed. ``light_torch``, ``fountain``: the errand's own keys, for the fountain
-with the planner's walk there taken off: 168 and 134 errands. The walk was
-counted then at 20 steps a level: the fountain's figure was 60, and is
-36 without the 24 keys by which the way in to the healing fountain most
-drank at (Perinian's level 2, 44 keys) is longer than that. The dungeon day,
-which walks from the door, gives 14 (``--drinks 0-9``, 30 visits). What a
-fountain heals stays the script's HEALED.
+seed. ``light_torch``: the errand's own keys, 168 errands. A fountain's are
+with the whole games' (scripts/costs_games.py), and what it heals stays the
+script's HEALED.
 
 ``rig``: the dungeon day's party (``scripts/watch_dungeon.py --raids
-0-29``), not a real game: the 48 real games made four short raids in all,
-too few to count (164 keys and 242 gold in the middle, much as here). A raid
+0-29``), not a real game. What a short raid takes and its gold are with the
+whole games' (scripts/costs_games.py); here is the rest of what it brings. A raid
 kept to the tree's top levels, in Perinian (the dungeon nearest the start:
 five chests have a way within them), with the dice's fights. The planner's
 part is played by the runner, which stands in for it with two of its calls
@@ -53,9 +49,8 @@ MEASURED_IN = "5-9"  # the band of the party they were measured with
 BELOW = {
     "mark_kings": {"steps": 11, "n": 30, "from": "rods", "gold": 0, "food": -8, "hp": -197, "exp": 0, "poisoned": 0, "died": 0},
     "mark": {"steps": 11, "n": 90, "from": "rods", "gold": 196, "food": -32, "hp": -465, "exp": 31, "poisoned": 611, "died": 11},
-    "raid_short": {"steps": 174, "n": 30, "from": "rig", "gold": 280, "food": -20, "hp": -66, "exp": 6, "poisoned": 0, "died": 0},
+    "raid_short": {"n": 30, "from": "rig", "food": -20, "hp": -66, "exp": 6, "poisoned": 0, "died": 0},
     "light_torch": {"steps": 2, "n": 168, "from": "games"},
-    "fountain": {"steps": 36, "n": 134, "from": "games"},
     "leave": {"steps": 27, "n": 5, "from": "trials"},
 }  # fmt: skip
 #: What nobody has measured in full.
@@ -76,7 +71,8 @@ def below(data: dict, least: int) -> dict:
         for label in labels:
             n = row["n"] if label == MEASURED_IN else 0
             guess = {"guess": True} if n < least else {}
-            data["do"].setdefault(key, {})[label] = {"steps": row["steps"], "n": n, "from": f"ap2 {row['from']}", **guess}
+            if "steps" in row:
+                data["do"].setdefault(key, {})[label] = {"steps": row["steps"], "n": n, "from": f"ap2 {row['from']}", **guess}
             own = {f: x for f, x in row.items() if f not in _NOT_OUTCOME}
             if own:
                 kept = {f: x for f, x in data["outcome"][key][label].items() if f != "guess"}

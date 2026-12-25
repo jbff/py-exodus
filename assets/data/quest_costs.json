@@ -1,12 +1,12 @@
 {
- "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: way_out is the steps added for a place on Sosaria from inside Ambrosia while the hands know no way to its way out, the middle of the 8 such visits in 200 discovery games of Autoplay 2.0 from which the party came home, landing to leaving (1,498 to 1,997 turns; two more never left); the steps added for a place by sea and, where the way below ground is not known (on paper, or in a dungeon not yet seen), for each dungeon level; where it is, the planner counts the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games, ap2 rig, ap2 rods and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Marks, the short raid, lighting a torch, a fountain, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from. mark is the trips to the rods of the depths, mark_kings the one to the rod of Kings: the steps they take beyond the way in, which is counted apart, as a fountain's are. A raid's and an exploration's are the whole visit's. Nobody has measured explore_depths, the levels below a dungeon's top: it has the old autoplay's whole trips to the rods of the depths, a guess in every band. from: ap2 visits marks the trip behind a town's locked doors (talk_locked, all its visits together) and the one to Dawn, played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). gate, explore_gate and dawn_gate are written from the moons' rule (world/moons), a guess in every band: the turns a gate stands open, three phases, half a round of the moons, and a whole one. ship: of 1000 outings, how many leave a ship the party can walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as many pirates as any others; past them the same rate, a guess) (scripts/costs_ships.py).",
+ "note": "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) and two sets of discovery games (200). Costs are steps. do: the median steps of one outing by level band (the second-lowest living member's), n the outings measured; a band with fewer than 10 takes the nearest band's figure, or a plain estimate where the recordings say nothing, and is marked guess; from: discovery marks a figure measured in discovery games (for the keys only they show, and in band 1-4 where the walkthrough has under 10). raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; outcome: the median change in gold, food (all four members) and hp per outing; exp a member's mean points per outing, 100 a level, the levels of each stretch between two gains shared among the fights in it and credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, explore_dungeon, and the fight itself; towns and the rest get 0); healed what one brings to a party that is there to be healed, in hundredths of a member's HP summed over the members, worked out from the game's rules (HEALED in the script); poisoned and died are outings in 1000 in which someone was newly poisoned or died, for hunt, raid and mark taken from discovery games (risk: how many outings that is, by band). gold_per_1000_steps: the best a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk there from the start, so a ship or a moongate. travel: way_out is the steps added for a place on Sosaria from inside Ambrosia while the hands know no way to its way out, the middle of the 8 such visits in 200 discovery games of Autoplay 2.0 from which the party came home, landing to leaving (1,498 to 1,997 turns; two more never left); the steps added for a place by sea and, where the way below ground is not known (on paper, or in a dungeon not yet seen), for each dungeon level; where it is, the planner counts the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt at levels 1-4, the steps to its first fight in Autoplay 2.0's own games (HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 100 whole games of its own, by band (Ambrosia, exploring, talking, a fountain, a town, selling, the short raid and its gold: scripts/costs_games.py), and lighting a torch. from: ap2 games, ap2 rig, ap2 rods and ap2 trials mark the trips below ground as Autoplay 2.0 makes them (the Marks, what else a short raid brings, lighting a torch, leaving), measured in band 5-9 in its real games, with the dungeon day's party, or in the day's trials, and a guess from there in the other bands (scripts/costs_below.py); what such a row brings is marked in risk, with how many outings it is from. mark is the trips to the rods of the depths, mark_kings the one to the rod of Kings: the steps they take beyond the way in, which is counted apart, as a fountain's are. A raid's and an exploration's are the whole visit's. Nobody has measured explore_depths, the levels below a dungeon's top: it has the old autoplay's whole trips to the rods of the depths, a guess in every band. from: ap2 visits marks the trip behind a town's locked doors (talk_locked, all its visits together) and the one to Dawn, played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). gate, explore_gate and dawn_gate are written from the moons' rule (world/moons), a guess in every band: the turns a gate stands open, three phases, half a round of the moons, and a whole one. ship: of 1000 outings, how many leave a ship the party can walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as many pirates as any others; past them the same rate, a guess) (scripts/costs_ships.py).",
  "bands": ["1-4", "5-9", "10-17", "18-25"],
  "do": {
   "ambrosia": {
-   "1-4": {"guess": true, "n": 7, "steps": 621},
-   "5-9": {"n": 272, "steps": 621},
-   "10-17": {"n": 348, "steps": 639},
-   "18-25": {"n": 103, "steps": 763}
+   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 385},
+   "5-9": {"from": "ap2 games", "n": 47, "steps": 385},
+   "10-17": {"from": "ap2 games", "n": 60, "steps": 510},
+   "18-25": {"from": "ap2 games", "n": 745, "steps": 340}
   },
   "cast": {
    "1-4": {"guess": true, "n": 0, "steps": 6},
@@ -39,10 +39,10 @@
    "18-25": {"guess": true, "n": 0, "steps": 4}
   },
   "explore": {
-   "1-4": {"from": "discovery", "n": 2544, "steps": 111},
-   "5-9": {"from": "discovery", "n": 1211, "steps": 276},
-   "10-17": {"from": "discovery", "n": 123, "steps": 231},
-   "18-25": {"from": "discovery", "guess": true, "n": 0, "steps": 231}
+   "1-4": {"from": "ap2 games", "n": 117, "steps": 52},
+   "5-9": {"from": "ap2 games", "n": 394, "steps": 37},
+   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 37},
+   "18-25": {"from": "ap2 games", "n": 31, "steps": 56}
   },
   "fight": {
    "1-4": {"n": 7861, "steps": 28},
@@ -51,10 +51,10 @@
    "18-25": {"n": 12817, "steps": 23}
   },
   "fountain": {
-   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36},
-   "5-9": {"from": "ap2 games", "n": 134, "steps": 36},
-   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36},
-   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 36}
+   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 15},
+   "5-9": {"from": "ap2 games", "n": 72, "steps": 14},
+   "10-17": {"from": "ap2 games", "n": 117, "steps": 15},
+   "18-25": {"from": "ap2 games", "n": 917, "steps": 16}
   },
   "here": {
    "1-4": {"guess": true, "n": 0, "steps": 10},
@@ -105,22 +105,22 @@
    "18-25": {"n": 1001, "steps": 588}
   },
   "raid_short": {
-   "1-4": {"from": "ap2 rig", "guess": true, "n": 0, "steps": 174},
-   "5-9": {"from": "ap2 rig", "n": 30, "steps": 174},
-   "10-17": {"from": "ap2 rig", "guess": true, "n": 0, "steps": 174},
-   "18-25": {"from": "ap2 rig", "guess": true, "n": 0, "steps": 174}
+   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 390},
+   "5-9": {"from": "ap2 games", "n": 422, "steps": 390},
+   "10-17": {"from": "ap2 games", "n": 312, "steps": 230},
+   "18-25": {"from": "ap2 games", "n": 1800, "steps": 210}
   },
   "explore_dungeon": {
-   "1-4": {"from": "discovery", "guess": true, "n": 0, "steps": 80},
-   "5-9": {"from": "discovery", "n": 1480, "steps": 80},
-   "10-17": {"from": "discovery", "n": 2160, "steps": 127},
-   "18-25": {"from": "discovery", "n": 2963, "steps": 1944}
+   "1-4": {"from": "ap2 games", "guess": true, "n": 0, "steps": 242},
+   "5-9": {"from": "ap2 games", "n": 389, "steps": 242},
+   "10-17": {"from": "ap2 games", "n": 124, "steps": 249},
+   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 249}
   },
   "sell": {
-   "1-4": {"guess": true, "n": 0, "steps": 540},
-   "5-9": {"guess": true, "n": 0, "steps": 236},
-   "10-17": {"guess": true, "n": 0, "steps": 206},
-   "18-25": {"guess": true, "n": 0, "steps": 194}
+   "1-4": {"from": "ap2 games", "n": 172, "steps": 98},
+   "5-9": {"from": "ap2 games", "n": 107, "steps": 94},
+   "10-17": {"from": "ap2 games", "guess": true, "n": 5, "steps": 101},
+   "18-25": {"from": "ap2 games", "n": 65, "steps": 99}
   },
   "set_out": {
    "1-4": {"guess": true, "n": 0, "steps": 400},
@@ -135,16 +135,16 @@
    "18-25": {"guess": true, "n": 0, "steps": 1}
   },
   "talk": {
-   "1-4": {"from": "discovery", "n": 1213, "steps": 194},
-   "5-9": {"from": "discovery", "n": 414, "steps": 472},
-   "10-17": {"from": "discovery", "n": 257, "steps": 170},
-   "18-25": {"from": "discovery", "n": 669, "steps": 118}
+   "1-4": {"from": "ap2 games", "n": 141, "steps": 694},
+   "5-9": {"from": "ap2 games", "n": 326, "steps": 641},
+   "10-17": {"from": "ap2 games", "guess": true, "n": 0, "steps": 641},
+   "18-25": {"from": "ap2 games", "guess": true, "n": 0, "steps": 641}
   },
   "town": {
-   "1-4": {"n": 2455, "steps": 136},
-   "5-9": {"n": 2348, "steps": 159},
-   "10-17": {"n": 2021, "steps": 163},
-   "18-25": {"n": 1918, "steps": 158}
+   "1-4": {"from": "ap2 games", "n": 2767, "steps": 97},
+   "5-9": {"from": "ap2 games", "n": 3501, "steps": 104},
+   "10-17": {"from": "ap2 games", "n": 2272, "steps": 107},
+   "18-25": {"from": "ap2 games", "n": 9577, "steps": 112}
   },
   "wait": {
    "1-4": {"guess": true, "n": 0, "steps": 1},
@@ -293,10 +293,10 @@
    "18-25": {"died": 0, "exp": 40, "food": -40, "gold": 1426, "healed": 0, "hp": -588, "poisoned": 794, "ship": 0}
   },
   "raid_short": {
-   "1-4": {"died": 0, "exp": 6, "food": -20, "gold": 280, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
-   "5-9": {"died": 0, "exp": 6, "food": -20, "gold": 280, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
-   "10-17": {"died": 0, "exp": 6, "food": -20, "gold": 280, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
-   "18-25": {"died": 0, "exp": 6, "food": -20, "gold": 280, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0}
+   "1-4": {"died": 0, "exp": 6, "food": -20, "gold": 610, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
+   "5-9": {"died": 0, "exp": 6, "food": -20, "gold": 610, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
+   "10-17": {"died": 0, "exp": 6, "food": -20, "gold": 380, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0},
+   "18-25": {"died": 0, "exp": 6, "food": -20, "gold": 325, "healed": 0, "hp": -66, "poisoned": 0, "ship": 0}
   },
   "rest": {
    "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
@@ -474,7 +474,7 @@
   "19": {"sea": true, "x": 58, "y": 44},
   "20": {"sea": true, "x": 58, "y": 30}
  },
- "travel": {"fight_hp": [13, 27, 49, 50, 101, 150, 145, 157], "level": 20, "sea": 100, "whirlpool": 500, "way_out": 1800},
+ "travel": {"fight_hp": [13, 27, 49, 50, 101, 150, 145, 157], "level": 20, "sea": 100, "way_out": 1800, "whirlpool": 500},
  "paper": {
   "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are in 1000. hurt and died, by band: risky outings in which one member is left with a quarter of the HP or much less, or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games (2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of Sosaria not looked over). castle: the last visit, besides its fails, which drive the party back.",
   "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short", "explore_dungeon", "explore_depths"],

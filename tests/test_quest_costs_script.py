@@ -291,22 +291,39 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     applied = script.costs_ships.ships(home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES), script.MIN_SAMPLES)
     assert applied == data  # applied once is applied
-    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "light_torch", "fountain", "leave"}
+    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "light_torch", "leave"}
     assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "rods", "trials"}
     for key, row in home.BELOW.items():
-        assert script.ESTIMATES[key] == row["steps"]
-        measured, few = data["do"][key][home.MEASURED_IN], row["n"] < script.MIN_SAMPLES
-        assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], f"ap2 {row['from']}")
-        assert measured.get("guess", False) == few
-        assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": measured["from"], "guess": True}
+        few = row["n"] < script.MIN_SAMPLES
+        assert ("steps" in row) == (key not in script.costs_games.STEPS)  # one home for each
+        if "steps" in row:
+            assert script.ESTIMATES[key] == row["steps"]
+            measured = data["do"][key][home.MEASURED_IN]
+            assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], f"ap2 {row['from']}")
+            assert measured.get("guess", False) == few
+            assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": measured["from"], "guess": True}
         brings = {f: x for f, x in row.items() if f in script.OUTCOME_FIELDS}
         assert all(data["outcome"][key][home.MEASURED_IN][f] == x for f, x in brings.items())
         if brings:  # what it brings is a guess wherever what it takes is
             assert data["risk"][key][home.MEASURED_IN] == {"n": row["n"], **({"guess": True} if few else {})}
             assert data["risk"][key]["1-4"] == {"n": 0, "guess": True}
-    assert data["do"]["raid_short"]["18-25"]["guess"] and data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
+    assert data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
     assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
+
+
+def test_what_its_outings_take_is_from_its_own_whole_games():
+    """scripts/costs_games.py is their one home: the file has its rows and a
+    short raid's gold, by band, a guess where too few were counted."""
+    home = script.costs_games
+    data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
+    assert home.games(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
+    assert "gold" not in script.costs_below.BELOW["raid_short"] and not set(home.STEPS) & set(script.costs_towns.LONG_VISITS)
+    for key, bands in home.STEPS.items():
+        assert tuple(bands) == script.LABELS and script.ESTIMATES[key] == tuple(steps for steps, _n in bands.values())
+        for label, (steps, n) in bands.items():
+            guess = {"guess": True} if n < script.MIN_SAMPLES else {}
+            assert data["do"][key][label] == {"steps": steps, "n": n, "from": "ap2 games", **guess}
 
 
 def test_the_long_visits_are_autoplay_2s_own():
