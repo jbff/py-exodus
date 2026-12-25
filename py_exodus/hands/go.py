@@ -170,7 +170,9 @@ class Go:
             return toll + gates.wait(self.sites, (here, *squares), phase)
 
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
+        boards = {at for at, key in zip((here, *self._route), self._route) if key == CHANGES[Transport.FOOT]}
         off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not closed.isdisjoint(self._route)
+        off = off or bool(boards & (self.ships - ships))  # the whirlpool has come to the ship it was going to
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
