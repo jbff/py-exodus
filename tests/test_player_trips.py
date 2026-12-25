@@ -173,8 +173,8 @@ def test_inside_the_trip_starts_where_the_party_stands(play, chart, t):
 def test_a_dungeon_is_walked_over_once_until_it_is_known_better(play, chart, t, monkeypatch):
     """Asked at every look: the ways from a dungeon's door are worked out
     anew only when the levels are known better, or another party walks."""
-    walked, real = [], trips_module._crossed
-    monkeypatch.setattr(trips_module, "_crossed", lambda *a: walked.append(a[1:3]) or real(*a))
+    walked, real = [], trips_module.Crossed
+    monkeypatch.setattr(trips_module, "Crossed", lambda *a: walked.append(a[1:3]) or real(*a))
     trips, at = Trips(chart, t), door(chart, DARDIN)
     first = trips.toll(look(play.sm), "raid_short", at)
     for _ in range(3):
@@ -398,6 +398,24 @@ def test_from_below_the_way_out_is_counted(play, chart, t):
     assert trips.below(sight, ROD) == round(out + keys(PERINIAN, (1, 1, 0, "east"), [tuple(ROD[1:])]))
     _, walk = deep(chart, t, sight, door(chart, DARDIN), play.party)
     assert walk == round(out)
+
+
+def test_a_way_below_is_looked_for_no_further_than_asked(play, chart, t, monkeypatch):
+    """As over Sosaria (route.Ways): a near square is found without the whole
+    dungeon, a further one goes on from there, and each has the passage a
+    search of its own gives it."""
+    sight, popped, spread = look(play.sm), [], below.spread
+    monkeypatch.setattr(below, "spread", lambda *a: (popped.append(1) or found for found in spread(*a)))
+    ways = trips_module.Crossed(chart.levels, DARDIN, (1, 1, 0, "east"), sight.members, 8)
+    seen = []
+    for square in ((1, 1, 0), (13, 13, 2), tuple(DEEP_ROD[1:]), (13, 13, 2)):
+        alone = trips_module.Crossed(chart.levels, DARDIN, (1, 1, 0, "east"), sight.members, 8)
+        before = len(popped)
+        got = ways.get(square)
+        seen.append(len(popped) - before)
+        assert got == alone.get(square) is not None
+    assert seen[0] == 1 < seen[1] and seen[2] > 0 == seen[3]
+    assert ways.get((0, 0, 0)) is None and ways.get((0, 0, 0)) is None  # rock: no way
 
 
 def test_no_way_below_is_known_where_there_is_none(play, assets, chart, t):

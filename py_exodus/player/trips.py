@@ -58,6 +58,7 @@ the cost table has the whole visit.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from functools import partial
 from typing import NamedTuple
 
@@ -91,8 +92,40 @@ class Passage(NamedTuple):
     dangers: frozenset[below.Goal]  # the squares of traps and gremlins on it
 
 
-#: By each square that has a way to it, the cheapest.
-Crossed = dict[below.Goal, Passage]
+class Crossed:
+    """For each square with a way from ``start`` within the top ``depth``
+    levels, what the cheapest way to it takes: its turns, its fights, and the
+    squares of traps and gremlins on it. Looked for only as far as the squares
+    asked for so far lie, and gone on with from there (as route.Ways)."""
+
+    def __init__(self, levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> None:
+        self._first: dict[below.Goal, Passage] = {}
+        self._more = self._spread(levels, dungeon, start, members, depth)
+
+    def get(self, square: below.Goal) -> Passage | None:
+        """None: there is no way to it."""
+        while square not in self._first and next(self._more, None):
+            pass
+        return self._first.get(square)
+
+    def _spread(self, levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> Iterator[bool]:
+        on: dict[below.Place, Passage] = {start: Passage(0, 0, frozenset())}
+        counted = {start: 0}  # with what a danger counts for on the route
+        tiles: dict[below.Goal, DungeonTile | None] = {}
+        for cost, at, came in below.spread(levels, dungeon, start, members, depth):
+            x, y, z, _ = at
+            square = x, y, z
+            if (before := came.get(at)) is not None:
+                tile = tiles[square] if square in tiles else tiles.setdefault(square, levels.tile(dungeon, z, x, y))
+                new = tile in DANGERS and square != before[:3]
+                turns, hurt, dangers = on[before]
+                # The fights a turn there brings; none on a square with something on it.
+                hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
+                on[at] = Passage(turns + (1 if new else cost - counted[before]), hurt, dangers | {square} if new else dangers)
+                counted[at] = cost
+            if square not in self._first:
+                self._first[square] = on[at]
+                yield True
 
 
 class Trips:
@@ -116,7 +149,7 @@ class Trips:
         self._lands: dict[Square, Square] | None = None  # Sosaria's (sea.lands)
         self._fire: frozenset | None = None  # the squares in sight a shot can reach
         self._fed: bool | None = None  # food for a step through a moongate
-        self._out: tuple[route.Route | None] | None = None  # the way out of Ambrosia, if there is one
+        self._out: tuple[Route | None] | None = None  # the way out of Ambrosia, if there is one
         #: The frontier of Sosaria (look_round.py), by craft, and of each
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
@@ -323,7 +356,7 @@ class Trips:
         if crossed is None:
             return []
         goals = VISITS[does](levels, dungeon, depth, sight.members) if does else goals
-        met = [crossed[at].dangers for at in goals if at in crossed]
+        met = [way.dangers for way in map(crossed.get, goals) if way]
         if not met and does and inside:  # nothing left of the visit but the walk out, as the hands walk it
             out = below.find(levels, dungeon, self._place(sight), below.way_out(levels, dungeon), sight.members)
             met = [frozenset(at[:3] for at in out.squares)] if out else []
@@ -380,14 +413,14 @@ class Trips:
             here = spot.map_id == sight.map_id
             found = self._from_here(sight, levels, sight.map_id, Order.depth)
             goals = (goal,) if here else below.way_out(levels, sight.map_id)
-            ways.append(min((found[at] for at in goals if at in found), key=lambda p: p.turns + p.hurt, default=None))
+            ways.append(min(filter(None, map(found.get, goals)), key=lambda p: p.turns + p.hurt, default=None))
             into = into and not here
         if into:
-            found = self._from_the_door(sight, levels.anew(), spot.map_id, Order.depth) or {}
-            ways.append(found.get(goal))
+            found = self._from_the_door(sight, levels.anew(), spot.map_id, Order.depth)
+            ways.append(found.get(goal) if found else None)
         return None if not ways or None in ways else (sum(p.turns for p in ways), sum(p.hurt for p in ways))
 
-    def _sail(self, sight: Sight) -> route.Route | None:
+    def _sail(self, sight: Sight) -> Route | None:
         """The hands' way from where the party is on Ambrosia to its way out: found once a look."""
         if self._out is None:
             ships, exits = sea.ships(self._book, AMBROSIA), self._chart.exits(AMBROSIA)
@@ -401,7 +434,7 @@ class Trips:
 
     def _from_here(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed:
         if depth not in self._here:
-            self._here[depth] = _crossed(levels, dungeon, self._place(sight), sight.members, depth)
+            self._here[depth] = Crossed(levels, dungeon, self._place(sight), sight.members, depth)
         return self._here[depth]
 
     @staticmethod
@@ -416,30 +449,6 @@ class Trips:
         walkers = (sum(m.alive for m in sight.members), len(sight.members), sight.members[0].disarm)
         if self._kept.get((dungeon, depth), (None,))[0] != (levels.changes, walkers):
             start = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
-            crossed = _crossed(levels, dungeon, start, sight.members, depth)
+            crossed = Crossed(levels, dungeon, start, sight.members, depth)
             self._kept[dungeon, depth] = (levels.changes, walkers), crossed
         return self._kept[dungeon, depth][1]
-
-
-def _crossed(levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> Crossed:
-    """For each square with a way from ``start`` within the top ``depth``
-    levels, what the cheapest way to it takes: its turns, its fights, and the
-    squares of traps and gremlins on it."""
-    on: dict[below.Place, Passage] = {start: Passage(0, 0, frozenset())}
-    counted = {start: 0}  # with what a danger counts for on the route
-    first: Crossed = {}
-    tiles: dict[below.Goal, DungeonTile | None] = {}
-    for cost, at, came in below.spread(levels, dungeon, start, members, depth):
-        x, y, z, _ = at
-        square = x, y, z
-        if (before := came.get(at)) is not None:
-            tile = tiles[square] if square in tiles else tiles.setdefault(square, levels.tile(dungeon, z, x, y))
-            new = tile in DANGERS and square != before[:3]
-            turns, hurt, dangers = on[before]
-            # The fights a turn there brings; none on a square with something on it.
-            hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
-            on[at] = Passage(turns + (1 if new else cost - counted[before]), hurt, dangers | {square} if new else dangers)
-            counted[at] = cost
-        if square not in first:
-            first[square] = on[at]
-    return first
