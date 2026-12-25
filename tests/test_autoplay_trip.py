@@ -1425,6 +1425,7 @@ def test_dungeon_chest_underfoot_is_opened_with_appar_unem(pygame_setup):
     from py_exodus.autoplay import batch
     from py_exodus.world.map import DungeonTile
 
+    random.seed(7)  # the spell can fail: three times running, about once in 40, is all the steps below
     party = readied_party()
     for m in party.members:
         m.food = 300
