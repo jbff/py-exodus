@@ -184,9 +184,10 @@ def test_the_dungeon_door(p, full, well, dungeons):
     for turn in log:
         if turn.way in RAIDS:
             door = (turn.way, turn.spot)
-            if was := last.get(door):  # 500 gold more opens it early
+            if was := last.get(door):  # 500 gold more opens it early, and may go on its food before the party is back there
                 back = turn.start >= was.start + was.aside  # ten times a short raid is under ASIDE_STEPS
-                assert back or turn.before.gold >= was.after.gold + ASIDE_GOLD
+                held = max(t.before.gold for t in log if was.start < t.start <= turn.start)
+                assert back or held >= was.after.gold + ASIDE_GOLD
             last[door] = turn
     assert len({spot for _, spot in last}) > 1 or dungeons == 1
     assert sum(w in RAIDS for w in ways(log)) > len(last)  # and it does try again
