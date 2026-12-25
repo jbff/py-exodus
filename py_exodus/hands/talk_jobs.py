@@ -171,8 +171,9 @@ def _go_on(
         return [] if on is None else left[on:] + left[:on]
 
     left = next_of([*map(tuple, order.memory.get("round", ()))])
-    for part in () if order.shop == LOCKED else (squares & rounds.inside(chart, sight.map_id), squares):
-        left = left or next_of(rounds.plan(chart, sight.map_id, here, street, part, seen, taken))
+    if not left and order.shop != LOCKED:
+        for part in (squares & rounds.inside(chart, sight.map_id), squares):
+            left = left or next_of(rounds.plan(chart, sight.map_id, here, street, part, seen, taken))
     if not left and (square := near({at: {at} for at in squares})):
         left = [square]
     order.memory["round"] = list(map(list, left))
@@ -188,14 +189,13 @@ def _unseen(order: Order, sight: Sight, chart: Chart, street: set[Square], doors
     known = {f.who for f in sight.figures}
     waiting = [at for who, (at, look) in order.unheard.items() if look and who not in known and not _over(order, who)]
     unseen |= {beside for at in waiting for beside in (at, *_around(at))} & street
-    return {at for at in unseen if not chart.takes_away(sight.map_id, *at)}
+    return unseen - chart.away_squares(sight.map_id).keys()
 
 
 def _unburnt(sight: Sight, chart: Chart, squares: set[Square]) -> set[Square]:
     """Nobody walks out over ground that burns only to see more of the town;
     with the Mark of Fire none does."""
-    burning = () if "fire" in sight.marks else chart.burning_squares(sight.map_id)
-    return {at for at in squares if at not in burning}
+    return squares if "fire" in sight.marks else squares - chart.burning_squares(sight.map_id).keys()
 
 
 def nearest(
