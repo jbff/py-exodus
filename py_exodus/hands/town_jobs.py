@@ -34,20 +34,39 @@ def buy(order: Order, sight: Sight, chart: Chart) -> Next:
     return turn
 
 
+def _at_the_counter(serving: Next) -> bool:
+    return isinstance(serving, Do) and serving.key == "t"
+
+
+def _paying(order: Order, sight: Sight, serving: Next) -> Next:
+    """``serving``, with the gold in hand noted at the counter: less than
+    this at a later look, and it was paid (``_out_of_gold``)."""
+    if _at_the_counter(serving):
+        order.memory["purse"] = sight.gold
+    return serving
+
+
+def _out_of_gold(order: Order, sight: Sight) -> Done | Failed:
+    """The gold has run out: done if any was paid at this counter, else failed."""
+    return Done() if sight.gold < order.memory.get("purse", 0) else Failed("no gold")
+
+
 def _buy_food(order: Order, sight: Sight, chart: Chart) -> Next:
     """Each of the living holds ``order.amount``, as the planner measures it
     (entities/upkeep ``lacking``): the planner sets how much, from the gold it may
     spend. Who is short buys what they lack and a spare ration, through
-    themselves; the dead cannot trade."""
+    themselves; the dead cannot trade. With the gold run out it is done, if
+    any was paid at this counter, as at a healer's (``pay_healer``)."""
     short = {i: lack for i, m in sight.living.items() if (lack := lacking(m.food, order.amount))}
     if not short:
         return Done()
     if not sight.gold:
-        return Failed("no gold")
+        return _out_of_gold(order, sight)
     who = min(short, key=lambda i: sight.living[i].food)  # the hungriest first
     price = piece_prices()[FOOD]
     rations = min(spare_for_each(short[who]), sight.gold // price)  # and a spare: they eat on
-    return visit(order, sight, chart, who, rations * price, (("shop:rations", str(rations)),), f"{rations} food for {who}")
+    asked = (("shop:rations", str(rations)),)
+    return _paying(order, sight, visit(order, sight, chart, who, rations * price, asked, f"{rations} food for {who}"))
 
 
 def _buy_rations(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -166,16 +185,13 @@ def pay_healer(order: Order, sight: Sight, chart: Chart) -> Next:
         return Done()
     paid = [(i, s) for i, s in lacks if s.price <= sight.gold]
     if not paid:
-        return Done() if sight.gold < order.memory.get("purse", 0) else Failed("no gold")
+        return _out_of_gold(order, sight)
     who, service = max(paid, key=lambda p: (lacks[p], -sight.members[p[0] - 1].hp))  # of two as badly off, the weaker
     living = sight.living
     speaker = max(living, key=lambda i: living[i].gold)
     asked = ("shop:item", service.number), ("shop:who", str(who)), ("shop:confirm", "y")
-    serving = visit(order, sight, chart, speaker, service.price, asked, trials[who, service])
-    at_the_counter = isinstance(serving, Do) and serving.key == "t"
-    if at_the_counter:
-        order.memory["purse"] = sight.gold  # less than this at a later look: it was paid
-    return (at_the_counter and fed_first(order, sight)) or serving
+    serving = _paying(order, sight, visit(order, sight, chart, speaker, service.price, asked, trials[who, service]))
+    return (_at_the_counter(serving) and fed_first(order, sight)) or serving
 
 
 def ready(order: Order, sight: Sight, chart: Chart) -> Next:

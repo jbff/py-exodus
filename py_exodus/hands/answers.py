@@ -39,7 +39,8 @@ class Failed:
       "shut"          the gate did not open
       "not there"     what the party came for is not
       "no gold"       too little for all that was wanted; what could be had was.
-                      A healer, a pub or a shrine that served somebody is done
+                      A healer, a grocer, a pub or a shrine that served
+                      somebody is done
       "no magic"      the same of magic; or a rest could never bring enough
       "ashes"         nobody is dead any more, but someone is in ashes
       "hungry"        someone has no food left to rest on

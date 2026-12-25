@@ -162,10 +162,11 @@ def test_the_deads_food_is_not_the_livings(play, full):
 
 
 def test_thirty_seven_gold_buys_thirty_seven(play, full):
+    """And is done with it: he sold what there was gold for (2026-12-25)."""
     party(play, (0, 0, 0, 0), (10, 20, 0, 7))
     town(play)
     end, keys = run(play, ordered(full, buy()))
-    assert end == Failed("no gold") and golds(play) == [0] * 4
+    assert end == Done() and golds(play) == [0] * 4
     assert sum(foods(play)) == 37 and keys.count("t") == 1
 
 
