@@ -247,9 +247,9 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
     hurt = replace(everyone(hurt, exotics=ARMS), cards=frozenset(CARDS))
     near, far = Spot(FIRE, 8, 10, 1), Spot(FIRE, 1, 1, 5)
     assert (choice(near).way, choice(near).spot) == ("fountain", near)  # 10 steps
-    assert choice().way in ("rest", "pay_heal")  # none known
+    assert choice().way in ("rest", "rest_heal", "pay_heal")  # none known
     assert c.travel(hurt.at, far) > t.fountain_near  # 96 steps
-    assert choice(far).way in ("rest", "pay_heal")
+    assert choice(far).way in ("rest", "rest_heal", "pay_heal")
     assert choice(far, near).spot == near
 
 

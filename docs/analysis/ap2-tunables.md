@@ -86,7 +86,7 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 | set_out, castle | guess | new |
 | gate, explore_gate, dawn_gate | worked out from the moons, not a choice | new |
 | ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
-| gold_per_1000_steps | old | new |
+| gold_per_1000_steps | measured in its own games, 2026-12-25 | new |
 | travel: sea | 100, guess | new |
 | travel: way_out, from inside Ambrosia with no way home known | 1,800, measured: the middle of 8 visits in 200 discovery games | new |
 | travel: level, only where the way below is not known | 20, guess | *play* |

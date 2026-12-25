@@ -171,7 +171,7 @@ NOTE = (
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
     "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
-    "a raid or hunt earned in the band. gates: where a map opens on Sosaria; sea: no walk "
+    "a raid or hunt earned in the band, in Autoplay 2.0's own games. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: way_out is the steps added for a place on Sosaria "
     "from inside Ambrosia while the hands know no way to its way out, the middle of the 8 such visits in 200 "
     "discovery games of Autoplay 2.0 from which the party came home, landing to leaving (1,498 to 1,997 turns; "

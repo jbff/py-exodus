@@ -32,10 +32,16 @@ OUTINGS = {
 #: The gold of a short raid, from the same raids. What else it brings is the
 #: trial raids' (scripts/costs_below.py).
 RAID_SHORT_GOLD = {"1-4": 610, "5-9": 610, "10-17": 380, "18-25": 325}
+#: ``gold_per_1000_steps``: the most an outing earned there, all the gold over
+#: all the steps. To level 4 that is a hunt, its walk and the chests of its own
+#: fights counted in (56 games at 780d43e5 and just before: 558 in discovery,
+#: 650 in walkthrough); above it a raid, from the dungeon's door in (the same
+#: 100 games as above).
+GOLD_RATE = {"1-4": 600, "5-9": 1520, "10-17": 1700, "18-25": 1640}
 
 
 def games(data: dict, least: int) -> dict:
-    """The table with OUTINGS and RAID_SHORT_GOLD in; a figure from fewer than
+    """The table with OUTINGS, RAID_SHORT_GOLD and GOLD_RATE in; a figure from fewer than
     ``least`` outings is marked a guess."""
     for key, bands in OUTINGS.items():
         for label, (steps, n) in bands.items():
@@ -43,4 +49,5 @@ def games(data: dict, least: int) -> dict:
             data["do"].setdefault(key, {})[label] = {"steps": steps, "n": n, "from": "ap2 games", **guess}
     for label, gold in RAID_SHORT_GOLD.items():
         data["outcome"]["raid_short"][label]["gold"] = gold
+    data["gold_per_1000_steps"] = dict(GOLD_RATE)
     return data
