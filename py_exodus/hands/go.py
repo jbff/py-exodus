@@ -161,8 +161,10 @@ class Go:
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = sight.phase
         opened = {gates.opened(sight)} - goals - {None}  # a gate in sight that is no goal would throw the party far away
-        # Nor is the whirlpool's own square a way for a ship, in a strait either: only its goal.
-        whirls = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals if aboard else set()
+        # Nor is the whirlpool's own square a way for a ship, nor one beside it, where its next drift takes
+        # the ship: in a strait either, and only as its goal.
+        own = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} if aboard else set()
+        whirls = (own if here in dear else set(dear)) - goals  # a ship already beside it has to get away over them
         opened |= whirls
         shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         closed = self.closed & hit  # by one who follows too: it had better wait for him than turn its back
