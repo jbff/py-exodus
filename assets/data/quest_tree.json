@@ -382,12 +382,12 @@
   "pay_raise": {
    "label": "Paying a healer", "does": "pay_healer", "cost": "town", "spot": "healer",
    "needs": [["body"]],
-   "pack": [["gold", "raise"], ["rations"]],
+   "pack": [["gold", "raising"], ["rations"]],
    "yields": ["alive"]
   },
   "pay_recall": {
    "label": "Paying a healer for a recall from ashes", "does": "pay_healer", "cost": "town", "spot": "healer",
-   "pack": [["gold", "recall"], ["rations"]],
+   "pack": [["gold", "recalling"], ["rations"]],
    "yields": ["alive"]
   },
   "ready": {
