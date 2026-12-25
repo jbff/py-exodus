@@ -217,10 +217,12 @@ class Tree:
         over = measure(view, self.test_of(replace(ask, at_least=self.starving)))
         return replace(ask, at_least=self.starving * over + rations_eaten(walk + steps, slow))
 
-    def rested(self, ask: Ask, view: View, asked: Ask, way: Way) -> Ask:
+    def rested(self, ask: Ask, view: View, asked: Ask, way: Way, slow: int = 0) -> Ask:
         """The ask as ``way`` packs it when it is ``asked`` for. A rest: the food
         of the turns it takes the party to meet that (quest/view
-        ``rest_turns``), and the starving line, to end over it. A cast that
+        ``rest_turns``), and the starving line, to end over it; on Ambrosia
+        that of the ``slow`` steps to its way out too (Costs.leaving), as the
+        line is no food for a grocer that far off. A cast that
         heals: the magic of the heals (quest/view ``heal_magic``)."""
         if ask.outing == HEALS:
             return replace(ask, at_least=heal_magic(view, self.test_of(asked, way)))
@@ -231,7 +233,7 @@ class Tree:
         turns = rest_turns(view, self.test_of(asked, way))
         if turns == math.inf:  # a rest that never meets it is closed by its length
             return ask
-        return replace(ask, at_least=self.starving + rations_eaten(int(turns)))
+        return replace(ask, at_least=self.starving + rations_eaten(int(turns), slow))
 
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
         """The turns ``way``, a rest, takes for ``asked``: the game's

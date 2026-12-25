@@ -468,7 +468,8 @@ class Planner:
             return None
         below = path | {way.id}
         plans = []
-        items = [i for i in (self.tree.rested(a, self._view, ask, way) for a in look.items) if self._unmet(i)]
+        out = self._leaving(MAINLAND) if way.rests else 0  # a rest on Ambrosia ends with the food to leave it
+        items = [i for i in (self.tree.rested(a, self._view, ask, way, out) for a in look.items) if self._unmet(i)]
         for lack in look.needs + items:
             plan = self._choose(lack, below, gold, urgent, limit - cost)
             if plan is None and (not lack.may_lack or self._choose(lack, self.tree.alike(way), gold, urgent)):
@@ -581,6 +582,9 @@ class Planner:
         changes, level, gold, until = self._aside.get((way.id, spot or self._view.at, spot is None), (-1, 0, 0, 0))
         same = (changes, level) == (self._book.changes, self._level)
         return same and self._view.gold < gold + ASIDE_GOLD and self._clock < until
+
+
+MAINLAND = Spot(SOSARIA, 0, 0)  # any spot off Ambrosia: the way out is the same for all
 
 
 def _spot(values: Iterable[int] | None) -> Spot | None:

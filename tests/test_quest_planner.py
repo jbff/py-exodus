@@ -3084,3 +3084,27 @@ def test_the_quests_errands_leave_a_raising_for_each_of_the_dead_in_the_purse(p,
     assert p._purse(urgent) == gold
     p._served.clear()
     assert p._purse() == left
+
+
+def test_a_rest_on_ambrosia_ends_with_the_food_to_leave_it(t, c):
+    """Seed 1023 (2026-12-25): near death after the shrines, the party rested
+    and cast on Ambrosia till its food was at the starving line, then took
+    1,160 turns to a grocer and came to it with none. The line is no food
+    for a grocer that far off: a rest there packs the way out's too
+    (Costs.leaving, a turn in four). With less, no rest is open, and the
+    party sets out for the mainland at once, which is all that food is for."""
+    food = next(a for a in t.ways["rest_heal"].pack if a.outing)
+    fit, way_out = Ask("hp", t.fit, "living"), rations_eaten(0, c.way_out)
+
+    def there(food, gold=0):
+        return replace(_cut(food, gold), at=Spot(AMBROSIA, 32, 54))
+
+    whole = t.rested(food, there(200), fit, t.ways["rest_heal"]).at_least
+    assert t.rested(food, there(200), fit, t.ways["rest_heal"], c.way_out).at_least == whole + way_out
+    book = no_fountains()
+    for held, way in ((whole + way_out, "rest_heal"), (whole + way_out - 1, "rest_near_death")):
+        assert Planner(t, c).now(there(held), book).way == way
+    # Too little for any rest: not every way is closed. To a healer with the gold; with none, the last resort.
+    for gold, way, emergency in ((500, "pay_heal", "dying"), (0, "hunt", None)):
+        e = Planner(t, c).now(there(t.starving + way_out, gold), book)
+        assert (e.way, e.emergency) == (way, emergency) and e.spot.map_id != AMBROSIA
