@@ -89,7 +89,7 @@ from py_exodus.hands.eyes import look  # noqa: E402
 from py_exodus.player.pen import Pen  # noqa: E402
 from py_exodus.player.player import Choice, Player  # noqa: E402
 from py_exodus.quest import fill  # noqa: E402
-from py_exodus.quest.book import GROUND, OPEN_KINDS, SPOT_KINDS, Book  # noqa: E402
+from py_exodus.quest.book import COAST, GROUND, OPEN_KINDS, SPOT_KINDS, Book  # noqa: E402
 from py_exodus.quest.clues import FACTS  # noqa: E402
 from py_exodus.quest.tree import Ask  # noqa: E402
 from py_exodus.quest.view import CARDS, DUNGEONS, EXOTIC_KINDS, MARKS, WHO_SLACK, Spot, measure  # noqa: E402
@@ -140,7 +140,7 @@ class Game:
 
 
 #: The kinds of spot whose every place seen is told with its turn.
-PLACES = tuple(k for k in SPOT_KINDS if k not in (*OPEN_KINDS, GROUND, "whirlpool", "pirate"))
+PLACES = tuple(k for k in SPOT_KINDS if k not in (*OPEN_KINDS, GROUND, COAST, "whirlpool", "pirate"))
 
 
 def seen(book: Book, chart: Chart) -> list[str]:
@@ -243,7 +243,6 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
         sm.update(FRAME)
         deaths.look(sm)
         outings.look(sm)
-        sm.autoplay_goal, sm.autoplay_subgoal = player.why(), SimpleNamespace(rows=player.said())
         game.keys += (pressed := isinstance(answer, Press))
         visits.look(sm, game.keys)
         still = 0 if pressed else still + 1
@@ -256,7 +255,8 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
                 say(f"  turn {party.moves:>6,}  {bought} points bought, {short - bought} still short")
             short = _short(party)
         said = len(player.choices)
-        if notes:
+        if not args.headless:  # for the window alone
+            sm.autoplay_goal, sm.autoplay_subgoal = player.why(), SimpleNamespace(rows=player.said())
             notes.watch_map(sm.current_screen)
             notes.watch(sm.current_screen, quiet=True)
         shown(sm, pressed)
