@@ -430,7 +430,7 @@
   },
   "grocer": {
    "label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer",
-   "pack": [["gold"]], "buys": "food", "stock": 150,
+   "pack": [["gold"]], "buys": "food", "stock": 400,
    "yields": ["food", "rations"]
   },
   "engage": {

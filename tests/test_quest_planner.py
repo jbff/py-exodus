@@ -437,10 +437,10 @@ def test_an_errand_says_how_much_is_wanted(p, full):
     v = seafarer(gold=6000, food=(30,) * 4)
     short = trip_food(p, "ambrosia_stats", v, True) - 30
     e = p.now(v, full)
-    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 4 * short + grocers_extra(p, v, full))
+    assert (e.way, e.amount, e.reserved) == ("grocer", 400, 4 * short + grocers_extra(p, v, full))
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
-    assert {m.food for m in v.members} == {150} and v.gold == 5948
-    assert saved(p).errands[-1].amount == 150
+    assert {m.food for m in v.members} == {400} and v.gold == 4948
+    assert saved(p).errands[-1].amount == 400
 
 
 def rough_walkthrough(t, c, full, stats_short):
@@ -1815,8 +1815,8 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 
 
 @pytest.mark.parametrize("gold, dead, amount", [
-    (1000, (), 150),  # each to the stock
-    (1000, (3,), 150),  # and the raising kept
+    (2000, (), 400),  # each to the stock
+    (2000, (3,), 400),  # and the raising kept
     (700, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
     (100, (), 30),  # short of the emergency's bar: what the gold reaches, and no hunt first (the user, 2026-12-23)
     (20, (), 50),  # next to nothing: the emergency's own bar, and gold first
@@ -1851,9 +1851,9 @@ def test_a_trip_that_has_its_gold_keeps_it_through_a_food_pack(p, full):
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
     """Set off under 25 food, over at 50: what is had in between is not
     enough, and the same 40 alone sets nothing off."""
-    v = view(food=(10,) * 4, gold=1000)
+    v = view(food=(10,) * 4, gold=2000)
     e = p.now(v, full)
-    assert (e.way, e.amount, e.reserved) == ("grocer", 150, 160 + grocers_extra(p, v, full))  # stocked up as it sets out
+    assert (e.way, e.amount, e.reserved) == ("grocer", 400, 160 + grocers_extra(p, v, full))  # stocked up as it sets out
     some = everyone(v, food=40)
     p.over("done", some, full, 100)
     assert p.now(some, full).emergency == "starving"

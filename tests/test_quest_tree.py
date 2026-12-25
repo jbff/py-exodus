@@ -265,7 +265,7 @@ def test_what_is_bought_to_stock(t):
     """Food, more than ends starving; torches for one raid and the next; and,
     the user's word (2026-12-23), 2 powders: for a party that is there with
     gold to spare."""
-    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 150, "powder": 2, "torch": 30} and t.ways["grocer"].stock > t.fed
+    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 400, "powder": 2, "torch": 30} and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):

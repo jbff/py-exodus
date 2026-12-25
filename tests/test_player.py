@@ -331,7 +331,7 @@ def test_poison_behind_a_door_and_the_food_is_gone_back_to(assets):
     """Poison first: it takes a hit point a turn, hunger five in ten. The cure
     is cast behind the door, and the grocer for the starving goes on."""
     game = new_game(assets, 1, exp=0)
-    party(game, (20,) * 4, (900, 0, 0, 0))
+    party(game, (20,) * 4, (2000, 0, 0, 0))
     carry(game, "keys", 1, 0, 0, 0)
     cleric = game.party.members[CLERIC].character
     cleric.max_mp = cleric.mp = 99

@@ -92,14 +92,15 @@ POSITIONS = [((45, 0, 0, 45), (1, 2)), ((90, 0, 0, 0), (1, 2, 3)), ((60, 0, 0, 0
 @pytest.mark.parametrize("stand", STANDS)
 @pytest.mark.parametrize("food, dead", POSITIONS)
 def test_the_dead_are_fed_raised_and_live_on(assets, seed, stand, food, dead):
-    """A hundred turns later all are alive, and each was paid for once."""
+    """A hundred turns later all are alive, and each was paid for once: what
+    else is gone is food, less than a raising."""
     play = start(assets, seed, stand, food, dead)
     trip = Trip(play)
     for _ in range(100):
         play.press("space")
     assert all(alive(play)) and not trip.unfed and not trip.refused, trip.sent
     assert trip.ways[:2] == ["grocer", "pay_raise"], trip.sent
-    assert sum(golds(play)) >= 3000 - healer_prices()[RAISE] * len(dead) - 150, trip.sent
+    assert sum(golds(play)) >= 3000 - healer_prices()[RAISE] * len(dead) - 400, trip.sent
 
 
 def hurt(play):
