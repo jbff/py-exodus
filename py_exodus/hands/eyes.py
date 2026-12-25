@@ -3,7 +3,7 @@ from the screen, and nothing more. It remembers nothing and decides nothing.
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import Enum
 from functools import cache
@@ -13,7 +13,7 @@ from typing import Any, Literal
 
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import VIEWPORT_TILES, ArmorType, Spell, WeaponType
-from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS, while_unchanged
 from py_exodus.entities.gear import can_ready, can_wear
 from py_exodus.entities.party import headwind, objects_on
 from py_exodus.entities.stat_targets import cure_points, stats_short
@@ -231,7 +231,7 @@ def look(sm: Any, heard: int | None = None, foes: Callable[[int], Collection[int
         figures=figures,
         seen=MappingProxyType(below.pop("seen", seen)),
         craft="foot" if party is None else party.transport.value,
-        members=tuple(map(_member, people, stats_short(people), cure_points(people))),
+        members=_members(people),
         turn=0 if party is None else party.moves,
         over=party is not None
         and bool(party.exodus_defeated or (party.members and party.is_party_dead())),
@@ -408,6 +408,11 @@ def _manual(profession: Any) -> dict[str, str]:
         "books": "".join(book[0] for book in get_castable_spell_types(profession)),
         "prayers": "".join(s.code.lower() for s in Spell if s.spell_type == "cleric" and s.can_cast(profession)),
     }
+
+
+@while_unchanged
+def _members(people: Sequence[Any]) -> tuple[Member, ...]:
+    return tuple(map(_member, people, stats_short(people), cure_points(people)))
 
 
 def _member(m: Any, short: Mapping[str, int], cure: Mapping[str, int]) -> Member:

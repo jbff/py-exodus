@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from py_exodus.entities.character import while_unchanged
 from py_exodus.entities.party import POISON_HURT, STARVING_HURT
 from py_exodus.hands.eyes import _where
 from py_exodus.player.player import Choice
@@ -299,9 +300,13 @@ class Marches:
 
 
 def _party(party: Any) -> dict:
-    members = party.members
+    return {"turn": party.moves, **_people([getattr(m, "character", m) for m in party.members])}
+
+
+@while_unchanged
+def _people(members: Any) -> dict:
     return {
-        "turn": party.moves, "gold": party.gold, "food": sum(m.food for m in members),
+        "gold": sum(m.gold for m in members), "food": sum(m.food for m in members),
         "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
         "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
         "poisoned": [m.status.name == "POISONED" for m in members],

@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import builtins
-from typing import Any
+from collections.abc import Callable, Sequence
+from functools import wraps
+from typing import Any, TypeVar
 
 from py_exodus.constants import (
     EXP_A_LEVEL,
@@ -35,6 +37,28 @@ def max_hp_at(level: int) -> int:
     """A member's max HP at a level: the level is the max HP's hundreds
     (LairWare Transact, UltimaMain.c:2345-2386)."""
     return level * 100 + 50
+
+
+Told = TypeVar("Told")
+
+
+def while_unchanged(tells: Callable[[Sequence[Character]], Told]) -> Callable[[Sequence[Character]], Told]:
+    """What ``tells`` says of some characters is worked out again only once
+    any value of any of them is another than it was: they are looked at many
+    times a turn. It may hang on nothing but them, and what it says is for
+    reading only."""
+    last: list[Any] = [None, None]
+
+    @wraps(tells)
+    def told(people: Sequence[Character]) -> Told:
+        values = [vars(c) for c in people]
+        if values != last[0]:
+            said = tells(people)
+            last[:] = [{k: v.copy() if isinstance(v, (list, dict)) else v for k, v in now.items()} for now in values], said
+        return last[1]
+
+    return told
+
 
 class CharacterMeta(type):
     """Metaclass allowing PartyMember wrappers to pass isinstance(obj, Character)."""
