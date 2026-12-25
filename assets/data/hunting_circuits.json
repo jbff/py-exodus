@@ -18,6 +18,13 @@
    "towns": ["Grey"],
    "why": "West of the western mountains and along the west coast: what walks east at a party by Yew stops there.",
    "waypoints": [[10, 39], [7, 31], [12, 31], [17, 37]]
+  },
+  {
+   "name": "The north and east coasts",
+   "kind": "coast",
+   "towns": ["Britain", "Lord British", "Yew"],
+   "why": "For a party that needs a ship: down the east coast past Britain's bay, west over the plains and back along the west bay and the north coast. It goes by the sea, where pirates come, and passes where monsters from every side stop, so they are fought and leave room for new ones (the game keeps 32).",
+   "waypoints": [[45, 19], [50, 28], [24, 22], [13, 20], [16, 12], [24, 8], [36, 6], [45, 10]]
   }
  ]
 }

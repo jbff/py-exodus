@@ -44,7 +44,7 @@ from py_exodus.player.pen import Pen
 from py_exodus.player.trips import Trips
 from py_exodus.player.view import view
 from py_exodus.quest import costs, fill, tree
-from py_exodus.quest.book import GROUND, Book
+from py_exodus.quest.book import COAST, GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, View, measure
@@ -236,8 +236,9 @@ class Player:
         """A fresh player that knows what another did (``known``). A game
         saved before the chart was kept knows everything of the map."""
         book = Book.from_dict(data["book"])
-        for ground in fill.new().spots(GROUND):  # a book saved before there were hunting grounds
-            book.add(GROUND, ground)
+        for kind in (GROUND, COAST):  # a book saved before there were hunting grounds
+            for ground in fill.new().spots(kind):
+                book.add(kind, ground)
         chart = None
         if "chart" in data:
             chart = Chart.from_dict(data["chart"], assets)

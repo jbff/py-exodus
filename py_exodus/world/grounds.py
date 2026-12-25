@@ -32,6 +32,7 @@ class Circuit:
     towns: tuple[str, ...]  # near it
     why: str
     waypoints: tuple[Square, ...]  # walked one to the next, and round again
+    kind: str = "ground"  # the kind of its spot in the book: "coast" is for a party that looks for a ship
 
     @property
     def start(self) -> Square:
@@ -45,7 +46,8 @@ def circuits() -> tuple[Circuit, ...]:
     path = AssetManager().resolve_path("data", "hunting_circuits.json")
     rows = json.loads(path.read_text(encoding="utf-8"))["circuits"]
     return tuple(
-        Circuit(r["name"], tuple(r["towns"]), r["why"], tuple((x, y) for x, y in r["waypoints"])) for r in rows
+        Circuit(r["name"], tuple(r["towns"]), r["why"], tuple((x, y) for x, y in r["waypoints"]), r.get("kind", "ground"))
+        for r in rows
     )
 
 
@@ -62,8 +64,10 @@ WHIRLPOOL_LOOP = Circuit(
 
 
 def circuit(spot: Square) -> Circuit:
-    """The circuit that begins nearest to ``spot``."""
-    return min(circuits(), key=lambda c: sosaria_steps(spot, c.start))
+    """The circuit that begins at ``spot``; for any other spot, the hunting
+    ground that begins nearest to it."""
+    near = [c for c in circuits() if c.kind == "ground" or c.start == spot]
+    return min(near, key=lambda c: sosaria_steps(spot, c.start))
 
 
 class Land(Protocol):

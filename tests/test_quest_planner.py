@@ -1324,10 +1324,11 @@ def test_a_waiting_errand_whose_way_has_closed_fails(t, c, full):
 
 def test_with_every_way_set_aside_there_is_still_a_hunt(p):
     """A new game's book at level 1: nothing is open, not even finding out.
-    Each hunting ground once, the nearest first; then on the spot."""
+    A ship to look over the sea with is hunted for along the coast; then each
+    hunting ground once, the nearest first; then on the spot."""
     v, book = view(), fill.new()
     grounds = sorted(book.spots("ground"), key=lambda ground: p.costs.travel(v.at, ground))
-    for spot in (*grounds, v.at, v.at):
+    for spot in (*book.spots("coast"), *grounds, v.at, v.at):
         e = p.now(v, book)
         assert (e.way, e.spot, e.out) == ("hunt", spot, True)
         p.over("failed", v, book, 10)
@@ -1382,14 +1383,14 @@ def test_a_waiting_way_that_closed_is_not_offered_again_on_the_spot(t, c, full, 
     fire, rest = t.ways["touch_fire"], t.ways["rest_heal"]
     more = {
         "touch_fire": replace(fire, pack=(Ask("hp"), Ask("keys", KEYS))),
-        "rest": replace(rest, spot=place, pack=(*rest.pack, Ask("torches", 40))),
+        "rest_heal": replace(rest, spot=place, pack=(*rest.pack, Ask("torches", 40))),
         "pay_heal": replace(t.ways["pay_heal"], cost="ambrosia"),  # the dearer way
     }
     needs = {
         **t.needs,
         "gold": replace(t.needs["gold"], ways=()),
         "learn": replace(t.needs["learn"], ways=("pub_line",)),
-        "hp": replace(t.needs["hp"], ways=("rest", "pay_heal")),
+        "hp": replace(t.needs["hp"], ways=("rest_heal", "pay_heal")),
     }
     book = Book()
     for fact in FACTS:
@@ -2463,7 +2464,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
     short_of = counted and shortfall(v, p.tree.test_of(ask)) * p.tree.needs[ask.need].piece
     for name in p.tree.needs[ask.need].ways:
         way = p.tree.ways[name]
-        spots = book.spots(way.spot) if way.spot else ()
+        spots = book.spots(way.place(ask.need)) if way.spot else ()
         spots = spots or ((v.at,) if name == "hunt" else ())
         near = [p.costs.travel(v.at, s) for s in spots]
         most = way.near if way.gain_steps is None else way.gain_steps * v.hp_gain
@@ -2548,12 +2549,31 @@ def test_a_dry_hunt_is_set_aside_on_its_circuit_and_the_next_is_taken(p, full):
     inlet south of Britain; then Grey's plains."""
     v = everyone(view(), armed=True, armoured=True)
     went = []
-    for _ in circuits():
+    inland = [Spot(0, *ground.start) for ground in circuits() if ground.kind == "ground"]
+    for _ in inland:
         e = p.now(v, full)
         assert e.way == "hunt"
         went.append(e.spot)
         p.over("failed", v, full, e.budget)  # nothing came
-    assert went == [Spot(0, *ground.start) for ground in circuits()]
+    assert went == inland
+
+
+def test_a_hunt_goes_where_what_it_is_after_is_found(p, t, full):
+    """The user, 2026-12-25: a ship is hunted for along the coast, where the
+    pirates are, and by no errand of its own. Every other hunt stays inland,
+    also once each round there is set aside: the coast is no place for a
+    party that needs no ship."""
+    coast, hunt = full.spots("coast"), t.ways["hunt"]
+    p.now(short_of_a_ship(), full)
+    assert set(p._look_at(hunt, "ship").free) == set(coast) and not set(coast) & set(full.spots("ground"))
+    for need in set(hunt.yields) - {"ship"}:
+        assert set(p._look_at(hunt, need).free) == set(full.spots("ground")), need
+    v = everyone(view(), armed=True, armoured=True)
+    p = Planner(t, p.costs)
+    for _ in range(len(full.spots("ground")) + 2):
+        e = p.now(v, full)
+        assert e.way == "hunt" and e.need != "ship" and e.spot not in coast
+        p.over("failed", v, full, e.budget)
 
 
 def test_a_way_taken_up_again_is_no_longer_set_aside(p, full):

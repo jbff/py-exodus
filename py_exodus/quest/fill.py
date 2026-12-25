@@ -18,7 +18,7 @@ from py_exodus.constants import SIZE, SOSARIA, Transport
 from py_exodus.hands import shops
 from py_exodus.hands.chart import Chart
 from py_exodus.quest import clues, tree
-from py_exodus.quest.book import DIG_SITES, GROUND, SPOT_KINDS, UNSEEN, UNSEEN_SEA, Book
+from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, UNSEEN, UNSEEN_SEA, Book
 from py_exodus.quest.view import DUNGEONS, Spot
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH, can_move_to
@@ -103,7 +103,7 @@ def _hunting() -> Book:
     known only in sight (ruling 1)."""
     book = Book()
     for ground in circuits():
-        book.add(GROUND, Spot(SOSARIA, *ground.start))
+        book.add(ground.kind, Spot(SOSARIA, *ground.start))
     book.add("whirlpool", Spot(SOSARIA, *WHIRLPOOL_LOOP.start))
     return book
 

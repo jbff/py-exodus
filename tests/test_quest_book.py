@@ -90,7 +90,7 @@ def test_a_new_book_has_the_circuits_the_regions_and_the_whirlpools_loop():
     book, size = fill.new(), tree.load().region
     middles = [Spot(0, x, y) for x in range(size // 2, 64, size) for y in range(size // 2, 64, size)]
     assert len(middles) == 16 and book.spots("unseen") == book.spots("unseen_sea") == tuple(middles)
-    assert {k for k in SPOT_KINDS if book.spots(k)} == {"ground", "unseen", "unseen_sea", "whirlpool"} and not book.facts
+    assert {k for k in SPOT_KINDS if book.spots(k)} == {"coast", "ground", "unseen", "unseen_sea", "whirlpool"} and not book.facts
 
 
 def test_the_walkthrough_has_no_region(full):

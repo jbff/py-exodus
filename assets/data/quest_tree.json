@@ -94,7 +94,7 @@
  },
  "ways": {
   "hunt": {
-   "label": "Hunting near a town", "short": "Hunting near town", "does": "hunt", "cost": "hunt", "spot": "ground", "prey": "chest_gold_spell",
+   "label": "Hunting near a town", "short": "Hunting near town", "does": "hunt", "cost": "hunt", "spot": "ground", "where": {"ship": "coast"}, "prey": "chest_gold_spell",
    "needs": [["not_dying"]],
    "pack": [["hp", "fit", "living"], ["food", "steps", "living"]],
    "yields": ["gold", "experience", "held_back", "ship"]

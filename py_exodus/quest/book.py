@@ -33,6 +33,8 @@ from py_exodus.special_commands import DIGS
 
 #: The kind of spot that is a hunting circuit.
 GROUND = "ground"
+#: And of one along the coast, walked to find a pirate's ship.
+COAST = "coast"
 #: The kind of a town's gate on Sosaria.
 TOWN = "town"
 #: Where each Exotic is dug up, by the kind of spot: a square of Sosaria.
@@ -51,7 +53,7 @@ UNSTEPPED = "unstepped"
 #: ``shrine`` a shrine of Ambrosia seen and not yet known which, ``in_circle``
 #: one of those who stand round the Circle of Light, till all are found.
 SPOT_KINDS = (
-    TOWN, GROUND, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
+    TOWN, GROUND, COAST, "dungeon", "castle", "dawn", "lord_british", "time_lord", "circle",
     "grocer", "healer", "guild", "weapons", "armour", "pub", "oracle",
     "fountain:heal", "fountain:cure", "fountain:poison", "fountain:acid",
     "rod:kings", "rod:fire", "rod:force", "rod:snake",

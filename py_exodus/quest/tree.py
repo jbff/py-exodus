@@ -92,6 +92,8 @@ class Way:
     does: str  # the routine that carries it out
     cost: str  # key in the cost table
     spot: str | None = None  # the kind of place it is done at
+    #: The kind of place for a need it meets better elsewhere: a ship is hunted for along the coast.
+    where: dict[str, str] | None = None
     knows: tuple[str, ...] = ()  # facts
     needs: tuple[Ask, ...] = ()  # earned gates, in order
     pack: tuple[Ask, ...] = ()  # checked once, at the door
@@ -130,6 +132,10 @@ class Way:
     risks: tuple[str, ...] = ()
     short: str | None = None  # for the panel, where the label is too long
     ends_in_rest: bool = False  # as long as the rest it ends in, though it doesn't pack the food for all of it
+
+    def place(self, need: str | None) -> str | None:
+        """The kind of place it is done at for ``need``."""
+        return (self.where or {}).get(need, self.spot)
 
     @property
     def rests(self) -> bool:
