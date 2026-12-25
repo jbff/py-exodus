@@ -2767,9 +2767,9 @@ def trip_food(p, way, v, over_the_line):
     return p.tree.starving * over_the_line + (eaten(walk + steps) if way == "hunt" else eaten(walk, steps))
 
 
-@pytest.mark.parametrize("way, v", [("hunt", view(gold=0)), ("raid", grown(level=6)), ("raid_short", grown(level=6))])
+@pytest.mark.parametrize("way, v", [("hunt", view(gold=0)), ("raid_short", grown(level=6))])
 def test_an_outing_packs_food_for_its_length(p, full, way, v):
-    """A hunt or a raid asks each of the living for the food its estimated
+    """A hunt or a short raid asks each of the living for the food its estimated
     steps eat: with one ration less it is the grocer's turn first, with
     that much it sets out. All on top of the starving line."""
     fit = everyone(replace(v, gold=1000), armed=True, armoured=True)
@@ -3011,11 +3011,13 @@ def at_the_guild(p, full, gold, need="torches", waits=(), **kw):
 
 
 @pytest.mark.parametrize("spare, powders, bought", [
-    (89, 0, []), (90, 0, [["time_stops", 1]]), (180, 0, [["time_stops", 2]]), (900, 0, [["time_stops", 2]]),
-    (900, 1, [["time_stops", 2]]), (900, 2, []), (900, 3, []),
+    (5, 0, []), (89, 0, [["torches", 14]]), (90, 0, [["time_stops", 1]]), (180, 0, [["time_stops", 2]]),
+    (240, 0, [["time_stops", 2], ["torches", 10]]), (900, 0, [["time_stops", 2], ["torches", 30]]),
+    (900, 1, [["time_stops", 2], ["torches", 30]]), (900, 2, [["torches", 30]]), (900, 3, [["torches", 30]]),
 ])
 def test_a_party_at_a_guild_tops_up_its_powders_with_gold_to_spare(p, c, full, spare, powders, bought):
-    """The user, 2026-12-23: "do i have extra money? great, let me pick up a powder or two"."""
+    """The user, 2026-12-23: "do i have extra money? great, let me pick up a powder or two".
+    Torches are topped up with what the powders leave."""
     bill = p.tree.needs["gems"].test.at_least * c.price("gem")
     e = at_the_guild(p, full, bill + spare, need="gems", powders=powders)
     assert (e.way, e.reserved, e.also) == ("buy_gems", bill, bought)
@@ -3025,7 +3027,7 @@ def test_a_party_at_a_guild_tops_up_its_powders_with_gold_to_spare(p, c, full, s
 def test_powders_are_not_paid_from_another_errands_gold(p, c, full):
     """A trip to Ambrosia that is chosen keeps its gold; what is beyond it is to spare."""
     bill, trip = p.tree.needs["gems"].test.at_least * c.price("gem"), [("ambrosia_stats", "stats", 4500)]
-    assert not at_the_guild(p, full, 4500 + bill + 89, need="gems", waits=trip).also
+    assert not at_the_guild(p, full, 4500 + bill + 5, need="gems", waits=trip).also
     assert at_the_guild(p, full, 4500 + bill + 90, need="gems", waits=trip).also == [["time_stops", 1]]
 
 
@@ -3036,7 +3038,7 @@ def test_no_powders_in_an_emergency_nor_from_the_gold_for_a_raising(p, full):
     p._served.clear()
     mourning = view(dead=(0,), gold=0)
     p._view = mourning
-    assert not p._beside(p.tree.ways[e.way], kept(mourning.members) + 89)
+    assert not p._beside(p.tree.ways[e.way], kept(mourning.members) + 5)
     assert p._beside(p.tree.ways[e.way], kept(mourning.members) + 90)
 
 

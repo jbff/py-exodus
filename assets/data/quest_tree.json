@@ -403,11 +403,6 @@
    "pack": [["gold"]], "buys": "cloth",
    "yields": ["armoured", "outfitted:armour"]
   },
-  "buy_torches": {
-   "label": "Buying torches", "does": "buy", "cost": "town", "spot": "guild",
-   "pack": [["gold"]], "buys": "torch", "stock": 30,
-   "yields": ["torches"]
-  },
   "buy_gems": {
    "label": "Buying gems", "does": "buy", "cost": "town", "spot": "guild",
    "pack": [["gold"]], "buys": "gem",
@@ -417,6 +412,11 @@
    "label": "Buying powders", "does": "buy", "cost": "town", "spot": "guild",
    "pack": [["gold"]], "buys": "powder", "stock": 2,
    "yields": ["time_stops"]
+  },
+  "buy_torches": {
+   "label": "Buying torches", "does": "buy", "cost": "town", "spot": "guild",
+   "pack": [["gold"]], "buys": "torch", "stock": 30,
+   "yields": ["torches"]
   },
   "buy_keys": {
    "label": "Buying keys", "does": "buy", "cost": "town", "spot": "guild",
