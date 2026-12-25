@@ -12,7 +12,7 @@ import pytest
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import Transport
 from py_exodus.entities.upkeep import lines_sold
-from py_exodus.hands import talk_jobs
+from py_exodus.hands import rounds, talk_jobs
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
@@ -216,6 +216,24 @@ def test_a_guard_who_walked_into_the_one_way_out_leaves_the_rest_for_another_vis
         order = Order("talk", "learn", spot, shop="untalked")
         assert talked(play, order, chart, book, limit=60)[0] == end
     assert ("no_more" in order.memory) != walks
+
+
+def test_the_round_has_no_stop_behind_a_standing_guard_in_sight(assets, monkeypatch):
+    """In Montor West guards stand in the only ways on: no walk leads past
+    them, so once they are seen no round is laid out for what is behind."""
+    play = new_game(assets, seed=2)
+    party(play)
+    spot, chart, plan, behind = into(play, MONTOR_W), Chart.full(assets), rounds.plan, []
+    guards = {(n.x, n.y) for n in play.screen.game_map.npcs if n.tile_name == "guard" and n.movement == "FIXED"}
+
+    def spy(known, town, here, street, squares, seen, taken):
+        stops = plan(known, town, here, street, squares, seen, taken)
+        behind.append(set(stops) - set(chart.walks(town, {here}, off=guards & set(taken))))
+        return stops
+
+    monkeypatch.setattr(rounds, "plan", spy)
+    assert talked(play, Order("talk", "learn", spot, shop="untalked"), book=Book())[0] == Done()
+    assert behind and not any(behind)
 
 
 def test_nobody_the_book_has_heard_is_talked_to(assets):

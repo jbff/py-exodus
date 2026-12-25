@@ -106,7 +106,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
             return _bribing(order, sight, chart, goals, shut) or walk
         if through and (calls := judged.calls & street):
             return _bribing(order, sight, chart, calls, shut) or Walk(sight.map_id, tuple(sorted(calls)), off=shut, trip="doors")
-        unseen = to_see(order, sight, chart, street, near, through)
+        unseen = to_see(order, sight, chart, street, near, through, guards)
         if unseen is not None:
             walk = Walk(sight.map_id, (unseen,), off=shut, trip=f"see {unseen}")
             return _bribing(order, sight, chart, (unseen,), shut) or walk
@@ -116,7 +116,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     left = [{first, *_around(first)} & street for who, (first, _) in order.unheard.items() if not _over(order, who)]
     if any(left):  # someone who could be got to has walked off, and may be anywhere: it is not talked through
         searched = order.looked_now.union(sight.seen)
-        lost = _go_on(order, sight, chart, street, _unburnt(sight, chart, street - searched), searched, near)
+        lost = _go_on(order, sight, chart, street - guards, _unburnt(sight, chart, street - searched), searched, near)
         return Walk(sight.map_id, (lost,), off=shut, trip=f"see {lost}") if lost else Failed("not there")
     if not doors and _cut_off(order, sight, chart, street, guards, shut):
         return Failed("not there")
@@ -135,13 +135,16 @@ def note(sight: Sight, book: Book) -> None:
 
 
 def to_see(
-    order: Order, sight: Sight, chart: Chart, street: set[Square], near: Callable[[dict], Any], doors: bool = False
+    order: Order, sight: Sight, chart: Chart, street: set[Square], near: Callable[[dict], Any], doors: bool = False,
+    guards: Collection[Square] = frozenset(),
 ) -> Square | None:
     """The square of the ``street`` to walk to next, to see what is not yet
     looked over, or where the Chart ends, as a room does that was seen
     through its door (``doors``: at a locked door too): the next of the
-    party's round of the town (``_go_on``). None: there is none."""
-    return _go_on(order, sight, chart, street, _unseen(order, sight, chart, street, doors), order.looked.union(sight.seen), near)
+    party's round of the town (``_go_on``), which goes round the ``guards``.
+    None: there is none."""
+    unseen = _unseen(order, sight, chart, street, doors)
+    return _go_on(order, sight, chart, street.difference(guards), unseen, order.looked.union(sight.seen), near)
 
 
 def _go_on(
