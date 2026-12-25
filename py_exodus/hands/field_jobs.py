@@ -9,14 +9,14 @@ from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import Spell, Transport, sosaria_steps
+from py_exodus.constants import Spell, Transport, sosaria_offset, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
-from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.eyes import REACH, Member, Sight
 from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under_fire
-from py_exodus.hands.go import KEYS, ship_lost
+from py_exodus.hands.go import KEYS, adrift, ship_lost
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import CHANGES, Route, find
 from py_exodus.hands.sea import afloat
@@ -128,6 +128,8 @@ def shot_at(sight: Sight, chart: Chart) -> Failed | None:
     """A turn taken where the party stands, a pass or a cast, is never taken
     in a shot's reach: the shooters close in at every turn, and never leave.
     The tree's ways that take one pack ``out_of_reach``: the party steps out first."""
+    if adrift(sight):  # nor aboard with the whirlpool in sight, which drifts onto the ship
+        return Failed("by the whirlpool")
     return Failed("in reach") if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart) else None
 
 
@@ -328,12 +330,14 @@ def step_out(order: Order, sight: Sight, chart: Chart) -> Next:
     the party can stand on, where a rest may pass turns: not beside the
     shooter, who would fight it there, and never a moongate's site: it would
     be carried off. No shot flies but on the surface."""
-    if sight.place != "surface" or not in_reach(sight, (sight.x, sight.y), chart):
+    whirl = [(f.x, f.y) for f in sight.figures if f.name == "whirlpool"] if adrift(sight) else []
+    if sight.place != "surface" or not (whirl or in_reach(sight, (sight.x, sight.y), chart)):
         return Done()
     craft = Transport(sight.craft)
     sites = {(x, y) for _, x, y in order.sites} if sight.map_id == SOSARIA else set()
     stands = (at for at in sight.seen if at not in sites and chart.open_to(sight.map_id, *at, craft))
-    out = tuple(at for at in stands if not in_reach(sight, at, chart) and not met(sight, at, chart))
+    far = lambda at: all(max(map(abs, sosaria_offset(w, at))) > REACH for w in whirl)  # out of the whirlpool's sight  # noqa: E731
+    out = tuple(at for at in stands if far(at) and not in_reach(sight, at, chart) and not met(sight, at, chart))
     return Walk(sight.map_id, out) if out else Failed("no way")
 
 

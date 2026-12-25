@@ -153,7 +153,10 @@ class Go:
         # Where it may be shot at; and of that, by those a way can go round.
         hit, follow = under_fire(sight, chart, self.prey | quarry), {(f.x, f.y) for f in sight.figures if f.follows}
         fire = under_fire(sight, chart, self.prey | quarry | follow) if follow else hit
-        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships,
+        # No ship is boarded that the whirlpool in sight is beside; in a calm, none at all: it would sit there.
+        whirl = frozenset() if aboard else whirlpool(sight, chart, goals)
+        ships = self.ships - (self.ships if whirl and sight.wind is None else whirl)
+        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": ships,
                  "marks": sight.marks}  # fmt: skip
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = sight.phase
@@ -195,7 +198,7 @@ class Go:
             return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
-            if found and (found.steps <= cost(self._route) or here in hit | dear):  # never a wait by the whirlpool
+            if found and (found.steps <= cost(self._route) or here in hit or dear):  # never a wait with the whirlpool in sight
                 self._route = found.squares
         prey = self._quarry()
         if here in hit and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
@@ -429,6 +432,14 @@ def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:
     onto; none when it is a goal itself."""
     at = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals
     return {chart.on_map(sight.map_id, x + dx, y + dy) for x, y in at for dx, dy in AROUND}
+
+
+def adrift(sight: Sight) -> bool:
+    """Aboard with the whirlpool in sight: it drifts a square any way every
+    few turns, and takes the ship it comes to. So no turn is passed there,
+    for a rest or a wind: the ship sails out of its sight first (the user,
+    2026-12-25)."""
+    return sight.place == "surface" and sight.craft == Transport.SHIP and any(f.name == "whirlpool" for f in sight.figures)
 
 
 def ship_lost(sight: Sight, ship: Square, ashore: Collection[Step], stay: int) -> bool:

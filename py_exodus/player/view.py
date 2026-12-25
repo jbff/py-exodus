@@ -14,6 +14,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest, to_a_shooter
 from py_exodus.hands.fire import in_reach, shot_in_sight, toll
+from py_exodus.hands.go import adrift
 from py_exodus.hands.route import find
 from py_exodus.player.orders import word
 from py_exodus.quest.book import TOWN, Book
@@ -55,7 +56,7 @@ def view(
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     route = to_a_chest(sight, chart) if surface or dungeon else None
-    reach = surface and in_reach(sight, (sight.x, sight.y), chart)
+    reach = surface and (in_reach(sight, (sight.x, sight.y), chart) or adrift(sight))
     windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     town = book is not None and Spot(sight.map_id, sight.x, sight.y) in book.spots(TOWN)
     chest, in_reach_, shut_in, hunted, dark, at_gate, on_isle, moongate, shooter, under_fire = SIGNALS
