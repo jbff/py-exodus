@@ -34,7 +34,7 @@ def inside(chart: Chart, map_id: int) -> frozenset[Square]:
 
 def showing(chart: Chart, map_id: int, stops: Iterable[Square], squares: Collection[Square]) -> set[Square]:
     """The ``stops`` on which something of the ``squares`` comes in sight."""
-    views, wanted = _Views.of(chart, map_id), _bits(squares)
+    views, wanted = _views(chart.land(map_id)), _bits(squares)
     return {at for at in stops if views[at] & wanted}
 
 
@@ -42,18 +42,19 @@ def plan(chart: Chart, map_id: int, here: Square, street: Collection[Square], sq
     """The round from ``here`` over the ``street`` for the ``squares``: one
     of them that has been ``seen`` is stood on, any other only has to come in
     sight, from where nobody stands (``taken``). Those with no way to them are left out."""
-    standing = _bits(taken)
-    ground, start = _bits(street) | _bit(here), _bit(here)
-    steps = _steps(ground, start)
-    stand = [at for at in sorted(squares) if at in seen and _bit(at) in steps]
-    stops = [*stand, *_lookouts(_Views.of(chart, map_id), _bits(set(squares).difference(seen)), stand, {at: n for at, n in steps.items() if not at & standing})]
+    ground = _bits(street) | _bit(here)
+    steps = _steps(ground, here, ground)
+    stand = [at for at in sorted(squares) if at in seen and at in steps]
+    free = {at: n for at, n in steps.items() if at not in taken}
+    stops = [*stand, *_lookouts(_views(chart.land(map_id)), _bits(set(squares).difference(seen)), stand, free)]
     if not stops:
         return []
-    outs = [_bit(at) for at in street if any(chart.takes_away(map_id, at[0] + dx, at[1] + dy) for dx, dy in BESIDE)]
-    points = [start, *map(_bit, stops)]
+    outs = [at for at in street if any(chart.takes_away(map_id, at[0] + dx, at[1] + dy) for dx, dy in BESIDE)]
+    points = [here, *stops]
+    ends = _bits(points) | _bits(outs)
     apart = []
     for point in points:
-        to = _steps(ground, point)
+        to = _steps(ground, point, ends)
         apart.append([to.get(other, _FAR) for other in points] + [min((to.get(out, _FAR) for out in outs), default=0)])
     return [stops[i - 1] for i in _shortest(apart)]
 
@@ -83,38 +84,39 @@ def _bits(squares: Iterable[Square]) -> int:
     return bits
 
 
-def _steps(ground: int, start: int) -> dict[int, int]:
-    """By each square of the ``ground`` with a way from ``start``, the steps to it."""
-    steps, edge, left, n = {start: 0}, start, ground & ~start, 0
+def _steps(ground: int, start: Square, ends: int) -> dict[Square, int]:
+    """By each of the ``ends`` with a way over the ``ground`` from ``start``, the steps to it."""
+    edge, n = _bit(start), 0
+    left, steps = ground & ~edge, {start: 0}
     while edge:
         n += 1
         edge = ((edge & ~_EAST) << 1 | (edge & ~_WEST) >> 1 | edge << SIZE | edge >> SIZE) & left
         left &= ~edge
-        rest = edge
+        rest = edge & ends
         while rest:
-            one = rest & -rest
-            steps[one] = n
-            rest ^= one
+            i = rest.bit_length() - 1
+            steps[i % SIZE, i // SIZE] = n
+            rest ^= 1 << i
     return steps
 
 
-class _Views:
-    """What is in sight on each square of the map as it is known: with
-    people about it is never less. A square not known hides what is behind it."""
+class _Views(dict[Square, int]):
+    """What is in sight on each square of the map as it is known, worked out
+    when first asked for: with people about it is never less. A square not
+    known hides what is behind it."""
 
-    def __init__(self, chart: Chart, map_id: int) -> None:
-        land = chart.land(map_id)
+    def __init__(self, land: tuple[str | None, ...]) -> None:
+        super().__init__()
         self._hides = _hiding(land)
 
-    @classmethod
-    def of(cls, chart: Chart, map_id: int) -> _Views:
-        return cls(chart, map_id)
-
-    def __getitem__(self, at: Square) -> int:
-        return _in_sight(self._hides, at)
+    def __missing__(self, at: Square) -> int:
+        self[at] = bits = _in_sight(self._hides, at)
+        return bits
 
 
-@lru_cache(maxsize=4)
+_views = lru_cache(maxsize=4)(_Views)
+
+
 def _hiding(land: tuple[str | None, ...]) -> tuple[int, ...]:
     """Row by row, with a margin as wide as the view on every side, the squares that hide what is behind them."""
     rows = [0] * (SIZE + 2 * REACH)
@@ -144,14 +146,15 @@ def _shown(hiding: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(sum(1 << i for i in across if not hidden[j * len(across) + i]) for j in across)
 
 
-def _lookouts(views: _Views, unseen: int, stand: Iterable[Square], steps: dict[int, int]) -> list[Square]:
+def _lookouts(views: _Views, unseen: int, stand: Iterable[Square], steps: dict[Square, int]) -> list[Square]:
     """Squares that between them show the ``unseen``, with those the party
     is to ``stand`` on anyway: each the one that shows the most of the rest."""
     for at in stand:
         unseen &= ~views[at]
+    if not unseen:
+        return []
     found = []
-    shown = {(i % SIZE, i // SIZE): n for bit, n in steps.items() for i in (bit.bit_length() - 1,)}
-    heap = [(-new, n, at) for at, n in shown.items() if (new := (views[at] & unseen).bit_count())]
+    heap = [(-new, n, at) for at, n in steps.items() if (new := (views[at] & unseen).bit_count())]
     heapify(heap)
     while unseen and heap:
         most, n, at = heap[0]
@@ -189,10 +192,12 @@ def _shortest(apart: list[list[int]]) -> list[int]:
 def _turn(order: list[int], apart: list[list[int]]) -> bool:
     turned = False
     for i in range(2, len(order) - 2):
+        before, first = apart[order[i - 1]], apart[order[i]]
         for j in range(i + 1, len(order) - 1):
-            before, first, last, after = order[i - 1], order[i], order[j], order[j + 1]
-            if apart[before][last] + apart[first][after] < apart[before][first] + apart[last][after]:
+            last, after = order[j], order[j + 1]
+            if before[last] + first[after] < before[order[i]] + apart[last][after]:
                 order[i : j + 1] = order[i : j + 1][::-1]
+                first = apart[order[i]]
                 turned = True
     return turned
 
@@ -201,12 +206,14 @@ def _shift(order: list[int], apart: list[list[int]]) -> bool:
     for size in (1, 2, 3):
         for i in range(2, len(order) - size):
             before, part, after = order[i - 1], order[i : i + size], order[i + size]
-            saved = apart[before][part[0]] + apart[part[-1]][after] - apart[before][after]
+            first, last = apart[part[0]], apart[part[-1]]
+            saved = first[before] + last[after] - apart[before][after]
+            if not saved:
+                continue
             rest = order[:i] + order[i + size :]
-            for j in range(2, len(rest)) if saved else ():
-                a, b = rest[j - 1], rest[j]
-                for way in (part, part[::-1]):
-                    if apart[a][way[0]] + apart[way[-1]][b] - apart[a][b] < saved:
-                        order[:] = rest[:j] + way + rest[j:]
-                        return True
+            for j, (a, b) in enumerate(zip(rest[1:], rest[2:]), 2):
+                least = saved + apart[a][b]
+                if first[a] + last[b] < least or last[a] + first[b] < least:
+                    order[:] = rest[:j] + (part if first[a] + last[b] < least else part[::-1]) + rest[j:]
+                    return True
     return False
