@@ -547,7 +547,7 @@ or emergency. Nothing of its code, counters or thresholds is taken.
 | 17 | A pause of 40 turns before going back in after giving up | Not taken: a patch between two of its parts. Here a way that failed is set aside by the planner's one rule |
 | 18 | Deciding inside a dungeon by another test than outside sent the party in and out without a turn passing (seeds 11491, 54068, 2026-12-15) | Design rule: a way's gates are the tree's, the same wherever the party stands |
 | 19 | Choosing the nearest dungeon afresh each step made the party step to and fro for about 830 turns between two as near (2026-12-14) | Already so: an errand that has set out is finished |
-| 20 | Waited at a ladder for magic before going deeper | Pack `healers_mp` on the depth ways. AP1's rule itself is in a closed file; only this much is taken |
+| 20 | Waited at a ladder for magic before going deeper | Pack `full_mp` on every way into a dungeon (user, 2026-12-25). AP1's rule itself is in a closed file; only this much is taken |
 | 21 | Sight below ground: six squares ahead and one to each side, stopped by a wall or door; a secret door looks like a wall; unlit, only the own square (user, 2026-12-12) | The dungeon eyes |
 | 22 | Fountains and rods are known by use; a trap by springing it, a wind by standing on it, gremlins by being robbed (user, 2026-12-15) | The eyes' notes, for stage 7 |
 | 23 | Traps and gremlins are gone once met and back at the next visit; chests come back each visit | Game fact: the levels in the head are put back on going in |

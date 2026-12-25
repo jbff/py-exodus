@@ -202,7 +202,7 @@ Starting values come from today's numbers. The user expects this to be the hard 
 | A hunt | nothing; which monsters it takes on depends on level | nothing |
 | A raid to the bottom | level for the floors it goes to | everyone alive, 20 torches, 100 food each, HP |
 | Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 10 torches, food for the trip |
-| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, MP enough to heal with |
+| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, full MP |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
 | Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
 | Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 4,500 gold, 8 keys |
@@ -218,6 +218,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **A way's gold is reserved from the moment it is chosen,** also while its gates are seen to (the rule that gold reserved for one errand is never counted on by another): a grocer's stock-up only uses gold beyond it. Its gates are still planned with the gold they were chosen with. **While that gold is still being earned** (user, 2026-12-24), what earns it is stocked with food and torches from the gold in hand, up to the shop's stock; once the party has the gold, it stays untouched. Powders and gems still take only gold no errand has reserved.
 - **At a guild for anything else, the party tops up its powders to 2** (user, 2026-12-23: "I'm at a guild, do i have extra money? i do? great, let me pick up a powder or two"), against guards in any town. It is the shop's `stock` in the tree, as the grocer's food is, paid with the gold no errand has reserved: an Ambrosia trip that is chosen keeps its 4,500. ALTAIR counts as one, as it does for Dawn. No trip is made for them, nothing is reserved or remembered, and in an emergency none are bought. Torches up to 30 are topped up the same way, after the powders, with what is left (they have a `stock` since 2026-12-24).
 - **An exploration packs the food that the gremlins it knows of on its way will take (2026-12-24),** on top of its own: 100 for each such square, shared among the living. They are back on every visit, and one dungeon has 27 in a row: with nothing packed for them the party turned back at the same square for 170,000 turns (discovery seeds 808 and 911).
+- **Nobody goes down with less than full magic** (user, 2026-12-25). It comes back every turn on Sosaria and every fourth below, so every way into a dungeon but the walk to a fountain packs it: the party rests for what the walk to the door does not bring by itself, everyone with magic counted. It is asked at the door, not of a party that is in the dungeon already.
 - **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
 - **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.

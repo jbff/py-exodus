@@ -8,7 +8,7 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
-from py_exodus.constants import MARK_LEVEL, TOP_LEVEL, Profession, Spell
+from py_exodus.constants import MARK_LEVEL, STAT_MOST, TOP_LEVEL, Profession, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.quest import costs, fill, sim, tree
@@ -18,7 +18,7 @@ from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
-from py_exodus.quest.view import CARDS, Spot, Test, measure
+from py_exodus.quest.view import CARDS, Member, Spot, Test, measure
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
 from py_exodus.world.shots import SURFACE_MOST
@@ -86,15 +86,16 @@ STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (t
 RISEN = Ask("risen")
 FIT = Ask("hp", T.fit, "living")
 FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
+FULL = Ask("full_mp", None, outing=tree.FULL)  # of magic at the door, by the walk there
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
     (Ask("mark:kings"), Ask("level", T.depths_level, "living")),
-    (ALIVE, Ask("torches", T.depths_torches), Ask("hp"), Ask("healers_mp"), Ask("food")),
+    (ALIVE, Ask("torches", T.depths_torches), Ask("hp"), FULL, Ask("food")),
 )
 #: The walk to the rod of Kings: torches for the top of a dungeon, and fit for its fights.
-TOUCH_PACK = (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), Ask("food"))
+TOUCH_PACK = (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), FULL, Ask("food"))
 AMBROSIA = (
     ("ambrosia", "whirlpool", "shrines", "search"),
     (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
@@ -106,8 +107,8 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), Ask("food")))),
-        ("raid_short", ((), (LEVEL_5,), (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), TRIP_FOOD))),
+        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), FULL, Ask("food")))),
+        ("raid_short", ((), (LEVEL_5,), (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), FULL, TRIP_FOOD))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), TOUCH_PACK)),
         ("touch_fire", DEEP),
         ("touch_force", DEEP),
@@ -127,7 +128,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("explore", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, STEPS_FOOD))),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
         ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, FED))),
-        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), GEMS, FED))),
+        ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), FULL, GEMS, FED))),
     ],
 )
 def test_the_gates(t, way, gates):
@@ -282,7 +283,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
     raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
     assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raise"]  # by name, not a copy of the number
-    assert t.needs["healers_mp"].test.at_least == 2 * Spell.SANCTU.cost
+    assert t.needs["full_mp"].test.at_least == STAT_MOST
     bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
     assert t.needs["purse"].test.at_least == bribe == BRIBE
 
@@ -1143,3 +1144,24 @@ def test_the_taster_is_the_trees(t):
     assert t.taster_pct == 60
     order = order_for(Errand("explore_dungeon", "learn", Spot(0, 1, 1), 0), t.ways["explore_dungeon"], t)
     assert order.taster == t.taster_pct
+
+
+def test_a_visit_to_a_dungeon_packs_the_magic_the_walk_does_not_bring(t):
+    """Magic comes back every turn on Sosaria and every fourth below, so the
+    party goes down full of it (the user, 2026-12-25): it sets out with what
+    the walk to the door does not bring by itself."""
+    fighter, cleric = Member(20, 900, 900, 0, 0, 200), Member(20, 900, 900, 40, 99, 200)
+    party = replace(view(), members=(fighter, cleric))
+    assert t.packed(FULL, 30, 100, party).at_least == 69
+    assert not measure(party, t.test_of(t.packed(FULL, 30, 100, party)))
+    assert measure(party, t.test_of(t.packed(FULL, 59, 100, party)))
+    assert measure(party, t.test_of(t.packed(FULL, 500, 900, party)))
+    assert t.packed(FULL, 30, 100, replace(party, members=(replace(cleric, mp_a_turn=2),))).at_least == 39
+    dead = replace(party, members=(fighter, replace(cleric, alive=False)))
+    assert measure(dead, t.test_of(t.packed(FULL, 0, 100, dead)))
+    # Going in from outside only: in the dungeon already, it stays.
+    door = Spot(17, 1, 1)
+    assert t.packed(FULL, 0, 100, replace(party, at=Spot(17, 5, 5, 3)), door).at_least == 0
+    assert t.packed(FULL, 0, 100, replace(party, at=Spot(18, 5, 5, 3)), door).at_least == 99
+    below = {w.id for w in t.ways.values() if w.does in ("raid", "touch", "explore_dungeon")}
+    assert below == {w.id for w in t.ways.values() if FULL in w.pack}

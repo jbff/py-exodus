@@ -113,17 +113,17 @@ def test_a_caster_counts_at_0_mp_but_not_when_dead(craft):
     assert not measure(v, Test(craft, 1, "any"))
 
 
-def test_a_party_without_a_healer_is_not_shut_out():
+def test_a_party_without_magic_is_not_shut_out():
     v = view(mp=(0, 0, 0, 0))
-    assert measure(v, Test("healers_mp", 20, "living"))
+    assert measure(v, Test("full_mp", 99, "living"))
     assert not measure(v, Test("heal_mp", 10, "any"))
 
 
-def test_a_healer_with_a_small_pool_is_not_shut_out():
-    small = member(mp=5, max_mp=5, can_heal=True)
-    assert measure(replace(view(), members=(small,)), Test("healers_mp", 20, "living"))
-    low = member(mp=5, max_mp=30, can_heal=True)
-    assert not measure(replace(view(), members=(low,)), Test("healers_mp", 20, "living"))
+def test_a_small_pool_need_only_be_full():
+    small = member(mp=5, max_mp=5)
+    assert measure(replace(view(), members=(small,)), Test("full_mp", 20, "living"))
+    low = member(mp=5, max_mp=30)
+    assert not measure(replace(view(), members=(low,)), Test("full_mp", 20, "living"))
 
 
 def test_view_of_a_real_party():

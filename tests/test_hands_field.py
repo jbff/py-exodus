@@ -426,7 +426,7 @@ def test_a_fight_in_the_middle_of_a_rest(play, full):
 
 #: What the planner asks, by the need of a rest.
 MEASURES = {
-    "hp": ("hp_pct", "living"), "mp_pct": ("mp_pct", "living"), "healers_mp": ("healers_mp", "living"),
+    "hp": ("hp_pct", "living"), "mp_pct": ("mp_pct", "living"), "full_mp": ("full_mp", "living"),
     "heal_mp": ("heal_mp", "any"), "cure_mp": ("cure_mp", "any"), "raise_mp": ("raise_mp", "any"),
 }
 

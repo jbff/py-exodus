@@ -170,7 +170,7 @@ _RESTED: dict[str, Callable[[Iterable[Member], int], bool]] = {
     "raise_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "alive")),
     "open_mp": lambda living, mp: any(m.mp >= mp for m in _casters(living, "opened")),
     # A small pool need only be full.
-    "healers_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in _casters(living, "hp")),
+    "full_mp": lambda living, mp: all(m.mp >= min(mp, m.max_mp) for m in living),
 }
 
 

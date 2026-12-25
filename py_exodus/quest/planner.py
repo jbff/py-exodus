@@ -20,7 +20,7 @@ from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, rations_eaten
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
-from py_exodus.quest.tree import LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import (
     Spot, View, at_stake, bar_reached, heads, kept, measure, rest_turns, shared_out, shortfall, unmet, worth,
 )  # fmt: skip
@@ -397,7 +397,8 @@ class Planner:
             line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
             slow = self._leaving(spot)  # the way off Ambrosia eats as a place does
             terms = (self._view, spot, way.depth, line, slow)
-            pack = [self.tree.packed(a, walk - slow + wait, steps - walk, *terms) for a in way.pack]
+            over = self._overland(spot, way.spot) if any(a.outing == FULL for a in way.pack) else 0
+            pack = [self.tree.packed(a, (over if a.outing == FULL else walk - slow) + wait, steps - walk, *terms) for a in way.pack]
             items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[key] = look
@@ -602,6 +603,13 @@ class Planner:
 
     def _travel(self, spot: Spot | None, kind: str | None = None) -> int:
         return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot, kind)) if spot else 0
+
+    def _overland(self, spot: Spot | None, kind: str | None) -> int:
+        """The part of the walk to ``spot`` that is over Sosaria."""
+        if spot is None:
+            return 0
+        gates = (Spot(SOSARIA, *self.costs.gate(s)) for s in (self._view.at, spot))
+        return self.costs.travel(*gates, None, self._view.over(spot, kind))
 
     def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
         if way.rests:  # its own length, for what it is asked (no ask yet: none)

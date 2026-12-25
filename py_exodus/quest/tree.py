@@ -12,13 +12,15 @@ from pathlib import Path
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, TOP_LEVEL, Spell
+from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, STAT_MOST, TOP_LEVEL, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, poison_takes, refill_turns, rest_turns
+from py_exodus.quest.view import (
+    Spot, Test, View, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
+)  # fmt: skip
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -39,6 +41,8 @@ UNMAPPED = "unmapped"
 #: A pack's bar of food for such a visit: the need's own, and what the
 #: gremlins known on its way will take (View.robbed).
 ROBBED = "robbed"
+#: A pack's bar of magic: what the party sets out with to be full of it at a dungeon's door.
+FULL = "full"
 #: A pack's bar of gold for a line of a pub or an oracle: the price of the
 #: cheapest the party has not heard (Book.next_line).
 LINE = "line"
@@ -60,7 +64,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, LINE (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -211,12 +215,16 @@ class Tree:
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
         all) whose plan is not known; its food, with what the gremlins known
-        there take. The gold for a line: its price, ``line``.
+        there take. The magic for a dungeon: what the walk there over
+        Sosaria, its ``walk``, does not bring back by itself; none for a party in it already. The gold for a line: its price, ``line``.
         A rest's food is sized for what it is asked (``rested``)."""
         if ask.outing == UNMAPPED:
             return replace(ask, at_least=view.unmapped(spot, depth))
         if ask.outing == ROBBED:
             return replace(ask, at_least=self.test_of(ask).at_least + view.robbed(spot, depth))
+        if ask.outing == FULL:
+            inside = spot is not None and spot.map_id == view.at.map_id
+            return replace(ask, at_least=0 if inside else magic_to_set_out(view, walk))
         if ask.outing == LINE:
             return replace(ask, at_least=line)
         if ask.outing == POISON_TOLL:
@@ -316,7 +324,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, LINE, *PER_ASK):
+    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 
@@ -354,7 +362,7 @@ def game_bars() -> dict[str, int]:
     return {
         "cure": prices[CURE], "heal": prices[HEAL], "raise": prices[RAISE], "recall": prices[RECALL],
         **{name: spell.cost for name, spell in spells.items()},
-        "two_heals": 2 * Spell.SANCTU.cost,  # a healer rested enough for two
+        "most_magic": STAT_MOST,  # no pool is larger
         "bribe": BRIBE,
         "two_bribes": 2 * BRIBE,
         "six_bribes": 6 * BRIBE,  # the most a trip behind a town's locked doors took in the trials

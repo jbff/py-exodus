@@ -151,12 +151,9 @@ def _able(m: Member, can: bool) -> int:
     return m.mp if m.alive and can else 0
 
 
-def _healers_mp(m: Member, at_least: int) -> int:
-    """A member who cannot heal, or whose pool is small, never shuts the
-    party out: they count as meeting the bar."""
-    if not (m.alive and m.can_heal) or m.mp >= min(at_least, m.max_mp):
-        return max(at_least, m.mp)
-    return m.mp
+def _full_mp(m: Member, at_least: int) -> int:
+    """A smaller pool than the bar need only be full, and one of none is."""
+    return max(at_least, m.mp) if m.mp >= min(at_least, m.max_mp) else m.mp
 
 
 # Per-member measures: (member, at_least) -> units.
@@ -187,9 +184,15 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "raise_mp": lambda m, n: _able(m, m.can_raise),
     "can_open": lambda m, n: int(m.alive and m.can_open),
     "open_mp": lambda m, n: _able(m, m.can_open),
-    "healers_mp": _healers_mp,
+    "full_mp": _full_mp,
     "mp_pct": lambda m, n: _pct(m.mp, m.max_mp),
 }
+
+def magic_to_set_out(view: View, walk: int) -> int:
+    """The magic with which all the living are full of it after ``walk`` steps
+    of Sosaria: a turn there brings back what four do below."""
+    return max((m.max_mp - walk * m.mp_a_turn for m in view.members if m.alive), default=0)
+
 
 def share_would_bring(view: View) -> int:
     """Rations the hungriest of the living would gain if all the party

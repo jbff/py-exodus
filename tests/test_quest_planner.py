@@ -3229,3 +3229,14 @@ def test_the_rest_before_a_raid_for_gold_is_never_gone_without(t, c, full):
     v = replace(v, members=tuple(replace(m, hp=m.max_hp * 13 // 20) for m in v.members))  # under the fit line
     p.now(v, full)
     assert ways(p) == ["ambrosia_stats", "raid_short", "rest_heal"]
+
+
+def test_full_magic_is_asked_at_the_door_by_the_walk_over_sosaria(p, full):
+    """The turns below ground on the way are no turns of Sosaria, and a party
+    in the dungeon already is not sent out to rest (2026-12-25)."""
+    way, door = p.tree.ways["raid"], Spot(17, 1, 1)
+    gate = Spot(SOSARIA, *p.costs.gate(door))
+    ten_off = Spot(SOSARIA, (gate.x + 10) % 64, gate.y)
+    for at, walk in ((gate, 0), (ten_off, 10), (Spot(17, 5, 5, 3), 0)):
+        p._look(view(at=at, below=lambda _: 50), full)
+        assert p._overland(door, way.spot) == walk, at
