@@ -197,6 +197,13 @@ def share_would_bring(view: View) -> int:
     return equal_share((m.food for m in view.members), len(living)) - min(living) if living else 0
 
 
+def shared_out(view: View) -> View:
+    """The party once all the food it carries is shared out evenly among the living."""
+    living = sum(m.alive for m in view.members)
+    each = equal_share((m.food for m in view.members), living) if living else 0
+    return replace(view, members=tuple(replace(m, food=each if m.alive else 0) for m in view.members))
+
+
 def at_stake(view: View, way: Any) -> int:
     """The gold one outing of the way puts at risk: its own ``stakes``, and
     the dangers it names, at what they may cost the party in all."""

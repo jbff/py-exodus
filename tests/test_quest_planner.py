@@ -683,6 +683,20 @@ def test_nobody_is_walked_to_be_healed_without_food(t, c, full):
     assert p.now(v, full).emergency == "dying" and p.errands[-1].way not in ("share_food", "grocer")
 
 
+def test_sharing_out_the_food_costs_what_is_still_to_be_bought_after_it(p, full):
+    """Match seed 1040: near death with 61 food each, the dead cleric's too.
+    Shared out it reached for the short rest and not for the full one, but
+    was priced as if it reached for both. The party set out on the full one,
+    lacked the food and the gold for it, and went hunting near death."""
+    v = view(levels=(3, 2, 2, 3), hp=(28, 32, 0, 27), dead=(2,), food=(61,) * 4, gold=12)
+    v = replace(v, members=tuple(replace(m, max_hp=top) for m, top in zip(v.members, (350, 250, 250, 350))))
+    assert p.now(v, full).emergency == "dying" and ways(p) == ["rest_near_death", "share_food"], ways(p)
+    share, few, many = (p.tree.ways["share_food"], Ask("food", 70), Ask("food", 200))
+    p._look(replace(v, gold=0), full)
+    cheap, dear = (p._plan(share, ask, frozenset(), 0, None).cost for ask in (few, many))
+    assert dear - cheap == pytest.approx(p.costs.gold_steps(p._left_to_buy(share, many), 2)) and dear > cheap
+
+
 def test_the_raised_one_is_fed_before_a_healer_is_paid(t, c, full):
     """The same with 54 gold and no fountain: shared out, each has 30 food,
     over the starving line but not fed. The gold buys food first, what it

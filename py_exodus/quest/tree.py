@@ -104,6 +104,8 @@ class Way:
     waits: str | None = None  # key in the cost table: the longest wait at its gate, on Sosaria, to pack food for
     prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way
     buys: str | None = None  # priced by the piece: its name in the cost table
+    #: It only shares this out: what an equal share leaves short is still to be bought, by its name there, and is part of its price.
+    shares: str | None = None
     # What it sells is worth having whatever the bar. A party at the counter
     # with gold to spare buys on, up to this, keeping the gold for the dead
     # (entities/upkeep.py); in an emergency one with too little, and no way
@@ -139,7 +141,7 @@ class Way:
     def sized(self) -> bool:
         """It costs more the more is asked of it: it buys by the piece, or
         packs a bar sized for the ask."""
-        return bool(self.buys) or any(a.outing in PER_ASK for a in self.pack)
+        return bool(self.buys or self.shares) or any(a.outing in PER_ASK for a in self.pack)
 
     @property
     def counter(self) -> bool:

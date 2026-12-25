@@ -21,7 +21,7 @@ from py_exodus.entities.upkeep import LINE_SELLERS, bill
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
-from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept, measure, shortfall, unmet, worth
+from py_exodus.quest.view import Spot, View, at_stake, bar_reached, heads, kept, measure, shared_out, shortfall, unmet, worth
 
 GOLD = "gold"
 NO_PATH: frozenset[str] = frozenset()
@@ -457,7 +457,8 @@ class Planner:
         # In an emergency the gold in hand is free, and only the fees it pays
         # count, one at least. Each way of a chain counts the same gold as free,
         # which only touches the comparison of costs.
-        owed = price - self._view.gold if urgent else price * fees
+        later = self._left_to_buy(way, ask)
+        owed = price + later - self._view.gold if urgent else price * fees + later
         cost = visits * (steps + self._risk(way, spot)) + self.costs.gold_steps(owed, self._level)
         if cost >= limit:
             return None
@@ -497,6 +498,10 @@ class Planner:
             cost += plan.cost
             shop.insert(sum(a.outing == POISON_TOLL for a, _ in shop), (lack, plan))  # to live comes before the gold
         return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
+
+    def _left_to_buy(self, way: Way, ask: Ask) -> int:
+        """The gold for what an equal share of the food leaves short of what is asked."""
+        return bill(way.shares, shortfall(shared_out(self._view), self.tree.test_of(ask)), 0) if way.shares else 0
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:
         """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock with gold to spare."""

@@ -424,7 +424,7 @@
    "yields": ["keys"]
   },
   "share_food": {
-   "label": "Sharing out the food", "does": "share_food", "cost": "step",
+   "label": "Sharing out the food", "does": "share_food", "cost": "step", "shares": "food",
    "needs": [["uneven_food"]],
    "yields": ["food", "shared"]
   },
