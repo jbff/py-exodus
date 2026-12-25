@@ -517,3 +517,14 @@ def test_a_rest_on_ambrosia_takes_four_times_the_turns():
     there = view(hp=(30, 150, 150, 150), food=(50,) * 4, at=Spot(SOSARIA, 44, 20))
     on = replace(there, at=Spot(AMBROSIA, *LANDING))
     assert t.rest_length(way, on, asked) == AGE_EVERY_OFF_SOSARIA * t.rest_length(way, there, asked) > 0
+
+
+def test_the_wait_for_a_healers_magic_is_four_times_as_long_on_ambrosia():
+    """Only a cast that heals has one, and a town's is priced as outside."""
+    t = load()
+    asked = Ask("hp", 100, "living")
+    v = view(hp=(150, 30, 30, 30), food=(50,) * 4, at=Spot(SOSARIA, 44, 20))
+    there = replace(v, members=(replace(v.members[0], mp=25, max_mp=25, can_heal=True), *v.members[1:]))
+    on = replace(there, at=Spot(AMBROSIA, *LANDING))
+    assert t.refills(t.ways["cast_heal"], on, asked) == AGE_EVERY_OFF_SOSARIA * t.refills(t.ways["cast_heal"], there, asked) > 0
+    assert t.refills(t.ways["rest_heal"], on, asked) == t.refills(t.ways["cast_cure"], on, asked) == 0

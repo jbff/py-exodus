@@ -15,10 +15,10 @@
    "18-25": {"guess": true, "n": 0, "steps": 6}
   },
   "cast_heal": {
-   "1-4": {"guess": true, "n": 0, "steps": 32},
-   "5-9": {"guess": true, "n": 0, "steps": 32},
-   "10-17": {"guess": true, "n": 0, "steps": 72},
-   "18-25": {"guess": true, "n": 0, "steps": 120}
+   "1-4": {"guess": true, "n": 0, "steps": 12},
+   "5-9": {"guess": true, "n": 0, "steps": 12},
+   "10-17": {"guess": true, "n": 0, "steps": 12},
+   "18-25": {"guess": true, "n": 0, "steps": 30}
   },
   "castle": {
    "1-4": {"guess": true, "n": 0, "steps": 400},

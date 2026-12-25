@@ -2547,6 +2547,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         fee = price * heads  # not urgent: the gold in hand is not free
         outings = 1 if way.each else outings
         own = outings * (min(near, default=0) + length) + p.costs.gold_steps(fee, level)
+        own += p.tree.refills(way, v, ask)
         cost = own + sum(f[0] for _, f in found)
         if cost == math.inf:
             continue  # a rest that never meets it (view.rest_turns)

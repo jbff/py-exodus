@@ -480,6 +480,7 @@ class Planner:
         later = self._left_to_buy(way, ask)
         owed = price + later - self._view.gold if urgent else price * fees + later
         cost = visits * (steps + self._risk(way, spot)) + self.costs.gold_steps(owed, self._level)
+        cost += self.tree.refills(way, self._view, ask)  # the magic that comes back between castings
         if cost >= limit:
             return None
         below = path | {way.id}

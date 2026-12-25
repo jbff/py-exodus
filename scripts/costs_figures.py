@@ -8,8 +8,7 @@ import costs_below
 from costs_recordings import BANDS
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import MAX_PARTY_MEMBERS, VIEWPORT_TILES, Profession
-from py_exodus.entities.party import mana_a_tick
+from py_exodus.constants import MAX_PARTY_MEMBERS, VIEWPORT_TILES
 from py_exodus.quest.costs import DEFAULT_PATH
 
 MIN_SAMPLES = 10
@@ -56,13 +55,13 @@ _HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))
 def _cast_heal(magic: int, hp: int) -> tuple[int, int]:
     """Casting until the magic is out: SANCTU MANI while it can be cast, then
     SANCTU, each healing its average. What it heals, in hundredths of a
-    member's HP, and its steps: the spells, and the turns that bring the
-    magic back (Party.age_chars)."""
+    member's HP, and the steps of the spells. The turns that bring the magic
+    back are the planner's (quest/tree ``refills``), not the table's."""
     left, casts, healed = magic, 0, 0.0
     for spell in healing_spells(hp):  # as badly hurt as can be
         while left >= spell.cost:
             left, casts, healed = left - spell.cost, casts + 1, healed + sum(PRAYER_HEALS[spell]) / 2
-    return round(100 * healed / hp), casts * ESTIMATES["cast"] + (magic - left) // mana_a_tick(Profession.CLERIC)
+    return round(100 * healed / hp), casts * ESTIMATES["cast"]
 
 
 _CAST_HEAL = [_cast_heal(magic, hp) for magic, hp in _HEALER]

@@ -18,7 +18,7 @@ from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
-from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, poison_takes, rest_turns
+from py_exodus.quest.view import Spot, Test, View, heal_magic, measure, poison_takes, refill_turns, rest_turns
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
@@ -174,6 +174,11 @@ class Emergency:
     short: str | None = None  # for the panel: what it wants, "Cure"
 
 
+def _on_ambrosia(view: View) -> bool:
+    """Where one turn in four ages the party, with no town around it."""
+    return view.at.map_id == MAP_NAME_TO_ID["AMBROSIA"]
+
+
 @dataclass(frozen=True)
 class Tree:
     needs: dict[str, Need]
@@ -248,8 +253,17 @@ class Tree:
         the whole rest's for one that stops at "up_to" as well: what it
         leaves is still to be healed, so it is no cheaper than it is."""
         indoors = Ask(INDOORS) in way.needs
-        slow = indoors or view.at.map_id == MAP_NAME_TO_ID["AMBROSIA"]
+        slow = indoors or _on_ambrosia(view)
         return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if slow else 1)
+
+    def refills(self, way: Way, view: View, asked: Ask) -> int:
+        """The turns a cast that heals waits for its magic between castings
+        (quest/view ``refill_turns``), as long as a rest is where the party
+        is. In a town they are priced as outside, like every rest there
+        (``slowed``)."""
+        if not any(a.outing == HEALS for a in way.pack):
+            return 0
+        return refill_turns(view, self.test_of(asked, way)) * (AGE_EVERY_OFF_SOSARIA if _on_ambrosia(view) else 1)
 
     def slowed(self, way: Way, view: View) -> int:
         """How many times its price in turns ``way`` takes where the party

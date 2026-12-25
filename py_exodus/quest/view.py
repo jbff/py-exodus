@@ -410,33 +410,58 @@ def _rest(view: View, test: Test) -> float:
     return turns if turns <= longest else math.inf
 
 
-def _healed(lacks: list[tuple[int, int]], magic: int, well: bool) -> bool:
-    """Whether ``magic`` pays for the heals of members who lack so many hit
-    points of the bar, and of their most: each the spell the hands would cast
-    (combat/magic ``healing_spells``; ``well``: the healer knows the big one),
-    at its average roll."""
-    known = [spell for spell in PRAYER_HEALS if well or spell is Spell.SANCTU]
+def _magic_left(lacks: list[tuple[int, int]], magic: float, known: list[Spell]) -> float | None:
+    """What is left of ``magic`` after the heals of members who lack so many
+    hit points of the bar, and of their most: each the spell the hands would
+    cast (combat/magic ``healing_spells``) of those ``known``, at its average
+    roll. None if it doesn't pay for them all."""
     for short, gone in lacks:
         while short > 0:
             spell = next((s for s in healing_spells(gone) if s in known and s.cost <= magic), None)
             if not spell:
-                return False
+                return None
             heals = sum(PRAYER_HEALS[spell]) // 2
             magic, short, gone = magic - spell.cost, short - heals, gone - heals
-    return True
+    return magic
+
+
+def _heals(view: View, test: Test) -> tuple[Member | None, list[Spell], list[tuple[int, int]]]:
+    """For a cast that heals to ``test``: the healer who can hold the most
+    magic, the spells they could ever cast, and what each of the living lacks."""
+    living = [m for m in view.members if m.alive]
+    healer = max((m for m in living if m.can_heal), key=lambda m: (m.max_mp, m.can_heal_well), default=None)
+    known = [s for s in PRAYER_HEALS if healer and s.cost <= healer.max_mp and (healer.can_heal_well or s is Spell.SANCTU)]
+    return healer, known, [(hp_at(test.at_least, m.max_hp, m.poisoned) - m.hp, m.max_hp - m.hp) for m in living]
 
 
 def heal_magic(view: View, test: Test) -> int:
     """The magic a cast that heals packs for ``test``, a percent of the living's
     HP: while a healer holds one SANCTU, what it holds (it casts what it can);
     else the heals' that bring them there (average rolls), up to the best's cap."""
-    living = [m for m in view.members if m.alive]
-    healers = sorted((m for m in living if m.can_heal), key=lambda m: m.max_mp)
-    top, now = healers[-1].max_mp if healers else 0, max((m.mp for m in healers), default=0)
-    lacks = [(hp_at(test.at_least, m.max_hp, m.poisoned) - m.hp, m.max_hp - m.hp) for m in living]
+    healer, known, lacks = _heals(view, test)
+    top, now = healer.max_mp if healer else 0, max((m.mp for m in view.members if m.alive and m.can_heal), default=0)
     some = range(Spell.SANCTU.cost, top, Spell.SANCTU.cost)
-    bar = next((magic for magic in some if _healed(lacks, magic, healers[-1].can_heal_well)), top)
+    bar = next((magic for magic in some if _magic_left(lacks, magic, known) is not None), top)
     return max(Spell.SANCTU.cost, min(bar, now) if now >= Spell.SANCTU.cost else bar)
+
+
+def refill_turns(view: View, test: Test) -> int:
+    """Turns on Sosaria that bring back the magic the heals to ``test`` take
+    beyond what the best healer holds as they begin: what it has now, or what
+    the first rest brings (``heal_magic``), which is priced as that rest."""
+    return _members_refill(view.members, test)
+
+
+@lru_cache(maxsize=256)
+def _members_refill(members: tuple[Member, ...], test: Test) -> int:
+    """Worked out once for the party as it is, as ``_members_rest``."""
+    view = View(members)
+    healer, known, lacks = _heals(view, test)
+    if not known:
+        return 0
+    endless = sum(gone for _, gone in lacks) * max(s.cost for s in known)  # more than they could take
+    magic = endless - _magic_left(lacks, endless, known)
+    return math.ceil(max(0, magic - max(healer.mp, heal_magic(view, test))) / healer.mp_a_turn)
 
 
 def poison_takes(view: View, outside: int, inside: int) -> int:

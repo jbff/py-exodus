@@ -10,7 +10,7 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Member, Spot, Test, View, heal_magic, measure, rest_turns, shortfall
+from py_exodus.quest.view import Member, Spot, Test, View, heal_magic, measure, refill_turns, rest_turns, shortfall
 from tests.quest_helpers import FIT, member, view
 
 
@@ -343,3 +343,19 @@ def test_a_heals_magic_is_that_of_the_spells_the_hands_would_cast():
     assert needed(920) == 4 * small  # not enough yet for a big one
     assert needed(900) == big + 2 * small  # 60 and twice 20; five small ones would do, but nobody casts five
     assert needed(900, well=False) == 5 * small  # a Ranger knows only the small one
+
+
+def test_the_wait_between_castings_is_for_the_magic_the_healer_does_not_hold():
+    """At the healer's own rate (entities/party ``mana_a_tick``). The first
+    rest, for one who holds too little to cast, is priced as a rest."""
+    def wait(hp, mp, rate=1, max_mp=25, heals=True):
+        healer = Member(level=5, hp=750, max_hp=750, mp=mp, max_mp=max_mp, food=9, can_heal=heals, can_heal_well=True, mp_a_turn=rate)
+        hurt = Member(level=5, hp=hp, max_hp=750, mp=0, max_mp=0, food=9)
+        return refill_turns(View(members=(healer, hurt)), Test("heal_pct", 100, "living"))
+
+    one = Spell.SANCTU.cost
+    assert wait(750, 0) == wait(740, 25) == wait(710, 25) == 0  # none, one and two castings
+    assert wait(650, 25) == 5 * one - 25 and wait(650, 25, rate=2) == math.ceil((5 * one - 25) / 2)
+    assert wait(650, 20) == 5 * one - 20  # what it holds counts
+    assert wait(650, 0) == wait(650, 25)  # the rest that fills it first is another errand's price
+    assert wait(650, 25, heals=False) == wait(650, 5, max_mp=5) == 0  # nobody casts at all
