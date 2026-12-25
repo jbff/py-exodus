@@ -51,8 +51,11 @@ the game's odds of one for each turn on an empty square of that level, times
 the hit points such a fight takes (the cost table's), at the steps a hit
 point counts for on every route. So a rod near the top beats one in the
 depths as many keys away. It is the planner's walk below
-ground, in the place of a guess by the level. A raid's is not asked for:
-the cost table has the whole visit.
+ground, in the place of a guess by the level.
+
+A raid is as long as the hands' walk through the dungeon it goes to: from its
+door to each chest the party knows a way to, down to the raid's depth, the
+nearest next, and out (``haul``).
 """
 
 from __future__ import annotations
@@ -135,6 +138,8 @@ class Trips:
         #: By dungeon and depth, from where the party comes in: what it was
         #: worked out for (the levels as known, and who walks), and what it gave.
         self._kept: dict[tuple[int, int], tuple[tuple, Crossed]] = {}
+        #: By dungeon and depth, what a raid there was counted for, and its walk and chests.
+        self._hauls: dict[tuple[int, int], tuple[tuple, tuple[int, int]]] = {}
         #: What the walks over Sosaria were found by, each by the squares
         #: walked to, and all those ways, as far as they are found.
         self._found_by: tuple = ()
@@ -394,6 +399,30 @@ class Trips:
             return 0
         return sum(not levels.plan_known(dungeon, z) for z in range(min(depth or Order.depth, Order.depth)))
 
+    def haul(self, sight: Sight, spot: Spot | None, depth: int | None) -> tuple[int, int] | None:
+        """The steps of a raid through the door ``spot`` on Sosaria, as the
+        hands walk it (hands/dungeon_jobs) with the dungeon as a new visit
+        finds it, and the chests it comes to. None: the way in is not known."""
+        dungeon = self._chart.leads_to(spot.x, spot.y) if spot and spot.map_id == SOSARIA else None
+        levels, depth = self._chart.levels, depth or Order.depth
+        if dungeon is None or not levels.holds(dungeon) or not levels.way_out(dungeon) or not sight.members:
+            return None
+        counted = levels.changes_in[dungeon], self._walkers(sight)
+        if self._hauls.get((dungeon, depth), (None,))[0] != counted:
+            self._hauls[dungeon, depth] = counted, self._raid(sight, levels.anew(), dungeon, depth)
+        return self._hauls[dungeon, depth][1]
+
+    @staticmethod
+    def _raid(sight: Sight, levels: Levels, dungeon: int, depth: int) -> tuple[int, int]:
+        at: below.Place = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
+        left = set(VISITS["raid"](levels, dungeon, depth, sight.members))
+        steps, known = 0, len(left)
+        while way := below.find(levels, dungeon, at, left, sight.members, depth) if left else None:
+            at, steps = way.squares[-1], steps + len(way.squares)
+            left -= {square[:3] for square in way.squares}  # each it stands on
+        out = below.find(levels, dungeon, at, below.way_out(levels, dungeon), sight.members)
+        return steps + (len(out.squares) if out else 0), known - len(left)
+
     def below(self, sight: Sight, spot: Spot | None) -> int | None:
         """What ``way_below`` counts for, in steps: its turns and its fights."""
         way = self.way_below(sight, spot)
@@ -447,12 +476,16 @@ class Trips:
     def _place(sight: Sight) -> below.Place:
         return sight.x, sight.y, sight.level, sight.facing
 
+    @staticmethod
+    def _walkers(sight: Sight) -> tuple[int, int, int]:
+        """All a step's cost asks of the party (levels.step_cost)."""
+        return sum(m.alive for m in sight.members), len(sight.members), sight.members[0].disarm
+
     def _from_the_door(self, sight: Sight, levels: Levels, dungeon: int, depth: int) -> Crossed | None:
         """None: the way in is not known."""
         if not levels.way_out(dungeon) or not sight.members:
             return None
-        # All a step's cost asks of the party (levels.step_cost).
-        walkers = (sum(m.alive for m in sight.members), len(sight.members), sight.members[0].disarm)
+        walkers = self._walkers(sight)
         if self._kept.get((dungeon, depth), (None,))[0] != (levels.changes, walkers):
             start = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
             crossed = Crossed(levels, dungeon, start, sight.members, depth)

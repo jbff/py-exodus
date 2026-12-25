@@ -444,7 +444,8 @@ As built (stage 4b, Task 7, after Task 6's review):
   turns of the hands' own route (`player/trips.py`, `View.below`), in the place of 20
   steps a level, which is left for where no way is known. So a rod's row and a
   fountain's in the table are what is done beyond the way in: 11 steps for a rod, 36
-  for a fountain. A raid's row stays the whole visit's. `fountain_near` went from 60 to
+  for a fountain. A raid's row stays the whole visit's (proposed, 2026-12-25: a raid
+  is counted by the chests known in its dungeon, `View.haul`). `fountain_near` went from 60 to
   84 with it, as the healing fountain of Perinian is 24 steps longer by the true way.
 - **A trip from outside begins as the game begins it,** facing east
   (`world/dungeon.ENTRY_FACING`).

@@ -3278,3 +3278,19 @@ def test_full_magic_is_asked_at_the_door_by_the_walk_over_sosaria(p, full):
     for at, walk in ((gate, 0), (ten_off, 10), (Spot(17, 5, 5, 3), 0)):
         p._look(view(at=at, below=lambda _: 50), full)
         assert p._overland(door, way.spot) == walk, at
+
+
+def test_a_raid_goes_where_the_chests_known_pay_its_gold_soonest(t, c, full):
+    """The nearest dungeon, known at its top alone, brings little: for a lot
+    of gold the party goes to one it knows further down, and for a little to the near one."""
+    v = seafarer(gold=4400, torches=30)
+    near, far = sorted(full.spots("dungeon"), key=lambda s: c.travel(v.at, s))[:2]
+    hauls = {near: (150, 5), far: (900, 80)}
+    v = replace(v, haul=lambda spot, depth: hauls.get(spot, (2000, 1)))
+    p = Planner(t, c)
+    e = p.now(v, full)
+    assert (e.need, e.spot) == ("gold", near)
+    poor = replace(v, gold=1500)
+    e = Planner(t, c).now(poor, full)
+    assert e.need == "gold" and e.spot == far and e.way in ("raid", "raid_short")
+    assert e.steps == c.travel(poor.at, far) + 900 + 80 * c.do("open_hand", 12)

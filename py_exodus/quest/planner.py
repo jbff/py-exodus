@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, rations_eaten
+from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand, rations_eaten
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
@@ -26,6 +26,7 @@ from py_exodus.quest.view import (
 )  # fmt: skip
 
 GOLD = "gold"
+RAID = "raid"  # what the hands call it (tree.Way.does): counted by the chests known (View.haul)
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
 
@@ -389,7 +390,7 @@ class Planner:
         """Start a choice, with nothing remembered from the last."""
         self._view, self._book = view, book
         self._level = level_of(m.level for m in view.members if m.alive)
-        self._looks, self._reach, self._memo = {}, {}, {}
+        self._looks, self._raids, self._reach, self._memo = {}, {}, {}, {}
 
     def _look_at(self, way: Way, need: str | None = None) -> _Look | None:
         """The way, for ``need``: where it is done may hang on it. None if it
@@ -401,21 +402,42 @@ class Planner:
         free = [s for s in known if not self._is_aside(way, s) and self._travel(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
-            spot = self._nearest(way, free)
-            learn = [] if known and self._book.knows(*way.knows) else [LEARN]
-            needs = [*learn, *filter(self._unmet, way.needs)]
-            steps = self._steps(way, spot)
-            walk = self._travel(spot, way.spot)
-            wait = self.costs.do(way.waits, self._level) if way.waits else 0
-            line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
-            slow = self._leaving(spot)  # the way off Ambrosia eats as a place does
-            terms = (self._view, spot, way.depth, line, slow)
-            over = self._overland(spot, way.spot) if any(a.outing == FULL for a in way.pack) else 0
-            pack = [self.tree.packed(a, (over if a.outing == FULL else walk - slow) + wait, steps - walk, *terms) for a in way.pack]
-            items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
-            look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
+            look = self._look_for(way, known, free, self._nearest(way, free))
         self._looks[key] = look
         return look
+
+    def _look_for(self, way: Way, known: tuple[Spot | None, ...], free: list[Spot | None], spot: Spot | None) -> _Look:
+        """The way as it is done at ``spot``."""
+        learn = [] if known and self._book.knows(*way.knows) else [LEARN]
+        needs = [*learn, *filter(self._unmet, way.needs)]
+        steps = self._steps(way, spot)
+        walk = self._travel(spot, way.spot)
+        wait = self.costs.do(way.waits, self._level) if way.waits else 0
+        line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
+        slow = self._leaving(spot)  # the way off Ambrosia eats as a place does
+        terms = (self._view, spot, way.depth, line, slow)
+        over = self._overland(spot, way.spot) if any(a.outing == FULL for a in way.pack) else 0
+        pack = [self.tree.packed(a, (over if a.outing == FULL else walk - slow) + wait, steps - walk, *terms) for a in way.pack]
+        items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
+        return _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
+
+    def _raided(self, way: Way, ask: Ask, look: _Look) -> _Look:
+        """A raid is for the dungeon where it meets ``ask`` in the fewest
+        steps, by the chests the party knows in each (View.haul); any other
+        way as it is looked at."""
+        if way.does != RAID or len(look.free) < 2:
+            return look
+        spot = min(look.free, key=lambda s: self._outings(way, ask, s)[1] * (self._steps(way, s) + self._risk(way, s)))
+        if (key := (way.id, spot)) not in self._raids:
+            self._raids[key] = look if spot == look.spot else self._look_for(way, tuple(look.free), look.free, spot)
+        return self._raids[key]
+
+    def _haul(self, way: Way, spot: Spot | None) -> tuple[int, int] | None:
+        """A raid's steps there, each chest opened, and its chests, where they are known."""
+        if way.does != RAID or not (haul := self._view.haul(spot, way.depth)):
+            return None
+        walk, chests = haul
+        return walk + chests * self.costs.do("open_hand", self._level), chests
 
     def _reach_of(self, way: Way) -> float:
         """The most steps the way is walked: its own bar, or what the levels due are worth."""
@@ -460,6 +482,7 @@ class Planner:
                 if look and name not in found:
                     found.add(name)
                     todo += [a.need for a in look.needs + look.items + look.gold]
+                    todo += [a.need for a in way.pack] if (way := self.tree.ways[name]).does == RAID else []  # at any dungeon
         self._reach[need] = frozenset(found)
         return self._reach[need]
 
@@ -476,6 +499,7 @@ class Planner:
         # waits is dropped, and the party finds out by the cheapest way.
         if look is None or way.id in path or (ask.need == LEARN.need and LEARN in look.needs):
             return None
+        look = self._raided(way, ask, look)
         danger = urgent.off if urgent and ask.need == GOLD else None  # one that needs its gold
         if way.risks or way.stakes:
             gain = unmet(self._view, danger) if danger else (way.brings or {}).get(GOLD, 0)
@@ -488,7 +512,7 @@ class Planner:
             price = bill(way.buys, shortfall(self._view, self.tree.test_of(ask)), used)
         else:
             price = sum(a.at_least for a in look.gold)
-        brings, outings = self._outings(way, ask)
+        brings, outings = self._outings(way, ask, spot)
         visits, fees = (1, heads(self._view, self.tree.test_of(ask, way))) if way.each else (outings, 1)
         # In an emergency the gold in hand is free, and only the fees it pays
         # count, one at least. Each way of a chain counts the same gold as free,
@@ -581,13 +605,17 @@ class Planner:
         turns = rest_turns(self._view, self.tree.test_of(lack))
         return 0 if turns == math.inf else rations_eaten(int(turns)) * self._view.living * self.costs.price(FOOD)
 
-    def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
+    def _outings(self, way: Way, ask: Ask, spot: Spot | None) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
-        way that brings none of it is dear, not closed."""
+        way that brings none of it is dear, not closed. A raid brings the gold
+        of its dungeon's chests, and experience by its length."""
         need = self.tree.needs.get(ask.need)
         if need is None or need.counted is None or way.rests:  # a rest goes on till it is met
             return 1, 1
         brings = (way.brings or {}).get(need.id) or self.costs.outcome(way.cost, self._level)[need.counted]
+        if haul := self._haul(way, spot):
+            steps, chests = haul
+            brings = chests * chest_gold_hand() if need.id == GOLD else round(brings * steps / self.costs.do(way.cost, self._level))
         brings = max(1, brings)
         short = shortfall(self._view, self.tree.test_of(ask)) * need.piece
         return brings, max(1, math.ceil(short / brings))
@@ -629,6 +657,8 @@ class Planner:
     def _steps(self, way: Way, spot: Spot | None, ask: Ask | None = None) -> float:
         if way.rests:  # its own length, for what it is asked (no ask yet: none)
             return self.tree.rest_length(way, self._view, ask) if ask else 0
+        if haul := self._haul(way, spot):
+            return self._travel(spot, way.spot) + haul[0]
         there = way.counter and at_the_counter(way.cost, self._view.at, spot)
         return self._travel(spot, way.spot) + self.costs.do(HERE if there else way.cost, self._level)
 

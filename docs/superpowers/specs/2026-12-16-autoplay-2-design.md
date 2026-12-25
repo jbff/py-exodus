@@ -82,6 +82,7 @@ Cost is in **steps**, every action autoplay takes, dungeon moves included. Turns
 
 - Travel: an estimate over the ground the party knows.
 - Doing it: a figure per way (a raid, a rest until healed).
+- **Proposed, 2026-12-25, waiting for the user:** a raid is priced by the dungeon it goes to: the walk the hands would make to every chest the party knows there, down to the raid's depth, and out again, and the gold of that many chests. What it eats and the experience it brings go by the length of that walk.
 - Gold spent: a fixed price for each band of levels, taken from the recorded games. Real income swings too much from one raid to the next to be used live.
 - Unmet needs of the way: their own cheapest cost, added.
 - Danger: a way the party is too weak for is not dear, it is closed. Its gate says so.

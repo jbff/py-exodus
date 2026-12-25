@@ -633,3 +633,28 @@ def test_a_dungeon_with_nothing_to_learn_is_no_way_to_learn(play, assets, chart,
     seen.levels = Levels.from_dict({"tiles": [[PERINIAN, 0, 1, 1, "LADDER_UP"], [PERINIAN, 0, 2, 1, "NOTHING"]],
                                     "plans": [], "words": []}, assets)  # fmt: skip
     assert Trips(seen, t).toll(sight, "explore_dungeon", peri) < NO_WAY
+
+
+def test_a_raid_is_as_long_as_the_hands_walk_to_the_chests_known(assets, play, chart, t):
+    """To every chest of its levels with a way to it, and out; a raid through
+    a door whose dungeon nobody has seen is not counted."""
+    sight = look(play.sm)
+    trips = Trips(chart, t)
+    (short, few), (deep, many) = (trips.haul(sight, door(chart, PERINIAN), depth) for depth in (t.top_levels, None))
+    assert few == 5 and many > 100 and 100 < short < 200 < deep  # its other top chests lie past the depth
+    assert trips.haul(sight, door(chart, PERINIAN), t.top_levels) == (short, few)
+    assert trips.haul(sight, Spot(0, 45, 18), None) is None  # a castle's door
+    chart.levels = Levels(assets)
+    assert Trips(chart, t).haul(sight, door(chart, PERINIAN), None) is None
+
+
+def test_a_raid_is_counted_again_when_its_own_dungeon_is_better_known(play, chart, t, monkeypatch):
+    sight, counts = look(play.sm), []
+    trips, raid = Trips(chart, t), Trips._raid
+    monkeypatch.setattr(Trips, "_raid", staticmethod(lambda *a: counts.append(a[2]) or raid(*a)))
+    before = trips.haul(sight, door(chart, PERINIAN), 3)
+    x, y, z = next(at for at, tile in chart.levels.known(PERINIAN) if tile == DungeonTile.CHEST)
+    chart.levels._learn((DARDIN, 0, 1, 1), DungeonTile.CHEST)
+    assert trips.haul(sight, door(chart, PERINIAN), 3) == before and len(counts) == 1
+    chart.levels._learn((PERINIAN, z, x, y), DungeonTile.NOTHING)
+    assert trips.haul(sight, door(chart, PERINIAN), 3)[1] == before[1] - 1 and len(counts) == 2

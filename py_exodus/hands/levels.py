@@ -6,6 +6,7 @@ pictures are written down, by ``note``; no job writes here.
 """
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Hashable, Iterator
 from copy import copy
 from itertools import product
@@ -73,6 +74,7 @@ class Levels:
         self.tables, self._anew = Tables(), Tables()  # of the levels as they are now, and as ``anew`` has them
         self._plans: set[tuple[int, int]] = set()  # dungeon and level: its plan is known
         self.changes = 0  # how often what a visit begins with has been known better
+        self.changes_in: Counter[int] = Counter()  # and that of each dungeon
         #: By dungeon, ``way_out``'s squares, and how often the levels had changed then.
         self._ways_out: dict[int, tuple[int, tuple[Square, ...]]] = {}
         #: What a writing or the Time Lord said, by its square: the log from
@@ -89,6 +91,7 @@ class Levels:
         for map_id in filter(self.holds, self._assets.map_defs):
             for z, level in enumerate(loader.load_map(map_id).tiles):
                 self._plans.add((map_id, z))
+                self.changes_in[map_id] += 1
                 self._tiles.update({(map_id, z, x, y): t for y, row in enumerate(level) for x, t in enumerate(row)})
         self.changes += 1
         self.tables, self._anew = Tables(), Tables()
@@ -117,7 +120,9 @@ class Levels:
         return fresh
 
     def _learn(self, place: Place, tile: DungeonTile) -> None:
-        self.changes += self._tiles.get(place) != tile
+        new = self._tiles.get(place) != tile
+        self.changes += new
+        self.changes_in[place[0]] += new
         self._tiles[place] = tile
         self._changed(place)
 
