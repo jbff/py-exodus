@@ -343,10 +343,22 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     or else a square out of its reach (the user, 2026-12-24). Of two as near
     it is the town, also with a monster beside the party, which is fought on
     the way to the shooter: one on the other side only steps after the
-    party, and can't go in. Looked at afresh at every turn."""
-    if not shot_in_sight(sight, chart):
-        return Done()
+    party, and can't go in. Looked at afresh at every turn under fire; once
+    out of it on the way to the town, the party goes on in (918 was out of
+    reach after a step, and turned back into the fire). In the town it rests
+    until nobody is near death (the user, 2026-12-24), or as far as its food
+    goes over the starving line; not poisoned, which is seen to first."""
+    if sight.place == "town":
+        if isinstance(heal := cast(order, sight, chart), Do):
+            return heal  # the magic a rest gives back heals sooner than the rest
+        living = sight.living.values()
+        no_rest = any(map(poisoned, living)) or any(m.food < order.starving for m in living)
+        return Done() if no_rest else rest_in(order, sight, chart)
     off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
+    if not shot_in_sight(sight, chart):
+        on = order.memory.get("to_town") and _way(sight, chart, set(order.towns - off), off)
+        return _into(order, sight, chart, on, off) if on else Done()
+    order.memory["to_town"] = False
     fight = to_a_shooter(sight, chart, off)
     if not fight:
         return step_out(order, sight, chart)
@@ -355,7 +367,13 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     into, up = (_way(sight, chart, goals, off, prey=prey) for goals in (set(towns), stands))
     if not into or len(into.squares) > len(up.squares) + 1:  # who is fought is a step on from where it is fought from
         return fight
-    return Walk(SOSARIA, tuple(sorted(towns)), off=off) if into.squares else go_back_in(order, sight, chart)
+    order.memory["to_town"] = True
+    return _into(order, sight, chart, into, off)
+
+
+def _into(order: Order, sight: Sight, chart: Chart, way: Route, off: frozenset[Square]) -> Next:
+    """On to the nearest town by ``way``, or in, at its gate."""
+    return Walk(SOSARIA, tuple(sorted(order.towns - off)), off=off) if way.squares else go_back_in(order, sight, chart)
 
 
 def go_home(order: Order, sight: Sight, chart: Chart) -> Next:

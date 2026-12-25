@@ -941,6 +941,20 @@ def test_in_a_shooters_reach_no_turn_is_passed(assets, seed, at, shooter, hp):
     assert ("space", True) not in pressed
 
 
+@pytest.mark.parametrize("to, result", [((41, 47), "done"), ((41, 44), "failed: nothing changed")])
+def test_a_step_out_of_the_fire_is_no_failure(assets, to, result):
+    """It heals nobody, but it is what the errand was for. Taken for a failure
+    it was set aside, and with the pirate back in reach there was nothing to do."""
+    sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 30, mp=0)
+    player = Player(assets, everything())
+    player._ask(sm, look(sm))
+    assert player.planner.errands[-1].way == "end_shooting"
+    party.x, party.y = to
+    player._ended(Done(), sm)
+    assert (player.choices[-1].way, player.choices[-1].result) == ("end_shooting", result)
+    assert any("end_shooting" in key for key in player.planner._aside) == (result != "done")
+
+
 def test_a_party_at_a_towns_gate_is_seen_there(assets):
     """The gates of the towns and castles; no dungeon's, nor the Castle of
     Death's, nor Dawn's forest, where there is none to go back into, and

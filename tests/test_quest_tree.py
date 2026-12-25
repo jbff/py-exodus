@@ -415,6 +415,7 @@ def test_emergencies_in_the_specs_order(t):
     assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (
         "under_fire", ("end_shooting",), (Ask("near_death"),),
     )  # someone near death while a shooter can hit the party: that ends first (the user, 2026-12-24)
+    assert by_id["under_fire"].need == "hp" and t.ways["end_shooting"].up_to == t.near_death and t.ways["end_shooting"].rests
     assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]

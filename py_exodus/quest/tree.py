@@ -127,12 +127,13 @@ class Way:
     #: danger needs that gold: a chance of death beats a sure one.
     risks: tuple[str, ...] = ()
     short: str | None = None  # for the panel, where the label is too long
+    ends_in_rest: bool = False  # as long as the rest it ends in, though it doesn't pack the food for all of it
 
     @property
     def rests(self) -> bool:
         """It is a rest: it packs the food of its own turns, and its length
         is theirs (Tree.rest_length), not the cost table's."""
-        return any(a.outing == REST for a in self.pack)
+        return self.ends_in_rest or any(a.outing == REST for a in self.pack)
 
     @property
     def sized(self) -> bool:

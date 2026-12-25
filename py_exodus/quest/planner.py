@@ -143,6 +143,12 @@ class Planner:
         else:
             self.errands.pop()
 
+    def relieved(self, view: View, book: Book) -> bool:
+        """The last errand is for an emergency, and that is over: a step out
+        of the fire heals nobody, and is what it was for."""
+        self._look(view, book)
+        return self._base() == len(self.errands) - 1 and bool(self._served) and self._passed(self._served[-1][0])
+
     def tick(self, steps: int) -> None:
         """Steps gone by in the errand being done."""
         self._clock += steps

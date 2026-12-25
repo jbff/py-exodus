@@ -442,8 +442,9 @@
    "yields": ["out_of_reach", "in_shelter"]
   },
   "end_shooting": {
-   "label": "Ending the shooting, by a fight or out of reach", "short": "Ending the shooting", "does": "end_shooting", "cost": "step",
-   "yields": []
+   "label": "Ending the shooting: a fight, a rest in town, or out of reach", "short": "Ending the shooting", "does": "end_shooting", "cost": "rest_heal",
+   "ends_in_rest": true, "up_to": "near_death",
+   "yields": ["hp"]
   },
   "go_home": {
    "label": "Going back to the mainland", "short": "Leaving the isle", "does": "go_home", "cost": "step", "spot": "ground",
@@ -498,7 +499,7 @@
   {"id": "shut_in", "label": "to get out", "state": "Shut in", "short": "Way out", "signal": "shut_in", "ways": ["wait", "bribe", "fight"]},
   {"id": "hunted", "label": "to get away from the guards", "state": "Hunted by guards", "short": "Way out", "needs": [["free_to_go"]], "signal": "hunted", "ways": ["leave"]},
   {"id": "unlit", "label": "to see where it goes", "state": "In the dark", "short": "Light", "signal": "dark", "ways": ["light_torch"]},
-  {"id": "under_fire", "label": "to end the shooting", "state": "Under fire", "short": "Under fire", "needs": [["near_death"]], "signal": "under_fire", "ways": ["end_shooting"]},
+  {"id": "under_fire", "label": "to end the shooting", "state": "Under fire", "short": "Under fire", "needs": [["near_death"]], "signal": "under_fire", "need": "hp", "ways": ["end_shooting"]},
   {"id": "poisoned", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["free_to_go"]], "off": ["cured", 1, "living"], "need": "cured"},
   {"id": "poisoned_held_in", "label": "to stop the poison", "state": "Poisoned", "short": "Cure", "needs": [["held_in"]], "off": ["cured", 1, "living"], "need": "cured", "ways": ["cast_cure"]},
   {"id": "starving", "label": "to keep from starving", "state": "Starving", "short": "Food", "needs": [["free_to_go"]], "off": ["food", "starving", "living"], "fill": ["food", "fed", "living"], "need": "food"},

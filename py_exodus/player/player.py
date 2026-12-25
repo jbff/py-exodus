@@ -190,7 +190,7 @@ class Player:
         self._outs.remove(out)
 
     def _unmet(self, errand: Errand, now: View) -> bool:
-        if errand.need not in self.planner.tree.needs:  # an emergency's own
+        if errand.need not in self.planner.tree.needs or self.planner.relieved(now, self.book):  # an emergency's own
             return False
         test = self.planner.tree.test_of(Ask(errand.need, errand.amount))
         return test is not None and not measure(now, test)

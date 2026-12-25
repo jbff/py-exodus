@@ -18,7 +18,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.field_jobs import SPELLS, to_a_shooter
 from py_exodus.hands.field_jobs import engage as engaging
 from py_exodus.hands.field_jobs import hunt as hunting
-from py_exodus.hands.fire import aimed_at, in_reach, toll, under_fire
+from py_exodus.hands.fire import aimed_at, in_reach, shot_in_sight, toll, under_fire
 from py_exodus.hands.go import KEYS, Go
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order, Walk
@@ -1268,6 +1268,69 @@ def test_with_the_monster_alongside_it_is_fought_at_the_towns_gate(play, full, s
         if play.screen is not screen or isinstance(answer, (Done, Failed)):
             break
     assert look(play.sm).place == "fight" and (play.party.x, play.party.y) == BRITAIN, answer
+
+
+def test_out_of_the_fire_on_the_way_to_the_town_it_goes_on_in(play, full):
+    """Discovery seed 918: a step towards the town was out of the shooter's
+    reach, so the errand was over, and the next one went back into it, 16 times."""
+    at(play, 46, 21)
+    monsters(play, ("pirate", 46, 18))
+    order = Order("end_shooting", "hp", None, towns=frozenset({BRITAIN, CASTLE}))
+    job = jobs.JOBS["end_shooting"]
+    assert set(job(order, look(play.sm), full).goals) == order.towns
+    at(play, 45, 21)
+    sight = look(play.sm)
+    assert not shot_in_sight(sight, full)
+    assert set(job(order, sight, full).goals) == order.towns  # on to the town
+    assert job(Order("end_shooting", "hp", None, towns=order.towns), sight, full) == Done()  # it had not chosen it
+    at(play, *BRITAIN)
+    monsters(play)
+    assert job(order, look(play.sm), full) == Do("e", trial="enter")
+
+
+def _flees_into_britain(play, assets, **party) -> list[tuple]:
+    """A party near death at Britain's gate, a dragon in sight of it: the
+    turn, the HP and the food at each look the player has in the town."""
+    at(play, *BRITAIN)
+    monsters(play, ("dragon", 46, 22))
+    for m in play.party.members:
+        m.character.max_hp = 350
+        m.hp, m.mp, m.gold, m.food = 80, 0, 0, 140
+        for name, value in party.items():
+            setattr(m, name, value)
+    player, seen = Player.new(assets), []
+    for _ in range(60_000):
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+        sight = look(play.sm)
+        seen.append((sight.place, sight.turn, [m.hp for m in sight.members], [m.food for m in sight.members]))
+        if any(s[0] == "town" for s in seen) and sight.place != "town":
+            break
+    return [s for s in seen if s[0] == "town"]
+
+
+def test_in_the_town_it_flees_into_it_rests_until_nobody_is_near_death(play, assets):
+    """Going in and resting are one errand (the user, 2026-12-24)."""
+    inside = _flees_into_britain(play, assets)
+    assert inside and min(inside[0][2]) < 350 / 4 <= min(inside[-1][2])
+
+
+def test_the_rest_in_the_town_breaks_off_at_the_starving_line(play, assets):
+    line = load().starving
+    inside = _flees_into_britain(play, assets, food=line + 1)
+    assert inside and min(inside[-1][3]) >= line - 1 and min(inside[-1][2]) < 350 / 4
+
+
+def test_in_the_town_it_casts_the_heals_it_has_the_magic_for(play, full):
+    """The magic a rest gives back heals sooner than the rest."""
+    castle(play)
+    magic_of(play, CLERIC, 20, pool=20)
+    for m in play.party.members:
+        m.max_hp, m.hp = 350, 300
+    member(play, THIEF).hp = 30
+    percent = load().near_death
+    end, keys = run(play, ordered(full, Order("end_shooting", "hp", None, percent, starving=load().starving)))
+    assert end == Done() and casts(keys[:4]) == ["2c4"] and 100 * member(play, THIEF).hp >= percent * 350
 
 
 def test_the_hands_give_an_order_the_towns_the_book_has(play, full):
