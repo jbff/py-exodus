@@ -2884,6 +2884,22 @@ def test_the_grocers_bill_counts_what_is_eaten_till_the_purchase(p, full):
         held = sum(m.food for m in paid.members) - (extra - len(paid.members))  # at the counter
         assert rations_to_buy(e.amount * len(paid.members), held, len(paid.members)) <= gold
 
+
+def test_a_party_that_earned_its_gold_buys_at_the_grocer_nearest_it_then(p, full):
+    """Discovery 909, turn 21,360: starving at a dungeon it chose the grocer
+    nearest there, sold its weapons in Grey for the gold, and walked past
+    Grey's own to the one it had chosen, 123 steps off."""
+    near, grey = Spot(0, 58, 30), Spot(6, 31, 43)
+    v = everyone(view(gold=0, food=(5,) * 4, at=near), armed=True, armoured=True)
+    p.now(v, full)
+    chosen = p.errands[0].spot
+    assert p.errands[0].way == "grocer" and not p.errands[0].out and chosen.map_id != grey.map_id
+    paid = replace(v, gold=1000, at=grey)
+    p.over("done", paid, full, 100)
+    e = p.now(paid, full)
+    assert (e.way, e.out, e.spot.map_id) == ("grocer", True, grey.map_id)
+
+
 def test_an_outing_that_runs_long_starves_into_the_emergency(p, full):
     """The hunt set out with food for its estimate and found nothing for
     four times as long. Nothing in the hands turns it back: at the

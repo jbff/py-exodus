@@ -260,7 +260,9 @@ class Planner:
             if ask is None:
                 del self.errands[i:]
                 return None
-            plan = self._plan(self.tree.ways[errand.way], ask, path, gold, urgent, keep=errand.spot)
+            # In an emergency the last goes to the place nearest the party now, not where it began to wait.
+            keep = None if urgent and errand is self.errands[-1] else errand.spot
+            plan = self._plan(self.tree.ways[errand.way], ask, path, gold, urgent, keep=keep)
             if plan is None:
                 del self.errands[i + 1 :]
                 self._fail()

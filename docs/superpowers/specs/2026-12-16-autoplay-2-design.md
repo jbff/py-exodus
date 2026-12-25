@@ -122,7 +122,7 @@ An errand ends when its need is met, when its one outing is over, when it fails,
 
 **When a way fails,** it is set aside (the word was "rests" until 2026-12-19; a rest is the party's) until something it depends on changes: more gold, a new clue, a higher level, or a number of steps: ten times the errand's estimate, the walk there included, and at most 2,000 **(after the build, 2026-12-16)**. So a failed push past a squid is tried again after 10 steps, and a failed raid after 2,000. This one rule replaces the many separate cool-downs of today. Every errand also carries a budget of steps, several times its estimate; running past it counts as failing. No loop can outlive that. A failure counts as one step at least, so a party refused at the door cannot try for ever at no cost.
 
-**An errand is done at a place of its own kind.** A hunt for an errand inside a castle is at the castle's gate, and a raid for a rod begins at the dungeon's. Nobody hunts in a town.
+**An errand is done at a place of its own kind.** A hunt for an errand inside a castle is at the castle's gate, and a raid for a rod begins at the dungeon's. Nobody hunts in a town. An errand that waited keeps the place it was given. **In an emergency it goes to the place nearest the party as it sets out,** not the one that was nearest when it was chosen (2026-12-24: a starving party earned its gold in a town with a grocer, and walked past him to the one it had picked in the dungeon; discovery 909).
 
 **Before the last resort, a party that does not yet know what the end asks it to know goes to find out (2026-12-24).** It did so by way of the look round the Castle of Death, while that asked for nothing itself.
 
