@@ -47,6 +47,7 @@ from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import COAST, GROUND, Book
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask
+from py_exodus.constants import Transport
 from py_exodus.quest.view import Spot, View, measure
 
 #: The way that rests until nobody is near death.
@@ -211,7 +212,9 @@ class Player:
         self.hands.closed = self.trips.closed = aimed if rests else frozenset()
         # And a party two shots could kill a member of goes round them where there is a way (the user, 2026-12-25).
         proof = measure(seen, self.planner.tree.test_of(Ask("shot_proof")))
-        self.hands.shunned = self.trips.shunned = frozenset() if proof or rests else aimed
+        # On foot only: a ship can't get away from a ship, and turned about in its fire (trial 2c).
+        afloat = sight.craft == Transport.SHIP
+        self.hands.shunned = self.trips.shunned = frozenset() if proof or rests or afloat else aimed
         return replace(seen, unmapped=partial(self.trips.unmapped, sight), robbed=partial(self.trips.robbed, sight))
 
     # --- saving ---
