@@ -51,6 +51,7 @@ class Costs:
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
     sea: int  # added to a trip to or from a place by sea
     whirlpool: int  # added to a trip to Ambrosia: the search for it at sea
+    way_out: int  # added to a trip from inside Ambrosia to Sosaria, while no way to its way out is known
     per_level: int  # for each dungeon level, where the way below ground is not known
     fight_hp: tuple[int, ...]  # by dungeon level, from the top: what a fight there takes from the party, in hit points
 
@@ -82,21 +83,34 @@ class Costs:
         return piece_prices()[item]
 
     def used(
-        self, key: str, item: str, level: int, living: int, at: Spot, spot: Spot | None, walk: int | None = None
+        self, key: str, item: str, level: int, living: int, at: Spot, spot: Spot | None, walk: int | None = None,
+        slow: int | None = None,
     ) -> int:  # fmt: skip
         """How many of ``item`` a party at ``at`` uses up that goes to buy it
         at ``spot`` on an outing of ``key``: those the outing uses (its
         outcome), and of food what the walk eats and the grocer's one each
         (entities/upkeep). A party in the shop's town already makes no visit
         to a town: it uses what the counter alone does, and its walk is the
-        town's, where one turn in four counts. ``walk``: its steps, as whoever asks knows them; with none, ``travel``'s."""
+        town's, where one turn in four counts. ``walk``: its steps, as whoever asks knows them; with none, ``travel``'s.
+        ``slow``: those of them off Sosaria, where one turn in four counts too; with none, ``leaving``'s."""
         there = at_the_counter(key, at, spot)
         used = -self.outcome(HERE if there else key, level).get(item, 0)
         if item != FOOD:
             return used
         if walk is None:
             walk = self.travel(at, spot) if spot else 0
-        return used + living * rations_eaten(*((0, walk) if there else (walk,))) + spare_rations(living)
+        if slow is None:
+            slow = self.leaving(at, spot)
+        return used + living * rations_eaten(*((0, walk) if there else (walk - slow, slow))) + spare_rations(living)
+
+    def leaving(self, a: Spot, b: Spot | None, below: int | None = None) -> int:
+        """The steps of ``travel`` that are spent off Sosaria before the walk
+        over it: from inside Ambrosia to a spot off it, the way to its way
+        out, as whoever walks it knows (``below``), and with none the
+        table's figure. They eat a quarter of the food."""
+        if b is None or a.map_id != AMBROSIA or b.map_id == AMBROSIA:
+            return 0
+        return self.way_out if below is None else below
 
     def gate(self, spot: Spot) -> tuple[int, int]:
         """Where the spot's map opens on Sosaria; a Sosaria spot is its own."""
@@ -109,10 +123,12 @@ class Costs:
         """Steps between two spots: inside one map the walk there; otherwise
         the wrapped distance between their gates, plus the sea surcharge if
         either place is reached only by ship or moongate, plus the search for
-        the whirlpool on the way to Ambrosia, plus the way below ground at each. ``below``: the turns of that way, out of the dungeon
+        the whirlpool on the way to Ambrosia, plus the way below ground at each;
+        from inside Ambrosia, the way to its way out too. ``below``: the turns of that way, out of the dungeon
         the one is in and into the other's, or between the two in one, as
-        whoever walks it knows (View.below). With none, a guess: so many
-        steps for each dungeon level. ``over``: the turns over Sosaria by
+        whoever walks it knows (View.below), and so the sail to Ambrosia's way
+        out. With none, a guess: so many steps for each dungeon level, and
+        the table's figure for Ambrosia. ``over``: the turns over Sosaria by
         moongate, for a party that would take one (View.over), in the place of
         the distance and the surcharge."""
         to_ambrosia = a.map_id != AMBROSIA and self.gate(b) == self.gates[AMBROSIA][:2]  # its way in: the Book's whirlpool, the loop's first waypoint
@@ -123,7 +139,8 @@ class Costs:
             return abs(a.x - b.x) + abs(a.y - b.y) + self.per_level * abs(a.z - b.z) if below is None else below
         by_sea = any(self.gates[s.map_id][2] for s in (a, b) if s.map_id != SOSARIA)
         steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b))) + (self.sea if by_sea else 0)
-        return (steps if over is None else over) + search + (self.per_level * (a.z + b.z) if below is None else below)
+        guess = self.per_level * (a.z + b.z) + self.leaving(a, b)
+        return (steps if over is None else over) + search + (guess if below is None else below)
 
 
 def _wrapped(a: Spot, b: Spot) -> int:
@@ -141,6 +158,7 @@ def load(path: Path | None = None) -> Costs:
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
         sea=data["travel"]["sea"],
         whirlpool=data["travel"]["whirlpool"],
+        way_out=data["travel"]["way_out"],
         per_level=data["travel"]["level"],
         fight_hp=tuple(data["travel"]["fight_hp"]),
     )

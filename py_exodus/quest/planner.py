@@ -379,7 +379,9 @@ class Planner:
             walk = self._travel(spot, way.spot)
             wait = self.costs.do(way.waits, self._level) if way.waits else 0
             line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
-            pack = [self.tree.packed(a, walk + wait, steps - walk, self._view, spot, way.depth, line) for a in way.pack]
+            slow = self._leaving(spot)  # the way off Ambrosia eats as a place does
+            terms = (self._view, spot, way.depth, line, slow)
+            pack = [self.tree.packed(a, walk - slow + wait, steps - walk, *terms) for a in way.pack]
             items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]
             look = _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
         self._looks[way.id] = look
@@ -527,7 +529,8 @@ class Planner:
         return also
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought
-        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, self._travel(spot, way.spot))
+        walk, slow = self._travel(spot, way.spot), self._leaving(spot)
+        return self.costs.used(way.cost, way.buys, self._level, self._view.living, self._view.at, spot, walk, slow)
 
     def _outings(self, way: Way, ask: Ask) -> tuple[int, int]:
         """What one outing brings of what is asked, and how many it takes. A
@@ -560,6 +563,9 @@ class Planner:
             return min(free, key=lambda s: self.costs.travel(Spot(SOSARIA, *gates[0]), s), default=None)
         near = [s for s in free if self.costs.gate(s) in gates]
         return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s, way.spot)), default=None)
+
+    def _leaving(self, spot: Spot | None) -> int:
+        return self.costs.leaving((v := self._view).at, spot, v.below(spot))
 
     def _travel(self, spot: Spot | None, kind: str | None = None) -> int:
         return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot, kind)) if spot else 0

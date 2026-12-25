@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from py_exodus.assets import AssetManager
+from py_exodus.entities.upkeep import rations_eaten
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.view import AMBROSIA, Spot
 from tests import quest_helpers
@@ -116,11 +117,28 @@ def test_the_sea_surcharge_applies_to_a_place_that_needs_a_ship_and_not_to_yew(t
 def test_a_trip_to_ambrosia_counts_the_search_for_the_whirlpool_and_the_way_back_does_not(table):
     here, shrine = Spot(0, 44, 20), Spot(AMBROSIA, 6, 6)
     assert table.whirlpool > 0
-    assert table.travel(here, shrine) == table.travel(shrine, here) + table.whirlpool
+    assert table.travel(here, shrine) == table.travel(shrine, here, below=0) + table.whirlpool
     assert table.travel(Spot(AMBROSIA, 32, 54), shrine) == 26 + 48  # there already: the walk alone
     whirl = Spot(0, *table.gate(shrine))  # where the tree's ways to Ambrosia go
     assert table.travel(here, whirl) == _wrapped((44, 20), (whirl.x, whirl.y)) + table.whirlpool
-    assert table.travel(shrine, whirl) < table.whirlpool  # and from Ambrosia there is nothing to look for
+    assert table.travel(shrine, whirl, below=0) < table.whirlpool  # and from Ambrosia there is nothing to look for
+
+
+def test_from_inside_ambrosia_a_place_on_sosaria_pays_for_getting_out(table):
+    """Seed 1018 (2026-12-25): taken by the whirlpool, a walk to a healer on
+    the mainland was priced from Ambrosia's door, beat a cast by ten steps,
+    and the party sailed 926 turns looking for the way out."""
+    shrine, healer = Spot(AMBROSIA, 6, 6), Spot(1, 46, 26)
+    door = table.travel(shrine, healer, below=0)  # as from Ambrosia's door: what it was priced at
+    assert table.travel(shrine, healer) == door + table.way_out  # no way out known: the table's figure
+    assert table.travel(shrine, healer, below=22) == door + 22  # known: the hands' own sail to it
+    assert table.travel(shrine, Spot(AMBROSIA, 9, 9)) == 6  # on Ambrosia itself there is nothing to leave
+    # Those steps are off Sosaria, where one turn in four counts: a grocer's bill counts them so.
+    assert table.leaving(shrine, healer) == table.way_out and table.leaving(shrine, healer, 22) == 22
+    assert table.leaving(shrine, Spot(AMBROSIA, 9, 9)) == table.leaving(Spot(0, 44, 20), healer) == 0
+    far, living = table.travel(shrine, healer), 4
+    eaten = table.used(costs.VISIT, "food", 5, living, shrine, healer) - table.used(costs.VISIT, "food", 5, living, shrine, healer, far, 0)
+    assert eaten == living * (rations_eaten(far - table.way_out, table.way_out) - rations_eaten(far)) < 0
 
 
 def test_the_search_is_still_added_to_the_way_to_ambrosia(table):

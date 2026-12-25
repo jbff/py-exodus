@@ -11,6 +11,10 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.eyes import look
 from py_exodus.player.player import Player
+from py_exodus.player.trips import Trips
+from py_exodus.quest.book import Book
+from py_exodus.quest.tree import load
+from py_exodus.quest.view import Spot
 from py_exodus.quest.fill import everything
 from py_exodus.screens.final import CARD_PANELS, PANEL_Y
 from tests.test_hands_ambrosia import AMBROSIA, POND, on_ambrosia
@@ -154,3 +158,18 @@ def test_the_dead_are_told_as_over(there):
     for m in play.party.members:
         m.hp, m.status = 0, Status.DEAD
     assert player.step(play.sm) == Failed("over") == player.step(play.sm)
+
+
+def test_from_ambrosia_the_way_to_a_place_on_sosaria_is_priced_with_the_way_out(play, full):  # noqa: F811
+    """Seed 1018 (2026-12-25): on foot on Ambrosia with no ship known, a
+    healer on the mainland was priced as from Ambrosia's door. The way out
+    counts: the hands' own way to it by a ship they know of, and with none
+    nothing is known, so the table's figure stands (Costs.travel)."""
+    on_ambrosia(play)
+    book, healer = Book(), Spot(MAP_NAME_TO_ID["BRITISH"], 46, 26)
+    trips = Trips(full, load(), book=book)
+    assert trips.below(look(play.sm), healer) is None  # on foot, and the way out lies in the water
+    book.note_ships(AMBROSIA, (), {(POND[0], POND[1] - 2)})
+    by_ship = trips.below(look(play.sm), healer)
+    assert by_ship is not None and 0 < by_ship < 20  # to the frigate by the shore, aboard, and out
+    assert trips.below(look(play.sm), Spot(AMBROSIA, 6, 6)) is None  # a shrine: nothing to leave

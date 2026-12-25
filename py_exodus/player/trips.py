@@ -63,7 +63,7 @@ from typing import NamedTuple
 
 from py_exodus.entities import risk
 from py_exodus.entities.upkeep import rations_eaten
-from py_exodus.hands import below, castle_jobs, gates, look_round, sea
+from py_exodus.hands import below, castle_jobs, gates, look_round, route, sea
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.dungeon_jobs import VISITS
 from py_exodus.hands.eyes import Member, Sight
@@ -75,7 +75,7 @@ from py_exodus.player.orders import word
 from py_exodus.quest import costs
 from py_exodus.quest.book import GROUND, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree, Way
-from py_exodus.quest.view import Spot
+from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.world import moons
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, GREMLINS_TAKE, fight_odds
 from py_exodus.world.map import DungeonTile
@@ -363,11 +363,15 @@ class Trips:
         """The turns of the way to ``spot`` that are spent below ground, and
         the hit points its fights take, on the average: out
         of the dungeon the party is in, and into the spot's; or from the one
-        to the other in one dungeon. None: neither is in a dungeon, or no
+        to the other in one dungeon. From inside Ambrosia to a spot off it,
+        the sail to its way out. None: neither is in a dungeon, or no
         such way is known."""
         if spot is None:
             return None
         self._look_from(sight)
+        if sight.map_id == AMBROSIA != spot.map_id:  # to the way out, by a ship it knows of
+            out = route.find(self._chart, AMBROSIA, (sight.x, sight.y), self._chart.exits(AMBROSIA), craft=sight.craft, ships=sea.ships(self._book, AMBROSIA))
+            return (out.steps, 0) if out else None
         levels, inside = self._chart.levels, sight.place == "dungeon"
         into = levels.holds(spot.map_id)
         goal, ways = (spot.x, spot.y, spot.z), []

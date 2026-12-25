@@ -872,6 +872,9 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     assert t.packed(TRIP_FOOD, 41, 400, hungry).at_least == t.starving + 15  # into no dungeon hungry
     assert t.packed(TRIP_FOOD, 41, 400, view()) == replace(TRIP_FOOD, at_least=t.starving + 15)
     assert t.packed(Ask("food"), 50, 0, view()) == Ask("food")
+    # The way off Ambrosia before the walk eats a quarter, as a place does (seed 1018, 2026-12-25).
+    assert t.packed(STEPS_FOOD, 5, 48, view(), slow=400).at_least == t.starving + 16
+    assert t.packed(TRIP_FOOD, 41, 400, view(), slow=400).at_least == t.starving + 25
     assert not any(a.outing for w in t.ways.values() for a in w.needs)
     with pytest.raises(ValueError, match="hunt"):
         slip(_set("ways", "hunt", "needs", value=[["food", "steps", "living"]]))

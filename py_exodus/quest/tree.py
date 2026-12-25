@@ -188,12 +188,14 @@ class Tree:
     taster_pct: int = 0  # percent of their most HP: over it, the fittest tastes a fountain of no known kind
 
     def packed(
-        self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None, line: int = 0
-    ) -> Ask:
+        self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None, line: int = 0,
+        slow: int = 0,
+    ) -> Ask:  # fmt: skip
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
         (entities/upkeep) and the starving line, so that no hunger breaks
-        into it; in a place its steps eat a quarter. A party under the line
+        into it; in a place its steps eat a quarter, and so do the ``slow``
+        steps before the walk, off Ambrosia (Costs.leaving). A party under the line
         already has none to come back over: the food of a hunt for the
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
@@ -211,9 +213,9 @@ class Tree:
         if ask.outing not in (STEPS, TRIP):
             return ask
         if ask.outing == TRIP:
-            return replace(ask, at_least=self.starving + rations_eaten(walk, steps))
+            return replace(ask, at_least=self.starving + rations_eaten(walk, steps + slow))
         over = measure(view, self.test_of(replace(ask, at_least=self.starving)))
-        return replace(ask, at_least=self.starving * over + rations_eaten(walk + steps))
+        return replace(ask, at_least=self.starving * over + rations_eaten(walk + steps, slow))
 
     def rested(self, ask: Ask, view: View, asked: Ask, way: Way) -> Ask:
         """The ask as ``way`` packs it when it is ``asked`` for. A rest: the food
