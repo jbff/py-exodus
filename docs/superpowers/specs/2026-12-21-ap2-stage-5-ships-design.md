@@ -61,7 +61,7 @@ Sizes are my estimates, in lines.
 - **The planner is told:** nothing new.
 - **The hands** step onto the frigate, B, sail, X beside the shore, step off.
 - **Wind:** read from the panel. One heading is blocked about a third of the time (12% calm, 22% headwind). If another heading gets the party just as close, it takes that. In a full calm (12%) no heading is open, and it waits for the wind: a pass with a name. A roll comes about every 10 turns. The turns the wind holds the ship do not count against Go's 30 turns without headway (user, 2026-12-21: 4 of 80 real legs were given up for bad wind alone).
-- **The whirlpool:** Go keeps off its square and those round it, unless it was sent there. It is priced as a danger, high enough that Go goes round it whenever there is a way round; touching it lands the party in Ambrosia.
+- **The whirlpool:** Go keeps off its square and those round it, unless it was sent there. It is priced as a danger, high enough that Go goes round it whenever there is a way round; touching it lands the party in Ambrosia. **And no ship is left for it (2026-12-24 for chests, 2026-12-25 for digs):** a walk the party comes straight back from, to a chest or a dig, does not leave the ship while the whirlpool in sight could get to it before the party is back aboard, by the whirlpool's own speed. A chest is not chosen while that is so, and either walk asks again at the step off the ship. The walk fails as "by the whirlpool", about the square it stands on: the party stays aboard and takes its next errand, and digs when it comes by again. One rule (`go.ship_lost`), worked out at the look, nothing kept. Towns and dungeons, where the stay has no known length, are as they were.
 - **Chests on the shore** seen from the ship: the party lands, opens the chest and boards again **(user: always picked up, short of an emergency)**.
 - **Exists:** the route finder already takes a craft. **New:** the rest.
 - **Size:** hands 165.
@@ -153,7 +153,7 @@ The "sea day" is a set of trials like the dungeon day's: a party at a set place 
 1. **Go becomes the new controller.** The guard: finding the way stays apart from pressing the keys, land trips run as today, and Go remembers only its route.
 2. **No pirate comes,** and the Exotics come late. 11 of 48 games had no ship by the Mark of Kings. How many have none by level 9 is not known; round 3 counts it. If it is many, a better coast circuit is data, simulated and shown to you first.
 3. **The party lands in Ambrosia by accident.** A becalmed ship can't dodge the whirlpool. Until stage 6 such a game is stuck, and the runs must report it as that.
-4. **The whirlpool takes a moored ship.** The party finds it gone and needs another. On a dig islet it would be stranded, but only a few turns are at risk.
+4. **The whirlpool takes a moored ship.** The party finds it gone and needs another. On a dig islet it would be stranded, but only a few turns are at risk. (It happened: discovery seed 1044, 2026-12-25, stranded to the turn limit. See "no ship is left for it" above.)
 5. **Level 8 is too hard at level 9.** Nobody has seen AP2 try. If it fails, the answer is a number in the tree, not a rule.
 6. **Speed.** The larger search must run only when a route is chosen, never at every key.
 

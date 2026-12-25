@@ -16,6 +16,7 @@ from py_exodus.hands.field_jobs import to_a_chest
 from py_exodus.hands.fire import under_fire
 from py_exodus.hands.go import NO_HEADWAY, Go
 from py_exodus.hands.hands import Hands
+from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.hands.route import find, price
@@ -413,6 +414,16 @@ def test_it_does_not_land_for_a_chest_where_the_whirlpool_can_take_the_ship(play
     assert goes((21, 42)) is None  # a step further: six turns, two moves
     play.party.dynamic_objects.append({"tile": "chest", "x": 20, "y": 44})
     assert goes((21, 42)).squares[-1] == (20, 44)
+    aboard(play, (21, 44))
+    play.party.dynamic_objects = [{"tile": "chest", "x": 20, "y": 44}]
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 21, 42
+    walk = JOBS["open_hand"](Order("open_hand", "opened", None), look(play.sm), full)
+    assert walk.goals == ((20, 44),) and walk.stay == 1  # its walk asks the same at the step off the ship
+    for whirl, stay, answer in (((21, 43), 1, Failed("by the whirlpool")), ((21, 43), 0, Press("x")), ((21, 42), 1, Press("x"))):
+        play.screen.whirlpool.x, play.screen.whirlpool.y = whirl  # it may have come up since the chest was chosen
+        way = trip((20, 44), ())
+        way.stay = stay
+        assert way.step(look(play.sm), full) == answer
     play.party.transport = Transport.FOOT  # ashore already: it has no ship to stay on
     play.party.x = 19
     assert goes((21, 43)) is not None

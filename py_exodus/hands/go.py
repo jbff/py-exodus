@@ -7,7 +7,7 @@ from collections.abc import Collection, Mapping, Set
 from functools import partial
 from typing import Any
 
-from py_exodus.constants import SOSARIA, Transport
+from py_exodus.constants import SOSARIA, Transport, sosaria_offset
 from py_exodus.hands import below, gates, sea
 from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
@@ -16,6 +16,7 @@ from py_exodus.hands.fire import foes, under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price, yells
 from py_exodus.world.map import DungeonMap
+from py_exodus.world.realtime import WHIRL_CTR_RESET
 from py_exodus.world.shots import CANNON_RANGE
 
 NO_HEADWAY = 30  # turns without getting closer, and it has failed
@@ -65,7 +66,9 @@ class Go:
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
     where to leave the ship; it takes a new one when the ship it goes to is
-    gone. A voyage is priced again too when its next square is one by the whirlpool.
+    gone. A walk it comes straight back from (``stay``) never leaves a ship
+    the whirlpool in sight would take meanwhile (``ship_lost``): that fails
+    as "by the whirlpool", about the square, and the party stays aboard. A voyage is priced again too when its next square is one by the whirlpool.
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other but by a
@@ -108,6 +111,7 @@ class Go:
         self.sites: gates.Sites = {}  # the moongates' sites it knows of
         self.word = ""  # what is yelled past the serpent, once heard
         self.depth = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
+        self.stay = 0  # of a walk it comes straight back from: the turns at the goal (Walk.stay)
         self._map_id = map_id
         self._yells: Mapping[Square, Square] = {}  # where a yell carries the party, if one of the living can
         self._route: tuple[Step, ...] = ()  # the squares still to go, and where to press B and X
@@ -209,6 +213,8 @@ class Go:
         if self._route[0] in people:  # no way around at all: aboard, a monster in reach is fired at
             shot = in_line(sight) if aboard else ""
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
+        if self.stay and self._route[0] == CHANGES[Transport.SHIP] and ship_lost(sight, here, self._route[1:], self.stay):
+            return Failed("by the whirlpool")  # never off a ship the whirlpool would take before the party is back
         key = self._key(chart, here)
         if self._locked(chart):
             owner = next(i for i, m in enumerate(sight.members, 1) if m.keys)
@@ -407,6 +413,17 @@ def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:
     onto; none when it is a goal itself."""
     at = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals
     return {chart.on_map(sight.map_id, x + dx, y + dy) for x, y in at for dx, dy in AROUND}
+
+
+def ship_lost(sight: Sight, ship: Square, ashore: Collection[Step], stay: int) -> bool:
+    """Whether the whirlpool in sight can get to the ``ship`` the party
+    leaves before it is back aboard: off it, the steps ``ashore`` there and
+    back, and the ``stay`` there. It moves a square, any way, every
+    WHIRL_CTR_RESET turns, the first perhaps at once, and an empty ship it
+    comes to is sunk. Worked out at the look; nothing is kept."""
+    empty = 1 + 2 * len(ashore) + stay
+    moves = -(-empty // WHIRL_CTR_RESET)
+    return any(f.name == "whirlpool" and max(map(abs, sosaria_offset((f.x, f.y), ship))) <= moves for f in sight.figures)
 
 
 def _a_step_apart(one: Set[Square], other: Set[Square]) -> bool:

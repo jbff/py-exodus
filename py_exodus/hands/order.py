@@ -95,6 +95,7 @@ class Walk:
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
     instead: Walk | Do | None = None  # with no way there, this: so what it is after has the turns to come to it
     skips: tuple[str, ...] = ()  # with no way there, the job passes these over: its memory has them as "passed"
+    stay: int = 0  # a walk it comes straight back from: the turns it takes at the goal. Then no ship is left for the whirlpool (go.ship_lost)
 
 
 Next = Walk | Do | Done | Failed

@@ -9,21 +9,20 @@ from dataclasses import dataclass, replace
 from functools import lru_cache, partial
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import Spell, Transport, sosaria_offset, sosaria_steps
+from py_exodus.constants import Spell, Transport, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Member, Sight
 from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under_fire
-from py_exodus.hands.go import KEYS
+from py_exodus.hands.go import KEYS, ship_lost
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import CHANGES, Route, find
 from py_exodus.hands.sea import afloat
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
-from py_exodus.world.realtime import WHIRL_CTR_RESET
 from py_exodus.world.shots import SHOOTERS
 
 
@@ -423,16 +422,13 @@ def to_a_chest(sight: Sight, chart: Chart, hidden: Square | None = None) -> Rout
 def _ship_lost(sight: Sight, route: Route) -> bool:
     """Whether the whirlpool in sight can get to the ship that the ``route``
     to a chest leaves, before the party has opened the chest and is back
-    aboard. It moves a square, any way, every WHIRL_CTR_RESET turns, the
-    first perhaps at once, and an empty ship it comes to is sunk."""
+    aboard (go.ship_lost: the one rule, the walk's own too)."""
     leaves = CHANGES[Transport.SHIP]
     if leaves not in route.squares:
         return False
     ashore = route.squares.index(leaves)
     ship = ((sight.x, sight.y), *route.squares)[ashore]
-    empty = 1 + 2 * len(route.squares[ashore + 1 :]) + 1  # off it, there and back, and the turn that opens the chest
-    moves = -(-empty // WHIRL_CTR_RESET)
-    return any(f.name == "whirlpool" and max(map(abs, sosaria_offset((f.x, f.y), ship))) <= moves for f in sight.figures)
+    return ship_lost(sight, ship, route.squares[ashore + 1 :], 1)  # the turn that opens the chest
 
 
 def _way(
@@ -497,7 +493,7 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
         return opening
     goal = route.squares[-1]
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
-    return Walk(sight.map_id, (goal,))
+    return Walk(sight.map_id, (goal,), stay=1)  # there, the turn that opens it, and back: no ship is left for the whirlpool
 
 
 def step_through(order: Order, sight: Sight, chart: Chart) -> Next:

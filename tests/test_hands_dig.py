@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from py_exodus.constants import ArmorType, Status, Transport, WeaponType
+from py_exodus.constants import ArmorType, Status, Transport, WeaponType, sosaria_offset
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
@@ -252,3 +252,64 @@ def test_no_dig_before_the_clue():
     planner.errands.clear()
     planner.now(party, book)
     assert [e.way for e in planner.errands][-2:] == ["dig_weapon", "dig_isle"]
+
+
+def moor(play, at, whirl):
+    """Aboard at ``at``, nothing else on the water, the whirlpool at ``whirl``."""
+    play.party.transport, play.party.dynamic_objects = Transport.SHIP, []
+    play.party.x, play.party.y = at
+    play.screen.creatures = []
+    play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
+    play.screen._move_whirlpool = lambda: None  # it stays where the test puts it
+    return play
+
+
+@pytest.mark.parametrize("job, whirl, lands", [
+    (isle, (30, 4), False),  # discovery seed 1044: beside the ship, which it took three turns later
+    (isle, (29, 3), False),  # two squares off, and the ship is empty for six turns: two moves
+    (isle, (28, 3), True),
+    (lambda at: order("weapon"), (28, 3), False),  # all four dig: nine turns, three moves
+    (lambda at: order("weapon"), (27, 3), True),
+])  # fmt: skip
+def test_it_does_not_leave_its_ship_to_dig_where_the_whirlpool_can_take_it(play, full, job, whirl, lands):
+    """Discovery seed 1044 (2026-12-25): off the ship at (31, 3) to dig two
+    squares away, the whirlpool beside it; the ship was sunk, and the party
+    stood on the isle to the turn limit. The rule the chests have (go.ship_lost)."""
+    site = SITES["weapon"][1:3]
+    end, keys = run(moor(play, (31, 3), whirl), ordered(full, job(site)))
+    if lands:
+        assert end == Done() and keys[0] == "x" and has(play, "weapon")[0]
+    else:
+        assert (end, keys) == (Failed("by the whirlpool"), []) and play.party.transport == Transport.SHIP
+
+
+def test_kept_aboard_by_the_whirlpool_the_party_sails_on_and_digs_later(assets, monkeypatch):
+    """What it does meanwhile: the failure is about the square, so the planner
+    sets the dig aside there only and gives the party its next errand, which
+    it sails off on at once (here, with nothing else to do, a hunt on the
+    mainland). It does not wait beside the isle. Later it comes back and digs."""
+    play = moor(new_game(assets, exp=0), (31, 3), (30, 4))
+    player = Player(assets, everything())
+    for m in play.party.members:
+        m.character.weapon, m.character.armor = WeaponType.DAGGER, ArmorType.EXOTIC
+        m.character.weapons, m.character.armors = {}, {}
+        m.food, m.gold = 150, 0
+    start = play.party.moves
+    for _ in range(3000):
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+        assert play.party.transport == Transport.SHIP or any(o["tile"] == "frigate" for o in play.party.dynamic_objects)
+        if play.party.moves - start == 1:
+            assert (play.party.x, play.party.y) != (31, 3)  # under way with its first turn
+        if play.party.moves - start >= 40:
+            break
+    assert [(c.way, c.result) for c in player.choices] == [("dig_weapon", "failed: by the whirlpool")]
+    assert player.planner.errands[-1].way != "dig_weapon" and not any(has(play, "weapon"))
+    assert max(map(abs, sosaria_offset((play.party.x, play.party.y), (31, 3)))) > 10  # well away on its next errand
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 50, 12
+    for _ in range(40000):
+        if all(has(play, "weapon")):
+            break
+        player.step(play.sm)
+        play.sm.update(1 / 60)
+    assert has(play, "weapon") == [True] * 4
