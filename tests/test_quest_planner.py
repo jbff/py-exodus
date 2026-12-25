@@ -1711,6 +1711,34 @@ def test_a_danger_that_does_not_need_its_gold_leaves_a_dear_chest(p, full):
     assert e.emergency == "poisoned" and not {"cast_open", "open_by_hand"} & set(ways(p))
 
 
+@pytest.mark.parametrize("at, hp, can, first", [
+    (Spot(17, 5, 5, 3), 26, True, None),  # carried through the chests
+    (Spot(17, 5, 5, 3), 24, True, "dying"),  # near death: healed, like anybody
+    (Spot(17, 5, 5, 3), 100, False, "poisoned"),  # nobody has the magic for the cure: it can't wait for the way out
+    (Spot(0, 30, 30), 100, True, "poisoned"),  # out again: whoever is left poisoned is cured
+])
+def test_below_ground_poison_waits_for_the_way_out(p, at, hp, can, first):
+    """The user, 2026-12-25: \"blow through them chests and cure anybody
+    who's left poisoned at the end\". Near death there, the magic goes to
+    heals: spent on the cure of one member of four, five died."""
+    v = poisoned(view(at=at, gold=600))
+    v = replace(v, members=tuple(replace(m, hp=hp if m.poisoned else 100, max_hp=100) for m in v.members))
+    healer = replace(v.members[3], can_cure=can, can_heal=True, mp=35, max_mp=50)
+    e = p.now(replace(v, members=(*v.members[:3], healer)), no_fountains())
+    assert e.emergency == first and (first != "dying" or e.way == "cast_heal"), e
+
+
+@pytest.mark.parametrize("mp, drinks", [(35, False), (0, True)])
+def test_below_ground_a_known_cure_fountain_is_gone_to_when_it_is_the_cheapest_cure(p, full, mp, drinks):
+    """The user, 2026-12-25: \"don't forget them cure fountains when they're
+    known\". With the magic in hand the cast on the way out costs less."""
+    near = min(full.spots("fountain:cure"), key=lambda s: s.z)
+    v = poisoned(view(at=near, gold=600, torches=9))
+    v = replace(v, members=(*v.members[:3], replace(v.members[3], can_cure=True, mp=mp, max_mp=50, poisoned=False)))
+    e = p.now(v, full)
+    assert (e.way == "cure_fountain" and e.emergency == "poisoned_by_fountain") == drinks, e
+
+
 @pytest.mark.parametrize("mp", (0, 20))
 @pytest.mark.parametrize("trap, way", [(5, "open_by_hand"), (5000, "cast_open")])
 def test_below_ground_by_hand_while_the_trap_may_cost_less_than_the_chest_brings(p, full, trap, way, mp):

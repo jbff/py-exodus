@@ -174,6 +174,7 @@ class Emergency:
     need: str | None = None  # what it wants, if that is a need
     ways: tuple[str, ...] = ()  # its own, or some of the need's; none: all of those
     needs: tuple[Ask, ...] = ()  # gates
+    best: str | None = None  # it is met by this way only, and only while no other of its need's costs less
     state: str | None = None  # for the panel: the party's plight, "Poisoned"
     short: str | None = None  # for the panel: what it wants, "Cure"
 

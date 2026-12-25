@@ -401,7 +401,8 @@ def test_emergencies_in_the_specs_order(t):
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_held_in", "starving", "starving_held_in",
+        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "starving",
+        "starving_held_in",
         "dying", "dying_held_in", "no_light", "death", "shooter", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -585,7 +586,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_raise", "by_hand", "ship_at_hand", "heal_ready")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_cure", "poison_waits", "free_to_raise", "by_hand", "ship_at_hand", "heal_ready")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -774,7 +775,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 8, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 9, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -783,13 +784,14 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 8, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 8, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 8, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 9, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 9, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 9, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 8, "need", value=None), "dying"),
+        (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
+        (_set("emergencies", 9, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
     ],
@@ -915,8 +917,10 @@ def test_in_the_last_castle_and_in_dawn_nothing_but_a_death_calls_the_party_out(
     inn = {e.id for e in t.emergencies if e.needs == (Ask("held_in"),)}
     out = {e.id for e in t.emergencies if e.needs == (Ask("free_to_go"),)}
     assert (inn, out) == (
-        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "poisoned", "starving"}
+        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "starving"}
     )  # fmt: skip
+    assert next(e for e in t.emergencies if e.id == "poisoned").needs == (Ask("free_to_cure"),)
+    assert not measure(inside, t.needs["free_to_cure"].test) and measure(outside, t.needs["free_to_cure"].test)
     for at, yes, no in ((inside, "held_in", "free_to_go"), (outside, "free_to_go", "held_in")):
         assert measure(at, t.needs[yes].test) and not measure(at, t.needs[no].test)
     by_id = {e.id: e for e in t.emergencies}

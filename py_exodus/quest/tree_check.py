@@ -129,6 +129,8 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
     for way in e.ways:
         if e.need and e.need not in tree.ways[way].yields:
             raise ValueError(f"{e.id}: its way {way!r} does not yield {e.need!r}")
+    if e.best is not None and (e.ways or e.need is None or e.best not in tree.needs[e.need].ways):
+        raise ValueError(f"{e.id}: its best way {e.best!r} is none of its need's")
     _check_asks(tree, e.id, e.needs)
     for test in (e.off, e.fill):
         if test:

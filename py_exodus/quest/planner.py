@@ -367,7 +367,8 @@ class Planner:
             return None
         ask, gold = self._ask_of(e), self._view.gold
         if not e.ways:
-            return self._choose(ask, NO_PATH, gold, e)
+            plan = self._choose(ask, NO_PATH, gold, e)
+            return plan if plan and e.best in (None, plan.way) else None
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold, e) for w in e.ways)
         return min((p for p in plans if p and p.ready), key=lambda p: p.cost, default=None)
 

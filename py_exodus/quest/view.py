@@ -262,6 +262,12 @@ def by_hand(view: View, food: int) -> bool:
     return not casters or any(m.poisoned or m.food < food for m in living)
 
 
+def _poison_waits(view: View) -> bool:
+    """In a dungeon, and somebody living has a pool deep enough for the cure
+    (ALCORT): whoever is poisoned can be cured by it on the way out."""
+    return view.at.map_id in DUNGEONS and any(m.alive and m.can_cure for m in view.members)
+
+
 # Party measures: (view, at_least) -> units.
 _PARTY: dict[str, Callable[[View, int], int]] = {
     "gold": lambda v, n: v.gold,
@@ -292,6 +298,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
     "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)),  # or Lord British's castle
     "held_in": lambda v, n: int(v.at.map_id in HOLDS),
+    "poison_waits": lambda v, n: int(_poison_waits(v)),
+    "free_to_cure": lambda v, n: int(v.at.map_id not in HOLDS and not _poison_waits(v)),
     "free_to_go": lambda v, n: int(v.at.map_id not in HOLDS),
     # Who knows the way to Exodus goes on: one living member can win (the user, 2026-12-24).
     "free_to_raise": lambda v, n: int(v.at.map_id not in HOLDS or v.at.map_id == CASTLE and "castle_plan" not in v.done),
