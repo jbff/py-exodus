@@ -159,10 +159,10 @@
    "18-25": {"from": "ap2 rods", "guess": true, "n": 0, "steps": 11}
   },
   "explore_depths": {
-   "1-4": {"guess": true, "n": 0, "steps": 658},
-   "5-9": {"guess": true, "n": 0, "steps": 658},
-   "10-17": {"guess": true, "n": 0, "steps": 658},
-   "18-25": {"guess": true, "n": 0, "steps": 658}
+   "1-4": {"guess": true, "n": 0, "steps": 1834},
+   "5-9": {"guess": true, "n": 0, "steps": 1834},
+   "10-17": {"guess": true, "n": 0, "steps": 1834},
+   "18-25": {"guess": true, "n": 0, "steps": 1834}
   },
   "gate": {
    "1-4": {"guess": true, "n": 0, "steps": 12},

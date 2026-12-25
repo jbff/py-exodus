@@ -40,10 +40,12 @@ visit's.
 
 The deep raid and the exploration of a dungeon's top are not here: no party
 of Autoplay 2.0 has made either, and their rows are still the old
-autoplay's. Nobody has measured ``explore_depths``, the exploration of the
-levels below the top: it takes the figures of the old autoplay's trips to
-the rods of the depths, whole visits into the same depths, and every band
-of it is a guess (``GUESS``).
+autoplay's. ``explore_depths``, the exploration of the levels below the top,
+takes the steps of a whole dungeon's, all its visits, without what is fetched
+between them: the median of 73 discovery games won by Autoplay 2.0 (seeds
+908-1007, 2026-12-24). What it does to the party is still that of the old
+autoplay's trips to the rods of the depths, so every band of it stays a guess
+(``GUESS``).
 """
 from __future__ import annotations
 
@@ -56,9 +58,9 @@ BELOW = {
     "fountain": {"steps": 36, "n": 134, "from": "games"},
     "leave": {"steps": 27, "n": 5, "from": "trials"},
 }  # fmt: skip
-#: What nobody has measured.
+#: What nobody has measured in full.
 GUESS = {
-    "explore_depths": {"steps": 658, "gold": 335, "food": -60, "hp": -731, "exp": 49, "poisoned": 880, "died": 2, "healed": 0},
+    "explore_depths": {"steps": 1834, "gold": 335, "food": -60, "hp": -731, "exp": 49, "poisoned": 880, "died": 2, "healed": 0},
 }
 _NOT_OUTCOME = ("steps", "n", "from")
 
