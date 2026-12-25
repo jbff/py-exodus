@@ -367,10 +367,22 @@ class Planner:
             return None
         ask, gold = self._ask_of(e), self._view.gold
         if not e.ways:
-            plan = self._choose(ask, NO_PATH, gold, e)
-            return plan if plan and e.best in (None, plan.way) else None
+            return self._best(e, ask, gold) if e.best else self._choose(ask, NO_PATH, gold, e)
         plans = (self._plan(self.tree.ways[w], ask, NO_PATH, gold, e) for w in e.ways)
         return min((p for p in plans if p and p.ready), key=lambda p: p.cost, default=None)
+
+    def _best(self, e: Emergency, ask: Ask, gold: int) -> _Plan | None:
+        """Its one way, unless another of the need's costs less: the first
+        that does settles it, and the rest are not looked at. One done where
+        the party stands comes before any walk is worked out: it may cost
+        less than the one way does with no walk at all."""
+        way = self.tree.ways[e.best]
+        others = [self.tree.ways[w] for w in self.tree.needs[ask.need].ways if w != way.id]
+        least = self.costs.do(way.cost, self._level)
+        if any(self._plan(w, ask, NO_PATH, gold, e, least) for w in others if w.spot is None):
+            return None
+        plan = self._plan(way, ask, NO_PATH, gold, e)
+        return None if plan and any(self._plan(w, ask, NO_PATH, gold, e, plan.cost) for w in others) else plan
 
     # --- needs and ways ---
     def _look(self, view: View, book: Book) -> None:
@@ -424,9 +436,11 @@ class Planner:
         ``path`` is the ways already being looked at above this need, which
         are closed to it, so what is remembered must say what the path was.
         Only the part of it that this need could come down to now can make a
-        difference, and that part is in the key. A way found is the cheapest
+        difference, and that part is in the key. In an emergency the whole
+        path is: it is looked at step by step and little is chosen twice, so
+        finding that part takes far longer than it saves. A way found is the cheapest
         whatever the limit; none found holds only up to the limit it had."""
-        key = (ask if ask.need in self._sized else ask.need, gold, urgent, path & self._reachable(ask.need))
+        key = (ask if ask.need in self._sized else ask.need, gold, urgent, path if urgent else path and path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
             for name in self.tree.needs[ask.need].ways:
