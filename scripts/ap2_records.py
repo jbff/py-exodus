@@ -300,13 +300,13 @@ class Marches:
 
 
 def _party(party: Any) -> dict:
-    return {"turn": party.moves, **_people([getattr(m, "character", m) for m in party.members])}
+    return {"turn": party.moves, "gold": party.gold, **_people([getattr(m, "character", m) for m in party.members])}
 
 
 @while_unchanged
 def _people(members: Any) -> dict:
     return {
-        "gold": sum(m.gold for m in members), "food": sum(m.food for m in members),
+        "food": sum(m.food for m in members),
         "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
         "exp": [m.exp for m in members], "alive": [not m.is_disabled() for m in members],
         "poisoned": [m.status.name == "POISONED" for m in members],
