@@ -291,12 +291,12 @@ class Go:
 
         goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
         found = gates.way(
-            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
+            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=terms["ships"],
             table=self.sites, phase=sight.phase,
         )  # fmt: skip
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
-        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
+        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=terms["ships"], pirates=self.pirates, keys=keys)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster, but on the way to a
