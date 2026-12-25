@@ -16,7 +16,7 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.dawn_jobs import dawn_wizard
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
-from py_exodus.hands.field_jobs import cast, end_shooting, engage, go_back_in, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_in, step_out, step_through
+from py_exodus.hands.field_jobs import cast, end_shooting, engage, go_back_in, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_in, rest_safe, step_out, step_through
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
@@ -93,6 +93,7 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "cast": cast,
     "rest": rest,
     "rest_here": rest_here,
+    "rest_safe": rest_safe,
     "rest_in": rest_in,
     "hunt": hunt,
     "engage": engage,

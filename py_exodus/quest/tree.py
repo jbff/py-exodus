@@ -288,7 +288,7 @@ class Tree:
         is: a rest is taken in the town it is in, four turns for one. The
         price stays the one outside, as the food is the same and it is taken
         there on purpose (the user, 2026-12-25)."""
-        return AGE_EVERY_OFF_SOSARIA if way.does == "rest" and measure(view, Test("in_town")) else 1
+        return AGE_EVERY_OFF_SOSARIA if way.does in ("rest", "rest_safe") and measure(view, Test("in_town")) else 1
 
     def alike(self, way: Way) -> frozenset[str]:
         """The ways that do what ``way`` does, itself among them, and every
