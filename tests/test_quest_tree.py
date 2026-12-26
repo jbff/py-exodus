@@ -86,6 +86,7 @@ STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (t
 RISEN = Ask("risen")
 FIT = Ask("hp", T.fit, "living")
 FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
+HEALED = replace(view(), members=(replace(view().members[0], can_heal=True), *view().members[1:]))  # a party that can cast the heal
 FULL = Ask("full_mp", None, outing=tree.FULL)  # of magic at the door, by the walk there
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
@@ -275,7 +276,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     """The healer's prices and the healing spells' magic are written by name
     in the tree, and are the game's own figures."""
     prices = healer_prices()
-    paid = {w: next(a.at_least for a in t.ways[w].pack if a.need == "gold")
+    paid = {w: next(t.packed(a, 0, 0, HEALED).at_least for a in t.ways[w].pack if a.need == "gold")
             for w in ("pay_cure", "pay_heal", "pay_heal_poor", "pay_raise", "pay_recall")}
     assert paid == {"pay_cure": prices["CURE"], "pay_heal": prices["FULLHEAL"], "pay_heal_poor": prices["FULLHEAL"],
                     "pay_raise": prices["RESURRECT"],
@@ -283,7 +284,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     magic = {n: t.needs[n].test.at_least for n in ("heal_mp", "cure_mp", "raise_mp")}
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
     raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
-    assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raise"]  # by name, not a copy of the number
+    assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raising"]  # by name, not a copy of the number
     assert t.needs["full_mp"].test.at_least == STAT_MOST
     bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
     assert t.needs["purse"].test.at_least == bribe == BRIBE
@@ -319,8 +320,17 @@ def test_near_death_is_a_living_member_under_the_line(t):
         assert measure(v, test) == is_so != measure(replace(v, members=v.members[3:]), t.needs["not_dying"].test), (hp, dead)
 
 
+def test_with_nobody_to_heal_a_raising_costs_the_heal_too(t):
+    """Randomish discovery 72: raised five times with no hit points, by a party
+    that could not heal, and dead again each time. The dead healer does not count."""
+    heal = healer_prices()[HEAL]
+    for way, price in (("pay_raise", RAISE), ("pay_recall", RECALL)):
+        for v, more in ((HEALED, 0), (view(), heal), (replace(HEALED, members=(replace(HEALED.members[0], alive=False), *HEALED.members[1:])), heal)):
+            assert t.packed(t.ways[way].pack[0], 0, 0, v).at_least == healer_prices()[price] + more, way
+
+
 def test_too_poor_is_who_can_raise_none_of_the_dead(t):
-    raising, recall = healer_prices()[RAISE], healer_prices()[RECALL]
+    raising, recall = (healer_prices()[kind] + healer_prices()[HEAL] for kind in (RAISE, RECALL))  # nobody here can heal
     for dead, ashes, gold, is_so in (
         ((), (), 0, False), ((1,), (), raising - 1, True), ((1,), (), raising, False),
         ((1,), (1,), recall - 1, True), ((1,), (1,), recall, False), ((1, 2), (1,), raising, False),
@@ -359,7 +369,7 @@ def test_what_is_bought_is_paid_in_gold(t):
     for way in ("pub_line", "oracle_line"):  # the next line's (Book.next_line)
         assert t.ways[way].pack[0].outing == tree.LINE and t.packed(t.ways[way].pack[0], 5, 9, view(), line=30).at_least == 30
     for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall", "bribe"):
-        assert any(a.need == "gold" and a.at_least > 0 for a in t.ways[way].pack), way
+        assert any(a.need == "gold" and t.packed(a, 0, 0, view()).at_least > 0 for a in t.ways[way].pack), way
     for way in ("grocer", "buy_torches", "buy_keys"):
         assert t.ways[way].pack == (Ask("gold"),), way
 
@@ -645,7 +655,7 @@ def test_ashes_take_a_recall_which_is_dearer(t):
     the healer its price for good."""
     assert t.needs["alive"].ways == ("cast_raise", "pay_raise", "pay_recall")
     assert Ask("body") in t.ways["cast_raise"].needs and t.ways["pay_raise"].needs == (Ask("body"),)
-    assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", healer_prices()[RECALL])
+    assert t.ways["pay_recall"].needs == () and t.ways["pay_recall"].pack[0] == Ask("gold", outing="recalling")
     assert healer_prices()[RECALL] > healer_prices()[RAISE]
 
 
