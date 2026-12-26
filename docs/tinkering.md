@@ -419,6 +419,8 @@ uv run python -m pytest
 uv run python -m pytest tests/test_play_driver.py -q
 ```
 
+Run the tests on Python 3.15. `uv` does that by itself: the version is in the file `.python-version`. The game runs on 3.10 and later, but some of the tests fail on 3.14.
+
 The tests run without a window and never touch your save. `tests/play_driver.py` is another way to drive the game by key, made for tests. The examples in this guide are tested too (`tests/test_tinkering_guide.py`).
 
 ## Every script

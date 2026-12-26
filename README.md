@@ -205,7 +205,7 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 ## Development
 
 - **Tinkering:** [`docs/tinkering.md`](docs/tinkering.md) is the guide to the tools: playing and comparing batches of games, reading traces, stepping into a game at any moment, driving the game from a few lines of Python ([`examples/`](examples/)), and the format of every file: saves, maps, tiles, shops and the rest. [`docs/autoplay-2-data.md`](docs/autoplay-2-data.md) explains the files Autoplay 2.0 plans by: its quests, costs, clues and hunting grounds.
-- **Tests:** `uv run python -m pytest`.
+- **Tests:** `uv run python -m pytest`, on Python 3.15, which uv picks for you ([`.python-version`](.python-version)).
 - **Builds:** `.github/workflows/release.yml` builds the downloads with PyInstaller (`packaging/`) whenever a `v*` tag is pushed.
 - **Tools:** `scripts/readme_screenshots.py` renders the README screenshots; `scripts/render_maps.py` renders the maps to PNGs.
 
