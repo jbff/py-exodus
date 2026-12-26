@@ -70,6 +70,9 @@ _PARTY_ACTIONS: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
+#: The bar and the words of a greyed row that is selected.
+GREYED_BAR, GREYED_SELECTED = (45, 45, 45), (140, 140, 140)
+
 _KIND_LABELS = {
     "standard": "standard party",
     "randomish": "randomish party",
@@ -353,10 +356,10 @@ class AutoplaySettingsScreen(BaseScreen):
             sel, greyed = i == self.selected_idx, self._greyed(i)
             if sel:
                 bar = pygame.Rect(mid - half, y - px(4), half * 2, line_h + px(8) - px(2))
-                pygame.draw.rect(
-                    surface, StartScreen.MENU_BAR_COLOUR, bar, border_radius=max(1, px(4))
-                )
-            colour = EGA_DARK_GRAY if greyed else EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
+                bar_colour = GREYED_BAR if greyed else StartScreen.MENU_BAR_COLOUR
+                pygame.draw.rect(surface, bar_colour, bar, border_radius=max(1, px(4)))
+            grey = GREYED_SELECTED if sel else EGA_DARK_GRAY
+            colour = grey if greyed else EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
             label = row_font.render(option.label, True, colour)
             surface.blit(label, (mid - gap // 2 - label.get_width(), y))
             name = cfg.display_name(
@@ -365,7 +368,7 @@ class AutoplaySettingsScreen(BaseScreen):
             if option.key in self.cli_keys and not greyed:
                 name += " *"
             text = f"<  {name}  >" if sel and not greyed else name
-            value_colour = EGA_DARK_GRAY if greyed else EGA_YELLOW if sel else EGA_LIGHT_GRAY
+            value_colour = grey if greyed else EGA_YELLOW if sel else EGA_LIGHT_GRAY
             value = row_font.render(text, True, value_colour)
             surface.blit(value, (mid + gap // 2, y))
             y += line_h + px(8)

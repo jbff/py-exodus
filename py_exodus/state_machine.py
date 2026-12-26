@@ -66,6 +66,8 @@ class StateMachine:
         from py_exodus.settings import OPTION_BY_KEY
 
         self.autoplay_version: str = OPTION_BY_KEY["autoplay_version"].default
+        # --switch-autoplay, for testing: that setting counts for every game.
+        self.switch_autoplay = False
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
         # The settings given on the command line this run (main sets it;
@@ -106,6 +108,8 @@ class StateMachine:
         from py_exodus.settings import OPTION_BY_KEY
 
         version = getattr(party, "autoplay_version", None)
+        if self.switch_autoplay:
+            return None
         return version if version in OPTION_BY_KEY["autoplay_version"].choices else None
 
     def autoplay_for(self, party: Party | None) -> str:

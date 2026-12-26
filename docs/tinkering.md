@@ -174,6 +174,14 @@ uv run python scripts/ap2_moment.py --seed 913 --discovery --play
 
 It plays the batch's game, key for key, tells of the first death (who, of what, where, on which errand) and opens the game with `--autoplay-version 2.0`, so `F9` gives the party back to Autoplay 2.0; in discovery what the party has found out goes with it. When the party dies out in a town or below before it is back on the surface, the moment is its last turn there before the first death. It counts in the game's turns, as those batches do: `--turn N` stops at turn N instead, and `--max-turns` is how long to look. Moments are kept under `traces/ap2-moments`. A batch played by an older version of the code needs that version to be the same game.
 
+**Hand a game from one autoplay to the other.** A game stays with the autoplay that first plays it. To go on with the other all the same, start the game with `--switch-autoplay` and the version you want:
+
+```
+uv run python -m py_exodus --switch-autoplay --autoplay-version 1.0
+```
+
+Load the game and press `F9`. From then on it is that autoplay's, also without the flag once it is saved. In Discovery only the notebook goes with it: each autoplay keeps what else it has found out to itself, so the new one starts out knowing little. To try this on a copy, point `PY_EXODUS_SAVE_DIR` at a folder with the save in it.
+
 ## Choose a party
 
 The standard party is a Thief, a Fighter, a Cleric and a Wizard. To test others:

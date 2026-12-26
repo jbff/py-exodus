@@ -463,6 +463,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Which autoplay plays: 2.0 (the default) or 1.0, the autoplay of "
         "py-exodus 1.0. The Autoplay screen: Autoplay Version.",
     )
+    parser.add_argument(
+        "--switch-autoplay",
+        action="store_true",
+        help="For testing: a game one autoplay has played goes on with the one "
+        "set (--autoplay-version), and is that one's from then on. What the "
+        "first had found out by itself is not handed over.",
+    )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
 
@@ -547,6 +554,7 @@ def main(argv: list[str] | None = None) -> None:
     )
     app.state_machine.cli_settings = cli_settings
     app.state_machine.cli_look = args.look
+    app.state_machine.switch_autoplay = args.switch_autoplay
     app.state_machine.death_save = args.death_save == "on"
     app.state_machine.quest_tracker = args.quest_tracker == "on"
     try:

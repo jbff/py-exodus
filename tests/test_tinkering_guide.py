@@ -189,6 +189,8 @@ def test_the_commands_name_real_files_and_options(command):
         assert all((ROOT / w).exists() for w in words if w.startswith("tests/"))
         return
     path = ROOT / (target.replace(".", "/") + ".py" if module else target)
+    if module and not path.exists():  # a package is run by its __main__
+        path = path.with_suffix("") / "__main__.py"
     source = path.read_text(encoding="utf-8")
     for word in words:
         if word.startswith("--"):

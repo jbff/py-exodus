@@ -194,3 +194,26 @@ def test_watch_the_current_party_goes_on_with_its_own(app):
     a = app()
     assert _screen(a).trigger_action("watch_current")
     assert type(a.autoplay) is AutoPlayController and a.autoplay.enabled
+
+
+# -- --switch-autoplay, for testing --------------------------------------------
+
+
+def test_the_flag_hands_a_game_to_the_other_autoplay(app):
+    assert parse_args(["--switch-autoplay"]).switch_autoplay and not parse_args([]).switch_autoplay
+    a = app(autoplay_version="1.0")
+    a.state_machine.switch_autoplay = True
+    party = build_party()
+    party.autoplay_version = "2.0"
+    _play(a, party)
+    a.run(max_frames=2)
+    assert party.autoplay_version == "2.0"  # not before it is on
+    _press(a, pygame.K_F9)
+    assert type(a.autoplay) is AutoPlayController and party.autoplay_version == "1.0"
+
+
+def test_with_the_flag_the_row_is_not_greyed(app):
+    _save_a_game("1.0")
+    a = app()
+    a.state_machine.switch_autoplay = True
+    assert not _screen(a)._greyed(0)
