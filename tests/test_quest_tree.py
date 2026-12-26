@@ -395,15 +395,18 @@ def test_emergencies_in_the_specs_order(t):
     before wounds: starving before dying (the user, 2026-12-18). A shooter it
     can get at is fought before anything but a danger (the user, 2026-12-23:
     "ENGAGE [if no emergency]"), by a party two shots can't kill (measured,
-    2026-12-25). A chest in sight is opened last (round 4). A torch in hand
+    2026-12-25), though it starves: starving begins a thousand steps before
+    the food is gone, and the fight takes two or three (the user, 2026-12-26;
+    random-ish 39 walked fifteen squares to a grocer through nine volleys of a
+    dragon it could have fought). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
     food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "starving",
+        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
         "starving_held_in",
-        "dying", "dying_held_in", "no_light", "death", "shooter", "chest", "gate",
+        "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
@@ -416,7 +419,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
-        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
+        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("alive")),
     )  # none of the dangers above it, also one nothing can be done about; and the hit points for two shots
     assert t.needs["shot_proof"].test == Test("hp", 2 * SURFACE_MOST + 1, "living") and not t.needs["shot_proof"].ways
     assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (

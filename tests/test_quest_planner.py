@@ -1562,11 +1562,18 @@ def test_the_shooter_comes_before_the_chest_and_the_gate(p, full, other):
 
 
 @pytest.mark.parametrize("kw, emergency", [
-    ({"hp": (150, 10, 150, 150)}, "dying"), ({"food": (5,) * 4}, "starving"), ({"dead": (1,)}, "death"),
+    ({"hp": (150, 10, 150, 150)}, "dying"), ({"dead": (1,)}, "death"),
 ])  # fmt: skip
 def test_an_emergency_comes_before_the_shooter(p, full, kw, emergency):
     p.now(view(**kw, gold=2000, signals=SHOOTER), full)
     assert "engage" not in ways(p) and p.errands[0].emergency == emergency
+
+
+def test_a_starving_party_two_shots_cant_kill_goes_for_the_shooter_first(p, full):
+    """Random-ish 39 (the user, 2026-12-26): hunger waits a thousand steps, the shooter fires now."""
+    hungry = replace(sound(), members=tuple(replace(m, food=5) for m in sound().members), signals=SHOOTER)
+    e = p.now(hungry, full)
+    assert (e.way, e.emergency) == ("engage", "shooter")
 
 
 @pytest.mark.parametrize("poisoned, food", [((1, 2), 150), ((1, 2), 30), ((), 30)])
