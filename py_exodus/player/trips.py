@@ -163,6 +163,7 @@ class Trips:
         #: region by craft and spot: for the chart's changes it was worked out at.
         self._frontiers: tuple[int, dict] = (-1, {})
         self.closed: frozenset[Square] = frozenset()  # squares the hands take no way over (Hands.closed)
+        self.shunned: frozenset[Square] = frozenset()  # and those they go round where there is a way (Hands.shunned)
         self._plan: tuple[tuple, bool] = ((), False)  # the Castle's: what it was asked for, and whether it is known
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
@@ -228,15 +229,16 @@ class Trips:
         found by is the same: for the whole of a visit to a town or a dungeon."""
         ships, sites = sea.ships(self._book, SOSARIA), gates.sites(self._book, SOSARIA)
         start, fire, said = self._start(sight), self._under_fire(sight), word(self._book)
-        begun_by = said, sight.marks, fire, ships, self._chart.land(SOSARIA), self.closed
+        begun_by = said, sight.marks, fire, ships, self._chart.land(SOSARIA), self.closed, self.shunned
         found_by = start, sight.craft, sight.moons, sites, begun_by
         if found_by != self._found_by:
             from_gates = set(sites.values()) if begun_by == self._begun_by else ()
             self._begun = {terms: ways for terms, ways in self._begun.items() if terms[0] in from_gates}
             self._found_by, self._begun_by, self._walks = found_by, begun_by, {}
         if goals not in self._walks:
-            over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites, self._begun, said, self.closed)
-            self._walks[goals] = over() if start and goals else None
+            over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites)
+            round_ = over({}, said, self.closed | self.shunned) if start and goals and self.shunned else None
+            self._walks[goals] = round_ or (over(self._begun, said, self.closed) if start and goals else None)
         return self._walks[goals]
 
     def _by_land(self, start: Square, goals: tuple[Square, ...]) -> bool:

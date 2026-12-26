@@ -905,6 +905,22 @@ def test_a_chest_in_a_shooters_reach_is_weighed(assets, hp, food, taken, engaged
         assert {e.emergency for e in player.planner.errands} == {"starving"}
 
 
+@pytest.mark.parametrize("hp, on_foot, shunned", [(100, True, True), (300, True, False), (100, False, False)])
+def test_on_foot_a_party_two_shots_could_kill_shuns_a_shooters_reach(assets, hp, on_foot, shunned):
+    """Proposed (the user, 2026-12-25, "try them all"): it goes round where there is a way and does not
+    hunt the shooter; a healthy party engages it, and a ship can't get away from a ship."""
+    from py_exodus.constants import Transport
+
+    sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), hp)
+    for m in party.members:
+        m.max_hp = max(m.max_hp, hp)
+        m.hp = hp
+    party.transport = Transport.FOOT if on_foot else Transport.SHIP
+    player = Player(assets, everything())
+    player._view(sm, look(sm))
+    assert bool(player.hands.shunned) == shunned and player.hands.shunned == player.trips.shunned
+
+
 MOVES = {"up", "down", "left", "right"}
 
 

@@ -105,6 +105,7 @@ class Go:
         self.meet = meet
         self.off: Set[Square] = frozenset()  # squares never to step on
         self.closed: Set[Square] = frozenset()  # nor on these, while a shot can hit there: but for the prey's
+        self.shunned: Set[Square] = frozenset()  # nor on these, where there is a way round
         self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
@@ -153,21 +154,36 @@ class Go:
         # Where it may be shot at; and of that, by those a way can go round.
         hit, follow = under_fire(sight, chart, self.prey | quarry), {(f.x, f.y) for f in sight.figures if f.follows}
         fire = under_fire(sight, chart, self.prey | quarry | follow) if follow else hit
-        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": self.ships,
+        # No ship is boarded that the whirlpool in sight is beside; in a calm, none at all: it would sit there.
+        whirl = frozenset() if aboard else whirlpool(sight, chart, goals)
+        ships = self.ships - (self.ships if whirl and sight.wind is None else whirl)
+        terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": ships,
                  "marks": sight.marks}  # fmt: skip
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
         phase = sight.phase
         opened = {gates.opened(sight)} - goals - {None}  # a gate in sight that is no goal would throw the party far away
+        # Nor is the whirlpool's own square a way for a ship, nor one beside it, where its next drift takes
+        # the ship: in a strait either, and only as its goal.
+        own = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} if aboard else set()
+        whirls = (own if here in dear else set(dear)) - goals  # a ship already beside it has to get away over them
+        opened |= whirls
         shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         closed = self.closed & hit  # by one who follows too: it had better wait for him than turn its back
-        way = partial(self._way, sight, chart, here, opened, people, terms, closed)
+        shunned = self.shunned & hit
+        through = partial(self._way, sight, chart, here, opened, people, terms, closed)
+        round_ = partial(self._way, sight, chart, here, opened, people, terms, closed | shunned)
+
+        def way(**how: Any) -> Route | None:
+            return shunned and round_(**how) or through(**how)
 
         def cost(squares: tuple[Step, ...]) -> float:
             toll = price(chart, self._map_id, squares, **terms, pirates=self.pirates)
             return toll + gates.wait(self.sites, (here, *squares), phase)
 
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
-        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not closed.isdisjoint(self._route)
+        boards = {at for at, key in zip((here, *self._route), self._route) if key == CHANGES[Transport.FOOT]}
+        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not (closed | shunned).isdisjoint(self._route)
+        off = off or bool(boards & (self.ships - ships)) or not whirls.isdisjoint(self._route)  # the whirlpool has come to the ship it was going to, or into its way
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
@@ -195,7 +211,7 @@ class Go:
             return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
-            if found and (found.steps <= cost(self._route) or here in hit | dear):  # never a wait by the whirlpool
+            if found and (found.steps <= cost(self._route) or here in hit or dear):  # never a wait with the whirlpool in sight
                 self._route = found.squares
         prey = self._quarry()
         if here in hit and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
@@ -286,12 +302,12 @@ class Go:
 
         goals = frozenset(chart.on_map(self._map_id, *goal) for goal in self.goals)
         found = gates.way(
-            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=self.ships,
+            chart, look, here, goals, aboard=sight.craft == Transport.SHIP, ships=terms["ships"],
             table=self.sites, phase=sight.phase,
         )  # fmt: skip
         if found or shut:  # a way round a head wind is never by a pirate: the wind turns long before
             return found
-        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=self.ships, pirates=self.pirates, keys=keys)
+        return sea.by_pirate(chart, self._map_id, look, here, goals, ships=terms["ships"], pirates=self.pirates, keys=keys)
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster, but on the way to a
@@ -429,6 +445,14 @@ def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:
     onto; none when it is a goal itself."""
     at = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals
     return {chart.on_map(sight.map_id, x + dx, y + dy) for x, y in at for dx, dy in AROUND}
+
+
+def adrift(sight: Sight) -> bool:
+    """Aboard with the whirlpool in sight: it drifts a square any way every
+    few turns, and takes the ship it comes to. So no turn is passed there,
+    for a rest or a wind: the ship sails out of its sight first (the user,
+    2026-12-25)."""
+    return sight.place == "surface" and sight.craft == Transport.SHIP and any(f.name == "whirlpool" for f in sight.figures)
 
 
 def ship_lost(sight: Sight, ship: Square, ashore: Collection[Step], stay: int) -> bool:

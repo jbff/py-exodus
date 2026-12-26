@@ -62,6 +62,7 @@ class Order:
     word: str = ""
     sites: list[list[int]] = field(default_factory=list)
     towns: frozenset[Square] = frozenset()
+    shy: bool = False  # two shots could kill a member, and a shooter is in sight: it is no prey
     bribes: bool = False
     no_talk: list[int] = field(default_factory=list)
     looked: frozenset[Square] = frozenset()

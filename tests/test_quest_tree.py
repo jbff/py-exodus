@@ -395,15 +395,18 @@ def test_emergencies_in_the_specs_order(t):
     before wounds: starving before dying (the user, 2026-12-18). A shooter it
     can get at is fought before anything but a danger (the user, 2026-12-23:
     "ENGAGE [if no emergency]"), by a party two shots can't kill (measured,
-    2026-12-25). A chest in sight is opened last (round 4). A torch in hand
+    2026-12-25), though it starves: starving begins a thousand steps before
+    the food is gone, and the fight takes two or three (proposed, 2026-12-26;
+    random-ish 39 walked fifteen squares to a grocer through nine volleys of a
+    dragon it could have fought). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
     food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "starving",
+        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
         "starving_held_in",
-        "dying", "dying_held_in", "no_light", "death", "shooter", "chest", "gate",
+        "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
     assert by_id["dying"].off == Test("hp_pct", t.near_death, "living") == t.needs["not_dying"].test
@@ -416,7 +419,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
-        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("food", t.starving, "living"), Ask("alive")),
+        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("alive")),
     )  # none of the dangers above it, also one nothing can be done about; and the hit points for two shots
     assert t.needs["shot_proof"].test == Test("hp", 2 * SURFACE_MOST + 1, "living") and not t.needs["shot_proof"].ways
     assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (
@@ -777,7 +780,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
         (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
         (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 9, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("emergencies", 10, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
@@ -786,14 +789,14 @@ def _set(*keys, value):
         (_set("needs", "food", "test", value=None), "food.*test"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
-        (_set("emergencies", 9, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 9, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 9, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 10, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 10, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 10, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
         (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
-        (_set("emergencies", 9, "need", value=None), "dying"),
+        (_set("emergencies", 10, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
     ],

@@ -32,6 +32,7 @@ class Hands:
         self._command: Command | None = None
         self._doing: Do | None = None  # what the command is, until its last key
         self.closed: frozenset[Square] = frozenset()  # squares a shot can hit, closed to the walks: whose orders these are says it
+        self.shunned: frozenset[Square] = frozenset()  # and these its walks go round where there is a way, and its hunt
         self._go: Go | None = None
         self._trip: tuple[int, str] | None = None  # the map of its walk, and which trip
         # What has changed since the last look at a map.
@@ -111,6 +112,7 @@ class Hands:
             sight = replace(sight, figures=self._known)  # the picture the jobs choose by
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
             order.towns, order.bribes = self._book.towns(), self._book.knows("bribe")
+            order.shy = bool(self.shunned)
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
             order.looked, order.looked_now = self._book.looked(sight.map_id), self._book.looked_now(sight.map_id)
             order.unheard, order.lines = self._book.unheard(sight.map_id), self._book.lines(order.shop)
@@ -165,6 +167,7 @@ class Hands:
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.closed, self._go.stay, self._go.clear = self.closed, part.stay, part.clear
+        self._go.shunned = self.shunned
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word

@@ -871,6 +871,10 @@ class Game:
             self._age(1)  # one turn, whatever the keys
             yield self.costs.do("cast", self._level())
 
+    def _rest_safe(self, e: Errand) -> Iterator[int]:
+        """As ``_rest``: the town it may be taken in is not played here."""
+        return self._rest(e)
+
     def _rest(self, e: Errand) -> Iterator[int]:
         """Where the party is in a town, and else outside, out of a dungeon first; as ``_rest_in``."""
         if self.at.map_id not in (SOSARIA, *world().people):
