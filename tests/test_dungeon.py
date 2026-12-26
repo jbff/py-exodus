@@ -391,6 +391,22 @@ def test_feature_under_the_party_is_drawn(empty_dmap, tile):
     assert _diff_box(base, _view(empty_dmap)) is not None
 
 
+@pytest.mark.parametrize("steps", range(DungeonCamera.MAX_DEPTH))
+def test_a_ladder_up_hangs_clear_of_the_floor(empty_dmap, steps):
+    """At every distance, underfoot too, it ends well above where the ladder
+    that also goes down ends, so the two are told apart by more than a hole
+    (user ruling 2026-12-26)."""
+    empty_dmap.set_tile(5, 5 - steps, 0, DungeonTile.NOTHING)
+    base = _view(empty_dmap)
+    bottom = {}
+    for tile in (DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN):
+        empty_dmap.set_tile(5, 5 - steps, 0, tile)
+        top, bottom[tile] = _diff_box(base, _view(empty_dmap))[1::2]
+    height = bottom[DungeonTile.LADDER_UP_DOWN] - top
+    gap = bottom[DungeonTile.LADDER_UP_DOWN] - bottom[DungeonTile.LADDER_UP]
+    assert gap >= height * 0.15
+
+
 def test_view_follows_the_map_when_it_changes(empty_dmap):
     """The camera keeps its last picture; a taken chest must still vanish."""
     cam = DungeonCamera()

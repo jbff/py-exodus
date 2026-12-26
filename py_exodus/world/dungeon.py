@@ -704,7 +704,9 @@ class DungeonCamera:
             if down:
                 pygame.draw.ellipse(s, COLOR_BLACK, (fx - w * 0.9, fy - u * 0.11, w * 1.8, u * 0.16))
             top = cy if up else fy - u * 0.55
-            bot = fy if down else fy - u * 0.02
+            # A ladder that only goes up hangs clear of the floor, so it does
+            # not look as if it went on down (user ruling 2026-12-26).
+            bot = fy if down else fy - u * 0.25
             rail = sh((200, 150, 80))
             for sx in (-w / 2, w / 2):
                 pygame.draw.line(s, rail, (fx + sx, top), (fx + sx, bot), max(1, int(u / 40)))
