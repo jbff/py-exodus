@@ -64,6 +64,7 @@ SPARE = frozenset({"weapons"})
 GATES = (MARK_LEVEL, tree.load().depths_level, TOP_LEVEL)
 PRICE, PIECE = healer_prices(), piece_prices()
 FEE = PRICE[HEAL]  # the healer's, for one member
+RAISING = PRICE[RAISE] + FEE  # and the heal after it, for a party that can't cast one
 
 
 def ways(p):
@@ -279,7 +280,7 @@ def test_no_gold_for_the_dead_means_a_hunt_by_the_healer(p, full):
     v = view(dead=(0,), gold=120)
     e = p.now(v, full)
     assert e.way == "hunt" and p.errands[-2].spot.map_id in services.HEALERS
-    assert p.errands[-2].reserved == healer_prices()[RAISE]
+    assert p.errands[-2].reserved == RAISING
     assert e.spot == nearest_ground(p, full, p.errands[-2].spot)  # the hunting ground nearest that healer
 
 
@@ -296,7 +297,7 @@ def test_a_death_overseas_can_come_home(p):
     book.add("town", Spot(0, 18, 31))
     book.add("town", Spot(0, *YEW_GATE))
     book.add("healer", Spot(YEW, 48, 10))
-    e = p.now(view(dead=(1,), gold=500, at=Spot(DEVIL, 42, 33)), book)
+    e = p.now(view(dead=(1,), gold=RAISING, at=Spot(DEVIL, 42, 33)), book)
     assert (e.way, e.spot.map_id, e.out) == ("pay_raise", YEW, True)
 
 
@@ -523,15 +524,15 @@ def ashes(v, *who):
 
 
 def test_ashes_are_recalled_and_the_dead_raised_first(p, t, c, full):
-    """With a raising's price and no more a body is raised; ashes wait for a recall's."""
+    """With a raising's price, the heal's in it, and no more a body is raised; ashes wait for a recall's."""
     at = dict(at=Spot(0, *c.gate(full.spots("healer")[0])))
-    assert p.now(view(dead=(0,), gold=PRICE[RAISE], **at), full).way == "pay_raise"
+    assert p.now(view(dead=(0,), gold=RAISING, **at), full).way == "pay_raise"
     both = ashes(view(dead=(0, 1), gold=1000, **at), 1)
     assert Planner(t, c).now(both, full).way == "pay_raise"
     q = Planner(t, c)
-    q.now(ashes(view(dead=(1,), gold=PRICE[RAISE], **at), 1), full)
+    q.now(ashes(view(dead=(1,), gold=RAISING, **at), 1), full)
     assert ways(q) == ["pay_recall", "hunt"]
-    assert Planner(t, c).now(ashes(view(dead=(1,), gold=PRICE[RECALL], **at), 1), full).way == "pay_recall"
+    assert Planner(t, c).now(ashes(view(dead=(1,), gold=PRICE[RECALL] + FEE, **at), 1), full).way == "pay_recall"
 
 
 # --- the quest looked at again --------------------------------------------------
@@ -1928,7 +1929,7 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 @pytest.mark.parametrize("gold, dead, amount", [
     (2000, (), 400),  # each to the stock
     (2000, (3,), 400),  # and the raising kept
-    (700, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
+    (900, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
     (100, (), 30),  # short of the emergency's bar: what the gold reaches, and no hunt first (the user, 2026-12-23)
     (20, (), 50),  # next to nothing: the emergency's own bar, and gold first
 ])
@@ -2218,7 +2219,7 @@ def test_near_death_a_spare_cloth_is_sold_once_to_who_buys_it(t, c):
 
 
 def test_the_dead_are_fed_as_they_are_raised(p, full):
-    v = everyone(view(dead=(1,), gold=600), armed=True, armoured=True)
+    v = everyone(view(dead=(1,), gold=RAISING + 100), armed=True, armoured=True)
     v = replace(v, members=tuple(replace(m, food=150 * m.alive) for m in v.members))
     v, taken = play(p, v, full, 1)
     assert taken == ["pay_raise"] and [m.food for m in v.members] == [113, 113, 112, 112]
@@ -2261,7 +2262,7 @@ def test_there_is_food_for_the_dead_when_they_are_raised(p, full, gold, dead, fo
 
 def test_the_fee_and_no_gold_for_the_food(p, full):
     """It earns the price of both, then buys, and pays."""
-    v = everyone(view(dead=(1, 2), gold=500), armed=True, armoured=True, food=45)
+    v = everyone(view(dead=(1, 2), gold=RAISING), armed=True, armoured=True, food=45)
     v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
     v, taken = play(p, v, full, 3, after=lambda v: everyone(v, ready_to_rise=False))
     assert taken == ["hunt", "grocer", "pay_raise"]
@@ -3208,7 +3209,7 @@ def test_no_powders_in_an_emergency_nor_from_the_gold_for_a_raising(p, full):
     assert p._beside(p.tree.ways[e.way], kept(mourning.members) + 90)
 
 
-@pytest.mark.parametrize("gold, left", [(457, 0), (700, 200)])
+@pytest.mark.parametrize("gold, left", [(457, 0), (RAISING, 0), (RAISING + 200, 200)])
 def test_the_quests_errands_leave_a_raising_for_each_of_the_dead_in_the_purse(p, full, gold, left):
     """Discovery seed 914: one dead, 457 gold, 43 short of the raising; with
     no plan for it just then, a quest errand took 447 of it to a grocer

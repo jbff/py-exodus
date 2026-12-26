@@ -12,14 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, STAT_MOST, TOP_LEVEL, Spell
+from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, STAT_MOST, TOP_LEVEL, Spell, Status
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
-    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
+    CURE, HEAL, RAISE, RECALL, STATUS_WORDS, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.view import (
-    Spot, Test, View, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
+    Spot, Test, View, back_alive, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
 )  # fmt: skip
 from py_exodus.special_commands import BRIBE
 
@@ -46,6 +46,9 @@ FULL = "full"
 #: A pack's bar of gold for a line of a pub or an oracle: the price of the
 #: cheapest the party has not heard (Book.next_line).
 LINE = "line"
+#: A pack's bars of gold for a healer who raises one who is dead, or from
+#: ashes: his fee, and that of a heal for a party that can't cast one (view.back_alive).
+BACK = {"raising": STATUS_WORDS[Status.DEAD], "recalling": STATUS_WORDS[Status.ASHES]}
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
 #: A pack's bar of HP for a poisoned party's way to its cure: what the poison
@@ -64,7 +67,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, BACK (packed), REST or HEALS (rested)
 
     @property
     def may_lack(self) -> bool:
@@ -228,6 +231,8 @@ class Tree:
             return replace(ask, at_least=0 if inside else magic_to_set_out(view, walk))
         if ask.outing == LINE:
             return replace(ask, at_least=line)
+        if ask.outing in BACK:
+            return replace(ask, at_least=back_alive(view.members, BACK[ask.outing]))
         if ask.outing == POISON_TOLL:
             return replace(ask, at_least=min(100, self.near_death + poison_takes(view, walk, steps)))
         if ask.outing not in (STEPS, TRIP):
@@ -334,7 +339,7 @@ def _packed(entry: list) -> Ask:
     bar = entry[1] if len(entry) > 1 else None
     if not isinstance(bar, str):
         return Ask(*entry)
-    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, *PER_ASK):
+    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, *BACK, *PER_ASK):
         raise TypeError(f"unknown bar {bar!r} in the pack")
     return Ask(entry[0], None, *entry[2:], outing=bar)
 
