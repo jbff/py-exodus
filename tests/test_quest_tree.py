@@ -16,7 +16,7 @@ from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
-    CURE, HEAL, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
+    CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
 from py_exodus.quest.view import CARDS, Member, Spot, Test, kept, measure, too_poor
 from py_exodus.special_commands import BRIBE
@@ -154,23 +154,18 @@ def test_the_cards_come_with_the_stats(t):
     assert t.needs["stats"].ways == t.needs["cure_learnt"].ways == ("ambrosia_stats",)
 
 
-def test_near_death_a_hunt_or_a_sale_has_its_price(t):
-    """25% is where "dying" begins. Past it a hunt stakes the game and a sale
-    a healing, and neither is open with the magic for a heal in hand."""
+def test_near_death_a_hunt_has_its_price_and_a_sale_is_a_sale(t):
+    """25% is where "dying" begins. Past it a hunt stakes the game, and is
+    not open with the magic for a heal in hand. Gear is sold one way."""
     dying = next(e for e in t.emergencies if e.id == "dying")
     assert t.ways["hunt"].needs == (Ask("not_dying"),) and t.needs["not_dying"].test == dying.off
-    hurt = (Ask("no_heal"), Ask("shared"))
-    assert t.ways["hunt_hurt"].needs == (*hurt, Ask("sold_out"))
+    assert t.ways["hunt_hurt"].needs == (Ask("no_heal"), Ask("shared"), Ask("sold_out"))
     for smith in ("weapons", "armour"):
         spare = Ask(f"spare_{smith}")
-        assert t.ways[f"sell_{smith}"].needs == (*t.ways["hunt"].needs, Ask("kitted"), spare)
-        assert t.ways[f"sell_{smith}_hurt"].needs == (*hurt, Ask("kitted"), spare)
-        assert t.ways[f"sell_{smith}"].spot == t.ways[f"sell_{smith}_hurt"].spot == smith
+        assert t.ways[f"sell_{smith}"].needs == (Ask("kitted"), spare) and t.ways[f"sell_{smith}"].spot == smith
         assert not t.needs[spare.need].ways
     assert not any(t.needs[n].ways for n in ("not_dying", "near_death", "no_heal", "sold_out"))
-    assert {i: w.stakes for i, w in t.ways.items() if w.stakes} == {
-        "hunt_hurt": risk.lost_game(), "sell_weapons_hurt": healer_prices()[HEAL], "sell_armour_hurt": healer_prices()[HEAL],
-    }  # fmt: skip
+    assert {i: w.stakes for i, w in t.ways.items() if w.stakes} == {"hunt_hurt": risk.lost_game()}
     uneven = view(food=(0, 60, 60, 60))
     assert not measure(uneven, t.needs["shared"].test)  # it shares first
     assert t.needs["shared"].test.at_least == t.needs["uneven_food"].test.at_least == t.share_gain
@@ -835,7 +830,7 @@ def test_gold_has_a_free_way_only_in_the_last_resort(slip):
     to gold has one that can be shut."""
     slip(_set("needs", "gold", "ways", value=["hunt"]))
     with pytest.raises(ValueError, match="a packed need"):
-        slip(_set("needs", "gold", "ways", value=["raid", "raid_short", "hunt_hurt", "sell_weapons", "sell_weapons_hurt"]))
+        slip(_set("needs", "gold", "ways", value=["raid", "raid_short", "hunt_hurt", "sell_weapons"]))
 
 
 def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):

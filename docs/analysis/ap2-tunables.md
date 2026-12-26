@@ -61,7 +61,7 @@ The values are not kept up to date here: the script reads them where they live
 | `time_stops` for Dawn | 3 | user, 2026-12-22, after 26 trials | powders used there | new |
 | `two_bribes`, `six_bribes` | 2, 6 | trials, 2026-12-22 | gold used there | new |
 | HP to fight a way out | 50 | guess | lowest health of those fights | new |
-| the two last resorts' `stakes` (`lost_game`, a healing) | - | the risk rule | how often they are taken, and die | new |
+| the last resort's `stakes` (`lost_game`) | - | the risk rule | how often they are taken, and die | new |
 
 ## The cost table (`assets/data/quest_costs.json`)
 

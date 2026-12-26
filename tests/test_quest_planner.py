@@ -855,8 +855,8 @@ def test_the_cure_in_hand_goes_before_a_hunt(t, c, level, food, heals, first, th
 
 @pytest.mark.parametrize("walkthrough", (True, False))
 @pytest.mark.parametrize("cures", (True, False))
-def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cures):
-    """Not for a ration or so either, with gear to sell."""
+def test_who_can_cast_does_not_hunt_near_death(t, c, walkthrough, cures):
+    """Not for a ration or so either. Gear it can sell, for food or a cure."""
     for level, food, gold, dead, poisoned, spares in product(
         (1, 5, 9, 25), (0, 24, 40), (0, 10, 99, 200), ((), (1, 3), (1, 2, 3)), (True, False), (SPARE, frozenset())
     ):
@@ -867,7 +867,7 @@ def test_who_can_cast_neither_hunts_nor_sells_near_death(t, c, walkthrough, cure
         # Food first, where something can be done for it.
         served = ("dying", "poisoned", *(("starving",) if food < t.starving else ()))
         assert e.emergency in served and e.out, (level, food, gold, dead)
-        assert e.way not in ("hunt", "hunt_hurt", "sell_weapons", "sell_weapons_hurt"), (level, food, gold, dead)
+        assert e.way not in ("hunt", "hunt_hurt"), (level, food, gold, dead)
 
 
 @pytest.mark.parametrize("level", (1, *GATES))
@@ -879,7 +879,7 @@ def test_the_broke_sell_what_they_can_before_they_hunt(t, c, level, food, gold, 
     v, book = near_death(level, food, gold, poisoned, spares=SPARE), no_fountains()
     p = Planner(t, c)
     # Poison first, then food.
-    assert p.now(v, book).way == "sell_weapons_hurt"
+    assert p.now(v, book).way == "sell_weapons"
     assert p.errands[0].emergency == ("poisoned" if poisoned else "starving")
     sold = replace(v, spares=frozenset())
     p.over("done", sold, book, 100)
@@ -891,7 +891,7 @@ def test_what_is_staked_must_be_worth_the_danger(t, c):
     not for one member who does, nor to raise the dead. It is weighed by the
     risk rule (entities/risk), as a chest's trap is."""
     hunt, gold = t.ways["hunt_hurt"], Ask("gold", 100)
-    assert (hunt.stakes, t.ways["sell_weapons_hurt"].stakes) == (risk.lost_game(), PRICE[HEAL])
+    assert hunt.stakes == risk.lost_game()
     danger = {e.id: e for e in t.emergencies}
     v = near_death(5, 0, 0, dead=())
     one = replace(v, members=(v.members[0], *(replace(m, food=60) for m in v.members[1:])))
@@ -907,8 +907,9 @@ def test_what_is_staked_must_be_worth_the_danger(t, c):
 
 
 def test_near_death_and_starving_it_buys_what_its_gold_reaches(t, c):
-    """Food for its last 40 gold before gear is sold or the game staked."""
-    e = Planner(t, c).now(near_death(5, 0, 40, spares=SPARE), no_fountains())
+    """Food for its last 40 gold before the game is staked; gear nobody uses it sells first."""
+    assert Planner(t, c).now(near_death(5, 0, 40, spares=SPARE), no_fountains()).way == "sell_weapons"
+    e = Planner(t, c).now(near_death(5, 0, 40), no_fountains())
     assert (e.way, e.emergency) == ("grocer", "starving") and 0 < e.amount < t.starving
 
 
@@ -916,22 +917,20 @@ def test_a_sale_that_fails_near_death_leaves_the_hunt(t, c):
     v, book, p, done = near_death(5, 0, 0, spares=SPARE), no_fountains(), Planner(t, c), []
     while "hunt" not in done:
         e = p.now(v, book)
-        assert e.way in ("sell_weapons_hurt", "hunt") and len(done) < 20, done
+        assert e.way in ("sell_weapons", "hunt") and len(done) < 20, done
         done.append(e.way)
         v = replace(v, at=e.spot or v.at)
         p.over("failed", v, book, 10)
 
 
-def test_not_near_death_gear_is_sold_as_before(t, c, full):
+def test_gear_is_sold_near_death_or_not(t, c, full):
     """Dear, and never shut to a party with something to sell."""
-    for hp, spares, is_open in ((38, SPARE, True), (150, SPARE, True), (37, SPARE, False), (150, frozenset(), False)):
+    for hp, spares, is_open in ((38, SPARE, True), (150, SPARE, True), (37, SPARE, True), (150, frozenset(), False)):
         v = view(hp=(hp,) * 4, spares=spares)
         p = Planner(t, c)
         p.now(v, full)
         plan = p._plan(t.ways["sell_weapons"], Ask("gold", 50), frozenset(), 0, None)
         assert (plan is not None and not plan.needs) == is_open, (hp, spares)
-        starving = next(x for x in t.emergencies if x.id == "starving")
-        assert p._plan(t.ways["sell_weapons_hurt"], Ask("gold", 50), frozenset(), 0, starving) is None  # nobody starves
         if is_open:
             assert plan.cost == 50 * p._steps(t.ways["sell_weapons"], plan.spot)
 
@@ -2217,7 +2216,7 @@ def test_the_dead_are_bought_no_gear(p, full):
 def test_near_death_a_spare_cloth_is_sold_once_to_who_buys_it(t, c):
     v, book, p = near_death(5, 0, 0, spares=frozenset({"armour"})), no_fountains(), Planner(t, c)
     e = p.now(v, book)
-    assert (e.way, e.emergency) == ("sell_armour_hurt", "starving") and e.spot in book.spots("armour")
+    assert (e.way, e.emergency) == ("sell_armour", "starving") and e.spot in book.spots("armour")
     v = outcome(e, v, t, c)
     p.over("done", v, book, 100)
     assert p.now(v, book).way == "hunt_hurt"

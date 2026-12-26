@@ -788,7 +788,7 @@ def test_a_party_near_death_casts_what_it_can_before_it_hunts():
 def test_a_party_near_death_sells_before_it_hunts():
     """No magic and no gold. Gear on the dead is out of reach: they cannot
     trade."""
-    for whose, first in ((0, "sell_weapons_hurt"), (1, "hunt_hurt")):
+    for whose, first in ((0, "sell_weapons"), (1, "hunt_hurt")):
         g = kitted_game(0)
         for i, m in enumerate(g.party.members):
             m.level, m.max_hp, m.hp, m.food, m.mp = 25, max_hp_at(25), 600, 0, 0  # enough for a while
