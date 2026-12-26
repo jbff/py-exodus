@@ -396,7 +396,7 @@ def test_emergencies_in_the_specs_order(t):
     can get at is fought before anything but a danger (the user, 2026-12-23:
     "ENGAGE [if no emergency]"), by a party two shots can't kill (measured,
     2026-12-25), though it starves: starving begins a thousand steps before
-    the food is gone, and the fight takes two or three (the user, 2026-12-26;
+    the food is gone, and the fight takes two or three (proposed, 2026-12-26;
     random-ish 39 walked fifteen squares to a grocer through nine volleys of a
     dragon it could have fought). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for

@@ -355,6 +355,24 @@ def test_a_party_in_a_town_takes_its_rest_there(play, full):
     assert set(keys) == {"space"} and AGE_EVERY_OFF_SOSARIA * 14 <= len(keys) <= AGE_EVERY_OFF_SOSARIA * 15
 
 
+def test_near_death_the_rest_is_taken_in_a_town_nearer_than_the_rest_is_long(play, full):
+    """Proposed (the user, 2026-12-25, "try them all"): out on Sosaria the first fight finishes a party
+    that weak; nobody attacks in a town it knows. A rest of a point is taken where it stands."""
+    fed(play, 2000)
+    hps(play, 120, 100, 100, 120)
+    hands = Hands(full, everything())  # it knows the castle beside it
+    hands.give(Order("rest_safe", "hp", None, 100))
+    end, keys = run(play, hands)
+    assert end == Done() and look(play.sm).place == "town" and all(m.hp == m.max_hp for m in play.party.members)
+
+
+def test_a_short_rest_near_death_is_taken_where_it_stands(play, full):
+    fed(play)
+    hps(play, 149, 100, 100, 120)
+    end, keys = run(play, ordered(full, Order("rest_safe", "hp", None, 100)))
+    assert end == Done() and look(play.sm).place == "surface" and set(keys) == {"space"}
+
+
 def test_a_rest_in_a_town_stays_there(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)

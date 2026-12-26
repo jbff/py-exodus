@@ -1570,7 +1570,7 @@ def test_an_emergency_comes_before_the_shooter(p, full, kw, emergency):
 
 
 def test_a_starving_party_two_shots_cant_kill_goes_for_the_shooter_first(p, full):
-    """Random-ish 39 (the user, 2026-12-26): hunger waits a thousand steps, the shooter fires now."""
+    """Random-ish 39 (proposed, 2026-12-26): hunger waits a thousand steps, the shooter fires now."""
     hungry = replace(sound(), members=tuple(replace(m, food=5) for m in sound().members), signals=SHOOTER)
     e = p.now(hungry, full)
     assert (e.way, e.emergency) == ("engage", "shooter")
