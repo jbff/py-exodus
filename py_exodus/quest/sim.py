@@ -42,7 +42,7 @@ from py_exodus.assets import MAP_ID_TO_LABEL, MAP_NAME_TO_ID, AssetManager
 from py_exodus.combat.magic import PRAYER_HEALS, SURMANDUM_TAKES, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS, SIZE, SOSARIA, TORCH_TURNS, ArmorType, Spell, Status, WeaponType, sosaria_offset
 from py_exodus.entities.character import MARK_SLOTS
-from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS, settled, smith_prices
+from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS, best_first, settled, smith_prices
 from py_exodus.entities.party import (
     AGE_EVERY_OFF_SOSARIA,
     FOOD_TENTHS_PER_RATION,
@@ -58,7 +58,7 @@ from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold, rations_to_buy, 
 from py_exodus.hands.chart import BESIDE
 from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
-from py_exodus.quest.from_game import better, equip, holders, ranked, stats_short, view_of
+from py_exodus.quest.from_game import better, equip, holders, stats_short, view_of
 from py_exodus.quest.planner import LEARN, Errand, Planner
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import CARDS, DUNGEONS, Spot, Test, View, kept, shortfall
@@ -788,7 +788,7 @@ class Game:
         yield from self._work("step", 1)
         living = self._living()
         for smith in SMITH_KINDS:
-            equip(living, smith, settled(ranked(smith), holders(living, smith)))
+            equip(living, smith, settled(best_first(smith, self.at.map_id == CASTLE), holders(living, smith)))
         return self.view().kitted
 
     def _sell(self, e: Errand) -> Iterator[int]:

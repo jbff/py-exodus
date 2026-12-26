@@ -7,7 +7,7 @@ import pytest
 
 from py_exodus.constants import ArmorType, Profession, Status, WeaponType
 from py_exodus.entities.character import Character
-from py_exodus.entities.gear import SMITH_KINDS, SMITHS_ARMORS, SMITHS_WEAPONS, Holder, can_ready, can_wear, gift, settled
+from py_exodus.entities.gear import SMITH_KINDS, SMITHS_ARMORS, SMITHS_WEAPONS, Holder, best_first, can_ready, can_wear, gift, settled
 from py_exodus.entities.party import Party
 from py_exodus.entities.upkeep import RAISE, RECALL, healer_prices
 from py_exodus.hands.answers import Done
@@ -15,7 +15,7 @@ from py_exodus.hands.eyes import _letters, _member
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SMITHS
 from py_exodus.hands.town_jobs import ready
-from py_exodus.quest.from_game import equip, holders, ranked, view_of
+from py_exodus.quest.from_game import equip, holders, view_of
 from py_exodus.quest.view import Spot, Test, measure
 
 W, A = WeaponType, ArmorType
@@ -103,7 +103,7 @@ def test_kitted_is_when_the_hands_have_nothing_to_do():
     for _ in range(4000):
         p = _random_party(r)
         members = tuple(_member(c, {}, {}) for c in p.members)
-        sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
+        sight = SimpleNamespace(map_id=AT.map_id, members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
         done = ready(Order("ready", "kitted", AT), sight, None) == Done()
         assert view_of(p, AT).kitted == done, members
         met += done
@@ -179,8 +179,8 @@ def test_the_paper_party_readies_and_hands_on_as_the_hands_do():
         p = _random_party(r)
         living = [m for m in p.members if not m.is_disabled()]
         for smith in SMITH_KINDS:
-            equip(living, smith, settled(ranked(smith), holders(living, smith)))
+            equip(living, smith, settled(best_first(smith), holders(living, smith)))
         assert view_of(p, AT).kitted
         members = tuple(_member(c, {}, {}) for c in p.members)
-        sight = SimpleNamespace(members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
+        sight = SimpleNamespace(map_id=AT.map_id, members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})
         assert ready(Order("ready", "kitted", AT), sight, None) == Done()

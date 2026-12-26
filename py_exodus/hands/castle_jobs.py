@@ -15,6 +15,7 @@ from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter
 from py_exodus.hands.route import Ways
+from py_exodus.hands.town_jobs import use_best
 from py_exodus.screens.final import CARD_LETTER_TO_NAME, EXODUS_MAP_ID
 from py_exodus.world.chests import floor_tile
 
@@ -24,8 +25,12 @@ _LETTERS = {card: letter for letter, card in CARD_LETTER_TO_NAME.items()}
 
 
 def set_out(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Be inside the Castle."""
-    return enter(order, sight, chart, EXODUS_MAP_ID) or Done()
+    """Be inside the Castle, with the Exotic weapons in hand: at its door,
+    before going in, each readies what is best in there."""
+    way = enter(order, sight, chart, EXODUS_MAP_ID)
+    if isinstance(way, Do):  # the E at the door
+        return use_best(order, sight.living, "weapons", castle=True) or way
+    return way or Done()
 
 
 def machine(chart: Chart) -> tuple[Square, ...]:

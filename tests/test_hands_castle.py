@@ -250,6 +250,36 @@ def test_set_out_ends_inside(ready, full):  # noqa: F811
     assert measure(view(sight, ready.party, full, book=book), Test("done:at_castle"))
 
 
+def with_a_bow(play, i):  # noqa: F811
+    """A bow in hand, and the Exotic in the pack."""
+    c = play.party.members[i].character
+    c.weapon, c.weapons = WeaponType.BOW, {WeaponType.EXOTIC: 1}
+
+
+def kitted(play, chart):  # noqa: F811
+    return measure(view(look(play.sm), play.party, chart, book=everything()), Test("kitted"))
+
+
+def test_the_exotics_are_readied_at_the_door(ready, full):  # noqa: F811
+    """Never in with a bow in hand (the user, 2026-12-26). On Sosaria the
+    bow is the best there is, and in the Castle the Exotic: nobody changes
+    again on either side of the door."""
+    ready.party.x, ready.party.y = DOOR
+    with_a_bow(ready, 0)
+    assert kitted(ready, full)
+    end, keys = run(ready, ordered(full, Order("set_out", "at_castle", SPOT, word=WORD)))
+    assert end == Done() and keys == ["r", "1", "p", "e"]
+    assert ready.party.members[0].weapon == WeaponType.EXOTIC and kitted(ready, full)
+
+
+def test_who_has_a_bow_in_hand_in_the_castle_readies_the_exotic(ready, full):  # noqa: F811
+    inside(ready)
+    with_a_bow(ready, 0)
+    assert not kitted(ready, full)
+    assert run(ready, ordered(full, Order("ready", "kitted", Spot(0, 0, 0)))) == (Done(), ["r", "1", "p"])
+    assert kitted(ready, full)
+
+
 def test_outside_nothing_is_done(ready, full):  # noqa: F811
     v = view(look(ready.sm), ready.party, full, book=everything())
     assert not measure(v, Test("done:at_castle")) and not measure(v, Test("done:win"))

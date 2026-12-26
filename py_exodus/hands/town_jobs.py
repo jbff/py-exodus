@@ -11,11 +11,12 @@ from py_exodus.entities.upkeep import FOOD, equal_share, kept_for_the_dead, lack
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Member, Sight
-from py_exodus.hands.gear import BEST, best_of, hand_on, prices
+from py_exodus.hands.gear import best_of, hand_on, prices, ranked
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
+from py_exodus.screens.final import EXODUS_MAP_ID
 from py_exodus.special_commands import BRIBE
 
 GUARD = "guard"  # a guard's tile
@@ -109,7 +110,7 @@ def _buy_gear(order: Order, sight: Sight, chart: Chart) -> Next:
     bare = {i: m for i, m in sight.living.items() if smith.used(m) == "a"}
     if not bare:
         return Done()
-    better = _use_best(order, bare, order.shop)
+    better = use_best(order, bare, order.shop)
     if better:
         return better
     piece, price = min(prices(order.shop).items(), key=lambda sold: sold[1])  # one every class may use
@@ -124,10 +125,10 @@ def _buy_better(order: Order, sight: Sight, chart: Chart) -> Next:
     """The best piece the gold buys, beyond what is kept for the dead,
     for whom it betters most; each uses their best first. Done: the gold
     buys nobody anything better."""
-    better = _use_best(order, sight.living, order.shop)
+    better = use_best(order, sight.living, order.shop)
     if better:
         return better
-    smith, rank, sold = SMITHS[order.shop], (BEST[order.shop] + "a").index, prices(order.shop)
+    smith, rank, sold = SMITHS[order.shop], ranked(order.shop).index, prices(order.shop)
     members = {i: (smith.allowed(m), best_of(order.shop, m)) for i, m in sight.living.items()}
     pick = to_buy(rank, sold, members, spendable(sight))
     if pick is None:
@@ -203,7 +204,7 @@ def ready(order: Order, sight: Sight, chart: Chart) -> Next:
 def _use_well(order: Order, sight: Sight, shop: str) -> Do | Failed | None:
     """The shop's kind of gear: everyone uses their best, then what helps
     another is handed on. None: all that is done."""
-    better = _use_best(order, sight.living, shop)
+    better = use_best(order, sight.living, shop, sight.map_id == EXODUS_MAP_ID)
     gift = hand_on(sight, shop)
     if better or not gift:
         return better
@@ -212,12 +213,12 @@ def _use_well(order: Order, sight: Sight, shop: str) -> Do | Failed | None:
     return attempt(order, Do("h", asked, f"{smith.hand_which} {piece} from {giver} to {taker}"))
 
 
-def _use_best(order: Order, members: dict[int, Member], shop: str) -> Do | Failed | None:
+def use_best(order: Order, members: dict[int, Member], shop: str, castle: bool = False) -> Do | Failed | None:
     """The first of the members who has a better piece than the one in use
-    takes it. None: nobody has."""
+    takes it; ``castle``: better in the Castle of Death. None: nobody has."""
     smith = SMITHS[shop]
     for i, m in members.items():
-        best = best_of(shop, m)
+        best = best_of(shop, m, castle)
         if best != smith.used(m):
             asked = (smith.who, str(i)), (smith.which, best)
             return attempt(order, Do(smith.key, asked, f"{smith.which} {best} for {i}"))

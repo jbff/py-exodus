@@ -152,6 +152,17 @@ SMITH_GEAR = dict(
 )
 
 
+def best_first(kind: str, castle: bool = False) -> tuple[Any, ...]:
+    """The ``kind`` of gear, the best first, and last what one who has none
+    uses. In the ``castle`` of Death the Exotic comes before all: no other
+    weapon hits there (combat/arena), so there it is kept in hand (the user,
+    2026-12-26)."""
+    pieces, best = SMITH_GEAR[kind].pieces, SMITH_GEAR[kind].best
+    if castle:
+        best = (pieces.EXOTIC, *(p for p in best if p != pieces.EXOTIC))
+    return (*best, pieces.NONE)
+
+
 @cache
 def smith_prices(kind: str) -> dict[WeaponType | ArmorType, int]:
     """Each piece every smith sells, at its price, for ``kind``, "weapons" or

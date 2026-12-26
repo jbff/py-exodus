@@ -14,7 +14,7 @@ from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, 
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
-from py_exodus.hands.gear import BEST, hand_on, prices
+from py_exodus.hands.gear import hand_on, prices, ranked
 from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
@@ -766,7 +766,12 @@ def all_ready(play, full):
 
 
 def test_the_bows_are_best():
-    assert BEST == {"weapons": "njfpomlkidhgecb", "armour": "hgfedcb"}
+    assert (ranked("weapons"), ranked("armour")) == ("njfpomlkidhgecba", "hgfedcba")
+
+
+def test_in_the_castle_of_death_the_exotic_is_best():
+    """Nothing else hits there (the user, 2026-12-26)."""
+    assert (ranked("weapons", castle=True), ranked("armour", castle=True)) == ("pnjfomlkidhgecba", "hgfedcba")
 
 
 def test_the_weapons_rank_as_the_old_autoplay_had_them():

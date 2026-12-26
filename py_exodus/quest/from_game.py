@@ -14,6 +14,7 @@ from py_exodus.entities.gear import (
     SMITH_GEAR,
     SMITH_KINDS,
     Holder,
+    best_first,
     can_ready,
     can_wear,
     settled,
@@ -69,12 +70,6 @@ def _member(c: Any, short: dict[str, int]) -> Member:
 _HELD = dict(zip(SMITH_KINDS, ((can_ready, "weapon", "weapons"), (can_wear, "armor", "armors"))))
 
 
-def ranked(smith: str) -> tuple[Any, ...]:
-    """The smith's kind of gear, the best first, and nothing last."""
-    best = SMITH_GEAR[smith].best
-    return (*best, type(best[0]).NONE)
-
-
 @cache
 def _allowed(profession: Any, smith: str) -> frozenset[Any]:
     """What the class may use of it."""
@@ -103,15 +98,17 @@ def equip(living: list[Any], smith: str, after: dict[int, Holder]) -> None:
 
 
 @lru_cache(maxsize=64)
-def _gear(held: tuple[Holder, ...], smith: str, gold: int) -> tuple[bool, bool, bool]:
+def _gear(held: tuple[Holder, ...], smith: str, gold: int, castle: bool) -> tuple[bool, bool, bool]:
     """Whether each uses the best there is for them, whether the smith would
     buy something that is left once they do, and whether ``gold`` buys one
-    of them a better piece from him (entities/gear ``settled``). Worked out
+    of them a better piece from him (entities/gear ``settled``); ``castle``:
+    by what is best in the Castle of Death. Worked out
     once for what the living ``held`` have, asked for at every look."""
-    after = settled(ranked(smith), dict(enumerate(held)))
+    ranked = best_first(smith, castle)
+    after = settled(ranked, dict(enumerate(held)))
     spare = any(piece in SMITH_GEAR[smith].sold for h in after.values() for piece in h.pack)
     kitted = all(h.used == held[i].used for i, h in after.items())
-    return kitted, spare, _better(smith, {i: (h.allowed, h.used) for i, h in after.items()}, gold) is not None
+    return kitted, spare, _better(smith, {i: (h.allowed, h.used) for i, h in after.items()}, gold, castle) is not None
 
 
 def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[int, Any] | None:
@@ -121,8 +118,10 @@ def better(living: list[Any], smith: str, best: list[Any], gold: int) -> tuple[i
     return _better(smith, {i: (_allowed(c.profession, smith), own) for i, (c, own) in enumerate(zip(living, best))}, gold)
 
 
-def _better(smith: str, members: dict[int, tuple[Collection[Any], Any]], gold: int) -> tuple[int, Any] | None:
-    return to_buy(ranked(smith).index, smith_prices(smith), members, gold)
+def _better(
+    smith: str, members: dict[int, tuple[Collection[Any], Any]], gold: int, castle: bool = False
+) -> tuple[int, Any] | None:
+    return to_buy(best_first(smith, castle).index, smith_prices(smith), members, gold)
 
 
 def view_of(
@@ -143,7 +142,7 @@ def view_of(
     members = tuple(getattr(m, "character", m) for m in party.members)
     seen = tuple(map(_member, members, stats_short(members)))
     living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
-    gear = {smith: _gear(tuple(holders(living, smith).values()), smith, gold) for smith in SMITH_KINDS}
+    gear = {smith: _gear(tuple(holders(living, smith).values()), smith, gold, at.map_id == _CASTLE) for smith in SMITH_KINDS}
     done = {"win": party.exodus_defeated, "at_castle": at.map_id == _CASTLE, "cure_learnt": not cure_to_come(members)}
     return View(
         members=seen,

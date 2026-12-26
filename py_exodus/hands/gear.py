@@ -5,12 +5,17 @@ from __future__ import annotations
 
 from functools import cache
 
-from py_exodus.entities.gear import SMITH_GEAR, Holder, best_held, gift, smith_prices
+from py_exodus.entities.gear import SMITH_GEAR, Holder, best_first, best_held, gift, smith_prices
 from py_exodus.hands.eyes import Member, Sight, letter
 from py_exodus.hands.shops import SMITHS
+from py_exodus.screens.final import EXODUS_MAP_ID
 
-#: By shop: the pieces by their letters, the best first.
-BEST = {kind: "".join(letter(gear.pieces, piece) for piece in gear.best) for kind, gear in SMITH_GEAR.items()}
+
+@cache
+def ranked(shop: str, castle: bool = False) -> str:
+    """The pieces by their letters, the best first, and last "a", nothing;
+    ``castle``: as they rank in the Castle of Death."""
+    return "".join(letter(SMITH_GEAR[shop].pieces, piece) for piece in best_first(shop, castle))
 
 
 @cache
@@ -24,11 +29,11 @@ def _holder(shop: str, m: Member) -> Holder:
     return Holder(smith.allowed(m), smith.used(m), tuple(smith.pack(m)))
 
 
-def best_of(shop: str, m: Member) -> str:
+def best_of(shop: str, m: Member, castle: bool = False) -> str:
     """The best they carry and may use, in use or in the pack; "a": nothing."""
-    return best_held(BEST[shop] + "a", _holder(shop, m))
+    return best_held(ranked(shop, castle), _holder(shop, m))
 
 
 def hand_on(sight: Sight, shop: str) -> tuple[int, int, str] | None:
     """The gift that helps most (entities/gear ``gift``), or None."""
-    return gift(BEST[shop] + "a", {i: _holder(shop, m) for i, m in sight.living.items()})
+    return gift(ranked(shop, sight.map_id == EXODUS_MAP_ID), {i: _holder(shop, m) for i, m in sight.living.items()})
