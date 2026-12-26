@@ -17,10 +17,10 @@ from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, STAT
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
-    CURE, HEAL, RAISE, RECALL, STATUS_WORDS, chest_gold_hand, chest_gold_spell, healer_prices, rations_eaten,
+    CURE, HEAL, RAISE, RECALL, STATUS_WORDS, chest_gold_hand, chest_gold_spell, fee, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.view import (
-    Spot, Test, View, back_alive, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
+    Spot, Test, View, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
 )  # fmt: skip
 from py_exodus.special_commands import BRIBE
 
@@ -48,7 +48,7 @@ FULL = "full"
 #: cheapest the party has not heard (Book.next_line).
 LINE = "line"
 #: A pack's bars of gold for a healer who raises one who is dead, or from
-#: ashes: his fee, and that of a heal for a party that can't cast one (view.back_alive).
+#: ashes: his fee.
 BACK = {"raising": STATUS_WORDS[Status.DEAD], "recalling": STATUS_WORDS[Status.ASHES]}
 #: A pack's bar of magic for a cast that heals: that of the heals it is asked for.
 HEALS = "heals"
@@ -233,7 +233,7 @@ class Tree:
         if ask.outing == LINE:
             return replace(ask, at_least=line)
         if ask.outing in BACK:
-            return replace(ask, at_least=back_alive(view.members, BACK[ask.outing]))
+            return replace(ask, at_least=fee(BACK[ask.outing]))
         if ask.outing == POISON_TOLL:
             return replace(ask, at_least=min(100, self.near_death + poison_takes(view, walk, steps)))
         if ask.outing not in (STEPS, TRIP):

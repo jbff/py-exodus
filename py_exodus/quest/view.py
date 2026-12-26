@@ -18,7 +18,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS, max_hp_at
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY, POISON_HURT
-from py_exodus.entities.upkeep import HEAL, POISON, STATUS_WORDS, equal_share, fee, healer_prices, hp_at, lacking, time_stops
+from py_exodus.entities.upkeep import POISON, STATUS_WORDS, equal_share, fee, hp_at, lacking, time_stops
 
 MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
@@ -236,23 +236,8 @@ def unmet(view: View, danger: Test) -> int:
 
 
 def kept(members: tuple[Member, ...]) -> int:
-    """The gold that is not spent on gear or stock: to bring back each of the dead (``_back``)."""
-    return sum(_back(members, m) for m in members if not m.alive)
-
-
-def back_alive(members: tuple[Member, ...], status: str) -> int:
-    """What it takes to have a member of that ``status`` back: the first in
-    the party, as the healer takes them (hands/town_jobs.pay_healer)."""
-    first = next((m for m in members if _status(m) == status), None)
-    return _back(members, first) if first else fee(status)
-
-
-def _back(members: tuple[Member, ...], raised: Member) -> int:
-    """The healer's fee to have ``raised`` back, and a heal's too when neither
-    they nor anyone living can cast one. Who is raised has no hit points, and
-    dies again in the next fight; but they keep their magic, and heal themselves."""
-    healer = any(m.can_heal for m in members if m.alive or m is raised)
-    return fee(_status(raised)) + (0 if healer else healer_prices()[HEAL])
+    """The gold that is not spent on gear or stock: to bring back each of the dead: the healer's fees."""
+    return sum(fee(_status(m)) for m in members if not m.alive)
 
 
 def _status(m: Member) -> str:
@@ -262,7 +247,7 @@ def _status(m: Member) -> str:
 
 def too_poor(view: View) -> bool:
     """Someone is dead, and there is not the gold to raise any of them."""
-    fees = [_back(view.members, m) for m in view.members if not m.alive]
+    fees = [fee(_status(m)) for m in view.members if not m.alive]
     return bool(fees) and view.gold < min(fees)
 
 

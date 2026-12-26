@@ -149,7 +149,7 @@ A **bar** is how much of something is enough. It can be:
   | `poison` | HP to live until the cure |
   | `unmapped` | A gem for each dungeon level whose plan is unknown |
   | `line` | The price of the cheapest line not yet heard at a pub or an oracle |
-  | `raising`, `recalling` | The healer's fee, and a heal if nobody can cast one |
+  | `raising`, `recalling` | The healer's fee |
 
 ### Needs
 

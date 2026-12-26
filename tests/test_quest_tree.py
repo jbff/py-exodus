@@ -8,7 +8,6 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.autoplay import discovery
-from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import MARK_LEVEL, STAT_MOST, TOP_LEVEL, Profession, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
@@ -87,7 +86,6 @@ STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (t
 RISEN = Ask("risen")
 FIT = Ask("hp", T.fit, "living")
 FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
-HEALED = replace(view(), members=(replace(view().members[0], can_heal=True), *view().members[1:]))  # a party that can cast the heal
 FULL = Ask("full_mp", None, outing=tree.FULL)  # of magic at the door, by the walk there
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
@@ -283,7 +281,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     """The healer's prices and the healing spells' magic are written by name
     in the tree, and are the game's own figures."""
     prices = healer_prices()
-    paid = {w: next(t.packed(a, 0, 0, HEALED).at_least for a in t.ways[w].pack if a.need == "gold")
+    paid = {w: next(t.packed(a, 0, 0, view()).at_least for a in t.ways[w].pack if a.need == "gold")
             for w in ("pay_cure", "pay_heal", "pay_heal_poor", "pay_raise", "pay_recall")}
     assert paid == {"pay_cure": prices["CURE"], "pay_heal": prices["FULLHEAL"], "pay_heal_poor": prices["FULLHEAL"],
                     "pay_raise": prices["RESURRECT"],
@@ -327,35 +325,18 @@ def test_near_death_is_a_living_member_under_the_line(t):
         assert measure(v, test) == is_so != measure(replace(v, members=v.members[3:]), t.needs["not_dying"].test), (hp, dead)
 
 
-def test_with_nobody_to_heal_a_raising_costs_the_heal_too(t):
-    """Randomish discovery 72: raised five times with no hit points, by a party
-    that could not heal, and dead again each time. One who is raised and can
-    heal does it themself; the first in the party is raised first."""
-    heal = healer_prices()[HEAL]
-
-    def fallen(ashes, healer, *dead):
-        return replace(view(), members=tuple(
-            replace(m, can_heal=i == healer, alive=i not in dead, ashes=ashes and i in dead) for i, m in enumerate(view().members)
-        ))  # fmt: skip
-
+@pytest.mark.parametrize("healer", (True, False))
+def test_a_raising_is_priced_at_its_fee(t, healer):
+    """And no more, though nobody can heal who is raised (the user, 2026-12-26)."""
     for way, price, ashes in (("pay_raise", RAISE, False), ("pay_recall", RECALL, True)):
-        for healer, dead, more in ((0, (1,), 0), (None, (1,), heal), (2, (2,), 0), (2, (1, 2), heal), (2, (2, 3), 0)):
-            v = fallen(ashes, healer, *dead)
-            assert t.packed(t.ways[way].pack[0], 0, 0, v).at_least == healer_prices()[price] + more, (way, healer, dead)
-            assert kept(v.members) == sum(healer_prices()[price] + heal * (healer not in {i, *set(range(4)) - set(dead)}) for i in dead)
-            assert too_poor(replace(v, gold=healer_prices()[price] + heal * (healer is None) - 1))
-
-
-def test_a_healer_who_dies_keeps_their_magic(t):
-    """So who is raised can heal themself (the test above)."""
-    member = next(m for m in build_party().members if m.character.profession.name == "CLERIC")
-    member.character.max_mp = member.character.mp = 40
-    assert member.apply_damage(9999, True) and member.is_dead()
-    assert member.heal("RESURRECT") and (member.hp, member.character.mp, member.is_disabled()) == (0, 40, False)
+        v, fee = view(dead=(1, 2)), healer_prices()[price]
+        v = replace(v, members=tuple(replace(m, can_heal=healer, ashes=ashes and not m.alive) for m in v.members))
+        assert t.packed(t.ways[way].pack[0], 0, 0, v).at_least == fee and kept(v.members) == 2 * fee
+        assert measure(replace(v, gold=fee - 1), t.needs["too_poor"].test) and not measure(replace(v, gold=fee), t.needs["too_poor"].test)
 
 
 def test_too_poor_is_who_can_raise_none_of_the_dead(t):
-    raising, recall = (healer_prices()[kind] + healer_prices()[HEAL] for kind in (RAISE, RECALL))  # nobody here can heal
+    raising, recall = (healer_prices()[kind] for kind in (RAISE, RECALL))
     for dead, ashes, gold, is_so in (
         ((), (), 0, False), ((1,), (), raising - 1, True), ((1,), (), raising, False),
         ((1,), (1,), recall - 1, True), ((1,), (1,), recall, False), ((1, 2), (1,), raising, False),

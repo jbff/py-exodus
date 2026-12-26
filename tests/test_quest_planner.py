@@ -64,7 +64,7 @@ SPARE = frozenset({"weapons"})
 GATES = (MARK_LEVEL, tree.load().depths_level, TOP_LEVEL)
 PRICE, PIECE = healer_prices(), piece_prices()
 FEE = PRICE[HEAL]  # the healer's, for one member
-RAISING = PRICE[RAISE] + FEE  # and the heal after it, for a party that can't cast one
+RAISING = PRICE[RAISE]
 
 
 def ways(p):
@@ -1944,7 +1944,7 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 @pytest.mark.parametrize("gold, dead, amount", [
     (2000, (), 400),  # each to the stock
     (2000, (3,), 400),  # and the raising kept
-    (900, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
+    (700, (3,), 70),  # as far as the gold beyond the raising, what the walk and the visit eat and one each goes
     (100, (), 30),  # short of the emergency's bar: what the gold reaches, and no hunt first (the user, 2026-12-23)
     (20, (), 50),  # next to nothing: the emergency's own bar, and gold first
 ])
