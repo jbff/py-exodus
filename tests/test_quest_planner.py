@@ -1002,24 +1002,13 @@ def test_with_the_magic_out_the_cleric_rests_for_one_heal(t, c, full):
     assert p.now(rested, full).way == "cast_heal"
 
 
-def test_a_rest_outside_or_in_a_town(t, c):
-    """Off Sosaria the game ages the party only every 4th turn, so a rest
-    in a town takes four times the turns of one outside. In a town the
-    party chooses to walk out and rest; if that has failed, a rest where it
-    is stays open. On Sosaria there is no town rest where it stands."""
-    v, book, hp = near_death(5, food=500, gold=10), no_fountains(), Ask("hp", t.fit, "living")
-    v = replace(v, members=(replace(v.members[0], can_heal=False), *v.members[1:]))  # no casting
-    p = Planner(t, c)
-    assert p.now(v, book).way == "rest_heal" and p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, None) is None
-    town = replace(v, at=book.spots("healer")[0])
-    p = Planner(t, c)
-    assert p.now(town, book).way == "rest_heal"
-    out, inside = (p._plan(t.ways[w], hp, frozenset(), 0, None) for w in ("rest_heal", "rest_heal_town"))
-    assert inside.cost == 4 * out.cost
-    p.over("failed", town, book, 10)
-    p.now(town, book)
-    assert p._plan(t.ways["rest_heal"], hp, frozenset(), 0, None) is None  # set aside after failing
-    assert p._plan(t.ways["rest_heal_town"], hp, frozenset(), 0, None).cost == inside.cost
+def test_in_a_town_on_an_isle_the_party_rests_where_it_is(t, c):
+    """No turn of Sosaria goes by there: its whirlpool takes no ship. Out on
+    the isle it goes home first."""
+    v, book = near_death(5, food=500, gold=10), no_fountains()
+    v = replace(v, members=(replace(v.members[0], can_heal=False), *v.members[1:]), signals=frozenset({"on_isle"}))
+    for at, way in ((Spot(MAP_NAME_TO_ID["FAWN"], 5, 5), "rest_heal"), (Spot(0, 30, 2), "go_home")):
+        assert Planner(t, c).now(replace(v, at=at), book).way == way
 
 
 def _cut(food, gold):
@@ -1035,9 +1024,8 @@ def test_a_rest_packs_the_food_it_eats(t):
     every 10), and the starving line, to end over it."""
     fit = Ask("hp", t.fit, "living")
     turns = HEAL_EVERY * (150 * t.fit // 100 - 30)
-    for way in ("rest_heal", "rest_heal_town"):
-        food = next(a for a in t.ways[way].pack if a.outing)
-        assert t.rested(food, _cut(50, 0), fit, t.ways[way]) == Ask("food", t.starving + rations_eaten(turns), "living", food.outing)
+    food = next(a for a in t.ways["rest_heal"].pack if a.outing)
+    assert t.rested(food, _cut(50, 0), fit, t.ways["rest_heal"]) == Ask("food", t.starving + rations_eaten(turns), "living", food.outing)
     assert t.starving + rations_eaten(turns) == 100
 
 
@@ -2829,8 +2817,8 @@ def test_a_death_in_the_last_castle_does_not_call_the_party_out(p, full):
 
 def test_a_death_calls_the_party_out_while_it_does_not_know_the_way_to_exodus(p, full):
     """The user, 2026-12-24. It raises by spell where it stands if it can,
-    never rests for the magic there, and once all are alive it sets out
-    again, with all that asks for. Near death it stays."""
+    and once all are alive it sets out again, with all that asks for. Near
+    death it stays."""
     _, v = at_the_end(p, full)
     lost = replace(v, done=v.done - {"castle_plan"})
     p = Planner(p.tree, p.costs)
@@ -2842,8 +2830,6 @@ def test_a_death_calls_the_party_out_while_it_does_not_know_the_way_to_exodus(p,
     assert (raising.emergency, raising.way) == ("death", "pay_raise") and raising.spot.map_id != THRONE.map_id
     caster = replace(dead.members[3], can_raise=True, mp=99, max_mp=99)
     assert Planner(p.tree, p.costs).now(replace(dead, members=(*dead.members[:3], caster)), full).way == "cast_raise"
-    spent = replace(dead, members=(*dead.members[:3], replace(caster, mp=0)))
-    assert Planner(p.tree, p.costs).now(spent, full).way not in ("rest_town", "rest_heal_town")
     out = replace(lost, at=full.spots("castle")[0], done=lost.done - {"at_castle"})
     assert Planner(p.tree, p.costs).now(everyone(out, food=250), full).need == "at_castle"
 

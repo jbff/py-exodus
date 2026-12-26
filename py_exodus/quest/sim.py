@@ -876,15 +876,12 @@ class Game:
         return self._rest(e)
 
     def _rest(self, e: Errand) -> Iterator[int]:
-        """Where the party is in a town, and else outside, out of a dungeon first; as ``_rest_in``."""
+        """Where the party is in a town, and else outside, out of a dungeon first; as ``_rest_here``."""
         if self.at.map_id not in (SOSARIA, *world().people):
             self.at = Spot(SOSARIA, *self.costs.gate(self.at))
-        return (yield from self._rest_in(e))
+        return (yield from self._rest_here(e))
 
     def _rest_here(self, e: Errand) -> Iterator[int]:
-        return (yield from self._rest_in(e))
-
-    def _rest_in(self, e: Errand) -> Iterator[int]:
         """Until the need is met, or three times as long as it was thought to
         take; not in less, if it is for magic. Nobody casts in it: the hands
         only pass."""

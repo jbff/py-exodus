@@ -266,7 +266,6 @@ def test_in_a_town_is_neither_sosaria_nor_a_dungeon():
     # Nor is the Castle of Death a place to rest: its ball falls on who stands about.
     assert where == {"MOON": 1, "BRITISH": 1, "PERINIAN": 0, "FIRE": 0, "AMBROSIA": 0, "EXODUS": 0}
     assert not measure(view(at=Spot(0, 42, 20)), Test("in_town"))
-    assert tree.load().needs["indoors"].test == Test("in_town")
 
 
 def test_the_rations_of_the_party_are_everyones():

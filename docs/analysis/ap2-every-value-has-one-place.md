@@ -41,7 +41,7 @@
 | How well a dungeon is known, for whoever keeps something worked out from it: a count that goes up when what a visit begins with is known better | `hands/levels.Levels` (changes) | player/trips |
 | The levels as the next visit will find them | `hands/levels.Levels` (anew) | player/trips (a trip priced from outside) |
 | What a trip below ground may cost: the traps and gremlins on the hands' way to its goals, by the risk rule; no end of gold where no goal has a way | `player/trips.Trips` (toll), `NO_WAY`; from `entities/risk.crossing` over `hands/below.spread` | the planner, through `quest/view.View` (trips): a way's cost and the choice of its spot (`Planner._risk`) |
-| Whether the party is in a town or a castle: off Sosaria and Ambrosia, and not below ground | quest/view's measure "in_town" | the tree's need indoors (rest_town, rest_heal_town) |
+| Whether the party is in a town or a castle: off Sosaria and Ambrosia, and not below ground | quest/view's measure "in_town" | the tree's need ashore; quest/tree `slowed` |
 | The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
 | The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |

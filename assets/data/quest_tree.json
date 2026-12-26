@@ -53,15 +53,15 @@
   "alive": {"label": "to raise the dead", "short": "Raising", "sort": "packed", "test": ["alive", 1, "everyone"], "ways": ["cast_raise", "pay_raise", "pay_recall"]},
   "body": {"label": "someone a resurrection can raise", "sort": "earned", "test": ["body", 1, "any"], "ways": []},
   "cured": {"label": "to cure poison", "short": "Cure", "sort": "packed", "test": ["cured", 1, "living"], "ways": ["cure_fountain", "cast_cure", "pay_cure"]},
-  "hp": {"label": "to heal", "short": "Healing", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "rest_near_death", "rest_heal_town", "pay_heal", "pay_heal_poor"]},
+  "hp": {"label": "to heal", "short": "Healing", "sort": "packed", "test": ["heal_pct", 100, "living"], "counted": "healed", "ways": ["fountain", "cast_heal", "rest_heal", "rest_near_death", "pay_heal", "pay_heal_poor"]},
   "lasting": {"label": "to live till the cure", "short": "Healing", "sort": "earned", "test": ["lasts", 100, "living"], "ways": ["heal_to_last"]},
   "heal_ready": {"label": "the magic in hand for a heal", "sort": "earned", "test": ["heal_mp", "sanctu", "any"], "ways": []},
-  "heal_mp": {"label": "to have the magic to heal", "short": "Magic", "sort": "packed", "test": ["heal_mp", "sanctu", "any"], "ways": ["rest", "rest_town"]},
+  "heal_mp": {"label": "to have the magic to heal", "short": "Magic", "sort": "packed", "test": ["heal_mp", "sanctu", "any"], "ways": ["rest"]},
   "cure_mp": {"label": "to have the magic to cure", "short": "Magic", "sort": "packed", "test": ["cure_mp", "alcort", "any"], "ways": ["rest_to_cure"]},
-  "raise_mp": {"label": "to have the magic to raise the dead", "short": "Magic", "sort": "packed", "test": ["raise_mp", "surmandum", "any"], "ways": ["rest", "rest_town"]},
+  "raise_mp": {"label": "to have the magic to raise the dead", "short": "Magic", "sort": "packed", "test": ["raise_mp", "surmandum", "any"], "ways": ["rest"]},
   "open_mp": {"label": "to have the magic to open a chest", "short": "Magic", "sort": "packed", "test": ["open_mp", "appar_unem", "any"], "ways": ["rest_by_chest"]},
-  "full_mp": {"label": "to go down with full magic", "short": "Magic", "sort": "packed", "test": ["full_mp", "most_magic", "living"], "ways": ["rest", "rest_town"]},
-  "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest", "rest_town"]},
+  "full_mp": {"label": "to go down with full magic", "short": "Magic", "sort": "packed", "test": ["full_mp", "most_magic", "living"], "ways": ["rest"]},
+  "mp_pct": {"label": "to get all magic back", "short": "Magic", "sort": "packed", "test": ["mp_pct", 100, "living"], "ways": ["rest"]},
   "food": {"label": "to stock up on food", "short": "Food", "sort": "packed", "test": ["food", 100, "living"], "ways": ["share_food", "grocer"]},
   "rations": {"label": "food to share with the dead", "short": "Food", "sort": "packed", "test": ["rations", "starving_all"], "ways": ["grocer"], "spare": 10},
   "uneven_food": {"label": "food to share out", "sort": "earned", "test": ["uneven_food", "share_gain"], "ways": []},
@@ -72,8 +72,7 @@
   "not_dying": {"label": "a party not near death", "sort": "earned", "test": ["hp_pct", "near_death", "living"], "ways": []},
   "shot_proof": {"label": "a party two shots can't kill", "sort": "earned", "test": ["hp", "two_shots", "living"], "ways": []},
   "out_of_reach": {"label": "a party out of every shot's reach, where a rest may pass turns", "sort": "packed", "test": ["out_of_reach"], "ways": ["step_out"]},
-  "ashore": {"label": "a party on the mainland, where the loss of its ship cannot strand it", "sort": "packed", "test": ["ashore"], "ways": ["go_home"]},
-  "indoors": {"label": "a party in a town or a castle, where the game ages it every 4th turn", "sort": "earned", "test": ["in_town"], "ways": []},
+  "ashore": {"label": "a party on the mainland or in a town, where a rest cannot cost it the ship it needs", "sort": "packed", "test": ["ashore"], "ways": ["go_home"]},
   "spare_weapons": {"label": "spare weapons to sell", "sort": "earned", "test": ["spares:weapons"], "ways": []},
   "spare_armour": {"label": "spare armour to sell", "sort": "earned", "test": ["spares:armour"], "ways": []},
   "sold_out": {"label": "no spare gear left", "sort": "earned", "test": ["sold_out"], "ways": []},
@@ -307,12 +306,6 @@
    "pack": [["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["cure_mp"]
   },
-  "rest_town": {
-   "label": "Resting in a town", "does": "rest_in", "cost": "rest_town",
-   "needs": [["indoors"]],
-   "pack": [["cured"], ["food", "starving", "living"], ["food", "rest", "living"]],
-   "yields": ["heal_mp", "raise_mp", "full_mp", "mp_pct"]
-  },
   "rest_by_chest": {
    "label": "Resting by the chest", "does": "rest_here", "cost": "rest",
    "pack": [["cured"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]],
@@ -327,12 +320,6 @@
    "label": "Resting until nobody is near death", "does": "rest_safe", "cost": "rest_heal",
    "needs": [["near_death"]],
    "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]], "up_to": "near_death",
-   "yields": ["hp"]
-  },
-  "rest_heal_town": {
-   "label": "Resting in a town until healed", "does": "rest_in", "cost": "rest_heal_town",
-   "needs": [["indoors"]],
-   "pack": [["cured"], ["food", "starving", "living"], ["food", "rest", "living"]],
    "yields": ["hp"]
   },
   "pay_heal": {

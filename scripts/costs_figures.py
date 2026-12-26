@@ -34,7 +34,7 @@ ESTIMATES = {
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
 #: outcome (what may happen meanwhile), and no steps.
-RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
+RESTS = ("rest", "rest_heal")
 ESTIMATES |= {key: tuple(turns for turns, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
 #: The healer the table assumes, by band: their magic, and a member's HP.
 _HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))

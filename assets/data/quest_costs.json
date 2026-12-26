@@ -304,18 +304,6 @@
    "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
    "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0}
   },
-  "rest_heal_town": {
-   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0}
-  },
-  "rest_town": {
-   "1-4": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "5-9": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "10-17": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0},
-   "18-25": {"died": 0, "exp": 0, "food": 0, "gold": 0, "healed": 0, "hp": 0, "poisoned": 0, "ship": 0}
-  },
   "explore_dungeon": {
    "1-4": {"died": 0, "exp": 4, "food": -8, "gold": 0, "healed": 0, "hp": 0, "poisoned": 101, "ship": 0},
    "5-9": {"died": 0, "exp": 4, "food": -8, "gold": 0, "healed": 0, "hp": 0, "poisoned": 101, "ship": 0},

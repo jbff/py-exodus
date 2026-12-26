@@ -152,13 +152,6 @@ def shot_at(sight: Sight, chart: Chart) -> Failed | None:
     return Failed("in reach") if sight.place == "surface" and in_reach(sight, (sight.x, sight.y), chart) else None
 
 
-def rest_in(order: Order, sight: Sight, chart: Chart) -> Next:
-    """In a town or castle, where no monster comes and no shot flies, and
-    healing is four times as slow."""
-    end = _rest(order, sight)
-    return Failed("not in a town") if isinstance(end, Do) and sight.place != "town" else end
-
-
 def _rest(order: Order, sight: Sight) -> Next:
     """Passes turns until the living have ``order.amount`` of ``order.need``."""
     rested = _RESTED.get(order.need)
@@ -378,7 +371,7 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
             return heal  # the magic a rest gives back heals sooner than the rest
         living = sight.living.values()
         no_rest = any(map(poisoned, living)) or any(m.food < order.starving for m in living)
-        return Done() if no_rest else rest_in(order, sight, chart)
+        return Done() if no_rest else rest(order, sight, chart)
     off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
     if not shot_in_sight(sight, chart):
         on = order.memory.get("to_town") and _way(sight, chart, set(order.towns - off), off)

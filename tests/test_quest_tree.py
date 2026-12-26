@@ -495,7 +495,6 @@ def test_resting_wants_no_poison_and_some_food(t):
     assert t.ways["rest_to_cure"].pack == (Ask("ashore"), Ask("out_of_reach"), *food)
     for way in ("rest", "rest_heal", "rest_near_death"):
         assert t.ways[way].pack == (Ask("cured"), *t.ways["rest_to_cure"].pack), way
-    assert t.ways["rest_heal_town"].pack == t.ways["rest_town"].pack == (Ask("cured"), *food)
     assert t.needs["cure_mp"].ways == ("rest_to_cure",)
     assert t.needs["out_of_reach"].ways == ("step_out",) and t.needs["ashore"].ways == ("go_home",)
 

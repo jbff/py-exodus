@@ -414,8 +414,8 @@ As built (stage 4b, Task 6):
 - **Rest below ground.** `rest` walks out first, as out of a town; the wait for the
   chest spell's magic is a way of its own, `rest_by_chest` (does `rest_here`), taken
   where the party stands.
-  The need `indoors` (the town rests) is now "in a town or a castle" (the measure
-  `in_town`): off Sosaria used to be enough, which a dungeon is too.
+  "In a town or a castle" is the measure `in_town`: off Sosaria used to be enough,
+  which a dungeon is too.
 - **Closed for later.** `touch_fire`, `touch_force` and `touch_snake` stay closed by
   way (`player/orders.LATER`; opened and gone since stage 5), as `touch` itself is open for the rod of Kings.
 - **A fountain is for a party that holds a torch** (the controller, 2026-12-20). The
@@ -600,8 +600,8 @@ Ranked. Each has the writer's pick.
 4. **Resting below ground.** A dungeon ages the party every 4th turn, as a town does,
    and no fight starts on a square that is not empty floor. Picked: waiting for the
    chest spell's magic is done on the chest's square (the user's chest rule); every
-   other rest leaves the dungeon first. The other choice: let `rest_in` count such a
-   square as indoors.
+   other rest leaves the dungeon first. The other choice: count such a square
+   as a town is counted.
 5. **Which dungeon a raid goes to.** Today the nearest by cost; AP1 knew Dardin's Pit
    pays best. Picked: leave it for now, and bring it back with real raid figures.
 6. **The wind's 8 turns** (your figure of 2026-12-01 for AP1): keep it as the route's

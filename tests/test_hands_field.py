@@ -377,26 +377,20 @@ def test_a_rest_in_a_town_stays_there(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)
     castle(play)
-    end, keys = run(play, ordered(full, Order("rest_in", "heal_mp", None, 20)))
+    end, keys = run(play, ordered(full, Order("rest", "heal_mp", None, 20)))
     assert end == Done() and look(play.sm).place == "town" and member(play, CLERIC).mp == 20
     assert set(keys) == {"space"} and AGE_EVERY_OFF_SOSARIA * 14 <= len(keys) <= AGE_EVERY_OFF_SOSARIA * 15  # a point every 4th turn, 15 outside
 
 
-def test_a_rest_in_a_town_is_not_taken_outside(play, full):
-    fed(play)
-    magic_of(play, CLERIC, 5)
-    assert run(play, ordered(full, Order("rest_in", "heal_mp", None, 20))) == (Failed("not in a town"), [])
-
-
-@pytest.mark.parametrize("job, end", [("rest", Failed("in reach")), ("rest_here", Failed("in reach")), ("rest_in", Failed("not in a town"))])
-def test_no_rest_passes_a_turn_in_a_shots_reach(play, full, job, end):
+@pytest.mark.parametrize("job", ["rest", "rest_here"])
+def test_no_rest_passes_a_turn_in_a_shots_reach(play, full, job):
     """On a shore a pirate's shots reach: no turn passed."""
     fed(play)
     magic_of(play, CLERIC, 5)
     monsters(play, ("pirate", 52, 38))
     at(play, 48, 37)
     assert in_reach(look(play.sm), (48, 37), full)
-    assert run(play, ordered(full, Order(job, "heal_mp", None, 20))) == (end, [])
+    assert run(play, ordered(full, Order(job, "heal_mp", None, 20))) == (Failed("in reach"), [])
 
 
 @pytest.mark.parametrize("need, status", [("hp", Status.GOOD), ("cured", Status.POISONED), ("alive", Status.DEAD)])

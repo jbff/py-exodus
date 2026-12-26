@@ -269,6 +269,11 @@ def by_hand(view: View, food: int) -> bool:
     return not casters or too_poor(view) or any(m.poisoned or m.food < food for m in living)
 
 
+def _in_town(view: View) -> bool:
+    """In a town or in Lord British's castle."""
+    return view.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)
+
+
 def _poison_waits(view: View) -> bool:
     """In a dungeon, and somebody living has a pool deep enough for the cure
     (ALCORT): whoever is poisoned can be cured by it on the way out."""
@@ -297,11 +302,12 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "sold_out": lambda v, n: int(not v.spares),
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
-    "ashore": lambda v, n: int("on_isle" not in v.signals),
+    # In a town no turn of Sosaria goes by, so its whirlpool takes no ship.
+    "ashore": lambda v, n: int("on_isle" not in v.signals or _in_town(v)),
     "opened": lambda v, n: int("chest" not in v.signals),
     "chest_seen": lambda v, n: int("chest" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
-    "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)),  # or Lord British's castle
+    "in_town": lambda v, n: int(_in_town(v)),
     "held_in": lambda v, n: int(v.at.map_id in HOLDS),
     "poison_waits": lambda v, n: int(_poison_waits(v)),
     "free_to_cure": lambda v, n: int(v.at.map_id not in HOLDS and not _poison_waits(v)),

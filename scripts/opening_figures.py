@@ -53,7 +53,7 @@ from py_exodus.quest import costs as cost_table, tree  # noqa: E402
 
 #: The keys the opening measures, and the levels it measures them at: the
 #: cost table's first band.
-KEYS = ("hunt", "town", "rest", "rest_town", "rest_heal", "rest_heal_town", "cast", "cast_heal", "sell")
+KEYS = ("hunt", "town", "rest", "rest_heal", "cast", "cast_heal", "sell")
 TOP = cost_table.load().uppers[0]
 
 

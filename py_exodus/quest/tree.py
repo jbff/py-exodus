@@ -59,7 +59,6 @@ POISON_TOLL = "poison"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
 PER_ASK = (REST, HEALS)
 CHEST_MAGIC = "open_mp"  # the need of the magic for the chest spell
-INDOORS = "indoors"  # the need of a rest in a town, where one turn in four counts
 
 
 @dataclass(frozen=True)
@@ -257,7 +256,7 @@ class Tree:
             return replace(ask, at_least=heal_magic(view, self.test_of(asked, way)))
         if ask.outing != REST:
             return ask
-        # The raw turns on Sosaria, on purpose: rest_length's x4 indoors is
+        # The raw turns on Sosaria, on purpose: the x4 off it (``slowed``) is
         # only the clock, and the food eaten is the same.
         turns = rest_turns(view, self.test_of(asked, way))
         if turns == math.inf:  # a rest that never meets it is closed by its length
@@ -275,13 +274,11 @@ class Tree:
 
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
         """The turns ``way``, a rest, takes for ``asked``: the game's
-        (quest/view ``rest_turns``), four times as many in a town or on Ambrosia,
-        where one turn in four counts; no end of them if it never meets it. It is
+        (quest/view ``rest_turns``), four times as many on Ambrosia,
+        where one turn in four counts (in a town: ``slowed``); no end of them if it never meets it. It is
         the whole rest's for one that stops at "up_to" as well: what it
         leaves is still to be healed, so it is no cheaper than it is."""
-        indoors = Ask(INDOORS) in way.needs
-        slow = indoors or _on_ambrosia(view)
-        return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if slow else 1)
+        return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if _on_ambrosia(view) else 1)
 
     def refills(self, way: Way, view: View, asked: Ask, outings: int = 1) -> int:
         """The turns a cast that heals waits for its magic between castings

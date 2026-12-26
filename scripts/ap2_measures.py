@@ -245,7 +245,7 @@ def health(g: Games) -> list[str]:
                      ", ".join(f"{kind} {n}" for kind, n in unknown.items()) or "none", sum(unknown.values())))  # fmt: skip
         acid = [max(d["lost"]) for d in g.rows["drink"] if any(d["lost"])]
         rows.append(("taster_pct: HP a bad drink took", TREE.taster_pct, spread(acid), len(acid)))
-    for name, ways, healed in (("a fountain", ("fountain",), 1), ("a rest", ("rest_heal", "rest_heal_town", "rest_near_death"), 1),
+    for name, ways, healed in (("a fountain", ("fountain",), 1), ("a rest", ("rest_heal", "rest_near_death"), 1),
                                ("a spell", ("cast_heal",), 1), ("a healer", ("pay_heal", "pay_heal_poor"), 1)):  # fmt: skip
         of = [o for o in g.of(*ways) if o.get("healed")]
         if of:
