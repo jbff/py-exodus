@@ -11,6 +11,8 @@ from functools import lru_cache, partial
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import Spell, Transport, sosaria_offset, sosaria_steps
 from py_exodus.entities import risk
+from py_exodus.entities.party import HEAL_EVERY
+from py_exodus.entities.upkeep import hp_at
 from py_exodus.hands import gates, look_round
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -116,6 +118,23 @@ def rest(order: Order, sight: Sight, chart: Chart) -> Next:
     end = rest_here(order, sight, chart)
     out = isinstance(end, Do) and sight.place == "dungeon"
     return out and enter(order, sight, chart, SOSARIA) or end
+
+
+def rest_safe(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The rest of a party with someone near death: in a town or castle it
+    knows, when the way to its gate is shorter than the rest is long (the
+    user, 2026-12-25). Nobody attacks there; out on Sosaria the first
+    fight finishes a party that weak (16 such rests in 400 games met 29
+    fights, and 5 members died in them; 25 in towns met none). Else, and
+    once it is in, as any rest. Looked at afresh at every turn."""
+    end = rest(order, sight, chart)
+    if not isinstance(end, Do) or sight.place != "surface" or sight.map_id != SOSARIA:
+        return end
+    living = sight.living.values()
+    turns = HEAL_EVERY * max(hp_at(order.amount, m.max_hp, poisoned(m)) - m.hp for m in living)
+    off = frozenset((x, y) for _, x, y in order.sites)
+    way = _way(sight, chart, set(order.towns - off), off)
+    return _into(order, sight, chart, way, off) if way and len(way.squares) < turns else end
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:

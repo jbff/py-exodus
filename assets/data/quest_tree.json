@@ -333,7 +333,7 @@
    "yields": ["hp"]
   },
   "rest_near_death": {
-   "label": "Resting until nobody is near death", "does": "rest", "cost": "rest_heal",
+   "label": "Resting until nobody is near death", "does": "rest_safe", "cost": "rest_heal",
    "needs": [["near_death"]],
    "pack": [["cured"], ["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]], "up_to": "near_death",
    "yields": ["hp"]
