@@ -358,6 +358,7 @@ def test_what_is_said_as_an_emergency_breaks_in_is_noted_all_the_same(assets):
     party(game, (900,) * 4, (0,) * 4)
     cleric = game.party.members[CLERIC].character
     cleric.max_mp = cleric.mp = 99
+    cleric.gold = 100  # the bribe a round of talking takes along
     yew = MAP_NAME_TO_ID["YEW"]
     book, gate = fill.new(), into(game, yew)
     for kind in ("town", "untalked"):

@@ -2275,7 +2275,7 @@ def test_with_no_grocer_known_there_is_something_to_do(p, gold, food):
     v = replace(v, members=tuple(m if m.alive else replace(m, food=0) for m in v.members))
     book = discovery_book()
     book.add("healer", Spot(YEW, 48, 10))
-    earns = food == 45 and gold < 510  # not starving, so the fee and the food's price come first
+    earns = gold < 100 or food == 45 and gold < 510  # a bribe to go into a town with; not starving, the fee and the food too
     assert p.now(v, book).way == ("hunt" if earns else "talk")
     for kind in ("town", "untalked", "unasked", "unseen"):  # and nobody left to ask
         for s in book.spots(kind):
