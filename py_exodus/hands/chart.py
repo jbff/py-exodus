@@ -12,6 +12,7 @@ from py_exodus.assets import AssetManager, TileDef
 from py_exodus.constants import EVOCARE_ROWS, SIZE, SOSARIA, Transport
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.levels import Levels
+from py_exodus.lots import Lots
 from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH
 from py_exodus.world.chests import floor_tile
 from py_exodus.world.loader import MapLoader
@@ -40,7 +41,7 @@ _WITH_EDGE = tuple((x, y) for y in range(-1, SIZE + 1) for x in range(-1, SIZE +
 
 
 class Chart:
-    def __init__(self, assets: AssetManager | None = None) -> None:
+    def __init__(self, assets: AssetManager | None = None, lots: Lots | None = None) -> None:
         self._loader = MapLoader(assets or AssetManager())
         self._assets = self._loader.asset_mgr
         #: By map, the tile on each square, row after row; None: not known.
@@ -55,7 +56,8 @@ class Chart:
         #: a table made from the chart is stale once it has moved. A chart
         #: given its squares whole (``full``, ``from_dict``) begins at 0.
         self.changes = 0
-        self.levels = Levels(self._assets)  # the dungeons
+        self.lots = lots or Lots()  # what settles a tie, for all who ask the chart
+        self.levels = Levels(self._assets, self.lots)  # the dungeons
 
     @classmethod
     def full(cls, assets: AssetManager | None = None) -> Chart:
@@ -68,9 +70,9 @@ class Chart:
         return chart
 
     @classmethod
-    def blank(cls, assets: AssetManager | None = None) -> Chart:
+    def blank(cls, assets: AssetManager | None = None, lots: Lots | None = None) -> Chart:
         """Discovery: nothing is."""
-        return cls(assets)
+        return cls(assets, lots)
 
     # --- learning --------------------------------------------------------------
 
@@ -315,8 +317,8 @@ class Chart:
         return {str(m): [numbers.get(name) for name in land] for m, land in self._lands.items()}
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], assets: AssetManager | None = None) -> Chart:
-        chart = cls(assets)
+    def from_dict(cls, data: dict[str, Any], assets: AssetManager | None = None, lots: Lots | None = None) -> Chart:
+        chart = cls(assets, lots)
         names = {t.index: t.name for t in chart._assets.tile_defs.values()}
         chart._lands = {int(m): [names.get(n) for n in land] for m, land in data.items()}
         return chart

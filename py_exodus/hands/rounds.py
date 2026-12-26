@@ -10,9 +10,10 @@ four shifts, and what is in sight from a square is one number.
 """
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable
+from collections.abc import Callable, Collection, Iterable
 from functools import lru_cache
 from heapq import heapify, heappop, heapreplace
+from typing import Any
 
 from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square
 from py_exodus.hands.eyes import REACH
@@ -41,12 +42,14 @@ def showing(chart: Chart, map_id: int, stops: Iterable[Square], squares: Collect
 def plan(chart: Chart, map_id: int, here: Square, street: Collection[Square], squares: Collection[Square], seen: Collection[Square], taken: Collection[Square]) -> list[Square]:  # fmt: skip
     """The round from ``here`` over the ``street`` for the ``squares``: one
     of them that has been ``seen`` is stood on, any other only has to come in
-    sight, from where nobody stands (``taken``). Those with no way to them are left out."""
+    sight, from where nobody stands (``taken``). Those with no way to them are
+    left out. What is as good as each other falls by the chart's lots."""
     ground = _bits(street) | _bit(here)
     steps = _steps(ground, here, ground)
     stand = [at for at in sorted(squares) if at in seen and at in steps]
     free = {at: n for at, n in steps.items() if at not in taken}
-    stops = [*stand, *_lookouts(_views(chart.land(map_id)), _bits(set(squares).difference(seen)), stand, free)]
+    views, unseen = _views(chart.land(map_id)), _bits(set(squares).difference(seen))
+    stops = chart.lots.mixed([*stand, *_lookouts(views, unseen, stand, free, chart.lots.rank)])
     if not stops:
         return []
     outs = [at for at in street if any(chart.takes_away(map_id, at[0] + dx, at[1] + dy) for dx, dy in BESIDE)]
@@ -146,23 +149,26 @@ def _shown(hiding: tuple[int, ...]) -> tuple[int, ...]:
     return tuple(sum(1 << i for i in across if not hidden[j * len(across) + i]) for j in across)
 
 
-def _lookouts(views: _Views, unseen: int, stand: Iterable[Square], steps: dict[Square, int]) -> list[Square]:
+def _lookouts(
+    views: _Views, unseen: int, stand: Iterable[Square], steps: dict[Square, int], rank: Callable[[Square], Any]
+) -> list[Square]:
     """Squares that between them show the ``unseen``, with those the party
-    is to ``stand`` on anyway: each the one that shows the most of the rest."""
+    is to ``stand`` on anyway: each the one that shows the most of the rest,
+    then the nearest, then the first by ``rank``."""
     for at in stand:
         unseen &= ~views[at]
     if not unseen:
         return []
     found = []
-    heap = [(-new, n, at) for at, n in steps.items() if (new := (views[at] & unseen).bit_count())]
+    heap = [(-new, n, rank(at), at) for at, n in steps.items() if (new := (views[at] & unseen).bit_count())]
     heapify(heap)
     while unseen and heap:
-        most, n, at = heap[0]
+        most, n, place, at = heap[0]
         new = (views[at] & unseen).bit_count()
         if not new:
             heappop(heap)
         elif new < -most:  # it showed more before
-            heapreplace(heap, (-new, n, at))
+            heapreplace(heap, (-new, n, place, at))
         else:
             heappop(heap)
             found.append(at)

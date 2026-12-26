@@ -299,7 +299,8 @@ already treats a gate to an unknown site as leading elsewhere (`gates.py:58-66`)
 
 **Looking round.** A square the party can stand on and knows a way to, beside one it
 has not seen, is a frontier square. Looking round walks to the nearest, again and
-again. Standing there shows the squares beside it, so the frontier always shrinks. It
+again; of squares as near as each other the game's own number picks one (the hands'
+design, 3.1). Standing there shows the squares beside it, so the frontier always shrinks. It
 is the old autoplay's frontier (`autoplay/discovery.py:434-479`) without its cache and
 bit map: the Chart is the record.
 

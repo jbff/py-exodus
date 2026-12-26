@@ -4,6 +4,8 @@ import importlib.util
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
+
 from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands import look_round
 from py_exodus.hands.answers import Done, Failed, Press
@@ -13,6 +15,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find
+from py_exodus.lots import Lots
 from py_exodus.quest.book import UNSEEN, UNSEEN_SEA
 from py_exodus.quest.view import Spot
 from py_exodus.world.field_of_view import compute_fov
@@ -153,11 +156,12 @@ def explorer(assets, seed, level=5):
     return script.party_at(seed, level, assets)
 
 
-def test_looking_round_never_goes_back_and_forth(assets):
+@pytest.mark.parametrize("number", [None, 1, 2, 3])
+def test_looking_round_never_goes_back_and_forth(assets, number):
     """A real game, seed 0, level 5: given only the order to look over the
-    home region, again as each ends, for 400 keys."""
+    home region, again as each ends, for 400 keys. Whatever its number (lots.py)."""
     sm, party = explorer(assets, 0)
-    chart = Chart.blank(assets)
+    chart = Chart.blank(assets, Lots(number))
     hands = Hands(chart)
     unknown, squares, keys = [], [], 0
     for _ in range(400 * 60):
@@ -169,9 +173,9 @@ def test_looking_round_never_goes_back_and_forth(assets):
             keys += 1
             squares.append((party.x, party.y))
             unknown.append(sum(chart.tile(SOSARIA, x, y) is None for x, y in box(32, 47, 16, 31)))
-        if keys == 400 or answer == Done():
+        if keys == 400 or answer in (Done(), Failed("no way")):  # all of it that can be got to
             break
-    assert unknown == sorted(unknown, reverse=True)
+    assert unknown == sorted(unknown, reverse=True) and unknown[-1] < 20
     assert not any(a == b == c for a, b, c in zip(squares, squares[1:], squares[2:]))
     assert not any(a == c and b == d and a != b for a, b, c, d in zip(squares, squares[1:], squares[2:], squares[3:]))
 

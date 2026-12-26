@@ -582,7 +582,7 @@ The party:
 | `overworld` | `monsters`: each one's `name`, `tile` and square. `whirlpool`: its square, `x` and `y`, and the way it drifts, `dx` and `dy`. |
 | `discovery` | The notebook (`F5`), once begun |
 | `autoplay_version` | The autoplay this game goes by, `2.0` or `1.0`, once one has played it |
-| `autoplay2` | What Autoplay 2.0 has found out, in a Discovery game it plays |
+| `autoplay2` | What Autoplay 2.0 has found out, in a Discovery game it plays, and `lots`, the number by which its equal choices fall |
 | `objects_map_id`, `sosaria_objects`, `whirlpool_return` | Used while the party is on Ambrosia. Leave them alone. |
 
 A character, in either file:

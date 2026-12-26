@@ -18,6 +18,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands.eyes import SOMETHING, Member, Sight
+from py_exodus.lots import Lots
 from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import (
     DOORWAY_TILES,
@@ -65,8 +66,9 @@ class Tables:
 
 
 class Levels:
-    def __init__(self, assets: AssetManager) -> None:
+    def __init__(self, assets: AssetManager, lots: Lots | None = None) -> None:
         self._assets = assets
+        self.lots = lots or Lots()  # the Chart's
         #: What each square is when a visit begins; not in it: not known.
         self._tiles: dict[Place, DungeonTile] = {}
         #: What this visit has changed: a chest taken, a trap sprung, a
@@ -305,8 +307,8 @@ class Levels:
         }
 
     @classmethod
-    def from_dict(cls, data: dict[str, Any], assets: AssetManager) -> Levels:
-        levels = cls(assets)
+    def from_dict(cls, data: dict[str, Any], assets: AssetManager, lots: Lots | None = None) -> Levels:
+        levels = cls(assets, lots)
         levels._tiles = {(m, z, x, y): DungeonTile[name] for m, z, x, y, name in data["tiles"]}
         levels._plans = {(m, z) for m, z in data["plans"]}
         levels.words = {(m, z, x, y): tuple(said) for m, z, x, y, said in data["words"]}

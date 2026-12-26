@@ -101,6 +101,18 @@ one rule for every town and both castles (`hands/rounds.py`), read off the map, 
 no list of towns. It need not be the shortest walk; it must make sense to someone
 watching. Behind locked doors the party cannot plan, and goes to the nearest.
 
+**Equal choices fall by the dice in discovery (user, 2026-12-26):** first "heading
+through the gate", then "making different judged-equal choices randomly". It holds
+wherever a discovery party chooses a square, a way or a place: in towns and castles,
+on Sosaria and Ambrosia, below ground (`lots.py`). Only what is exactly as good counts
+as equal. The dice are thrown once: each new game has one number, saved with it, that
+settles all its ties, so none turns the party to and fro. It is read off the state of
+the game's own dice without throwing them, so a seed still plays one game and the
+monsters' luck is not touched. Of squares as near as each other it gives a shuffled
+order; of ways as short as each other it only turns or mirrors the order, so the party
+still walks in straight lines. A walkthrough has no number, nor has a discovery saved
+before this: there the first in order is taken, as before.
+
 The line between them: a party can stroll round a place where people leave it alone.
 Which kind a place is stands in the data with the place; the code has no exception
 for it. The Castle of Death measured on its map, without its monsters: 95 steps to

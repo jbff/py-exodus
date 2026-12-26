@@ -105,7 +105,7 @@ def walk(sight: Sight, chart: Chart, squares: Set[Square], towards: Square | Non
     else:
         on = sea.lands(chart, sight.map_id)
         mine = [at for at in squares if here in on and on.get(at) == on[here]]
-        goals = (min(mine or squares, key=lambda at: (sosaria_steps(at, towards), at)),)
+        goals = (min(mine or squares, key=lambda at: (sosaria_steps(at, towards), chart.lots.rank(at))),)
     trip = f"look {goals[0][0]},{goals[0][1]}" if len(goals) == 1 else "look"
     return Walk(sight.map_id, goals, trip=trip, **terms)  # type: ignore[arg-type]
 

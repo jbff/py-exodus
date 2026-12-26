@@ -54,7 +54,7 @@ class Ways:
     goal; so is the one past a town's edge, which leaves it. A locked door
     takes one of the ``keys`` and is stepped onto from the west or the east,
     but any way with fewer doors is better. Of ways as good as each other, the same one is
-    always chosen.
+    always chosen: in a discovery by its lots (lots.py).
 
     With ``ships``, the squares where a ship lies, the party may change its
     craft on the way: go aboard on one of them, and leave the ship on any
@@ -84,13 +84,19 @@ class Ways:
         self._queue: defaultdict[int, list[_Node]] = defaultdict(list)
         self._steps, self._in_hand = 0, iter([self._start])
         self._reached: dict[Square, tuple[int, _Node]] = {}  # the squares done with, and the cheapest way there
+        lines = chart.lots.lines
+        self._order = lines and (lambda at: (lines[at[:2]], at[2]))  # of those of the same cost
 
     def to(self, goals: Iterable[Square]) -> Route | None:
         """The cheapest way to the nearest of ``goals``, or None."""
         ends = {self._chart.on_map(self._map_id, *goal) for goal in goals}
-        found = min((self._reached[at] for at in ends if at in self._reached), default=None) or self._go_on(ends)
+        found = self._nearest(self._reached[at] for at in ends if at in self._reached) or self._go_on(ends)
         # No other way has fewer doors.
         return Route(_back(self._came, found[1]), found[0]) if found and found[0] // DOOR <= self._keys else None
+
+    def _nearest(self, found: Iterable[tuple[int, _Node]]) -> tuple[int, _Node] | None:
+        rank = self._chart.lots.rank
+        return min(found, key=lambda way: (way[0], rank(way[1][:2]), way[1]), default=None)
 
     def _go_on(self, ends: Set[Square]) -> tuple[int, _Node] | None:
         """Further out, to the first of ``ends``; None: there is no way to any."""
@@ -98,13 +104,14 @@ class Ways:
         dearer = frozenset().union(*self._terms)  # where it is not the ground alone that counts
         goes_round = self._chart.wraps(self._map_id)
         beside = {craft: _beside(goes_round, craft) for craft in self._grounds}
+        there: list[tuple[int, _Node]] = []  # the ends as near as each other
         while True:
             at = next(self._in_hand, None)
             if at is None:
-                if not queue:
-                    return None
+                if there or not queue:
+                    return self._nearest(there)
                 self._steps = min(queue)
-                self._in_hand = iter(sorted(queue.pop(self._steps)))
+                self._in_hand = iter(sorted(queue.pop(self._steps), key=self._order))
                 continue
             steps = self._steps
             if steps > best[at]:
@@ -129,7 +136,9 @@ class Ways:
                     best[to], came[to] = steps + 1, at
                     queue[steps + 1].append(to)
             if square in ends:
-                return steps, at
+                if not self._chart.lots:
+                    return steps, at
+                there.append((steps, at))
 
 
 def yells(chart: Chart, map_id: int, marks: Set[str], word: str) -> dict[Square, Square]:

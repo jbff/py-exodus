@@ -18,6 +18,7 @@ from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand, rations_eaten
+from py_exodus.lots import Lots
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
@@ -85,9 +86,10 @@ class _Plan(NamedTuple):
 
 
 class Planner:
-    def __init__(self, tree: Tree, costs: Costs) -> None:
+    def __init__(self, tree: Tree, costs: Costs, lots: Lots | None = None) -> None:
         self.tree = tree
         self.costs = costs
+        self._lots = lots or Lots()  # for places as near as each other
         self.errands: list[Errand] = []  # the last is being done
         self._clock = 0
         # (way, spot, whether that is only where the party stood) -> the book's
@@ -628,6 +630,7 @@ class Planner:
         return (None,) if way.spot is None else self._book.spots(way.place(need))
 
     def _nearest(self, way: Way, spots: Iterable[Spot | None]) -> Spot | None:
+        spots = self._lots.mixed(spots, lambda s: (s.x, s.y))
         return min(spots, key=lambda s: self._travel(s, way.spot) + self._risk(way, s), default=None)
 
     def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips) and the way's own stakes, as

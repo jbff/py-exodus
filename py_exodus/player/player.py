@@ -39,6 +39,7 @@ from py_exodus.hands.fire import aimed_at
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
+from py_exodus.lots import Lots
 from py_exodus.player.orders import opened, order_for
 from py_exodus.player.pen import Pen
 from py_exodus.player.trips import Trips
@@ -83,8 +84,8 @@ class _Out:
 class Player:
     def __init__(self, assets: AssetManager, book: Book, chart: Chart | None = None) -> None:
         self.book = book
-        self.planner = Planner(opened(tree.load()), costs.load())
         self.chart = chart if chart is not None else Chart.full(assets)
+        self.planner = Planner(opened(tree.load()), costs.load(), self.chart.lots)
         self.hands = Hands(self.chart, book)
         self.trips = Trips(self.chart, self.planner.tree, book)
         self.pen = Pen(book, self.chart, self.planner.tree)
@@ -95,9 +96,10 @@ class Player:
     @classmethod
     def new(cls, assets: AssetManager, *, discovery: bool = False) -> Player:
         """A new game's player. Walkthrough: it knows everything. Discovery:
-        only the hunting grounds, and nothing of the map."""
+        only the hunting grounds, and nothing of the map; and it has a number
+        of its own, by which choices as good as each other fall (lots.py)."""
         if discovery:
-            return cls(assets, fill.new(), Chart.blank(assets))
+            return cls(assets, fill.new(), Chart.blank(assets, Lots.thrown()))
         return cls(assets, fill.everything(), Chart.full(assets))
 
     def step(self, sm: Any) -> Answer:
@@ -236,21 +238,23 @@ class Player:
         }
 
     def known(self) -> dict:
-        """What the party knows, without what it is about: for a game's save."""
-        return {"book": self.book.to_dict(), "chart": self.chart.to_dict(), "levels": self.chart.levels.to_dict()}
+        """What the party knows, without what it is about: for a game's save. A discovery's number goes with it."""
+        known = {"book": self.book.to_dict(), "chart": self.chart.to_dict(), "levels": self.chart.levels.to_dict()}
+        return {**known, "lots": self.chart.lots.number} if self.chart.lots else known
 
     @classmethod
     def knowing(cls, data: dict, assets: AssetManager) -> Player:
         """A fresh player that knows what another did (``known``). A game
-        saved before the chart was kept knows everything of the map."""
+        saved before the chart was kept knows everything of the map; one from
+        before there were lots goes on without."""
         book = Book.from_dict(data["book"])
         for kind in (GROUND, COAST):  # a book saved before there were hunting grounds
             for ground in fill.new().spots(kind):
                 book.add(kind, ground)
         chart = None
         if "chart" in data:
-            chart = Chart.from_dict(data["chart"], assets)
-            chart.levels = Levels.from_dict(data["levels"], assets)
+            chart = Chart.from_dict(data["chart"], assets, Lots(data.get("lots")))
+            chart.levels = Levels.from_dict(data["levels"], assets, chart.lots)
         return cls(assets, book, chart)
 
     @classmethod

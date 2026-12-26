@@ -65,11 +65,16 @@ def find(
     """The cheapest way from ``start`` to the nearest of ``goals``, whichever
     way the party faces there, or None; a way that keeps to the top
     ``depth`` levels. Its cost is in turns. Of ways as good as each other,
-    the same one is always chosen."""
+    the same one is always chosen: in a discovery by its lots (lots.py)."""
+    there: list[Place] = []  # the goals as near as each other
     for cost, at, came in spread(levels, map_id, start, members, depth):
+        if there and cost > least:
+            break
         if at[:3] in goals:
-            return Route(_back(came, at), cost)
-    return None
+            there, least, ways = [*there, at], cost, came
+            if not levels.lots:
+                break
+    return Route(_back(ways, levels.lots.mixed(there, lambda at: at[:2])[0]), least) if there else None
 
 
 def spread(
@@ -79,13 +84,14 @@ def spread(
     levels, the nearest first: what
     the cheapest way to it costs, the place, and where each place so far
     was come to from."""
-    led = _led(levels, map_id, depth, members)
+    led, lines, facings = _led(levels, map_id, depth, members), levels.lots.lines, levels.lots.facings
+    order = lines and (lambda at: (lines[at[:2]], at[2], facings[at[3]]))
     came: dict[Place, Place] = {}
     best = {start: 0}
     queue = defaultdict(list, {0: [start]})  # by cost: no key counts for nothing, so none is added to those in hand
     while queue:
         cost = min(queue)
-        for at in sorted(queue.pop(cost)):
+        for at in sorted(queue.pop(cost), key=order):
             if cost > best[at]:
                 continue
             yield cost, at, came
