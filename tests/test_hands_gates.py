@@ -413,6 +413,36 @@ def test_from_a_ship_in_a_closed_lake_it_goes_ashore_to_the_gate(play, full, cra
     assert end == Done() and SITES[5] in squares
 
 
+@pytest.mark.parametrize("start", [(8, 54), (9, 55)])
+def test_with_a_ship_across_the_water_and_then_the_gate(play, full, start):
+    """Discovery seeds 1305 and 93 (2026-12-26): on the shore west of the
+    Castle's closed lake, with its ship beside them, the parties saw no way
+    anywhere to the end of the game. The ship takes them to the gate."""
+    ship, goal = (10, 55), (40, 57)
+    play.party.x, play.party.y = start
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 47, 55
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 10, "y": 55}]
+    go = trip(full, goal)
+    go.ships = {ship}
+    end, _, squares = walk(play, go, full)
+    assert end == Done() and ship in squares and SITES[5] in squares
+
+
+def test_a_ship_is_gone_to_for_a_gate_only_with_no_other_way(play, full):
+    """Where the party has a way, by land, by ship alone or by the gates it can
+    walk to, no way with a ship before a gate is looked for."""
+    here, ship, goal = (9, 55), (10, 55), {(40, 57)}
+    play.party.x, play.party.y = here
+    sight = look(play.sm)
+    assert gates.way_over(sight, full, here, goal, sites=SITES) is None  # it has no ship
+    assert gates.way_over(sight, full, here, goal, ships={(4, 7)}, sites=SITES) is None  # nor one it can get to
+    assert gates.way_over(sight, full, here, goal, ships={ship}, sites={}) is None  # or knows of no gate
+    assert gates.way_over(sight, full, here, goal, ships={ship}, sites=SITES)
+    on = lands(full, SOSARIA)
+    assert not gates.linked(full, SITES, here, goal) and gates.linked(full, SITES, here, goal, {ship})
+    assert gates._ashore(full, here) == {on[here]} and gates._ashore(full, here, {ship}) == gates._ashore(full, ship) >= {on[here], on[SITES[5]]}
+
+
 def test_from_a_ship_it_goes_ashore_only_where_it_can_stand(full):
     """The lands a party on the water has are those with a square beside
     that water it can walk on: a mountain is none."""

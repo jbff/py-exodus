@@ -16,7 +16,8 @@ From a site the gates lead to three numbers at most (``web``), so the party
 knows the way between any two numbers before it has seen either site. A way
 takes as many gates as it needs, on foot or on a horse: by land to the first
 site (from a ship, or on foot on its square, ashore first), by land from the last or in a ship that lies by that land, both known,
-and between two by land or by waiting where it landed. It is a route with the square each gate leads to after its
+and between two by land or by waiting where it landed. With no other way at all,
+it goes to a site with a ship that lies by the land it is on. It is a route with the square each gate leads to after its
 site's; for a site known only by its number, ``unseen`` stands there. The
 party learns its square as it lands, and the way is worked out again.
 """
@@ -282,7 +283,8 @@ def way(
 ) -> Route | None:  # fmt: skip
     """The way there: by land if there is any, and from aboard by ship; else
     the cheapest by ship or by the gates, a turn of waiting for a gate counted as a
-    step. ``look(start, goals, off, ships)`` finds the cheapest without a
+    step; with none of these, by a ship to a gate and on (discovery seeds 1305
+    and 93, 2026-12-26). ``look(start, goals, off, ships)`` finds the cheapest without a
     gate, never on ``off``; with no ``ships`` (None), in the craft it is in,
     or the ``craft`` given."""
     as_it_is = look(start, goals, frozenset(), ships if aboard else None)
@@ -291,7 +293,9 @@ def way(
     by_sea = look(start, goals, frozenset(), ships) if ships and not aboard else None
     ends = goals | chart.beside(SOSARIA, ships) if ships else goals  # the last gate's land has one of these
     by_gates = _by_gates(chart, look, start, goals, table, phase, ships, aboard) if linked(chart, table, start, ends) else None
-    return min(filter(None, (by_sea, by_gates)), key=lambda route: route.steps, default=None)
+    if by_sea or by_gates or not ships or not linked(chart, table, start, ends, ships):
+        return min(filter(None, (by_sea, by_gates)), key=lambda route: route.steps, default=None)
+    return _by_gates(chart, look, start, goals, table, phase, ships, aboard, ships)
 
 
 def way_over(
@@ -324,22 +328,25 @@ def way_over(
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
 
 
-def linked(chart: Chart, table: Sites, start: Square, goals: Set[Square]) -> bool:
-    """Whether the gates lead from the land ``start`` is on to one with a
-    goal: each has a site that is known. From any number they lead to all."""
+def linked(chart: Chart, table: Sites, start: Square, goals: Set[Square], sails: Set[Square] = frozenset()) -> bool:
+    """Whether the gates lead from the land ``start`` is on, or one the ships
+    of ``sails`` take it to (``_ashore``), to one with a goal: each has a site
+    that is known. From any number they lead to all."""
     if not table:
         return False
     on = lands(chart, SOSARIA)
     known = {on.get(at) for at in table.values()} - {None}
-    return not known.isdisjoint(_ashore(chart, start)) and not known.isdisjoint(on.get(at) for at in goals)
+    return not known.isdisjoint(_ashore(chart, start, sails)) and not known.isdisjoint(on.get(at) for at in goals)
 
 
-def _ashore(chart: Chart, start: Square) -> set[Square]:
-    """The land ``start`` is on, as ``lands`` has it. A party on the water, aboard or
-    on foot on a ship's square, has every land it can step onto from there or sail to."""
+def _ashore(chart: Chart, start: Square, sails: Set[Square] = frozenset()) -> set[Square]:
+    """The land ``start`` is on, as ``lands`` has it, and those that the ships
+    of ``sails`` that lie by it can sail to. A party on the water, aboard or on
+    foot on a ship's square, has every land it can step onto from there or sail to."""
     on = lands(chart, SOSARIA)
     if not afloat(chart, SOSARIA, start):
-        return {on[start]}
+        moored = (ship for ship in sails if on[start] in map(on.get, chart.beside(SOSARIA, {ship})))
+        return {on[start]}.union(*(_ashore(chart, ship) for ship in moored))
     shores = _shores(chart, chart.land(SOSARIA))
     if start not in shores:
         sea = chart.walks(SOSARIA, {start}, Transport.SHIP)
@@ -360,19 +367,19 @@ def _shores(chart: Chart, land: tuple[str | None, ...]) -> dict[Square, set[Squa
 
 def _by_gates(
     chart: Chart, look: Callable[..., Route | None], start: Square, goals: Set[Square], table: Sites, phase: int,
-    ships: Set[Square], aboard: bool,
+    ships: Set[Square], aboard: bool, sails: Set[Square] = frozenset(),
 ) -> Route | None:  # fmt: skip
     """The cheapest way by the gates, however many, and from the last by land
     or, where there is no way by land, with one of ``ships`` that lies by the
-    land it leads to. No other site is walked over on the way to one: a gate
-    might open there."""
+    land it leads to. To a gate it goes by land, or with one of ``sails``. No
+    other site is walked over on the way to one: a gate might open there."""
     on = lands(chart, SOSARIA)
     moored = {on.get(at) for at in chart.beside(SOSARIA, ships)} - {None} if ships else set()
 
     landed = partial(look, craft=Transport.FOOT) if aboard else look  # no gate takes the ship along
 
     def walks(at: Square, look: Callable[..., Route | None] = landed) -> Walks:
-        ashore, by = _ashore(chart, at), ships if afloat(chart, SOSARIA, at) else None  # from the water, it may sail to the shore
+        ashore, by = _ashore(chart, at, sails), ships if afloat(chart, SOSARIA, at) else sails or None  # from the water it may sail ashore
         near = {n: site for n, site in table.items() if on.get(site) in ashore}
         found = ((n, look(at, {site}, frozenset(table.values()) - {site}, by)) for n, site in near.items())
         return [(n, walk) for n, walk in found if walk]
