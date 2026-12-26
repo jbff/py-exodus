@@ -177,6 +177,23 @@ def test_f8_plays_to_the_next_goal_and_stops(app):
     assert party.moves == moves
 
 
+def test_the_panel_never_shows_now_inside_the_next_goal(app, monkeypatch):
+    """On the frame autoplay stops by itself, the line "Next goal" had the
+    title's whole sentence: "Higher level. Now: hunting near a town"."""
+    from py_exodus.ui.party_panel import _Flow
+
+    a = app()
+    _on_sosaria(a)
+    a.internal_surface = pygame.Surface((960, 720))  # the window's own size, for the full panel
+    _key(a, pygame.K_F8, frames=30)
+    drawn, real = [], _Flow.text_clip
+    monkeypatch.setattr(_Flow, "text_clip", lambda s, f, text, *r, **k: (drawn.append(text), real(s, f, text, *r, **k))[1])
+    a.autoplay.one_goal = "another"  # so the goal it has now is the next one
+    a.run(max_frames=30)
+    assert not a.autoplay.enabled
+    assert drawn and not [t for t in drawn if "Now:" in t]
+
+
 def test_an_emergency_is_not_the_next_goal(app):
     a = app()
     _on_sosaria(a)

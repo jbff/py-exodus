@@ -247,3 +247,4 @@ class Ap2Controller:
         self.one_goal_mode, self.one_goal = False, None
         self._timer = 0.0
         sm.autoplay_enabled = sm.autoplay_one_goal = False
+        sm.autoplay_goal = None  # what it was doing is over: the panel's next goal is not this
