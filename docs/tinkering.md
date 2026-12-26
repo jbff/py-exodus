@@ -39,7 +39,7 @@ There are two autoplays, and most tools work with only one of them:
 | To | Autoplay 2.0 | Autoplay 1.0 |
 |---|---|---|
 | Play a batch | `scripts/ap2_batch.py play` | `python -m py_exodus.autoplay.batch` |
-| Summarize a batch | `scripts/ap2_batch.py wipes`, `scripts/ap2_measures.py` | `scripts/autoplay_atlas.py` |
+| Summarize a batch | `scripts/ap2_batch.py wipes`, `scripts/ap2_atlas.py`, `scripts/ap2_measures.py` | `scripts/autoplay_atlas.py` |
 | Compare two batches | `examples/compare_batches.py`, `scripts/ap2_batch.py same` | `examples/compare_batches.py` |
 | Read one game | A batch's game: open its file. A game you recorded: `examples/read_trace.py` | `examples/read_trace.py` |
 | Step into a game | `scripts/ap2_moment.py` | `python -m py_exodus.autoplay.moment` |
@@ -120,6 +120,26 @@ That game was won at autoplay's 58,244th step, after about a minute of computing
 ```
 uv run python scripts/ap2_batch.py wipes traces/ap2-mine
 ```
+
+`ap2_atlas.py` tells how far the games got and where they dragged: when each milestone came, the last one each lost game reached, and the slowest stretches between two milestones with what the party was doing.
+
+```
+uv run python scripts/ap2_atlas.py traces/ap2-mine
+```
+
+```
+100 games, 97 won, median turn 41,580
+
+milestone         games     quick    median      slow
+ship                100     2,103     4,831     8,781
+...
+mark:kings           97     6,586     7,548     9,099
+...
+the slowest stretches
+  seed 1412: 21,356 turns from the start (0) to ship; hunt 43%, rest_near_death 19%, grocer 17%
+```
+
+`quick` and `slow` are the turns by which the quickest tenth had it, and all but the slowest tenth. `--slow N` lists more stretches, and `--list` adds a line for each game.
 
 `ap2_measures.py` sets each of Autoplay 2.0's numbers beside what the games measured: what an errand really took against what the planner reckoned, food and torches packed against what was used, and so on. A `*` marks a row with 30 cases or more that is off by half or more: a place to look first.
 
@@ -441,6 +461,7 @@ The second column says which autoplay a script plays, measures or reads: 2.0, 1.
 | `watch_ap2.py` | 2.0 | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--kit` plays on until the party has all four Marks and both Exotics; `--win` plays the whole game, and tells the turns of the cure, each trip for stats, the Cards, level 25 and the win; `--discovery` starts it knowing nothing, and with `--win` prints its Book by page at the end: each fact with its line, place and turn, and each town, dungeon and gate with the turn it was seen; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
 | `ap2_batch.py` | 2.0; 1.0 with `--ap1` | Plays whole games of Autoplay 2.0 by the batch (`play --seeds 0-49 --workers 8 --out traces/DIR`, `--discovery`, `--party randomish` for a random party with each seed), each to a win or a wipe, and writes each down: the party every 100 turns, every errand, fight and death, and how a wipe came about, and what each errand, dungeon visit and blow did, for the tuning. `--ap1` plays the old autoplay on the same seeds, with turns, keys and time counted the same way. `same DIR DIR` tells whether two runs of the seeds are the same games, key for key; `wipes DIR` counts the ends and groups the wipes by cause | |
 | `ap2_moment.py` | 2.0 | Plays a seed of `ap2_batch.py` to its first death and opens the game there for you to take over ([Step into a game](#step-into-a-game)) | |
+| `ap2_atlas.py` | 2.0's batches | Tells when the games of a batch came to each milestone, how far the lost ones got, and which stretches were the slowest | |
 | `ap2_measures.py` | 2.0 | Reads the games `ap2_batch.py` wrote and prints each of Autoplay 2.0's settings beside what the games measured: costs, walks, food and torches packed, health lines, budgets ([every setting](analysis/ap2-tunables.md)). `--won` takes the won games only, `--seeds 0-49` a part of them | |
 | `ap2_records.py` | 2.0 | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, each visit to a dungeon, and each new map, blow and fountain | |
 | `watch_sea.py` | 2.0 | The sea day: the trials of the hands aboard a ship. `--voyages 0-19` sails real seas instead, `--gates 0-23` goes to the Dungeon of the Snake and home by moongate from each phase of the moons; `--headless` for no window | |
