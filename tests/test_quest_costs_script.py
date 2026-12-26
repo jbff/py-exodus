@@ -246,7 +246,7 @@ def test_the_file_holds_what_the_script_has_by_hand():
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
     keys = {*script.KEYS, *script.MOONS, *script.costs_towns.LONG_VISITS}
     assert set(data["outcome"]) == keys and set(data["do"]) == keys - set(script.RESTS)
-    assert {k: {row["turns"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}, "dawn_gate": {96}}
+    assert {k: {row["turns"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}}
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
@@ -285,45 +285,40 @@ def test_the_opening_is_a_record_not_applied():
 def test_the_trips_below_ground_are_autoplay_2s_own():
     """scripts/costs_below.py is their one home: the file has its rows,
     each saying where it came from, measured in band 5-9 and a guess
-    elsewhere, in what it takes and in what it brings. The
-    estimates the script falls back on are the same figures."""
+    elsewhere, in what it does to the party."""
     home = script.costs_below
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     applied = script.costs_ships.ships(home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES), script.MIN_SAMPLES)
     assert applied == data  # applied once is applied
-    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "leave"}
-    assert {row["from"] for row in home.BELOW.values()} == {"rig", "rods", "trials"}
+    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short"}
+    assert {row["from"] for row in home.BELOW.values()} == {"rig", "rods"}
     for key, row in home.BELOW.items():
         few = row["n"] < script.MIN_SAMPLES
-        assert ("turns" in row) == (key not in script.costs_games.OUTINGS)  # one home for each
-        if "turns" in row:
-            assert script.ESTIMATES[key] == row["turns"]
-            measured = data["do"][key][home.MEASURED_IN]
-            assert (measured["turns"], measured["n"], measured["from"]) == (row["turns"], row["n"], f"ap2 {row['from']}")
-            assert measured.get("guess", False) == few
-            assert data["do"][key]["1-4"] == {"turns": row["turns"], "n": 0, "from": measured["from"], "guess": True}
+        assert "turns" not in row and key in script.costs_games.OUTINGS  # their one home
         brings = {f: x for f, x in row.items() if f in script.OUTCOME_FIELDS}
         assert all(data["outcome"][key][home.MEASURED_IN][f] == x for f, x in brings.items())
-        if brings:  # what it brings is a guess wherever what it takes is
-            assert data["risk"][key][home.MEASURED_IN] == {"n": row["n"], **({"guess": True} if few else {})}
-            assert data["risk"][key]["1-4"] == {"n": 0, "guess": True}
+        assert data["risk"][key][home.MEASURED_IN] == {"n": row["n"], **({"guess": True} if few else {})}
+        assert data["risk"][key]["1-4"] == {"n": 0, "guess": True}
     assert data["risk"]["raid_short"]["18-25"] == {"n": 0, "guess": True}
-    assert "from" not in data["do"]["raid"]["5-9"]  # the deep raid: no party of AP2's has made one
     assert data["outcome"]["fountain"]["5-9"]["healed"] == script.HEALED["fountain"][1]
 
 
 def test_what_its_outings_take_is_from_its_own_whole_games():
-    """scripts/costs_games.py is their one home: the file has its rows and a
-    short raid's gold, by band, a guess where too few were counted."""
+    """scripts/costs_games.py is their one home: the file has its rows, what
+    the food of a visit is packed for and what a raid brings, by band, a guess where too few were counted."""
     home = script.costs_games
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     assert home.games(json.loads(json.dumps(data)), script.MIN_SAMPLES) == data  # applied once is applied
-    assert "gold" not in script.costs_below.BELOW["raid_short"] and not set(home.OUTINGS) & set(script.costs_towns.LONG_VISITS)
+    assert "gold" not in script.costs_below.BELOW["raid_short"]
+    assert set(home.PACKED) < set(home.VISIT_TURNS) and set(script.costs_towns.LONG_VISITS) < set(home.VISIT_TURNS)
+    for key, bands in home.BRINGS.items():
+        assert all(data["outcome"][key][label][f] == x for label, brings in bands.items() for f, x in brings.items())
     for key, bands in home.OUTINGS.items():
         assert tuple(bands) == script.LABELS and script.ESTIMATES[key] == tuple(steps for steps, _n in bands.values())
         for label, (steps, n) in bands.items():
             guess = {"guess": True} if n < script.MIN_SAMPLES else {}
-            assert data["do"][key][label] == {"turns": steps, "n": n, "from": "ap2 games", **guess}
+            packed = {"packed": list(home.PACKED[key][label])} if key in home.PACKED else {}
+            assert data["do"][key][label] == {"turns": steps, **packed, "n": n, "from": "ap2 games", **guess}
 
 
 def test_the_long_visits_are_autoplay_2s_own():
@@ -335,8 +330,8 @@ def test_the_long_visits_are_autoplay_2s_own():
     assert set(home.LONG_VISITS) == {"talk_locked", "dawn"}
     for key, rows in home.LONG_VISITS.items():
         for label, row in rows.items():
-            assert data["do"][key][label] == {"turns": row["turns"], "n": row["n"], "from": "ap2 visits"}
-        assert data["do"][key]["1-4"]["guess"] and "1-4" not in rows
+            assert data["risk"][key][label] == {"n": row["n"]} and data["outcome"][key][label]["food"] == row["food"]
+        assert data["risk"][key]["1-4"]["guess"] and "1-4" not in rows
 
 
 def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
@@ -359,15 +354,14 @@ def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
 def test_a_touch_is_priced_without_its_way_and_a_visit_with_it():
     """The planner counts the way in to a rod by the hands' route: the
     table's row for a touch, of either depth, is what it takes besides, less
-    than the shortest way in. The exploration of the depths is a whole visit
-    into them, which nobody measured: a guess in every band."""
+    than the shortest way in. The exploration of the depths is a whole
+    dungeon's, and what it does to the party a guess in every band."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
-    do, whole = data["do"], script.costs_below.GUESS["explore_depths"]["turns"]
+    do, whole = data["do"], script.costs_games.OUTINGS["explore_depths"]["1-4"][0]
     for label in script.LABELS:
         for touch in ("mark", "mark_kings"):
-            assert 8 <= do[touch][label]["turns"] < 27  # two keys a member; the Mines' shaft to the rod of Kings
-            assert bool(do[touch][label].get("guess")) == (label != "5-9")
-        assert do["explore_depths"][label] == {"turns": whole, "n": 0, "guess": True} and whole > do["raid"][label]["turns"]
+            assert 0 < do[touch][label]["turns"] < 27  # the Mines' shaft to the rod of Kings
+        assert do["explore_depths"][label]["turns"] == whole > do["raid"][label]["turns"]
         assert data["risk"]["explore_depths"][label] == {"n": 0, "guess": True}
     ways = tree.load().ways
     assert ways["touch_kings"].cost == "mark_kings" and ways["explore_depths"].cost == "explore_depths"

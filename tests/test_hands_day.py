@@ -266,9 +266,10 @@ def test_the_dungeon_day_is_the_seeds(assets):
 def test_autoplay_2_fetches_a_mark_from_the_depths(assets, mark, seed):
     """The planner and the hands together, level 9, one visit to level 8 and
     back, on seeds whose dice start no fight: the way in is the way in the
-    planner counts, and the touch takes what the cost table has."""
+    planner counts, and the touch takes what the cost table has, the middle
+    of the real games' touches, give or take two turns."""
     trials = dungeon.depths_trials
     rod = next(rod for rod in trials.rods(9) if rod.mark == mark)
     trip = trials.play(rod, seed, assets, lambda sm, pressed: None, dungeon.Dice)
     assert (trip.end, trip.fights, trip.dead) == ("out with the Mark", [], [])
-    assert 0 < trip.beyond <= costs.load().do("mark", 9)
+    assert abs(trip.beyond - costs.load().do("mark", 9)) <= 2

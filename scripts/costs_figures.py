@@ -29,18 +29,13 @@ TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 #: Plain estimates, in turns, for what the recordings do not say: searching,
 #: capturing and the rest are not outings the walkthrough makes.
 ESTIMATES = {
-    "set_out": 400,
-    "step": 1, "wait": 1, "castle": 400, "dawn": 150,
-    "hunt": 150, "raid": 400,
-    "fight": 12,
+    "step": 1, "wait": 1, "hunt": 150,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
-ESTIMATES |= {key: row["turns"] for key, row in costs_below.BELOW.items() if "turns" in row}  # as Autoplay 2.0 makes them
 ESTIMATES |= {key: tuple(turns for turns, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
-ESTIMATES |= {key: row["turns"] for key, row in costs_below.GUESS.items()}
 #: The healer the table assumes, by band: their magic, and a member's HP.
 _HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))
 
@@ -173,23 +168,22 @@ NOTE = (
     "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
     "the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 600 and 100 whole games of its own, "
-    "by band (spells, chests, a fountain, a torch, digging, a town, a shop's counter, selling, talking, Ambrosia, "
-    "exploring, the short raid and its gold, and the best rate of gold: scripts/costs_games.py). from: ap2 rig, ap2 rods and ap2 trials "
-    "mark the trips below ground as Autoplay 2.0 makes them (the Marks, "
-    "what else a short raid brings, leaving), measured in band "
+    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 600 whole games of its own, "
+    "by band, with the gold a raid brings, a long one's experience, and the best rate of gold (scripts/costs_games.py); "
+    "packed: the turns on Sosaria and off it that the food for a visit is packed for, the 90th percentile's, not the median's. "
+    "What the trips to the Marks do to the party, and what else a short raid brings, is measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "
     "trials, and a guess from there in the other bands (scripts/costs_below.py); "
     "what such a row brings is marked in risk, with how many outings it is from. "
     "mark is the trips to the rods of the depths, mark_kings the one to the rod of "
     "Kings: the steps they take beyond the way in, which is counted apart, as a "
-    "fountain's are. A raid's and an exploration's are the whole visit's. Nobody has "
-    "measured explore_depths, the levels below a dungeon's top: it has the old autoplay's "
-    "whole trips to the rods of the depths, a guess in every band. "
-    "from: ap2 visits marks the trip behind a town's locked doors (talk_locked, all its visits together) "
-    "and the one to Dawn, played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). "
-    "gate, explore_gate and dawn_gate are written from the moons' rule (world/moons), a guess in every band: "
-    "the turns a gate stands open, three phases, half a round of the moons, and a whole one. "
+    "fountain's are. A raid's and an exploration's are the whole visit's. explore_depths, the "
+    "levels below a dungeon's top, is all the visits to one dungeon together; what it does to the party is the old autoplay's "
+    "trips to the rods of the depths, a guess in every band. "
+    "What the trip behind a town's locked doors (talk_locked, all its visits together) "
+    "and the one to Dawn do to the party was played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). "
+    "gate and explore_gate are written from the moons' rule (world/moons), a guess in every band: "
+    "the turns a gate stands open, three phases, and half a round of the moons. "
     "ship: of 1000 outings, how many leave a ship the party can "
     "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
     "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "

@@ -280,7 +280,7 @@
   "dawn_wizard": {
    "label": "Seeking Dawn's wizard", "does": "dawn_wizard", "cost": "dawn", "spot": "dawn", "knows": ["dawn"],
    "needs": [["mark:kings"], ["level", 12, "all_but_two"]],
-   "pack": [["alive"], ["time_stops", 3], ["gold", "two_bribes"], ["food", "trip", "living"]], "waits": "dawn_gate",
+   "pack": [["alive"], ["time_stops", 3], ["gold", "two_bribes"], ["food", "trip", "living"]],
    "yields": ["learn"]
   },
   "fountain": {

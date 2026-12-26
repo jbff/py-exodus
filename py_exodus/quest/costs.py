@@ -47,6 +47,7 @@ def level_of(living: Iterable[int]) -> int:
 class Costs:
     uppers: tuple[int, ...]  # the highest level of each band
     do_: dict[str, tuple[int, ...]]  # key -> turns of an outing, by band
+    visits: dict[str, tuple[tuple[int, int], ...]]  # key -> the turns its food is packed for, by band: on Sosaria, off it
     outcomes: dict[str, tuple[dict[str, int], ...]]
     rates: tuple[int, ...]  # gold per 1000 turns, by band
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
@@ -62,6 +63,12 @@ class Costs:
     def do(self, key: str, level: int) -> int:
         """The turns one outing of ``key`` takes a party at ``level``."""
         return self.do_[key][self._band(level)]
+
+    def packed(self, key: str, level: int) -> tuple[int, int] | None:
+        """The turns a party at ``level`` packs the food of a visit for, on
+        Sosaria and off it, where one eats a quarter as much: more than
+        ``do`` in most visits. None: its food goes by its turns in ``do``."""
+        return self.visits[key][self._band(level)] if key in self.visits else None
 
     def outcome(self, key: str, level: int) -> dict[str, int]:
         """What it does to the party, as a median: ``gold``, ``food`` (all
@@ -155,6 +162,7 @@ def load(path: Path | None = None) -> Costs:
     return Costs(
         uppers=tuple(int(b.split("-")[1]) for b in bands),
         do_={k: tuple(rows[b]["turns"] for b in bands) for k, rows in data["do"].items()},
+        visits={k: tuple(tuple(rows[b]["packed"]) for b in bands) for k, rows in data["do"].items() if "packed" in rows[bands[0]]},
         outcomes={k: tuple(rows[b] for b in bands) for k, rows in data["outcome"].items()},
         rates=tuple(data["gold_per_1000_turns"][b] for b in bands),
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},

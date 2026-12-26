@@ -141,7 +141,7 @@ A **bar** is how much of something is enough. It can be:
   | Word | What it packs |
   |---|---|
   | `steps` | Food for the steps of an outing on Sosaria, and `starving` on top |
-  | `trip` | The same for an outing into a place, where the game counts one turn in four |
+  | `trip` | The same for an outing into a place, where the game counts one turn in four. Both go by `packed` in the cost table, where the row has it |
   | `rest` | Food for the turns the rest takes, and `starving` on top |
   | `robbed` | The usual food, and what gremlins may steal |
   | `full` | The magic to set out with so as to arrive with full magic |
@@ -218,7 +218,6 @@ A **bar** is how much of something is enough. It can be:
 | `gain_steps` | How many turns a visit to Lord British may cost for each percent of maximum HP the waiting levels would add |
 | `prey` | The gold that reaching a monster is worth, weighed against its shots on the way |
 | `shares` | What it shares out among the members |
-| `waits` | The cost row with the longest wait for a moongate on the way. It counts for the food to pack. |
 | `ends_in_rest` | It may end in a rest, so it packs food for one |
 
 ### Emergencies
@@ -243,7 +242,7 @@ Two ways in `shut_in`, `wait` and `fight`, have no job in the hands yet, so they
 
 ## `quest_costs.json`
 
-The price list. Costs are in the game's turns, not in keys pressed: a step is one turn, and so is a whole sale at a counter. A fight's rounds are not counted. The magic of a chest spell is added by the planner, as the turns it takes to come back. Until the long visits are measured again, their rows (`raid`, `explore`, `ambrosia`, `talk_locked` and `dawn` among them) are still the keys they took.
+The price list. Costs are in the game's turns, not in keys pressed: a step is one turn, and so is a whole sale at a counter. A fight's rounds are not counted. The magic of a chest spell is added by the planner, as the turns it takes to come back.
 
 **Level bands.** Most figures are given for four bands: `1-4`, `5-9`, `10-17` and `18-25`. The party's band is that of its second-lowest living member.
 
@@ -264,11 +263,12 @@ The price list. Costs are in the game's turns, not in keys pressed: a step is on
 | Field | Meaning |
 |---|---|
 | `turns` | Turns of one outing at its place. The walk there is added from the map. |
+| `packed` | On the long visits: the turns their food is packed for, on Sosaria and off it. A turn off Sosaria, or a round of a fight, eats a quarter as much. They are more than most visits take. |
 | `n` | How many outings it was measured from |
 | `guess` | `true` if there were too few to measure |
 | `from` | Which games it was measured in, if not Autoplay 1.0's recordings |
 
-Only `turns` changes what the party does. A raid is the exception: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to this row.
+Only `turns` and `packed` change what the party does. A raid is the exception: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to this row.
 
 **In `outcome`**, for one outing:
 

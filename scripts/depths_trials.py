@@ -79,7 +79,7 @@ class Trip:
     visits: int = 1
     keys_in: int = 0  # below ground, till the last of them had the Mark
     keys: int = 0  # below ground, there and back
-    beyond: int = 0  # the touch's own keys, less the way in as the planner counts it: the cost table's row
+    beyond: int = 0  # the touch's own turns, less the way in as the planner counts it: the cost table's row
     turns: int = 0  # the dungeon's
     torches: int = 0  # lit
     lost: int = 0  # hit points, all the falls between two looks, the party together
@@ -185,7 +185,7 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
             at = tuple(player.planner._view.at)
             trip.log.append(f"  {at}: {c.way} at {tuple(c.spot) if c.spot else '-'}: {c.result}, {c.keys} keys, health {now}")
             if c.way == way.id:
-                trip.beyond += c.keys
+                trip.beyond += party.moves - c.turn
         said = len(player.choices)
         if screen is not None:
             trip.turns = turns + party.moves
@@ -257,7 +257,7 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
 
 
 def drinks(day: Any, real: str) -> list[int]:
-    """The keys of a visit to a fountain beyond the walk there as the planner
+    """The turns of a visit to a fountain beyond the walk there as the planner
     counts it (the cost table's ``fountain``): a hurt party of level 5 at
     each of ``FOUNTAINS``, from the dungeon's door, with the dice's fights."""
     beyond = []
@@ -266,8 +266,9 @@ def drinks(day: Any, real: str) -> list[int]:
         for m in g.members:
             m.hp, m.torches, m.mp = m.max_hp // 3, 1, m.max_mp
         walk = Trips(g.chart, tree.load()).way_below(g.sight(), spot)[0]
-        _, keys = g.run(Order("drink", "hp", spot, 100), real, planner=True)
-        beyond.append(len(keys) - walk)
+        began = g.party.moves
+        g.run(Order("drink", "hp", spot, 100), real, planner=True)
+        beyond.append(g.party.moves - began - walk)
     return beyond
 
 

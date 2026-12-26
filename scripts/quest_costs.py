@@ -30,7 +30,7 @@ that):
 * town: from entering a town to leaving it; dawn and ambrosia likewise (the
   castle is not measured: the walkthrough only steps in and out of it to heal
   before the one visit that ends the game, so its entries say nothing of that
-  visit and ``castle`` is a plain estimate);
+  visit);
 * fight: from the start of a combat to its end;
 * the goals only discovery games have: ``talk`` is a town visit entered under
   CANVASS_TOWN, ``explore_dungeon`` a dungeon visit under CLEAR_DUNGEON (also a
@@ -84,9 +84,8 @@ from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
 #: The moongates' rows, from the moons' rule alone: ``gate``, the turns a
 #: gate stands open, three phases; ``explore_gate``, half a round of the
-#: moons, the wait for a gate to a number not known yet and the step through;
-#: ``dawn_gate``, a whole round, the longest wait for Dawn to appear.
-MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2, "dawn_gate": CYCLE}
+#: moons, the wait for a gate to a number not known yet and the step through.
+MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 

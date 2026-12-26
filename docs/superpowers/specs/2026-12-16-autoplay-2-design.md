@@ -78,7 +78,7 @@ A fountain shows how this stays simple **(user)**. It is one more way to heal. I
 
 Cost only chooses **between the ways to one need**. It never chooses between needs; the order of the tree does that (4.5).
 
-Cost is in the **game's turns** (user, 2026-12-26: "turns MUST be used for costs because keypresses are absolutely meaningless"). A step is a turn, in a dungeon too, and so is a whole sale at a counter, however many keys it takes. A round of a fight is none; what a fight takes from the party is counted apart. What the party uses up follows from the turns: one off Sosaria, or a round of a fight, takes a quarter of the food, the healing and the poison of one on Sosaria. (Until then cost was in keys pressed, as it was thought that turns stand still in dungeons.)
+Cost is in the **game's turns** (user, 2026-12-26: "turns MUST be used for costs because keypresses are absolutely meaningless"). A step is a turn, in a dungeon too, and so is a whole sale at a counter, however many keys it takes. A round of a fight is none; what a fight takes from the party is counted apart. What the party uses up follows from the turns: one off Sosaria, or a round of a fight, takes a quarter of the food, the healing and the poison of one on Sosaria. So the table keeps the two apart where food is packed for a long visit, and there it goes by the visits that ate the most but for one in ten, not by the middle one, whose food would leave every other party hungry far from a grocer. (Until then cost was in keys pressed, as it was thought that turns stand still in dungeons.)
 
 - Travel: an estimate over the ground the party knows.
 - Doing it: a figure per way (a raid, a rest until healed).

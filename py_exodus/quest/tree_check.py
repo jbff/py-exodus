@@ -22,8 +22,8 @@ def check_tree(tree: Tree) -> None:
     for way in tree.ways.values():
         _check_way(tree, way)
         # A rest has its own length (Way.rests), not a row's.
-        read = [None if way.rests else way.cost, way.waits]
-        _known(way.id, "row of the cost table", filter(None, read), rows)
+        read = [] if way.rests else [way.cost]
+        _known(way.id, "row of the cost table", read, rows)
     ids = [e.id for e in tree.emergencies]
     for emergency in tree.emergencies:
         if ids.count(emergency.id) > 1:

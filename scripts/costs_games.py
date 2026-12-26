@@ -11,11 +11,12 @@ not the keys: a sale takes 15 keys and one turn. The way out of a place is in
 them. A band nobody was counted in has a figure near its neighbours', and like
 every row from fewer than MIN_SAMPLES outings it is marked a guess.
 
-What is done by a menu, with the towns' visits, the talking and the gold
-(``MENU_TURNS``, ``GOLD_RATE``), is read from 600 games at 4a43f096 (2026-12-26: 100
-seeds each of three kinds of party, in walkthrough and discovery). The rest
-(``VISIT_TURNS``, ``RAID_SHORT_GOLD``) is still from the 100 games of the match of 2026-12-25
-(seeds 1024 to 1073, in both, at ed5f11e8), and was counted in keys.
+All of it is read from 600 games at 4a43f096 (2026-12-26: 100 seeds each of
+three kinds of party, in walkthrough and discovery). ``explore_depths``, the
+levels below a dungeon's top, is a whole dungeon's, all its visits together, in
+the discovery games that were won: 1,587 dungeons, one figure for every band,
+as a dungeon is seldom begun and done in one. ``castle`` and ``set_out`` are
+only made at the top levels.
 """
 from __future__ import annotations
 
@@ -36,15 +37,41 @@ MENU_TURNS = {
     "town": {"1-4": (92, 14824), "5-9": (113, 15310), "10-17": (115, 12926), "18-25": (123, 26611)},
 }
 VISIT_TURNS = {
-    "ambrosia": {"1-4": (385, 0), "5-9": (385, 47), "10-17": (510, 60), "18-25": (340, 745)},
-    "explore": {"1-4": (52, 117), "5-9": (37, 394), "10-17": (37, 0), "18-25": (56, 31)},
-    "explore_dungeon": {"1-4": (242, 0), "5-9": (242, 389), "10-17": (249, 124), "18-25": (249, 0)},
-    "raid_short": {"1-4": (390, 0), "5-9": (390, 422), "10-17": (230, 312), "18-25": (210, 1800)},
+    "ambrosia": {"1-4": (179, 0), "5-9": (179, 282), "10-17": (184, 686), "18-25": (172, 3798)},
+    "castle": {"1-4": (113, 0), "5-9": (113, 0), "10-17": (113, 0), "18-25": (113, 789)},
+    "dawn": {"1-4": (725, 0), "5-9": (725, 0), "10-17": (725, 101), "18-25": (718, 144)},
+    "explore": {"1-4": (52, 1027), "5-9": (32, 2169), "10-17": (85, 7), "18-25": (85, 159)},
+    "explore_depths": {"1-4": (1128, 0), "5-9": (1128, 0), "10-17": (1128, 59), "18-25": (1128, 1528)},
+    "explore_dungeon": {"1-4": (225, 9), "5-9": (225, 2132), "10-17": (231, 825), "18-25": (250, 71)},
+    "fight": {"1-4": (4, 1075), "5-9": (4, 2484), "10-17": (3, 2296), "18-25": (2, 7748)},
+    "leave": {"1-4": (92, 8), "5-9": (92, 297), "10-17": (56, 21), "18-25": (83, 37)},
+    "mark": {"1-4": (5, 0), "5-9": (5, 33), "10-17": (5, 128), "18-25": (3, 76)},
+    "mark_kings": {"1-4": (4, 0), "5-9": (4, 90), "10-17": (4, 0), "18-25": (4, 0)},
+    "raid": {"1-4": (394, 0), "5-9": (394, 13), "10-17": (602, 1022), "18-25": (840, 3927)},
+    "raid_short": {"1-4": (210, 0), "5-9": (210, 2786), "10-17": (211, 2405), "18-25": (211, 6695)},
+    "set_out": {"1-4": (45, 0), "5-9": (45, 0), "10-17": (45, 0), "18-25": (45, 1905)},
+    "talk_locked": {"1-4": (918, 0), "5-9": (918, 11), "10-17": (916, 173), "18-25": (507, 588)},
 }
 OUTINGS = MENU_TURNS | VISIT_TURNS
-#: The gold of a short raid, from the same raids. What else it brings is the
-#: trial raids' (scripts/costs_below.py).
-RAID_SHORT_GOLD = {"1-4": 610, "5-9": 610, "10-17": 380, "18-25": 325}
+#: What the food for a visit is packed for: its turns on Sosaria, and those off
+#: it with the rounds of its fights, which eat a quarter as much. They are those of a
+#: visit at the 90th percentile of what it ate, not the median's, by which one
+#: party in two would come under the starving line far from a grocer.
+PACKED = {
+    "ambrosia": {"1-4": (0, 367), "5-9": (0, 367), "10-17": (0, 397), "18-25": (0, 516)},
+    "dawn": {"1-4": (141, 658), "5-9": (141, 658), "10-17": (141, 658), "18-25": (121, 709)},
+    "explore": {"1-4": (132, 23), "5-9": (112, 17), "10-17": (141, 36), "18-25": (123, 12)},
+    "raid_short": {"1-4": (0, 368), "5-9": (0, 368), "10-17": (0, 310), "18-25": (0, 337)},
+    "talk_locked": {"1-4": (73, 882), "5-9": (73, 882), "10-17": (74, 892), "18-25": (71, 860)},
+}
+#: What a raid brings, from the same visits, the median: its gold, and of a long one
+#: the experience. A short one's is the trial raids' (scripts/costs_below.py).
+BRINGS = {
+    "raid": {
+        "1-4": {"gold": 1182, "exp": 100}, "5-9": {"gold": 1182, "exp": 100}, "10-17": {"gold": 2982, "exp": 67}, "18-25": {"gold": 3877, "exp": 98},
+    },
+    "raid_short": {"1-4": {"gold": 628}, "5-9": {"gold": 628}, "10-17": {"gold": 875}, "18-25": {"gold": 923}},
+}  # fmt: skip
 #: ``gold_per_1000_turns``: the most an outing earned there, all the gold over
 #: all the turns. To level 4 that is a hunt, its walk and the chests of its own
 #: fights counted in; to level 9 a short raid, and above it a long one, from
@@ -54,13 +81,15 @@ GOLD_RATE = {"1-4": 930, "5-9": 2969, "10-17": 4748, "18-25": 4776}
 
 
 def games(data: dict, least: int) -> dict:
-    """The table with OUTINGS, RAID_SHORT_GOLD and GOLD_RATE in; a figure from fewer than
+    """The table with OUTINGS, PACKED, BRINGS and GOLD_RATE in; a figure from fewer than
     ``least`` outings is marked a guess."""
     for key, bands in OUTINGS.items():
         for label, (turns, n) in bands.items():
             guess = {"guess": True} if n < least else {}
-            data["do"].setdefault(key, {})[label] = {"turns": turns, "n": n, "from": "ap2 games", **guess}
-    for label, gold in RAID_SHORT_GOLD.items():
-        data["outcome"]["raid_short"][label]["gold"] = gold
+            packed = {"packed": list(PACKED[key][label])} if key in PACKED else {}
+            data["do"].setdefault(key, {})[label] = {"turns": turns, **packed, "n": n, "from": "ap2 games", **guess}
+    for key, bands in BRINGS.items():
+        for label, brings in bands.items():
+            data["outcome"][key][label].update(brings)
     data["gold_per_1000_turns"] = dict(GOLD_RATE)
     return data

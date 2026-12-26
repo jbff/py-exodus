@@ -112,7 +112,6 @@ class Way:
     #: walking (View.hp_gain): farther than they come to, the way is closed.
     gain_steps: int | None = None
     depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
-    waits: str | None = None  # key in the cost table: the longest wait at its gate, on Sosaria, to pack food for
     prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way
     buys: str | None = None  # priced by the piece: its name in the cost table
     #: It only shares this out: what an equal share leaves short is still to be bought, by its name there, and is part of its price.
@@ -210,13 +209,14 @@ class Tree:
 
     def packed(
         self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None, line: int = 0,
-        slow: int = 0,
+        slow: int = 0, visit: tuple[int, int] | None = None,
     ) -> Ask:  # fmt: skip
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
         (entities/upkeep) and the starving line, so that no hunger breaks
         into it; in a place its steps eat a quarter, and so do the ``slow``
-        steps before the walk, off Ambrosia (Costs.leaving). A party under the line
+        steps before the walk, off Ambrosia (Costs.leaving). ``visit``: the turns the food
+        for it is packed for, on Sosaria and off it (Costs.packed), in place of ``steps``. A party under the line
         already has none to come back over: the food of a hunt for the
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
@@ -239,10 +239,12 @@ class Tree:
             return replace(ask, at_least=min(100, self.near_death + poison_takes(view, walk, steps)))
         if ask.outing not in (STEPS, TRIP):
             return ask
+        on, off = visit or ((0, steps) if ask.outing == TRIP else (steps, 0))
+        eaten = rations_eaten(walk + on, off + slow)
         if ask.outing == TRIP:
-            return replace(ask, at_least=self.starving + rations_eaten(walk, steps + slow))
+            return replace(ask, at_least=self.starving + eaten)
         over = measure(view, self.test_of(replace(ask, at_least=self.starving)))
-        return replace(ask, at_least=self.starving * over + rations_eaten(walk + steps, slow))
+        return replace(ask, at_least=self.starving * over + eaten)
 
     def rested(self, ask: Ask, view: View, asked: Ask, way: Way, slow: int = 0) -> Ask:
         """The ask as ``way`` packs it when it is ``asked`` for. A rest: the food

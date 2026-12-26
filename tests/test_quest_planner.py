@@ -1964,7 +1964,7 @@ def test_what_earns_a_trips_gold_is_stocked_from_the_gold_in_hand(p, full):
     its bar of 100 with all the gold in hand (the user, 2026-12-24)."""
     v = seafarer(gold=400, food=(30,) * 4)
     e = p.now(v, full)
-    assert ways(p) == ["ambrosia_stats", "raid", "grocer"] and p.errands[0].reserved > AMBROSIA_GOLD
+    assert ways(p) == ["ambrosia_stats", "raid_short", "grocer"] and p.errands[0].reserved > AMBROSIA_GOLD
     assert (e.amount, e.out) == (125, True) and 4 * (e.amount - 30) <= v.gold < 4 * (e.amount - 30) + 40
 
 
@@ -2577,8 +2577,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if way.risks and sum(v.tolls.get(r, 0) for r in way.risks) >= way.brings["gold"]:
             continue  # not urgent: its risks are weighed against the gold it brings
         length = p.tree.rest_length(way, v, ask) if way.rests else p.costs.do(way.cost, level)  # a rest's: its own
-        wait = p.costs.do(way.waits, level) if way.waits else 0  # for its gate, on Sosaria
-        pack = tuple(p.tree.packed(a, min(near, default=0) + wait, length, v, line=book.next_line(way.spot) if way.spot in LINE_SELLERS else 0) for a in way.pack)
+        pack = tuple(p.tree.packed(a, min(near, default=0), length, v, line=book.next_line(way.spot) if way.spot in LINE_SELLERS else 0,
+                                    visit=p.costs.packed(way.cost, level)) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask, way) for a in pack)  # a rest's food: for what it is asked
         short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
@@ -2932,7 +2932,8 @@ def trip_food(p, way, v, over_the_line):
     p._look(v, fill.everything())
     w = p.tree.ways[way]
     walk, steps = p._travel(p._look_at(w).spot), p.costs.do(w.cost, p._level)
-    return p.tree.starving * over_the_line + (eaten(walk + steps) if way == "hunt" else eaten(walk, steps))
+    on, off = p.costs.packed(w.cost, p._level) or ((steps, 0) if way == "hunt" else (0, steps))
+    return p.tree.starving * over_the_line + eaten(walk + on, off)
 
 
 @pytest.mark.parametrize("way, v", [("hunt", view(gold=0)), ("raid_short", grown(level=6))])
