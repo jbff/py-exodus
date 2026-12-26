@@ -122,9 +122,10 @@ def test_christmas_comes_to_sosaria(tileset):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
-def test_a_game_can_be_filmed(tmp_path):
-    out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30)
-    assert "MOMENT" in out
+@pytest.mark.parametrize("autoplay, end", [("2.0", "STOPPED@30"), ("1.0", "MOMENT@30")])
+def test_a_game_can_be_filmed(tmp_path, autoplay, end):
+    out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30, "--autoplay", autoplay)
+    assert end in out
     assert (tmp_path / "game.mp4").stat().st_size > 10_000
 
 

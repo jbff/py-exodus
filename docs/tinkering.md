@@ -143,10 +143,10 @@ The full description is at the top of `py_exodus/autoplay/tracer.py`.
 
 **Record your own games** with `uv run exodus --trace`, or turn on **Record Game Trace** in the game's Settings.
 
-**Film it.** `examples/film_game.py` plays the same seed again and writes what it sees to a video, from any step to any other. It needs `ffmpeg`, and the same party options as the batch had:
+**Film it.** `examples/film_game.py` plays the same seed again and writes what it sees to a video, from any point to any other. It needs `ffmpeg`, and the same party options as the batch had. For a game of these batches, give `--autoplay 1.0`; `--from` and `--to` are then the trace's steps. Without it the film is of Autoplay 2.0's game of the seed (`scripts/ap2_batch.py`), and they are the game's turns:
 
 ```
-uv run python examples/film_game.py 7 game.mp4 --from 5000 --to 6000
+uv run python examples/film_game.py 7 game.mp4 --autoplay 1.0 --from 5000 --to 6000
 ```
 
 ## Step into a game
@@ -364,7 +364,7 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 | `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
 | `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
 | `render_maps.py` | Draws every map as a PNG, into `maps_rendered/` | |
-| `readme_screenshots.py` | Takes the README's screenshots from a real autoplay game | |
+| `readme_screenshots.py` | Takes the README's screenshots from a real game of Autoplay 2.0 (`--out DIR` to look at them first) | |
 | `gen_original_sfx.py` | Works out the original's sound effects from its speaker timing and writes them as WAV files | |
 | `render_sid_music.py` | Records the C64's music as loops | A SID file from your own copy of the game, and `sidplayfp` |
 | `transcode_music.py` | Turns the MIDI soundtrack into OGG files | The MIDI files |
