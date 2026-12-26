@@ -226,7 +226,6 @@
   },
   "talk": {
    "label": "Talking to the townspeople", "does": "talk", "cost": "talk", "spot": "untalked",
-   "pack": [["gold", "bribe"]],
    "yields": ["learn"]
   },
   "talk_locked": {

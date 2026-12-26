@@ -122,7 +122,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("experience"),), ())),
         ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
-        ("talk", ((), (), (Ask("gold", BRIBE),))),  # one, for the guards of any town
+        ("talk", ((), (), ())),
         ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
         ("oracle_line", ((), (), (Ask("gold", outing=tree.LINE), Ask("keys", 1)))),
         ("pray", (("pray", "circle"), (), ())),
@@ -632,8 +632,8 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
     book = full if walkthrough else discovery_book()
     assert _open(t, view(hp=(30,) * 4), book, "rest_heal") == ["rest_heal"]
     chain = _open(t, v, book, "rest_heal")
-    # Hunting for the gold, near death as it is; in discovery for a bribe, to go into a town it has not seen.
-    assert chain and chain[-1] == "hunt_hurt" and len(chain) > 1
+    # Hunting for the gold, near death as it is, or asking where there is a shop.
+    assert chain and chain[-1] == ("hunt_hurt" if walkthrough else "talk") and len(chain) > 1
     v = everyone(v, hp=60)  # nothing but what keeps it alive is looked for nearer to death
     for need in t.needs.values():
         if need.ways and need.id not in NO_SHIP:

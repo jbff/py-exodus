@@ -763,7 +763,7 @@ def test_a_party_near_death_heals_or_finds_the_means_to(mode):
             first = g.play(1).lines[0]
             if mode:  # it may go and ask for a healer: it knows none
                 # Poison first: the broke one is poisoned.
-                assert first.way in ("talk", "rest_heal", "rest", "hunt_hurt")  # a hunt: broke, for a bribe to go in with
+                assert first.way in ("talk", "rest_heal", "rest")
                 assert ("stop the poison" if broke else "keep someone alive") in first.why
             else:
                 # With food: a rest for the healer's magic, far shorter than one to heal.
