@@ -1074,7 +1074,7 @@ def test_a_rest_has_four_times_the_turns_in_a_town(t, c, full):
         v = everyone(view(at=at, gold=0), hp=100, max_hp=450, food=140)
         p = Planner(t, c)
         e = p.now(v, no_fountains())
-        assert t.ways[e.way].does == "rest", ways(p)
+        assert t.ways[e.way].does in ("rest", "rest_safe"), ways(p)  # near death: the same rest, in a town when one is nearer
         steps.append(e.steps)
     assert steps[1] == AGE_EVERY_OFF_SOSARIA * steps[0] > 0
 
