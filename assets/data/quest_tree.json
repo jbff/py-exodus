@@ -45,7 +45,7 @@
   "can_cure": {"label": "a member who can cure poison", "sort": "earned", "test": ["can_cure", 1, "any"], "ways": []},
   "can_raise": {"label": "a member who can raise the dead", "sort": "earned", "test": ["can_raise", 1, "any"], "ways": []},
   "can_open": {"label": "a member who can cast the chest spell", "sort": "earned", "test": ["can_open", 1, "any"], "ways": []},
-  "by_hand": {"label": "a chest below ground, or nobody living who can cast the chest spell, now or after a rest it can afford", "sort": "earned", "test": ["by_hand", "starving"], "ways": []},
+  "by_hand": {"label": "a chest below ground, or nobody living who can cast the chest spell, now or after a rest it has the time for", "sort": "earned", "test": ["by_hand", "starving"], "ways": []},
   "chest_seen": {"label": "a chest in sight", "sort": "earned", "test": ["chest_seen"], "ways": []},
   "gate_seen": {"label": "a moongate in sight that leads somewhere new", "sort": "earned", "test": ["gate_seen"], "ways": []},
   "fed_for_gate": {"label": "food for the way home through the moongates", "sort": "earned", "test": ["fed_for_gate"], "ways": []},

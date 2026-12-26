@@ -188,7 +188,8 @@ def test_no_heal_in_hand_is_nobody_living_with_its_magic(t):
 
 def test_a_chest_is_the_spells_while_someone_can_cast_it_or_rest_for_it(t):
     """By hand with no caster living, or with the casters spent and someone
-    poisoned or starving: a rest passes its turns in that."""
+    poisoned or starving: a rest passes its turns in that. Or with someone
+    dead whom the gold can't raise (the user, 2026-12-26)."""
     test, cost, line = t.needs["by_hand"].test, Spell.APPAR_UNEM.cost, t.starving
     assert test.at_least == line
     for can, mp, alive, food, poisoned, is_so in (
@@ -200,6 +201,11 @@ def test_a_chest_is_the_spells_while_someone_can_cast_it_or_rest_for_it(t):
         v = replace(v, members=(first, replace(v.members[1], poisoned=poisoned), *v.members[2:]))
         assert measure(v, test) == is_so, (can, mp, alive, food, poisoned)
         assert measure(replace(v, at=Spot(17, 5, 5, 1)), test)  # below ground always: its toll decides
+    price = healer_prices()[RAISE]
+    for mp, dead, gold, is_so in ((cost - 1, (3,), 0, True), (cost, (3,), 0, False), (cost - 1, (3,), 9 * price, False), (cost - 1, (), 0, False)):
+        v = view(dead=dead, gold=gold)
+        v = replace(v, members=(replace(v.members[0], mp=mp, max_mp=99, can_open=True), *v.members[1:]))
+        assert measure(v, test) == is_so, (mp, dead, gold)
 
 
 def test_whoever_can_cure_can_heal_for_less():

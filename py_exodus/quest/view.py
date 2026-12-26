@@ -273,14 +273,15 @@ def by_hand(view: View, food: int) -> bool:
     nobody living can cast the chest spell now, nor rest for its magic as
     the party stands: nobody ever can, or the casters are out of magic and
     someone is poisoned or under the starving line, ``food`` (the user,
-    2026-12-19: starving, the best at it opens the chest by hand)."""
+    2026-12-19: starving, the best at it opens the chest by hand), or dead
+    with not the gold to raise them (the user, 2026-12-26)."""
     if view.at.map_id in DUNGEONS:
         return True
     living = [m for m in view.members if m.alive]
     casters = [m for m in living if m.can_open]
     if any(m.mp >= Spell.APPAR_UNEM.cost for m in casters):
         return False
-    return not casters or any(m.poisoned or m.food < food for m in living)
+    return not casters or too_poor(view) or any(m.poisoned or m.food < food for m in living)
 
 
 def _poison_waits(view: View) -> bool:

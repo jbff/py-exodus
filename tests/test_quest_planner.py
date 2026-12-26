@@ -1654,6 +1654,21 @@ def test_a_starving_party_with_a_spent_caster_opens_by_hand(p, full):
         assert "open_by_hand" not in ways(q), ways(q)
 
 
+def test_too_poor_to_raise_its_dead_a_party_with_a_spent_caster_opens_by_hand(p, full):
+    """With someone dead, no gold and no magic, it goes for the chest in sight
+    (the user, 2026-12-26). With the magic it is the spell's, and with nobody
+    dead it rests for it."""
+    spent = replace(chest_in_sight(can_open=True, mp=0, max_mp=20), gold=0)
+    spent = replace(spent, tolls=trap(spent))
+    dead = replace(spent, members=(*spent.members[:3], replace(spent.members[3], alive=False, hp=0)))
+    e = p.now(dead, full)
+    assert (e.way, e.need, e.emergency) == ("open_by_hand", "gold", "death")
+    for other in (spent, replace(dead, members=(replace(dead.members[0], mp=20), *dead.members[1:]))):
+        q = Planner(p.tree, p.costs)
+        q.now(other, full)
+        assert "cast_open" in ways(q) and "open_by_hand" not in ways(q), ways(q)
+
+
 @pytest.mark.parametrize("danger", ("starving", "poisoned", "death"))
 @pytest.mark.parametrize("way, caster", [("open_by_hand", False), ("cast_open", True)])
 def test_a_chest_gold_needed_by_a_danger_is_not_left(p, full, danger, way, caster):
