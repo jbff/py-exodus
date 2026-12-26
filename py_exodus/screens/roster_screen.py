@@ -430,7 +430,7 @@ class RosterScreen(BaseScreen):
             if self._save_roster_now():
                 self.text_log.add_message(f"Deleted {removed.name} from roster.")
 
-        self.text_log.prompt("Delete? (Y/N):", _on_confirm, single_char=True)
+        self.text_log.prompt("Delete? (Y/N):", _on_confirm, single_char=True, tag="delete:confirm")
 
     # The choosing steps' options: (letter, word, note). The letters are the
     # ones the prompts have always taken; the first of each list is what an
@@ -499,7 +499,7 @@ class RosterScreen(BaseScreen):
 
     def _prompt_name(self, prefill: str = "") -> None:
         self._create_step = 0
-        self.text_log.prompt(f"Character Name (up to {CREATION_MAX_NAME} chars):", self._step_name)
+        self.text_log.prompt(f"Character Name (up to {CREATION_MAX_NAME} chars):", self._step_name, tag="create:name")
         self.text_log.input_buffer = prefill
 
     def _prompt_sex(self) -> None:
@@ -507,16 +507,17 @@ class RosterScreen(BaseScreen):
         # in constants.py). Invalid input re-prompts, matching the wizard's
         # stat re-prompt behavior.
         self._enter_choice_step(1, self._new_char_data.get("sex"))
-        self.text_log.prompt("Sex: [M]ale [F]emale [O]ther:", self._step_sex, single_char=True)
+        self.text_log.prompt("Sex: [M]ale [F]emale [O]ther:", self._step_sex, single_char=True, tag="create:sex")
 
     def _prompt_race(self) -> None:
         self._enter_choice_step(2, self._new_char_data.get("race"))
-        self.text_log.prompt("Race: [H]uman [E]lf [D]warf [B]obit [F]uzzy:", self._step_race, single_char=True)
+        self.text_log.prompt("Race: [H]uman [E]lf [D]warf [B]obit [F]uzzy:", self._step_race, single_char=True, tag="create:race")
 
     def _prompt_class(self) -> None:
         self._enter_choice_step(3, self._new_char_data.get("prof"))
         self.text_log.prompt(
-            "Class: [F]ight [C]leric [W]iz [T]hief [P]al [R]ang [B]arb:", self._step_profession, single_char=True
+            "Class: [F]ight [C]leric [W]iz [T]hief [P]al [R]ang [B]arb:", self._step_profession, single_char=True,
+            tag="create:class",
         )
 
     def _enter_choice_step(self, step: int, chosen: Any) -> None:
@@ -545,7 +546,10 @@ class RosterScreen(BaseScreen):
     def _prompt_next_stat(self) -> None:
         step = self._new_char_data["stat_step"]
         self._stat_sel = step
-        self.text_log.prompt(f"{self.STAT_NAMES[step]} (5-25):", self._step_stat, single_char=False)
+        self.text_log.prompt(
+            f"{self.STAT_NAMES[step]} (5-25):", self._step_stat, single_char=False,
+            tag=f"create:{self.STAT_NAMES[step].lower()}",
+        )
 
     # -- the steps' answers (typed, or the highlighted choice) ---------------
 

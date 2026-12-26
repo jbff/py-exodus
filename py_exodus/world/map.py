@@ -105,6 +105,12 @@ class MapNpc:
     movement: str = "FIXED"
     conversation: str | None = None
     vendor: Any | None = None
+    #: A theft's alarm or a fight in town has set them on the party. A
+    #: reading aid for autoplay's eyes: no rule reads it.
+    turned: bool = field(default=False, compare=False)
+    #: Their place in the town's own list, the same at every visit. As the
+    #: above, for autoplay's eyes only.
+    number: int = field(default=-1, compare=False)
 
 
 @dataclass
@@ -125,6 +131,9 @@ class GameMap:
     portals: list[PortalDef] = field(default_factory=list)
     moongates: list[MoongateDef] = field(default_factory=list)
     revision = 0  # tile-edit counter (not a dataclass field)
+    #: A town: a fight or a theft's alarm on this visit has turned its guards
+    #: on the party. As MapNpc.turned, for autoplay's eyes only.
+    alarmed = False
 
     def get_tile(self, x: int, y: int) -> TileDef | None:
         """Get TileDef at (x, y), handling border wrapping when configured."""

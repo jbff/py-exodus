@@ -397,6 +397,57 @@ def test_the_autoplay_block_shows_goal_subgoal_and_route(pygame_setup):
     assert "F9" in captured and "TAB" in captured
 
 
+def test_a_subgoal_with_rows_has_them_in_place_of_goal_and_now(pygame_setup):
+    """Autoplay 2.0 names its own rows (the user, 2026-12-18), a problem in
+    red; AP1's subgoal, with none, keeps Goal, Now and the detail, as the
+    test above."""
+
+    from py_exodus.ui.party_panel import PartyPanel
+
+    captured: list[str] = []
+
+    class _FakeFont:
+        def get_linesize(self):
+            return 12
+
+        def size(self, text):
+            return (max(1, len(text) * 6), 12)
+
+        def render(self, text, antialias, color):
+            captured.append(text)
+            return pygame.Surface(self.size(text))
+
+    rows = [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]
+    surf = pygame.Surface((432, 900))
+    PartyPanel(font=_FakeFont()).render(surf, readied_party(), surf.get_rect(), autoplay=True,
+                                        goal="Higher level. Now: hunting near a town",
+                                        subgoal=SimpleNamespace(rows=rows))
+    shown = captured[captured.index("Goal"):captured.index("Goal") + 8]
+    assert shown == ["Goal", "Higher level", "Problem", "Someone dead", "Need", "Gold", "Now", "Hunting near town"]
+
+
+@pytest.mark.parametrize("given, shown", [
+    ("Buying food, 100 each", "Buying food, 100 each"), (None, "buy_food"),
+])
+def test_whoever_plays_may_say_the_goal(pygame_setup, asset_mgr, monkeypatch, given, shown):
+    """The state machine's autoplay_goal, in their words; without one, the planner's."""
+    from py_exodus.autoplay import planner
+    from py_exodus.screens.overworld import OverworldScreen as Ow
+    from py_exodus.state_machine import StateMachine
+    from py_exodus.ui.party_panel import PartyPanel
+
+    goals, render = [], PartyPanel.render_panes
+    monkeypatch.setattr(planner, "goal_for", lambda *_: Goal.BUY_FOOD)
+    monkeypatch.setattr(PartyPanel, "render_panes", lambda *a, **k: (goals.append(k["goal"]), render(*a, **k))[1])
+    sm = StateMachine(asset_mgr=asset_mgr, audio=None)
+    sm.set_screen(Ow(party=readied_party(), asset_mgr=asset_mgr))
+    sm.autoplay_enabled = True
+    assert sm.autoplay_goal is None
+    sm.autoplay_goal = given
+    sm.render(pygame.Surface((960, 720)))
+    assert set(goals) == {shown}
+
+
 @pytest.mark.parametrize("scale", [2, 3, 4])
 def test_the_autoplay_box_keeps_its_size(pygame_setup, scale):
     """On or off, with a route or not, a detail or not, a long detail or
@@ -413,6 +464,9 @@ def test_the_autoplay_box_keeps_its_size(pygame_setup, scale):
         (True, None),
         (True, Subgoal("CASTING EVOCARE", "To: Get Past the Great Earth Serpent and Beyond the Sea")),
         (True, Subgoal("SAIL TO DAWN", None, ("CAPTURE", "SAIL", "GATE", "WALK", "SAIL", "WALK", "LEVEL UP"), 5)),
+        (True, SimpleNamespace(rows=[("Goal", "Higher level"), ("Problem", "Someone dying › Poisoned", "alarm"),
+                                     ("Need", "Cure"), ("Now", "Paying a healer")])),
+        (True, SimpleNamespace(rows=[("Goal", ""), ("Need", ""), ("Now", "")])),
         (False, LONG),
         (False, None),
     ]

@@ -11,6 +11,9 @@ packages = [
     "py_exodus.autoplay",
     "py_exodus.combat",
     "py_exodus.entities",
+    "py_exodus.hands",
+    "py_exodus.player",
+    "py_exodus.quest",
     "py_exodus.screens",
     "py_exodus.ui",
     "py_exodus.world",
@@ -36,6 +39,7 @@ py-exodus = "py_exodus.__main__:main"
 [dependency-groups]
 dev = [
     "pytest>=8.0.0",
+    "pytest-xdist>=3.5.0",
 ]
 
 [tool.pytest.ini_options]

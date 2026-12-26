@@ -236,6 +236,9 @@ def test_each_card_flickers_its_panel_with_ten_hits(pygame_setup, asset_mgr):
     scr = sm.current_screen
     assert isinstance(scr, FinalScreen) and scr.phase == "card" and not scr.victory
     assert p.exodus_cards_status == 0x1  # the card counts at once
+    # The insert is a turn in the castle, and each turn the Castle of Death's
+    # ball rolls its tile (and sounds a Hit on a floor tile): not the flicker.
+    audio.sfx.clear()
     hits, frames = [], 0
     surface = pygame.Surface((960, 600))
     plain = pygame.Surface((960, 600))

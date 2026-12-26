@@ -6,6 +6,8 @@ from typing import Any, Callable
 
 from py_exodus.constants import (
     MAX_PARTY_MEMBERS,
+    MOST_GOLD,
+    START,
     Direction,
     Profession,
     Status,
@@ -22,6 +24,21 @@ from py_exodus import audio as sfx
 # byte's tens digit: exactly 10 ticks a ration, nothing carried (user ruling
 # 2026-12-05, replacing LairWare's 9.9).
 FOOD_TENTHS_PER_RATION = 10
+#: Off Sosaria the party ages (eats, heals, starves) on every 4th turn only.
+AGE_EVERY_OFF_SOSARIA = 4
+#: A member heals a point of HP on every 10th tick of aging (``heal_count``).
+HEAL_EVERY = 10
+#: What starving takes from a member each time the tenths run out (C64 $7481).
+STARVING_HURT = 5
+#: What poison takes from a member each tick of aging (C64 $73E6).
+POISON_HURT = 1
+
+
+def mana_a_tick(profession: Profession) -> int:
+    """Magic a member regains a tick of aging, up to the class cap: two for
+    a Druid, the Book of Lore's "Druids regain two points per turn" (user
+    ruling 2026-11-25), one for every other class."""
+    return 2 if profession == Profession.DRUID else 1
 
 class PartyDeathException(Exception):
     """Raised when non-combat damage leaves every party member dead.
@@ -192,8 +209,8 @@ class Party:
         # Fresh Journeys start at (44, 20), one south and one west of the grass
         # tile below the Castle British entrance (USER-DIRECTED NIT,
         # 2026-11-15).
-        x: int = 44,
-        y: int = 20,
+        x: int = START[0],
+        y: int = START[1],
         map_id: int = 0,
         dungeon_level: int = 0,
         transport: Transport | str = Transport.FOOT,
@@ -309,6 +326,13 @@ class Party:
         # each step, not saved).
         self.discovery: dict[str, Any] | None = None
         self.discovery_active = False
+        # What Autoplay 2.0's discovery knows (player.Player.known), saved
+        # with the game: as loaded, or while it plays the call that tells it.
+        self.autoplay2: dict[str, Any] | Callable[[], dict[str, Any]] | None = None
+
+        # The autoplay this game goes by ("2.0" or "1.0"), from the first time
+        # one is turned on; None until then. Saved with the game.
+        self.autoplay_version: str | None = None
 
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
@@ -561,7 +585,7 @@ class Party:
         for i, m in enumerate(self.members):
             if i == target_index:
                 continue
-            transfer = min(m.gold, 9999 - total)
+            transfer = min(m.gold, MOST_GOLD - total)
             if transfer > 0:
                 total += transfer
                 m.gold -= transfer
@@ -636,15 +660,14 @@ class Party:
             self.age_count -= 1
             if self.age_count > 0:
                 return
-            self.age_count = 4
+            self.age_count = AGE_EVERY_OFF_SOSARIA
         self.heal_count -= 1
         if self.heal_count < 0:
-            self.heal_count = 9
+            self.heal_count = HEAL_EVERY - 1
         for m in reversed(self.members):  # LW: for (x = 3; x >= 0; x--)
             cap = m.max_mp
             if m.mp < cap:
-                gain = 2 if m.profession == Profession.DRUID else 1
-                m.mp = min(cap, m.mp + gain)
+                m.mp = min(cap, m.mp + mana_a_tick(m.profession))
             if m.is_disabled():
                 continue
             if m.food_tenths > 0:
@@ -661,10 +684,10 @@ class Party:
                 m.food_tenths = FOOD_TENTHS_PER_RATION - 1
                 self.messages.append("STARVING!")  # C64 $748B
                 cue(sfx.HIT)  # C64 SFX $F7
-                m.apply_damage(5, False)
+                m.apply_damage(STARVING_HURT, False)
             if m.status == Status.POISONED:
                 self.messages.append("POISON!")  # C64 $73E6
-                m.apply_damage(1, False)
+                m.apply_damage(POISON_HURT, False)
             if self.heal_count == 0 and not m.is_disabled():
                 m.hp = min(m.max_hp, m.hp + 1)
 
@@ -680,9 +703,9 @@ class Party:
         0..23 ``moon_phase`` steps every 4th Sosaria turn (Trammel = phase
         // 3, Felucca = phase % 8), the same rates (ledger W-03). Stopped
         time does not hold the moons (T-13)."""
-        self.moon_turns += 1
-        if self.moon_turns % 4 == 0:
-            self.moon_phase = (self.moon_phase + 1) % 24
+        from py_exodus.world import moons  # here: world imports this module
+
+        self.moon_phase, self.moon_turns = moons.step(self.moon_phase, self.moon_turns)
 
     # --- Party Status Checks ---
     def is_anyone_alive(self) -> bool:
@@ -762,6 +785,8 @@ class Party:
             "whirlpool_return": list(self.whirlpool_return) if self.whirlpool_return else None,
             "sosaria_objects": list(self.sosaria_objects),
             **({"discovery": self.discovery} if self.discovery is not None else {}),
+            **({"autoplay2": known} if (known := self.autoplay2_knows()) is not None else {}),
+            **({"autoplay_version": self.autoplay_version} if self.autoplay_version else {}),
         }
 
     @classmethod
@@ -794,7 +819,15 @@ class Party:
         )
 
         p.discovery = data.get("discovery")
+        p.autoplay2 = data.get("autoplay2")
+        # A save from before the version was kept: what Autoplay 2.0 has found
+        # out is there only if it played. Of any other nothing is known.
+        p.autoplay_version = data.get("autoplay_version") or ("2.0" if p.autoplay2 is not None else None)
         return p
+
+    def autoplay2_knows(self) -> dict[str, Any] | None:
+        """What Autoplay 2.0's discovery knows by now; None: it never played."""
+        return self.autoplay2() if callable(self.autoplay2) else self.autoplay2
 
 
 def headwind(wind: Direction | None) -> Direction | None:

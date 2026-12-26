@@ -9,10 +9,9 @@ import pygame
 from py_exodus.constants import (
     TILE_SIZE,
     VIEWPORT_TILES,
-    TileAttrib,
     Transport,
 )
-from py_exodus.world.field_of_view import compute_fov
+from py_exodus.world.field_of_view import in_sight, occupied_cells  # noqa: F401  (the old autoplay's notes read it here)
 from py_exodus.world import tile_effects
 from py_exodus.entities.party import objects_on
 
@@ -24,10 +23,6 @@ if TYPE_CHECKING:
 
 #: How the party is drawn when it isn't on foot.
 _AVATARS = {Transport.SHIP: "frigate", Transport.HORSE: "horse"}
-
-# Plain ints: see assets._UNWALKABLE.
-_SNAKE = int(TileAttrib.SNAKE)
-_CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
 
 
 def can_move_to(
@@ -65,8 +60,9 @@ def can_move_to(
     if tile is None:
         return False
 
+    let_in = tile_effects.lets_in(tile, transport, party)
     if transport == Transport.SHIP:
-        if not tile.sailable or int(tile.attribs) & _SNAKE:
+        if not let_in:
             return False
         # LairWare ValidDir (UltimaMain.c:3174-3176): a ship enters only water
         # or the whirlpool. A parked frigate is its own map tile there (0x2C),
@@ -79,16 +75,11 @@ def can_move_to(
         ):
             return False
     elif transport == Transport.HORSE:
-        if not tile.walkable or int(tile.attribs) & _CREATUREUNWALKABLE:
+        if not let_in:
             return False
     else:  # Transport.FOOT
-        # LairWare ValidDir (UltimaMain.c:3178-3192), user ruling 2026-11-25
-        # (ledger T-05): the force field passes only when every member
-        # carries the Mark of Force (marks[3]). The refused step's 99 to the
-        # first unmarked member is applied by the move handler
-        # (OverworldScreen._apply_force_field_block, the town's equivalent).
         if tile.rule == "energy":
-            return tile_effects.all_members_mark_of_force(party)
+            return let_in
         # An unwalkable (water) tile holding a frigate object is enterable
         # on foot, so the frigate a beaten pirate leaves can be boarded on
         # its own tile. "frigate" is the only ship tile.
@@ -97,7 +88,7 @@ def can_move_to(
         # (54,31) made Death Gulch's counter letter at (54,31) walkable: the
         # raid walked onto the pub counter, the merchant behind it attacked,
         # and the party looted the chests behind it (live traces 2026-11-22).
-        if not tile.walkable:
+        if not let_in:
             if any(
                 str(obj.get("tile", "")).lower() == "frigate"
                 and obj.get("x") == target_x
@@ -113,16 +104,6 @@ def can_move_to(
             return False
 
     return True
-
-
-def occupied_cells(
-    game_map: GameMap, party: Party | None, monsters: Iterable[dict[str, Any]]
-) -> set[tuple[int, int]]:
-    """Cells holding a monster, person or object that the view draws."""
-    return {
-        *((t["x"], t["y"]) for t in (*objects_on(party, game_map), *monsters)),
-        *((p.x, p.y) for p in game_map.npcs),
-    }
 
 
 class WorldRenderer:
@@ -179,12 +160,7 @@ class WorldRenderer:
         # original keeps monsters, people and objects in the map grid, so
         # their cells hide nothing whatever terrain lies under them.
         if fov is None and not game_map.no_line_of_sight:
-            fov = compute_fov(
-                game_map,
-                center_x,
-                center_y,
-                occupied=occupied_cells(game_map, party, monsters),
-            )
+            fov = in_sight(game_map, center_x, center_y, party, monsters)
 
         # 1. Render base terrain tiles
         for row in range(self.viewport_tiles):

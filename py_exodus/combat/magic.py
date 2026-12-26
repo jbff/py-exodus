@@ -76,6 +76,25 @@ class SpellResult:
     struck: list[tuple[int, int]] = field(default_factory=list)
 
 
+#: The hit points the healing prayers give, least and most (C64 $5668 and
+#: $571F; user rulings 2026-12-05).
+SANCTU_HEAL = (11, 30)
+SANCTU_MANI_HEAL = (21, 100)
+PRAYER_HEALS = {Spell.SANCTU: SANCTU_HEAL, Spell.SANCTU_MANI: SANCTU_MANI_HEAL}
+
+
+def healing_spells(gone: int) -> tuple[Spell, ...]:
+    """The prayers for a member ``gone`` hit points short of their most: the
+    first that someone can cast is cast. The big one, dear for what it
+    gives, is for those who lack more than the small one can give."""
+    return (Spell.SANCTU_MANI, Spell.SANCTU) if gone > SANCTU_HEAL[1] else (Spell.SANCTU,)
+
+
+#: The chance SURMANDUM raises the dead; else they crumble to ashes (a
+#: user-directed GBC-rules deviation, 2026-11-14).
+SURMANDUM_TAKES = 0.75
+
+
 # Spell name and synonym lookup table
 SPELL_ALIASES: dict[str, Spell] = {
     # Cleric spells & aliases
@@ -533,7 +552,8 @@ def _apply_spell_effect(
         # 11-30 (user ruling 2026-12-05, replacing LairWare's 10-30), clamped
         # at missing HP. The roll is the C64's byte modulo 20 (user ruling
         # 2026-12-08), a little low on average.
-        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(20) + 11)
+        least, most = SANCTU_HEAL
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(most - least + 1) + least)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -556,7 +576,8 @@ def _apply_spell_effect(
         # capped at max HP. The C64's BCD conversion turns a heal of 100 into
         # 0; py-exodus heals the full 100. The roll is the C64's byte
         # modulo 80 (user ruling 2026-12-08), a little low on average.
-        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(80) + 21)
+        least, most = SANCTU_MANI_HEAL
+        amount = min(target_char.max_hp - target_char.hp, c64_rand_below(most - least + 1) + least)
         target_char.hp += amount
         return SpellResult(
             success=True,
@@ -573,7 +594,7 @@ def _apply_spell_effect(
         # LairWare UltimaSpellCombat.c:353 changes only 'D' -> 'G': the HP
         # stays as it was (0 after a death), as at the healer (user ruling
         # Q19; the port used to set 1).
-        if random.random() < 0.75:
+        if random.random() < SURMANDUM_TAKES:
             target_char.status = Status.GOOD
             return SpellResult(
                 success=True,
@@ -1287,7 +1308,7 @@ def prompt_cast_party(
                             return
                         _dispatch(target_m, cleric=cleric)
 
-                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True)
+                    text_log.prompt(TARGET_PROMPTS[prompt_spell], callback=_on_target, single_char=True, tag="cast:target")
                 elif prompt_spell in PROJECTILE_SPELLS:
                     def _on_dir(d_str: str) -> None:
                         d = Direction.from_name_or_key(d_str)
@@ -1296,7 +1317,7 @@ def prompt_cast_party(
                             return
                         _dispatch(direction=d, cleric=cleric)
 
-                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True)
+                    text_log.prompt(DIRECTION_PROMPT, callback=_on_dir, single_char=True, tag="cast:direction")
                 else:
                     _dispatch(None, cleric=cleric)
 
@@ -1313,4 +1334,4 @@ def prompt_cast_party(
             lambda discipline: ask_letter(text_log, discipline, context, _on_spell, _refuse),
         )
 
-    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True)
+    text_log.prompt(CAST_BY_PROMPT, callback=_on_member, single_char=True, tag="cast:member")

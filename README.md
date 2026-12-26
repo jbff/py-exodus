@@ -27,7 +27,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party's ship on the coast by two chests, a town and another ship near; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![Dardin's Pit, level 2: torchlit stone, doors and ladders, and the mini-map of the level](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party's ship on the coast, with a chest, a town and an orc beside it; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![Dardin's Pit, level 2: a ladder up, torchlit stone and doors, more ladders beyond, and the mini-map of the level](docs/screenshots/dungeon.png) |
 
 | Sosaria, C64 original | A dungeon, C64 original |
 |---|---|
@@ -43,7 +43,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The notebook (`F5`): the quest | The notebook: every clue heard |
 |---|---|
-| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics and Ambrosia, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-two clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
+| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-three clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
 
 | Ztats (`Z`) | Peer at a gem (`P`) |
 |---|---|
@@ -103,6 +103,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--autoplay` | Start in Full Autoplay. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
 | `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
+| `--autoplay-version NAME` | `2.0` (default) or `1.0`, the autoplay of py-exodus 1.0 (see Autoplay below). |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
 | `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
@@ -112,7 +113,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets the **Autoplay Version**, **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
 
 ## Controls
 
@@ -134,23 +135,27 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
 
-**Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The Autoplay box under the map shows its current goal, what it is doing now, and its route.
+**Full Autoplay** plays the whole game: it outfits the party and levels it up, takes the Mark of Kings and the other Marks, digs up the Exotics, captures a pirate's ship, sails through the whirlpool to Ambrosia for the Cards and stats, then passes the Great Earth Serpent and wins in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do. The Autoplay box under the map shows its goal, what it is doing now, and its route.
 
-**Two modes.** **Walkthrough** (the default, everything above) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery` or the Autoplay screen) starts with what the original's box gave a player: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It knows the moongates, finds places by seeing them (exploring by land and sea, and watching the forests for Dawn), and acts only on what it is told: it talks to everyone in each town but the guards (after hearing a prisoner it let out, it leaves; shut in for good, it fights its way out), buys every pub and oracle line, asks Lord British, hears the isles clue from a Dawn wizard (it goes in with the gold to bribe every guard, then holds a dead-end room and bribes each one as it steps up), seeks the Time Lord and prays in Yew's Circle of Light, and only then sails for the Castle of Death. In the dungeons it knows only what it has seen: it clears them level by level, deeper as the party grows, learning each fountain by drinking from it and each mark by touching it; traps, gremlins and strange winds look like floor, and it learns where they are by walking into them, and the Marks lie behind secret doors, so it buys gems, whose Peer shows the doors, and searches until it finds them. Once it has been through a dungeon it may go back for the chests, which come back on every visit. What it learns pops up over the map; **`F5`** opens its notebook, in pages: the quest by topic (the snake, marks, Exotics, Ambrosia and the cards, time), each with what it has learned, where, and what it still wants to know; the places found and how far each is explored; each dungeon's cleared levels and finds; and every clue line as heard. The notebook is kept with the save. It takes about twice as long as a walkthrough game.
+**Two versions.** **Autoplay 2.0**, the default, was written from scratch for 1.1. One half of it plans, with a single tree of quest goals; the other half looks at the game and presses the keys. It weighs each trip by what it costs and what it is worth: when to hunt, heal, shop, visit Lord British or raid a dungeon for gold. **Autoplay 1.0**, the one py-exodus 1.0 came with, can still be chosen on the Autoplay screen (**Autoplay Version**). A game stays with the autoplay that first plays it: the setting is then greyed out, until you start a new game.
 
-**Results**, 100 games each with no cheats (December 2026):
+**Two modes.** **Walkthrough** (the default) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery` or the Autoplay screen) knows only what it has seen or been told, beyond what came in the original's box: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It explores by land and sea, talks its way through the towns, buys pub and oracle lines, tastes the fountains and touches the rods in dungeons it doesn't know, and acts only on the clues it has found. (2.0 also finds the moongates for itself; 1.0 knows them from the start.) What it learns pops up over the map and goes into the notebook (**`F5`**), which is kept with the save. A Discovery game takes about twice as long as a Walkthrough.
 
-| Party | Walkthrough won | Discovery won |
-|---|---|---|
-| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 98 (typically about 66,000 autoplay steps) | 98 (about 134,000) |
-| Random, with a sensible mix of classes and good stats | 98 (about 78,000) | 92 (about 132,000) |
-| Fully random (any race, class and stats), with at least one member who can heal | 97 (about 79,000) | 86 (about 149,000) |
+**Results**, games won of 100 with no cheats (December 2026). The two versions played different seeds, so a few games' difference means little:
 
-Most losses are weak young parties, before level 5. Autoplay is tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster). A fully random party with no healer loses more often than not.
+| Party | 2.0 Walkthrough | 2.0 Discovery | 1.0 Walkthrough | 1.0 Discovery |
+|---|---|---|---|---|
+| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
+| Random, with a sensible mix of classes and good stats | 96 | 91 | 98 | 92 |
+| Fully random (any race, class and stats), with at least one member who can heal | 94 | 65 | 97 | 86 |
 
-**Headless batches:** `uv run python -m py_exodus.autoplay.batch --seeds 1-100 --workers 4 --out-dir traces/batch` plays many games without a window (pass `--party-file <roster.json>`, `--random-party` (a sensible random party per seed), `--truly-random-party` (any race, class and stats per seed, dealt again until someone can cast Sanctu), or `--party-seed N` to test other parties; `--discovery` plays in discovery mode; `scripts/generate_random_party.py` and `scripts/generate_truly_random_party.py` generate random rosters). A seed replays the same game every time; `scripts/autoplay_atlas.py` summarizes the traces. With the default workers, 100 seeds take about 11 minutes on a 20-core machine. The [tinkering guide](docs/tinkering.md) has the rest.
+For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with the standard party typically takes about 42,000 turns, or 94,000 in Discovery. Most losses are weak young parties. Both are tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster), and a party with no healer has a much harder time.
 
-**Play a moment:** `uv run python -m py_exodus.autoplay.moment --seed 43290 --discovery --play` plays a batch seed to its first death (or to `--step N`), saves it in a folder of its own under `traces/moments` and opens the game there: choose Journey Onward and take over. Your own save is left alone, and your keys are recorded in that folder. `--resume` alone goes on with the last moment played.
+**Headless batches** play many games without a window, and a seed replays the same game every time. For 2.0: `uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 4 --out traces/batch` (`--discovery`, `--party randomish`). For 1.0: `uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 4 --out-dir traces/batch`, with more kinds of party to choose from.
+
+**Play a moment:** `uv run python scripts/ap2_moment.py --seed 913 --play` plays a batch seed of 2.0 to its first death (or to `--turn N`), saves it in a folder of its own and opens the game there: choose Journey Onward and take over. Your own save is left alone. `--resume` alone goes on with the last moment played. For 1.0 it is `uv run python -m py_exodus.autoplay.moment`.
+
+The [tinkering guide](docs/tinkering.md) has the rest.
 
 ## Rules decisions
 

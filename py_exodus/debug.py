@@ -103,6 +103,7 @@ def _ask(text_log: Any, party: Any) -> None:
         f"Cheat? (1-{HEAL_ALL_KEY}, Esc=done):",
         callback=lambda choice: _on_cheat_choice(text_log, party, choice),
         single_char=True,
+        tag="cheat:choice",
     )
 
 

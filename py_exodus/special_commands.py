@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 from py_exodus.audio import cue
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
+    MOST_ITEMS,
     ArmorType,
     Direction,
     MapType,
@@ -62,7 +63,16 @@ _STEAL_PLUS_64: tuple[Profession, ...] = (
 WEAPON_ORDER = list(WeaponType)
 ARMOR_ORDER = list(ArmorType)
 
-_ITEM_CAP = 99  # LairWare AddItem (UltimaMisc.c:504-508)
+BRIBE = 100  # gold a bribe costs, paid before the guard test (UltimaMisc.c:2462-2474)
+#: Where the Exotic weapons and the Exotic armour are dug up on Sosaria
+#: (UltimaMisc.c:2417-2430).
+DIGS = ((33, 3), (19, 44))
+#: The square of Yew the prayer is answered on (UltimaMisc.c:2466-2481).
+PRAY_SQUARE = (0x30, 0x30)
+#: Ambrosia's shrines, where each card is searched for, in the order a
+#: Character holds the cards (cards[0..3]: Death, Sol, Moons, Love; GBC
+#: menucmd3.c:1151-1197).
+CARD_SQUARES = ((55, 27), (45, 52), (6, 6), (4, 36))
 
 
 def do_bribe(
@@ -92,10 +102,10 @@ def do_bribe(
     if npc is None and creature is None:
         cue(sfx.ERROR)
         return NOT_HERE  # MonsterHere > 127: NotHere (UltimaMisc.c:2457-2461)
-    if getattr(member, "gold", 0) < 100:
+    if getattr(member, "gold", 0) < BRIBE:
         cue(sfx.ERROR)
         return CANNOT_PAY  # UltimaMisc.c:2462-2467
-    member.gold -= 100  # paid before the guard test (UltimaMisc.c:2468-2474)
+    member.gold -= BRIBE  # paid before the guard test (UltimaMisc.c:2468-2474)
     if npc is not None:
         if str(getattr(npc, "tile_name", "")).lower() != "guard":
             return NO_EFFECT
@@ -145,9 +155,11 @@ def do_steal(
         if roll(256) & 0x03:
             return [STEAL_FAILED]
         if game_map is not None:
+            game_map.alarmed = True
             for npc in game_map.npcs:
                 if str(getattr(npc, "tile_name", "")).lower() == "guard":
                     npc.movement = "ATTACK_AVATAR"
+                    npc.turned = True
         cue(sfx.FAIL)  # UltimaMain.c:2272-2273
         # No Alarm: LairWare's own sound (user ruling 2026-12-01).
         return [WATCH_OUT]
@@ -165,10 +177,11 @@ def do_dig(party: Party, member: PartyMember, x: int, y: int, game_map) -> str:
     if not _is_sosaria_surface(game_map):
         cue(sfx.ERROR)  # NotHere, UltimaMisc.c:2431
         return NOT_HERE
-    if (x, y) == (33, 3):
+    weapons, armour = DIGS
+    if (x, y) == weapons:
         _set_one(member.weapons, WeaponType.EXOTIC, getattr(member, "weapon", None))
         return EXOTICS
-    if (x, y) == (19, 44):
+    if (x, y) == armour:
         _set_one(member.armors, ArmorType.EXOTIC, getattr(member, "armor", None))
         return EXOTICS
     cue(sfx.ERROR)  # NotHere, UltimaMisc.c:2442
@@ -184,7 +197,7 @@ def _set_one(stacks: dict, kind, equipped) -> None:
 def do_pray(x: int, y: int, map_id, map_name: str = "") -> str:
     """LairWare Pray (UltimaMisc.c:2466-2481): only in the town entered at
     LocationX[4] (Yew), standing on (0x30, 0x30); else NoEffect."""
-    if _matches_map(map_id, map_name, "YEW") and (x, y) == (48, 48):
+    if _matches_map(map_id, map_name, "YEW") and (x, y) == PRAY_SQUARE:
         return VISION
     return NO_EFFECT
 
@@ -202,9 +215,9 @@ def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -
     """
     if not _matches_map(map_id, map_name, "AMBROSIA"):
         return NO_EFFECT
-    card_index = {(4, 36): 3, (45, 52): 1, (6, 6): 2, (55, 27): 0}.get((x, y))
-    if card_index is None:
+    if (x, y) not in CARD_SQUARES:
         return NO_EFFECT
+    card_index = CARD_SQUARES.index((x, y))
     player = getattr(member, "character", member)
     if player.cards[card_index] > 0:
         return None  # already carries the card — GBC markcard |= is idempotent
@@ -244,7 +257,7 @@ def bribe_flow(text_log: TextLog, party: Party, x: int, y: int, game_map, creatu
             if message:
                 text_log.add_message(message)
 
-        text_log.prompt("DIR-", callback=on_dir, single_char=True)  # C64 $634C
+        text_log.prompt("DIR-", callback=on_dir, single_char=True, tag="bribe:direction")  # C64 $634C
 
     _prompt_member(text_log, "BRIBE", on_member)
 
@@ -276,7 +289,7 @@ def steal_flow(text_log: TextLog, party: Party, x: int, y: int, game_map) -> Non
             for line in do_steal(party, member, x, y, direction, game_map):
                 text_log.add_message(line)
 
-        text_log.prompt("DIRECT-", callback=on_dir, single_char=True)  # C64 $65F8
+        text_log.prompt("DIRECT-", callback=on_dir, single_char=True, tag="steal:direction")  # C64 $65F8
 
     _prompt_member(text_log, "STEAL", on_member)
 
@@ -343,7 +356,7 @@ def look_flow(text_log: TextLog, name_at) -> None:
             return
         text_log.add_message(f"->{name_at(direction)}")  # C64 $6024
 
-    text_log.prompt("Look-", callback=on_dir, single_char=True)  # C64 $6018
+    text_log.prompt("Look-", callback=on_dir, single_char=True, tag="look:direction")  # C64 $6018
 
 
 # LairWare Tiles.plist (refs/ultima3/Resources/English.lproj/Strings): the
@@ -400,7 +413,7 @@ def _prompt_member(text_log: TextLog, label: str, callback) -> None:
     """The member question: Steal's ``Plr to steal-`` (C64 $65D7), the
     Other command's ``WHOSE ACTION-`` (C64 $612E)."""
     query = "Plr to steal-" if label == "STEAL" else "WHOSE ACTION-"
-    text_log.prompt(query, callback=callback, single_char=True)
+    text_log.prompt(query, callback=callback, single_char=True, tag=f"{label.lower()}:member")
 
 
 def _is_sosaria_surface(game_map) -> bool:
@@ -441,5 +454,5 @@ def add_item(stacks: dict, kind, equipped=None) -> None:
     LW counts the readied weapon / worn armour in its stack; the port keeps
     it out of ``stacks``, so the cap leaves room for it.
     """
-    cap = _ITEM_CAP - (1 if equipped == kind else 0)
+    cap = MOST_ITEMS - (1 if equipped == kind else 0)
     stacks[kind] = min(cap, int(stacks.get(kind, 0)) + 1)

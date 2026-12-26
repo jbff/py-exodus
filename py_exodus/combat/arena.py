@@ -7,6 +7,7 @@ import random
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
+from py_exodus.c64_text import INVALID_MOVE  # a combat step into anything but open ground (C64 $808A)
 from py_exodus.constants import (
     ArmorType,
     Direction,
@@ -32,9 +33,6 @@ if TYPE_CHECKING:
     from py_exodus.assets import AssetManager
     from py_exodus.entities.party import Party, PartyMember
     from py_exodus.world.map import ConflictMap
-
-#: C64 $808A: a combat step into anything but open ground.
-INVALID_MOVE = "INVALID MOVE!"
 
 
 #: The Castle of Death. Creature attacks auto-hit non-EXOTIC defenders there

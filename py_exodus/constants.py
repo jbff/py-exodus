@@ -16,6 +16,33 @@ COMBAT_WIDTH = 11
 COMBAT_HEIGHT = 11
 
 MAX_PARTY_MEMBERS = 4
+MOST_GOLD = 9999  # a member's purse holds no more
+MOST_FOOD = 9999  # a member carries no more food
+#: A stack (weapons, armour, gems, keys, powders, torches) holds no more:
+#: LairWare's AddItem and GuildGive (UltimaMisc.c:504-508, 1835, 1938, 2036).
+MOST_ITEMS = 99
+TORCH_TURNS = 255  # moves a fresh torch lights
+TOP_LEVEL = 25  # Lord British raises nobody past it
+MARK_LEVEL = 5  # nor anybody past this one who lacks the Mark of Kings
+EXP_A_LEVEL = 100  # experience each level takes
+STAT_MOST = 99  # a stat goes no higher (UltimaMisc.c:1071-1093)
+#: The most of each stat a race may have, by the name of its number in ``Race``.
+RACE_CAPS = {"strength": "max_str", "dexterity": "max_dex", "intelligence": "max_int", "wisdom": "max_wis"}
+SOSARIA = 0  # the map id of the land itself
+START = (44, 20)  # where a new party stands on Sosaria, beside Lord British's castle
+MOON_FACES = 8  # of Trammel and of Felucca each, and as many moongates (world/moons.py)
+EVOCARE_ROWS = 3  # how far a yell carries the party, past the Great Earth Serpent
+SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps
+
+
+def sosaria_offset(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
+    """From ``a`` to ``b`` the short way, on Sosaria, which goes round."""
+    return ((b[0] - a[0] + SIZE // 2) % SIZE - SIZE // 2, (b[1] - a[1] + SIZE // 2) % SIZE - SIZE // 2)
+
+
+def sosaria_steps(a: tuple[int, int], b: tuple[int, int]) -> int:
+    """Between two squares of Sosaria, as if nothing were in the way."""
+    return sum(map(abs, sosaria_offset(a, b)))
 
 
 class Direction(Enum):
@@ -294,6 +321,10 @@ class Spell(Enum):
     def can_cast(self, profession: Profession) -> bool:
         """Check if the profession can cast this spell."""
         return bool(profession.mask & self.castable_mask)
+
+    def castable_with(self, profession: Profession, magic: int) -> bool:
+        """The profession may cast it, and ``magic`` pays for it."""
+        return self.can_cast(profession) and magic >= self.cost
 
     def can_cast_location(self, map_type: MapType) -> bool:
         """Check if spell can be cast in the given map type."""

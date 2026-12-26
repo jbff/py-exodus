@@ -189,6 +189,7 @@ def test_each_dissolve_draws_and_clicks_from_one_roll(am, art, sound):
     scr = IntroScreen(asset_mgr=am, audio=audio)
     scr.render(pygame.Surface((960, 600)))
     scr._roll_dissolves()
+    scr._sound_thread.join()  # on a busy machine it takes longer than the dissolve waits, which is then silent
     d = scr._plans[art]
     waits = list(scr._dissolve(art, scr._rect(5, 1, 30, 9)))
     assert len(waits) == len(d.passes)

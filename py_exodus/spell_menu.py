@@ -125,9 +125,9 @@ def ask_discipline(text_log: Any, types: list[str], on_discipline) -> None:
         elif t in ("C", "CLERIC"):
             on_discipline("cleric")
         else:
-            text_log.prompt(SPELL_TYPE_PROMPT, callback=_on_type, single_char=True)
+            text_log.prompt(SPELL_TYPE_PROMPT, callback=_on_type, single_char=True, tag="cast:discipline")
 
-    text_log.prompt(SPELL_TYPE_PROMPT, callback=_on_type, single_char=True)
+    text_log.prompt(SPELL_TYPE_PROMPT, callback=_on_type, single_char=True, tag="cast:discipline")
 
 
 def ask_letter(text_log: Any, discipline: str, context: str, on_spell, on_refusal) -> None:
@@ -140,11 +140,11 @@ def ask_letter(text_log: Any, discipline: str, context: str, on_spell, on_refusa
     def _on_letter(code: str) -> None:
         spell, refusal = letter_resolution(entries, code, context)
         if refusal == UNKNOWN_LETTER_REFUSAL and spell is None:
-            text_log.prompt(prompt, callback=_on_letter, single_char=True)
+            text_log.prompt(prompt, callback=_on_letter, single_char=True, tag="cast:letter")
             return
         if refusal:
             on_refusal(refusal)
             return
         on_spell(spell)
 
-    text_log.prompt(prompt, callback=_on_letter, single_char=True)
+    text_log.prompt(prompt, callback=_on_letter, single_char=True, tag="cast:letter")

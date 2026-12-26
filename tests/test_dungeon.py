@@ -391,6 +391,22 @@ def test_feature_under_the_party_is_drawn(empty_dmap, tile):
     assert _diff_box(base, _view(empty_dmap)) is not None
 
 
+@pytest.mark.parametrize("steps", range(DungeonCamera.MAX_DEPTH))
+def test_a_ladder_up_hangs_clear_of_the_floor(empty_dmap, steps):
+    """At every distance, underfoot too, it ends well above where the ladder
+    that also goes down ends, so the two are told apart by more than a hole
+    (user ruling 2026-12-26)."""
+    empty_dmap.set_tile(5, 5 - steps, 0, DungeonTile.NOTHING)
+    base = _view(empty_dmap)
+    bottom = {}
+    for tile in (DungeonTile.LADDER_UP, DungeonTile.LADDER_UP_DOWN):
+        empty_dmap.set_tile(5, 5 - steps, 0, tile)
+        top, bottom[tile] = _diff_box(base, _view(empty_dmap))[1::2]
+    height = bottom[DungeonTile.LADDER_UP_DOWN] - top
+    gap = bottom[DungeonTile.LADDER_UP_DOWN] - bottom[DungeonTile.LADDER_UP]
+    assert gap >= height * 0.15
+
+
 def test_view_follows_the_map_when_it_changes(empty_dmap):
     """The camera keeps its last picture; a taken chest must still vanish."""
     cam = DungeonCamera()
@@ -1478,3 +1494,73 @@ def test_one_log_for_the_whole_game(pygame_setup, asset_mgr, test_party):
     assert hist[-1] == f"line {text_log.HISTORY_CAP + 299}"
     assert hist.since(hist.total - 2) == [f"line {text_log.HISTORY_CAP + 298}", f"line {text_log.HISTORY_CAP + 299}"]
     assert hist.since(mark)[-1] == hist[-1]  # a mark past the trimmed head reads what is kept
+
+
+# --- names and reading aids for autoplay's eyes (AP2 stage 4b) -----------------
+
+
+def test_every_down_ladder_lands_on_an_up_ladder(asset_mgr):
+    """In every dungeon, D on a ladder puts the party on a ladder K climbs;
+    no level 8 has a ladder down."""
+    from py_exodus.constants import MapType
+    from py_exodus.world.dungeon import LADDERS_DOWN, LADDERS_UP
+
+    dungeons = [m for m, land in asset_mgr.map_defs.items() if land.map_type == MapType.DUNGEON]
+    assert len(dungeons) == 7
+    for map_id in dungeons:
+        dmap = MapLoader(asset_mgr).load_map(map_id)
+        downs = [
+            (x, y, z) for z in range(dmap.levels) for y in range(dmap.height) for x in range(dmap.width)
+            if dmap.get_tile(x, y, z) in LADDERS_DOWN
+        ]  # fmt: skip
+        assert downs and all(z + 1 < dmap.levels and dmap.get_tile(x, y, z + 1) in LADDERS_UP for x, y, z in downs)
+        assert dmap.get_tile(1, 1, 0) in LADDERS_UP  # where E puts the party
+
+
+def test_in_view_ends_at_the_first_wall_and_shows_a_square_each_side(empty_dmap):
+    from py_exodus.world.dungeon import in_view
+
+    for y in range(1, 15):
+        for x in range(1, 15):
+            empty_dmap.set_tile(x, y, 0, DungeonTile.NOTHING)
+    empty_dmap.set_tile(5, 2, 0, DungeonTile.SECRET_DOOR)
+    empty_dmap.set_tile(5, 1, 0, DungeonTile.CHEST)
+    empty_dmap.set_tile(4, 4, 0, DungeonTile.PIT_TRAP)
+    empty_dmap.set_tile(6, 3, 0, DungeonTile.FOUNTAIN_ACID)
+    empty_dmap.set_tile(5, 5, 0, DungeonTile.FOUNTAIN_HEAL)
+    seen = in_view(empty_dmap, 5, 5, 0, Direction.NORTH)
+    assert set(seen) == {(x, y) for x in (4, 5, 6) for y in (5, 4, 3, 2)}  # not past the secret door
+    assert seen[5, 2] == DungeonTile.WALL and seen[4, 4] == DungeonTile.NOTHING  # as they are drawn
+    assert seen[6, 3] == DungeonTile.FOUNTAIN_UNTYPED
+    assert seen[5, 5] == DungeonTile.NOTHING  # a fountain is not drawn at the party's feet
+    far = in_view(empty_dmap, 2, 13, 0, Direction.EAST)
+    assert max(x for x, _ in far) == 2 + DungeonCamera.MAX_DEPTH and (2, 13) in far
+
+
+def test_drawn_as_is_what_the_view_draws():
+    from py_exodus.world.dungeon import FOUNTAIN_TILES, MARK_TILES, drawn_as
+
+    floor = (DungeonTile.PIT_TRAP, DungeonTile.WIND_TRAP, DungeonTile.GREMLINS, DungeonTile.MISTY_WRITINGS)
+    assert {drawn_as(t) for t in floor} == {DungeonTile.NOTHING}
+    assert {drawn_as(t) for t in FOUNTAIN_TILES} == {DungeonTile.FOUNTAIN_UNTYPED}
+    assert {drawn_as(t) for t in MARK_TILES} == {DungeonTile.MARK}
+    assert drawn_as(DungeonTile.SECRET_DOOR) == DungeonTile.WALL and drawn_as(DungeonTile.DOOR) == DungeonTile.DOOR
+    for tile in (DungeonTile.LADDER_UP, DungeonTile.LADDER_DOWN, DungeonTile.LADDER_UP_DOWN, DungeonTile.CHEST):
+        assert drawn_as(tile) == drawn_as(tile, underfoot=True) == tile
+    assert drawn_as(DungeonTile.MARK_KINGS, underfoot=True) == DungeonTile.NOTHING
+
+
+def test_a_seeded_game_rolls_the_same_dice_below_ground():
+    """The dungeon's dice come from the seeded stream (a seed replays a
+    whole game, dungeons included)."""
+    import random
+
+    from py_exodus.world.dungeon import DungeonState
+    from py_exodus.world.map import DungeonMap
+
+    def rolls() -> list[int]:
+        random.seed(1234)
+        state = DungeonState(dmap=DungeonMap(id=14, width=16, height=16, levels=8, name="Dungeon", fname="perinian.json"))
+        return [state.rng.randint(0, 255) for _ in range(8)]
+
+    assert rolls() == rolls()

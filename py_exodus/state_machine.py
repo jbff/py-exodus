@@ -23,6 +23,10 @@ MODIFIER_KEYS = frozenset((
 ))
 
 
+#: The screens with no game in play.
+MENUS = ("StartScreen", "RosterScreen")
+
+
 class StateMachine:
     """Manages active screen, screen stack transitions, event routing, updates, and rendering."""
 
@@ -43,6 +47,8 @@ class StateMachine:
         self.autoplay_enabled = False
         self.autoplay_step_interval: float | None = None
         self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
+        #: The panel's Goal line, in the words of whoever plays; None: the planner's goal.
+        self.autoplay_goal: str | None = None
         self.autoplay_controller: Any = None
         self.auto_combat_enabled: bool = False
         # LairWare classic AutoSave (user ruling 2026-11-25): only the
@@ -55,6 +61,13 @@ class StateMachine:
         # Settings -> Quest Tracker, F6 in the game (user 2026-12-20): the
         # player's own choice; what is on screen is ``tracker_shown``.
         self.quest_tracker: bool = True
+        # The Autoplay screen's Autoplay Version (or --autoplay-version), for
+        # a game no autoplay has played yet (``autoplay_for``).
+        from py_exodus.settings import OPTION_BY_KEY
+
+        self.autoplay_version: str = OPTION_BY_KEY["autoplay_version"].default
+        # --switch-autoplay, for testing: that setting counts for every game.
+        self.switch_autoplay = False
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
         # The settings given on the command line this run (main sets it;
@@ -83,6 +96,25 @@ class StateMachine:
         if self.screen_stack:
             return self.screen_stack[-1]
         return None
+
+    def game_party(self) -> Party | None:
+        """The party of the game in play; None on the title and the roster."""
+        if any(type(s).__name__ in MENUS for s in self.screen_stack):
+            return None
+        return next((p for s in reversed(self.screen_stack) if (p := getattr(s, "party", None)) is not None), None)
+
+    def committed_autoplay(self, party: Party | None) -> str | None:
+        """The autoplay ``party``'s game must go on with; None: the setting decides."""
+        from py_exodus.settings import OPTION_BY_KEY
+
+        version = getattr(party, "autoplay_version", None)
+        if self.switch_autoplay:
+            return None
+        return version if version in OPTION_BY_KEY["autoplay_version"].choices else None
+
+    def autoplay_for(self, party: Party | None) -> str:
+        """Which autoplay plays ``party``'s game."""
+        return self.committed_autoplay(party) or self.autoplay_version
 
     def set_screen(self, screen: BaseScreen) -> None:
         """Set active screen, replacing the current screen stack."""

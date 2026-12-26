@@ -34,13 +34,13 @@ def _parse_index(raw: str) -> int:
     return idx
 
 
-def _prompt_lines(text_log: TextLog, query: str, **kwargs) -> None:
+def _prompt_lines(text_log: TextLog, query: str, tag: str, **kwargs) -> None:
     """A C64 prompt that spans lines (``Negate time!`` / ``WHOSE POWD?-``):
     the first lines print, the last one is the prompt."""
     *head, last = query.split("\n")
     for line in head:
         text_log.add_message(line)
-    text_log.prompt(last, **kwargs)
+    text_log.prompt(last, tag=tag, **kwargs)
 
 
 def owned_weapon_rows(m) -> list[str]:
@@ -135,11 +135,11 @@ def prompt_ready_weapon(
 
         text_log.add_paged(
             owned_weapon_rows(m),
-            lambda: text_log.prompt("WEAPON-", callback=_on_weap, single_char=True),  # C64 $6548
+            lambda: text_log.prompt("WEAPON-", callback=_on_weap, single_char=True, tag="ready:weapon"),  # C64 $6548
             answers=True,
         )
 
-    text_log.prompt("Ready for # - ", callback=_on_member, single_char=True)  # C64 $6512
+    text_log.prompt("Ready for # - ", callback=_on_member, single_char=True, tag="ready:member")  # C64 $6512
 
 
 def prompt_wear_armor(
@@ -173,11 +173,11 @@ def prompt_wear_armor(
 
         text_log.add_paged(
             owned_armour_rows(m),
-            lambda: text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True),  # C64 $68A5
+            lambda: text_log.prompt("ARMOUR-", callback=_on_arm, single_char=True, tag="wear:armour"),  # C64 $68A5
             answers=True,
         )
 
-    text_log.prompt("Wear for # - ", callback=_on_member, single_char=True)  # C64 $6884
+    text_log.prompt("Wear for # - ", callback=_on_member, single_char=True, tag="wear:member")  # C64 $6884
 
 
 def prompt_modify_order(
@@ -214,9 +214,9 @@ def prompt_modify_order(
 
         # Esc takes the turn like any answer (ledger D-03: every dungeon
         # command takes one, cancelled or not).
-        text_log.prompt("PLR:-", callback=_on_second, single_char=True, on_cancel=_done)  # C64 $6065
+        text_log.prompt("PLR:-", callback=_on_second, single_char=True, on_cancel=_done, tag="order:second")  # C64 $6065
 
-    text_log.prompt("PLR:-", callback=_on_first, single_char=True, on_cancel=_done)
+    text_log.prompt("PLR:-", callback=_on_first, single_char=True, on_cancel=_done, tag="order:first")
 
 
 def prompt_whose_item(
@@ -226,11 +226,14 @@ def prompt_whose_item(
     attr: str,
     on_spent: Callable[[object], None],
     turn_callback: Callable[[], None] | None = None,
+    *,
+    command: str,
 ) -> None:
     """LairWare NegateTime / PeerGem (UltimaMain.c:2122-2159): ask whose
     item, then that member spends one (``Player[rosNum][n] < 1`` -> "None
     left!"). No CheckAlive: a dead member's powder or gem works too. A key
-    outside 1-4 just ends the command. The turn passes either way."""
+    outside 1-4 just ends the command. The turn passes either way. The
+    question is named ``<command>:member`` after the caller's command."""
     if turn_callback is None:
         turn_callback = _noop
 
@@ -246,7 +249,10 @@ def prompt_whose_item(
                 on_spent(member)
         turn_callback()
 
-    _prompt_lines(text_log, query, callback=_on_member, single_char=True, on_cancel=turn_callback)
+    _prompt_lines(
+        text_log, query, f"{command}:member",
+        callback=_on_member, single_char=True, on_cancel=turn_callback,
+    )
 
 
 _HAND_SUPPLIES = {"G": "gems", "K": "keys", "P": "powder", "T": "torches"}
@@ -306,7 +312,7 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
             c = what.strip().upper()
             if c in ("F", "G"):
                 attr = "food" if c == "F" else "gold"
-                text_log.prompt("AMOUNT-", callback=lambda r: _move(attr, 9999, r))
+                text_log.prompt("AMOUNT-", callback=lambda r: _move(attr, 9999, r), tag="hand:amount")
             elif c == "E":
                 def _on_supply(s: str) -> None:
                     attr = _HAND_SUPPLIES.get(s.strip().upper())
@@ -314,24 +320,24 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                         text_log.add_message("NONE!")
                         cue(sfx.ERROR)  # UltimaMain.c:1859-1862
                         return
-                    text_log.prompt("HOW MANY-", callback=lambda r: _move(attr, 99, r))
+                    text_log.prompt("HOW MANY-", callback=lambda r: _move(attr, 99, r), tag="hand:count")
 
-                text_log.prompt("G,K,P,T:", callback=_on_supply, single_char=True)
+                text_log.prompt("G,K,P,T:", callback=_on_supply, single_char=True, tag="hand:supply")
             elif c == "W":
                 text_log.prompt(
-                    "WHICH WEAPON:", single_char=True,
+                    "WHICH WEAPON:", single_char=True, tag="hand:weapon",
                     callback=lambda r: _gear(r, list(WeaponType), "weapons", "weapon", "P"),
                 )
             elif c == "A":
                 text_log.prompt(
-                    "WHICH ARMOUR:", single_char=True,
+                    "WHICH ARMOUR:", single_char=True, tag="hand:armour",
                     callback=lambda r: _gear(r, list(ArmorType), "armors", "armor", "H"),
                 )
             else:
                 text_log.add_message("NONE!")
                 cue(sfx.ERROR)  # UltimaMain.c:1947-1950
 
-        text_log.prompt("F,G,E,W,A:", callback=_on_what, single_char=True)
+        text_log.prompt("F,G,E,W,A:", callback=_on_what, single_char=True, tag="hand:what")
 
     def _on_from(f_str: str) -> None:
         p1 = _parse_index(f_str)
@@ -348,10 +354,10 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                 return
             _members(p1, p2)
 
-        text_log.prompt("TO PLR-", callback=_on_to, single_char=True)  # C64 $5D0A
+        text_log.prompt("TO PLR-", callback=_on_to, single_char=True, tag="hand:to")  # C64 $5D0A
 
     text_log.add_message("Hand equipment!")  # C64 $5CD5
-    text_log.prompt("FROM PLR-", callback=_on_from, single_char=True)
+    text_log.prompt("FROM PLR-", callback=_on_from, single_char=True, tag="hand:from")
 
 
 def show_ztats(text_log: TextLog, stats_panel, party: Party, index: int) -> None:
@@ -384,4 +390,7 @@ def prompt_ztats(
             show_ztats(text_log, stats_panel, party, n - 1)
         on_done()
 
-    text_log.prompt("Ztats for # - ", callback=_on_member, single_char=True, on_cancel=on_done)
+    text_log.prompt(
+        "Ztats for # - ", callback=_on_member, single_char=True, on_cancel=on_done,
+        tag="ztats:member",
+    )

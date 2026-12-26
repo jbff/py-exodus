@@ -33,14 +33,14 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.world.map import DungeonTile
+from py_exodus.world.map import DungeonMap, DungeonTile
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
 
 #: The dungeons, by map id.
 DUNGEONS = (14, 15, 16, 17, 18, 19, 20)
-SIZE = 16
+SIZE = DungeonMap.width
 LEVELS = 8
 _LEVEL_BYTES = SIZE * SIZE // 8
 _MAP_BYTES = _LEVEL_BYTES * LEVELS

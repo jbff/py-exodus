@@ -147,7 +147,8 @@ def main(argv: list[str] | None = None) -> int:
 
 def _open_game(folder: Path) -> int:
     print(f"Opening {folder.name}: choose Journey Onward in the game's window.", flush=True)
-    return subprocess.run([sys.executable, "-m", "py_exodus"], env=game_env(folder)).returncode
+    command = [sys.executable, "-m", "py_exodus", "--autoplay-version", "1.0"]
+    return subprocess.run(command, env=game_env(folder)).returncode
 
 
 if __name__ == "__main__":

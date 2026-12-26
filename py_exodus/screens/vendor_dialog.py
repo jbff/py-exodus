@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 from py_exodus import audio as sfx
 from py_exodus.audio import cue
+from py_exodus.constants import MOST_FOOD, MOST_ITEMS
 
 if TYPE_CHECKING:
     from py_exodus.entities.defs import VendorDef, VendorItemDef
@@ -200,11 +201,8 @@ class BaseVendorDialog:
             self.on_end()
 
 
-#: LairWare keeps food in two base-100 bytes (UltimaMisc.c:1668): 9999 at most.
-_FOOD_MAX = 9999
-#: LairWare's stacks (weapons, armour, gems, keys, powders, torches) hold 99
-#: (UltimaMisc.c:1835, 1938, 2036; AddItem/GuildGive cap at 99).
-_ITEM_MAX = 99
+# Food is held up to MOST_FOOD (LairWare's two base-100 bytes, UltimaMisc.c:1668),
+# a stack up to MOST_ITEMS (constants.py).
 
 
 def _number(inp: str, digits: int | None = None) -> int:
@@ -262,7 +260,7 @@ class FoodVendorDialog(BaseVendorDialog):
         if self.state == ConvState.WAIT_BUY_HOW_MANY:
             count = _number(input)
             player = self._player()
-            if count * self.food_item.quantity > _FOOD_MAX - player.food:
+            if count * self.food_item.quantity > MOST_FOOD - player.food:
                 # LairWare UltimaMisc.c:1668-1673: past 9999 food -> message
                 # 260 and the question again.
                 self._room_full()
@@ -565,7 +563,7 @@ class BuySellVendorDialog(BaseVendorDialog):
         if item.price > player.gold:
             self._end(self._no_gold_line)
             return
-        if self._owned(item) >= _ITEM_MAX:
+        if self._owned(item) >= MOST_ITEMS:
             # LairWare UltimaMisc.c:1835-1840 / 1938-1943: message 260 and
             # the question again, nothing charged.
             self._room_full()
@@ -671,7 +669,7 @@ class GuildVendorDialog(BaseVendorDialog):
 
     #: C64 SHP5 $9400's names (``Keys-50g``, ``Torches-5/30g``), by kind;
     #: each name's first letter is its key.
-    _LIST_NAMES = {"key": "Keys", "torch": "Torches", "powder": "Powders", "gem": "Gems"}
+    LIST_NAMES = {"key": "Keys", "torch": "Torches", "powder": "Powders", "gem": "Gems"}
     _FIELDS = {"gem": "gems", "key": "keys", "powder": "powder", "torch": "torches"}
 
     def init(self) -> None:
@@ -681,13 +679,13 @@ class GuildVendorDialog(BaseVendorDialog):
         return (item.guild_item_type or "").lower()
 
     def _list_row(self, item: VendorItemDef) -> str:
-        name = self._LIST_NAMES.get(self._kind(item), self._kind(item).capitalize())
+        name = self.LIST_NAMES.get(self._kind(item), self._kind(item).capitalize())
         qty = f"{item.quantity}/" if (item.quantity or 1) > 1 else ""
         return f" {name}-{qty}{item.price}g"
 
     def _item_for_key(self, key: str) -> VendorItemDef | None:
         for item in self.vendor.items:
-            name = self._LIST_NAMES.get(self._kind(item))
+            name = self.LIST_NAMES.get(self._kind(item))
             if name and name[0].lower() == key:
                 return item
         return None
@@ -716,7 +714,7 @@ class GuildVendorDialog(BaseVendorDialog):
                 return
             player = self._player()
             field = self._FIELDS.get(self._kind(item))
-            if field is not None and getattr(player, field, 0) + item.quantity > _ITEM_MAX:
+            if field is not None and getattr(player, field, 0) + item.quantity > MOST_ITEMS:
                 # LairWare UltimaMisc.c:2036-2040: message 260 and the list
                 # question again, before any gold is asked for.
                 self._room_full()
@@ -726,7 +724,7 @@ class GuildVendorDialog(BaseVendorDialog):
                 return
             if field is not None:
                 # LairWare GuildGive (UltimaMisc.c:2177-2180): capped at 99.
-                setattr(player, field, min(_ITEM_MAX, getattr(player, field, 0) + item.quantity))
+                setattr(player, field, min(MOST_ITEMS, getattr(player, field, 0) + item.quantity))
             player.adjust_gold(-item.price)
             self.state = ConvState.ANYTHING_ELSE
         elif self.state == ConvState.ANYTHING_ELSE:
@@ -748,7 +746,7 @@ class HealerVendorDialog(BaseVendorDialog):
     a service that does nothing says nothing more."""
 
     #: The sacraments' numbers, by data/shops.json heal type.
-    _NUMBERS = {"CURE": "1", "FULLHEAL": "2", "RESURRECT": "3", "RECALL": "4"}
+    NUMBERS = {"CURE": "1", "FULLHEAL": "2", "RESURRECT": "3", "RECALL": "4"}
     _WHOM = {
         "CURE": "Cure whom?-", "FULLHEAL": "Heal whom?-",
         "RESURRECT": "Resurrect whom?-", "RECALL": "Recall whom?-",
@@ -770,7 +768,7 @@ class HealerVendorDialog(BaseVendorDialog):
 
     def _item_for_number(self, key: str) -> VendorItemDef | None:
         for item in self.vendor.items:
-            if self._NUMBERS.get(self._heal_key(item)) == key:
+            if self.NUMBERS.get(self._heal_key(item)) == key:
                 return item
         return None
 

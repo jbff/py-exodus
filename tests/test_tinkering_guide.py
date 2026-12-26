@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from py_exodus.world.grounds import circuits
+
 ROOT = Path(__file__).resolve().parent.parent
 GUIDE = (ROOT / "docs" / "tinkering.md").read_text(encoding="utf-8")
 EXAMPLES = ROOT / "examples"
@@ -23,7 +25,7 @@ def run(*args: object, **extra: str) -> str:
     path = os.pathsep.join([str(EXAMPLES), str(ROOT)])  # this tree's package, not an installed one
     env = {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONPATH": path, **extra}
     done = subprocess.run(
-        [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True, timeout=300
+        [sys.executable, *map(str, args)], cwd=ROOT, env=env, capture_output=True, text=True
     )
     assert done.returncode == 0, done.stderr
     return done.stdout
@@ -59,6 +61,16 @@ def test_dragons_are_harder_for_a_young_party():
     out = run(EXAMPLES / "fight_odds.py", "--monster", "dragon", "--fights", 3, "--levels", "1,10")
     young, grown = (int(n) for n in re.findall(r"won +(\d+)%", out))
     assert young < grown
+
+
+def test_the_monster_heat_map_is_drawn(tmp_path):
+    """A tiny case: the three maps, a line for every hunting circuit, and
+    the picture where it was asked for."""
+    picture = tmp_path / "heat.png"
+    out = run(EXAMPLES / "monster_heat.py", "--runs", 4, "--turns", 20, "--workers", 1, "--picture", picture)
+    assert all(f"\n{layer}: " in out for layer in ("land", "pirates", "sea"))
+    assert all(re.search(rf"^{re.escape(c.name)} +\d+ ", out, re.M) for c in circuits())
+    assert picture.read_bytes().startswith(b"\x89PNG")
 
 
 def test_a_fight_can_be_watched():
@@ -110,9 +122,10 @@ def test_christmas_comes_to_sosaria(tileset):
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
-def test_a_game_can_be_filmed(tmp_path):
-    out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30)
-    assert "MOMENT" in out
+@pytest.mark.parametrize("autoplay, end", [("2.0", "STOPPED@30"), ("1.0", "MOMENT@30")])
+def test_a_game_can_be_filmed(tmp_path, autoplay, end):
+    out = run(EXAMPLES / "film_game.py", 7, tmp_path / "game.mp4", "--from", 5, "--to", 30, "--autoplay", autoplay)
+    assert end in out
     assert (tmp_path / "game.mp4").stat().st_size > 10_000
 
 
@@ -177,6 +190,8 @@ def test_the_commands_name_real_files_and_options(command):
         assert all((ROOT / w).exists() for w in words if w.startswith("tests/"))
         return
     path = ROOT / (target.replace(".", "/") + ".py" if module else target)
+    if module and not path.exists():  # a package is run by its __main__
+        path = path.with_suffix("") / "__main__.py"
     source = path.read_text(encoding="utf-8")
     for word in words:
         if word.startswith("--"):

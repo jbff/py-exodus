@@ -132,9 +132,18 @@ def test_rest_destination_on_the_strip_is_death_gulch():
 
 
 def _in_death_gulch(p):
-    sm, ow, ctrl = _on_strip(p)
-    assert portal_entry.enter_portal(ow, *GATE)
-    sm.update(batch.FRAME_DT)
+    """Entering rolls the town's folk (placement, first moves): seeded, so
+    no test depends on the dice or on what ran before it."""
+    import random
+
+    state = random.getstate()
+    random.seed(3)
+    try:
+        sm, ow, ctrl = _on_strip(p)
+        assert portal_entry.enter_portal(ow, *GATE)
+        sm.update(batch.FRAME_DT)
+    finally:
+        random.setstate(state)
     return sm, sm.current_screen, ctrl
 
 

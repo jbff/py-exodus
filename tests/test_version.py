@@ -16,9 +16,9 @@ def test_display_version_forms():
     assert display_version("weird") == "weird"
 
 
-def test_the_version_is_1_0_1():
-    assert py_exodus.__version__ == "1.0.1"
-    assert display_version() == "1.0.1"
+def test_the_version_is_1_1_beta_1():
+    assert py_exodus.__version__ == "1.1.0b1"
+    assert display_version() == "1.1 beta 1"
 
 
 def test_windows_installer_example_names_the_current_version():

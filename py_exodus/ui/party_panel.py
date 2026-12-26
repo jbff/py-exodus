@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pygame
 
 from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.ui.text_log import get_hud_font
 
 BOLD_FONT = "BarlowSemiCondensed-SemiBold.ttf"
@@ -73,7 +74,7 @@ STATUS_LOOK = {
     Status.ASH: ((150, 150, 150), "ASHES", (70, 70, 70), (230, 230, 230)),
 }
 
-MARKS = (("Kings", 0), ("Fire", 1), ("Snake", 2), ("Force", 3))
+MARKS = tuple((name.title(), slot) for slot, name in enumerate(MARK_SLOTS))
 CARDS = (("Love", 3), ("Sol", 1), ("Moons", 2), ("Death", 0))
 MARK_ON, CARD_ON, EXOTIC_ON = (224, 176, 64), (127, 200, 255), (200, 139, 255)
 
@@ -775,8 +776,10 @@ class PartyPanel:
         the goal, the subgoal (what this step is for), its detail ("For:
         The Exotics", the tag dimmed) and a planned trip's route as chips
         with the current leg lit; "· 1 goal" after ON in F8's one-goal
-        mode, and which autoplay plays (``mode``: Walkthrough or Discovery). Off: ON/OFF, the goal autoplay would take up next, and the
-        keys."""
+        mode, and which autoplay plays (``mode``: Walkthrough or Discovery).
+        A subgoal with ``rows`` has those in place of the goal, the subgoal
+        and its detail. Off: ON/OFF, the goal autoplay would take up next,
+        and the keys."""
         top = fl.y
         fl.text(f_body, "Autoplay", INK, tight=True)
         if autoplay:
@@ -803,6 +806,8 @@ class PartyPanel:
             fl.key_hint(f_small, f_body, "F8", "One Goal")
             fl.newline()
             fl.key_hint(f_small, f_body, "TAB", "Auto-Combat")
+        elif getattr(subgoal, "rows", None):
+            self._own_rows(fl, f_body, f_bold, subgoal.rows, self.AUTOPLAY_ROWS - 1)
         else:
             self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
         fl.end_at(top + self.AUTOPLAY_ROWS * fl.line_h)
@@ -811,6 +816,9 @@ class PartyPanel:
         """Autoplay's four rows under its heading, which says ON or OFF: what
         it is doing, or the keys and the goal it would take up next."""
         goal_text = GOAL_LABELS.get(goal, goal) if goal and goal != "done" else None
+        if autoplay and getattr(subgoal, "rows", None):
+            self._own_rows(fl, f_body, f_bold, subgoal.rows, 4)
+            return
         if autoplay:
             self._goal_rows(fl, f_body, f_small, f_bold, goal_text, subgoal)
             return
@@ -824,6 +832,15 @@ class PartyPanel:
             fl.newline()
             fl.text(f_body, "Next goal", LABEL, tight=True)
             fl.text_clip(f_body, goal_text, GOAL_DIM)
+
+    @staticmethod
+    def _own_rows(fl, f_body, f_bold, rows, most):
+        """A subgoal's own rows, ``most`` at most: (label, text[, "alarm"])."""
+        for i, (label, text, *style) in enumerate(rows[:most]):
+            colour = HP_RED if style == ["alarm"] else GOLDEN if i == 0 else WHITE
+            fl.text(f_body, label, LABEL, tight=True)
+            fl.text_clip(f_bold, text or "—", colour if text else FAINT)
+            fl.newline()
 
     def _goal_rows(self, fl, f_body, f_small, f_bold, goal_text, subgoal):
         """Autoplay on: the goal, this step's subgoal, its detail, the route."""

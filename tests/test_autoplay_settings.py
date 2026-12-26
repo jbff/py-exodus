@@ -66,9 +66,10 @@ def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
     """User 2026-12-09: what --stop-before-exodus does, in the menus too."""
     app = GameApp(headless=True, sound_enabled=False)
     screen = _autoplay_screen(app)
-    assert [o.key for o in screen.options] == ["stop_before_exodus", "autoplay_mode"]
+    assert [o.key for o in screen.options] == ["autoplay_version", "stop_before_exodus", "autoplay_mode"]
     assert screen.values["stop_before_exodus"] == "off" and not app.autoplay.stop_before_exodus
-    _key(screen, pygame.K_RETURN)  # row 0
+    _key(screen, pygame.K_DOWN)
+    _key(screen, pygame.K_RETURN)  # row 1
     assert screen.values["stop_before_exodus"] == "on"
     assert app.autoplay.stop_before_exodus
     assert cfg.load_settings()["stop_before_exodus"] == "on"
@@ -85,7 +86,8 @@ def test_autoplay_mode_row_switches_to_discovery(pygame_setup):
     screen = _autoplay_screen(app)
     assert screen.values["autoplay_mode"] == "walkthrough" and not app.autoplay.discovery
     _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_RETURN)  # row 1
+    _key(screen, pygame.K_DOWN)
+    _key(screen, pygame.K_RETURN)  # row 2
     assert screen.values["autoplay_mode"] == "discovery"
     assert app.autoplay.discovery
     assert cfg.load_settings()["autoplay_mode"] == "discovery"
@@ -148,10 +150,11 @@ def test_record_game_trace_is_a_general_setting(pygame_setup):
     assert rows[-1]["t"] == "end" and rows[-1]["outcome"].startswith("STOPPED")
 
 
-def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup):
+@pytest.mark.parametrize("version", ["1.0", "2.0"])
+def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup, version):
     """Every key the player presses is its own row (src M), the same spot
     or not; autoplay's rows are src A."""
-    app = GameApp(headless=True, sound_enabled=False)
+    app = GameApp(headless=True, sound_enabled=False, autoplay_version=version)
     app.set_trace(True)
     _overworld_game(app)
     for k, ch in ((pygame.K_z, "z"), (pygame.K_ESCAPE, ""), (pygame.K_LSHIFT, "")):
@@ -352,7 +355,7 @@ def test_the_screen_is_called_autoplay(pygame_setup):
         "Watch the current party", "Watch a standard party",
         "Watch a randomish party", "Watch a truly random party",
     ]
-    assert screen.options[0].label == "Stop Before Castle of Death"
+    assert screen.options[1].label == "Stop Before Castle of Death"
 
 
 def test_watch_a_new_party_starts_the_game_with_autoplay_on(pygame_setup):

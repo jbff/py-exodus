@@ -506,7 +506,9 @@ def make_dungeon_screen(party: Party) -> DungeonScreen:
     screen = DungeonScreen(
         party=party, dungeon_map=dmap, start_x=2, start_y=2, start_z=0
     )
-    # A fight rolled by the turn would leave its own chest on the party's tile.
+    # The turn G takes rolls the game's encounter (unseeded here); a fight
+    # puts a chest on the party's tile (LairWare dungeonmech), two rolls in
+    # 256: these tests look at G alone.
     screen.state.random_encounters_enabled = False
     return screen
 

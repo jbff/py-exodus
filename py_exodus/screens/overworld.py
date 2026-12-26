@@ -9,6 +9,7 @@ import pygame
 from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
+    EVOCARE_ROWS,
     TILE_SIZE,
     Direction,
     Status,
@@ -45,9 +46,11 @@ from py_exodus.ui.text_log import (
 from py_exodus.world.monster_variants import variant_at
 from py_exodus.world.whirlpool import Whirlpool
 from py_exodus.world import doors as door_module
+from py_exodus.world import moons
 from py_exodus.world import portal_entry
 from py_exodus.world import tile_effects
 from py_exodus.world import realtime
+from py_exodus.world import monster_step, shots
 from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
@@ -122,6 +125,11 @@ def get_combat_map_id(
 
 # Original U3 monster table size (LairWare UltimaMisc.c:1148, 32 slots).
 MAX_WANDERERS = 32
+#: The Great Earth Serpent's tiles: its north one (snake1, LW tile value
+#: 232) and its south one (snake2, 236). EVOCARE crosses from beside them.
+SNAKE_NORTH, SNAKE_SOUTH = 58, 59
+#: Where the whirlpool leaves the party on Ambrosia (UltimaMain.c:3043-3093).
+AMBROSIA_LANDING = (32, 54)
 
 
 #: Letters with no branch here that LairWare refuses with a beep off the
@@ -261,9 +269,7 @@ def draw_moon_glyph(
     surface.blit(glyph, (cx - size // 2, cy - size // 2))
 
 
-def moon_phases(moon_phase: int) -> tuple[int, int]:
-    """Trammel and Felucca (0-7) from the party's 0..23 celestial phase."""
-    return (min(7, moon_phase // 3), moon_phase % 8)
+moon_phases = moons.phases  # the rule's home is world/moons.py
 
 
 def sky_info(party: Any, trammel: int | None = None, felucca: int | None = None) -> dict[str, Any]:
@@ -351,6 +357,8 @@ class OverworldScreen(BaseScreen):
         # timeline playing, and the monsters a shot destroyed, still drawn
         # until their burst is over.
         self.last_cannon_fx: list[Any] = []
+        #: Who hit the party with a shot in this turn of the monsters, and from where: a player sees its flight.
+        self.struck_from: tuple[str, int, int] | None = None
         self._cannon_timeline: Any = None
         self._cannon_ghosts: list[dict[str, Any]] = []
         # The map view while the whirlpool's passages are read: the sea as
@@ -379,11 +387,11 @@ class OverworldScreen(BaseScreen):
 
     @property
     def trammel_phase(self) -> int:
-        return min(7, self.moon_phase // 3)
+        return moons.phases(self.moon_phase)[0]
 
     @property
     def felucca_phase(self) -> int:
-        return self.moon_phase % 8
+        return moons.phases(self.moon_phase)[1]
 
     @property
     def moons(self) -> tuple[int, int]:
@@ -544,6 +552,17 @@ class OverworldScreen(BaseScreen):
         if self.audio is None:
             return
         self.play_place_song()
+
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state == "closed":
+            return state
+        if self.cannon_fx_playing:
+            return "playing"
+        if self.gem_view_active or self.stats_panel.inspect_index is not None:
+            return "view"
+        return state
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history. The
@@ -844,7 +863,7 @@ class OverworldScreen(BaseScreen):
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
         self.text_log.add_message("GET CHEST!")  # C64 $5AB4
-        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True)
+        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True, tag="get:member")
 
     def _join_gold(self) -> None:
         """JOIN GOLD: prompt a member 1-4 and pool every purse into theirs."""
@@ -852,6 +871,7 @@ class OverworldScreen(BaseScreen):
             "Join gold to-",
             callback=self._pool_to_member,
             single_char=True,
+            tag="join:member",
         )
 
     def _pool_to_member(self, who_str: str) -> None:
@@ -873,7 +893,7 @@ class OverworldScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Peer at gem!\nWHOSE GEM-", "gems",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="peer",
         )
 
     def _exit_transport(self) -> None:
@@ -1019,7 +1039,7 @@ class OverworldScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="negate",
         )
 
     def _prompt_other(self) -> None:
@@ -1032,7 +1052,7 @@ class OverworldScreen(BaseScreen):
         KISS is NOT in U3 (K is Klimb; the LW menu lacks it too — user ruling
         2026-11-14): it falls through to the generic "Nothing happened.".
         """
-        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
+        self.text_log.prompt("Other command! CMD:-", callback=self._run_other, tag="other:word")
 
     def _run_other(self, cmd: str) -> None:
         """One Other word (LairWare OtherCommand, UltimaMisc.c:2262-2510);
@@ -1089,9 +1109,10 @@ class OverworldScreen(BaseScreen):
                 "DIRECT-",
                 callback=lambda d_str: self._talk_direction(d_str, member),
                 single_char=True,
+                tag="talk:direction",
             )
 
-        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True, tag="talk:member")
 
     def _talk_direction(self, d_str: str, speaker) -> None:
         d = Direction.from_name_or_key(d_str)
@@ -1136,9 +1157,10 @@ class OverworldScreen(BaseScreen):
                 "DIRECT-",
                 callback=lambda d_str: self._unlock_direction(d_str, member),
                 single_char=True,
+                tag="unlock:direction",
             )
 
-        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True, tag="unlock:member")
 
     def _unlock_direction(self, d_str: str, member) -> None:
         d = Direction.from_name_or_key(d_str)
@@ -1207,9 +1229,10 @@ class OverworldScreen(BaseScreen):
                 "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),
                 allow_empty=False,
+                tag="yell:word",
             )
 
-        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True, tag="yell:member")
 
     def _yell(self, member, phrase: str) -> None:
         """LairWare Yell (UltimaMain.c:2544-2590): EVOCARE, with the Mark of
@@ -1237,10 +1260,10 @@ class OverworldScreen(BaseScreen):
             return getattr(tile, "index", -1)
 
         oy = y
-        if _index(x, y - 1) == 59:  # snake2, LW tile value 236
-            oy -= 3
-        if _index(x, y + 1) == 58:  # snake1, LW tile value 232
-            oy += 3
+        if _index(x, y - 1) == SNAKE_SOUTH:
+            oy -= EVOCARE_ROWS
+        if _index(x, y + 1) == SNAKE_NORTH:
+            oy += EVOCARE_ROWS
         if oy == y:
             self.text_log.add_message("NO EFFECT!")
             return
@@ -1276,7 +1299,7 @@ class OverworldScreen(BaseScreen):
                 self.text_log.add_message("NOT HERE!")
                 self.error_tone()  # NotHere, UltimaMain.c:1336
 
-        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True, tag="attack:direction")
 
     def _step_sound(self, tile) -> None:
         """A step's sound in the original ($710A-$7130): two footstep ticks
@@ -1307,13 +1330,13 @@ class OverworldScreen(BaseScreen):
         if self.party.transport == Transport.SHIP:
             wind = self.party.wind_direction
             if wind is None:
-                self.text_log.add_message("INVALID MOVE!")
+                self.text_log.add_message(c64_text.INVALID_MOVE)
                 self._refused_step_turn()
                 return
             # LairWare ValidTrans (UltimaMain.c:3229): a NORTH wind blows
             # from the north and stops sailing north (user ruling Q25).
             if direction == headwind(wind):
-                self.text_log.add_message("INVALID MOVE!")
+                self.text_log.add_message(c64_text.INVALID_MOVE)
                 self._refused_step_turn()
                 return
 
@@ -1545,7 +1568,7 @@ class OverworldScreen(BaseScreen):
         # and returns the party there (UltimaMain.c:3043-3046, 3093).
         self.party.whirlpool_return = (self.party.x, self.party.y)
         self._sosaria_creatures = list(self.creatures)
-        self.party.x, self.party.y = 32, 54
+        self.party.x, self.party.y = AMBROSIA_LANDING
         self.map_id = 13
         self._load_world_map()
         self._play_overworld_music()
@@ -1577,7 +1600,7 @@ class OverworldScreen(BaseScreen):
                 return
             self._fire_cannons(d)
 
-        self.text_log.prompt("Fire DIRECT-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Fire DIRECT-", callback=_on_dir, single_char=True, tag="fire:direction")
 
     def _fire_cannons(self, direction: Direction) -> None:
         """LairWare Fire (UltimaMain.c:1523-1580): the shot flies up to three
@@ -1596,7 +1619,7 @@ class OverworldScreen(BaseScreen):
         # PlaySoundFile("Shoot", TRUE): the broadside ($FB, $5A02), played
         # async as the ball leaves.
         steps = fx.sound_step(sfx.CANNON, wait=False)
-        for step in range(1, 4):
+        for step in range(1, shots.CANNON_RANGE + 1):
             tx = (cx + direction.dx * step) % self.game_map.width
             ty = (cy + direction.dy * step) % self.game_map.height
             path.append((tx, ty))
@@ -1713,7 +1736,7 @@ class OverworldScreen(BaseScreen):
         from py_exodus.world import shrine
 
         self.text_log.add_message(shrine.MSG_WHO)
-        self.text_log.prompt(shrine.PROMPT_WHO, callback=self._shrine_who, single_char=True)
+        self.text_log.prompt(shrine.PROMPT_WHO, callback=self._shrine_who, single_char=True, tag="shrine:member")
 
     def _shrine_who(self, ch: str) -> None:
         from py_exodus.world import shrine
@@ -1736,6 +1759,7 @@ class OverworldScreen(BaseScreen):
         self.text_log.prompt(
             shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
             on_cancel=self._shrine_close,
+            tag="shrine:offer",
         )
 
     def _shrine_offer(self, ch: str) -> None:
@@ -1745,6 +1769,7 @@ class OverworldScreen(BaseScreen):
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
+                tag="shrine:offer",
             )
             return
         member = self.party.get_member(self.shrine_member or 0)
@@ -1764,6 +1789,7 @@ class OverworldScreen(BaseScreen):
             self.text_log.prompt(
                 shrine.PROMPT_OFFER, callback=self._shrine_offer, single_char=True,
                 on_cancel=self._shrine_close,
+                tag="shrine:offer",
             )
             return
         self._shrine_close()
@@ -1809,35 +1835,21 @@ class OverworldScreen(BaseScreen):
         if self.game_map is None:
             return
 
-        # Only the slow-moon site is active (GBC moon1 gate; funcs5.c:1134-1152).
-        active_gate = None
-        for gate in self.game_map.moongates:
-            if gate.phase == self.trammel_phase:
-                active_gate = gate
-                break
-
-        if active_gate is None:
+        # Only the slow-moon site is active (GBC moon1 gate; funcs5.c:1134-1152),
+        # and equal moons mean it teleports to itself: nothing happens. The
+        # rule lives in world/moons.py.
+        ways = moons.gate_of(
+            {g.phase: (g.x, g.y) for g in self.game_map.moongates}, self.trammel_phase, self.felucca_phase
+        )
+        if ways is None or ways[0] != (self.party.x, self.party.y):
             return
-
-        if active_gate.x == self.party.x and active_gate.y == self.party.y:
-            # Destination is site[fast moon]; equal moons means the gate
-            # teleports to itself, i.e. nothing happens.
-            dest_gate = None
-            for g in self.game_map.moongates:
-                if g.phase == self.felucca_phase:
-                    dest_gate = g
-                    break
-            if dest_gate is None or dest_gate is active_gate:
-                return
-
-            gate = (self.party.x, self.party.y)
-            self.party.x = dest_gate.x
-            self.party.y = dest_gate.y
-            # The original's moongate ($6DCD -> $778F; LairWare
-            # HandleMoonStep): the map at the gate inverted under
-            # $FD($C0,$20), then the map at the destination inverted under
-            # $FD($C0,$20) again.
-            self.moongate_fx.start(gate, (dest_gate.x, dest_gate.y))
+        gate, dest = ways
+        self.party.x, self.party.y = dest
+        # The original's moongate ($6DCD -> $778F; LairWare
+        # HandleMoonStep): the map at the gate inverted under
+        # $FD($C0,$20), then the map at the destination inverted under
+        # $FD($C0,$20) again.
+        self.moongate_fx.start(gate, dest)
 
     @staticmethod
     def _wanderer_due() -> bool:
@@ -2047,6 +2059,7 @@ class OverworldScreen(BaseScreen):
             return
         # Counted for the letter-command turn (T-28): FinishAll once a turn.
         self._finish_all_count += 1
+        self.struck_from = None
         # The whirlpool is not moved here: LairWare WhirlPool runs from the
         # key-wait loop on its own real-time clock (see _whirlpool_poll).
 
@@ -2134,57 +2147,23 @@ class OverworldScreen(BaseScreen):
                 )
 
     def _lw_monster_step(self, c: dict[str, Any], cr_def, width: int, height: int):
-        """LairWare GetMonsterDir + MoveMonsters: the step toward the party
-        (shortest way over the wrap seams, as LW's byte-wrapped delta * 4
-        sign gives), trying (dx, dy), then (0, dy), then (dx, 0). Returns
+        """LairWare GetMonsterDir + MoveMonsters (world/monster_step.py):
         "attack" when the first step lands on the party, the new (x, y), or
         None (stays put)."""
-        wrap = self.game_map.border_behavior == "wrap"
-
-        def heading(delta: int, span: int) -> int:
-            if wrap:
-                delta = ((delta + span // 2) % span) - span // 2
-            return (delta > 0) - (delta < 0)
-
-        cx, cy = c["x"], c["y"]
-        dx = heading(self.party.x - cx, width)
-        dy = heading(self.party.y - cy, height)
-
-        def norm(x: int, y: int) -> tuple[int, int]:
-            if wrap:
-                return x % width, y % height
-            return max(0, min(width - 1, x)), max(0, min(height - 1, y))
-
-        first = norm(cx + dx, cy + dy)
-        if first == (self.party.x, self.party.y):
-            return "attack"
-        for sx, sy in ((dx, dy), (0, dy), (dx, 0)):
-            if sx == 0 and sy == 0:
-                continue
-            tx, ty = norm(cx + sx, cy + sy)
-            if (tx, ty) == (cx, cy) or (tx, ty) == (self.party.x, self.party.y):
-                continue
-            if self._creature_can_enter(c, cr_def, tx, ty):
-                return (tx, ty)
-        return None
-
-    # LairWare ValidMonsterDir (UltimaMisc.c:263-272): map values 0x29..0x3F
-    # (serpent 0x34, Man-O-War 0x38, pirate 0x3C) move only onto water (0);
-    # every other monster only onto grass, brush, forest or floor (4, 8, 12,
-    # 32). Lava, snakes, shrines and the like are closed to them.
-    LW_SEA_MONSTERS = frozenset({"serpent", "squid", "pirate"})
-    LW_LAND_TERRAIN = frozenset({"grass", "brush", "forest", "floor"})
+        return monster_step.step(
+            (c["x"], c["y"]), (self.party.x, self.party.y), (width, height),
+            self.game_map.border_behavior == "wrap",
+            lambda tx, ty: self._creature_can_enter(c, cr_def, tx, ty),
+        )
 
     def _lw_monster_terrain_ok(self, kind: str, tx: int, ty: int) -> bool:
-        """ValidMonsterDir on the port's map: the terrain test above, and no
+        """ValidMonsterDir on the port's map: the terrain test
+        (world/monster_step.py), and no
         parked ship, horse or dropped chest there (map values 0x2C, 0x28 and
         0x24 of their own in LairWare's grid, so never 0 or 4/8/12/32)."""
         tile = self.game_map.get_tile(tx, ty)
         name = str(getattr(tile, "name", "")).lower()
-        if kind in self.LW_SEA_MONSTERS:
-            if name != "water":
-                return False
-        elif name not in self.LW_LAND_TERRAIN:
+        if not monster_step.terrain_ok(kind, name):
             return False
         if (tx, ty) in self._lw_moon_tiles():
             return False
@@ -2294,10 +2273,9 @@ class OverworldScreen(BaseScreen):
             for other in self.creatures
         )
 
-    # LairWare map values 0x3C and 0x74 (UltimaMisc.c:1224, 1242).
-    LW_SHOOTERS = ("pirate", "dragon")
-    # GetXY values 0x08, 0x46, 0x48 stop the shot (screen tiles, tile * 2).
-    LW_SHOT_BLOCKERS = ("mountains", "wall", "blank")
+    # The shot's values live in world/shots.py, read here.
+    LW_SHOOTERS = shots.SHOOTERS
+    LW_SHOT_BLOCKERS = shots.BLOCKERS
 
     def _lw_monster_shoot(self, c: dict[str, Any]) -> None:
         """LairWare moveshoot (UltimaMisc.c:1245-1278): half the time a pirate
@@ -2307,10 +2285,10 @@ class OverworldScreen(BaseScreen):
         see. Reaching the party is
         BombTrap (UltimaMain.c:1728): every living member loses
         (rand & 0x77) + 8 hit points."""
-        if random.randint(0, 255) > 127:
+        if random.randint(0, shots.ROLLS - 1) >= shots.FIRES:
             return
         rx, ry = self.party.x - c["x"], self.party.y - c["y"]
-        if abs(rx) > 5 or abs(ry) > 5:  # off the 11x11 screen
+        if abs(rx) > shots.SHOT_VIEW or abs(ry) > shots.SHOT_VIEW:  # off the 11x11 screen
             return
         dx, dy = (rx > 0) - (rx < 0), (ry > 0) - (ry < 0)
         from py_exodus.combat import fx
@@ -2344,9 +2322,9 @@ class OverworldScreen(BaseScreen):
         path: list[tuple[int, int]] = []
         struck: list[int] = []
         reached = False
-        for _ in range(3):
+        for _ in range(shots.SHOT_RANGE):
             x, y = x + dx, y + dy
-            if abs(self.party.x - x) > 5 or abs(self.party.y - y) > 5:
+            if abs(self.party.x - x) > shots.SHOT_VIEW or abs(self.party.y - y) > shots.SHOT_VIEW:
                 break
             tile = self.game_map.get_tile(x % w, y % h)
             if getattr(tile, "name", tile) in self.LW_SHOT_BLOCKERS:
@@ -2356,6 +2334,7 @@ class OverworldScreen(BaseScreen):
             path.append((x % w, y % h))
             if (x, y) == (self.party.x, self.party.y):
                 reached = True
+                self.struck_from = (str(c.get("tile_name", "")), c["x"] % w, c["y"] % h)
                 struck = self._lw_bomb_party()
                 break
         if path:

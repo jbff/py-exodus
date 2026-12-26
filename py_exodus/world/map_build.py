@@ -110,6 +110,7 @@ def build_grid_map(m_def: MapDef, struct: dict, asset_mgr: AssetManager) -> Game
                     movement=movement,
                     conversation=conv,
                     vendor=matched_vendor,
+                    number=len(npcs),
                 )
             )
 

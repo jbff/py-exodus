@@ -29,6 +29,7 @@ Row types (``"t"`` field):
                     ``cost`` and ``legs`` ([mode, [x, y], action] each), or
                     ``found: false`` when no trip reaches it
 * ``autoplay``      a hand-over: F9/F8 turned autoplay ``on`` or off
+                    (``version``: which autoplay, "2.0" or "1.0")
                     (``one_goal``: until the next main goal)
 * ``end``           outcome (``WON@n`` / ``WIPED@n`` / ``STEP_CAP@n`` / ``QUIT@n``
                     / ``CRASHED@n``), final snapshot, traceback on crashes

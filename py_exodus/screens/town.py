@@ -10,6 +10,7 @@ import pygame
 from py_exodus import c64_text, debug
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
+    EVOCARE_ROWS,
     TILE_SIZE,
     Direction,
     Transport,
@@ -267,6 +268,15 @@ class TownScreen(BaseScreen):
         self.text_log.add_message("Board <-WHAT?")
         self.error_tone()  # What2, UltimaMain.c:1381
 
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state != "closed" and (
+            self.gem_view_active or self.stats_panel.inspect_index is not None
+        ):
+            return "view"
+        return state
+
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history. The
         # peer-gem view owns all input, so the wheel neither scrolls nor closes it.
@@ -471,7 +481,7 @@ class TownScreen(BaseScreen):
                 return
             self._start_exodus_combat(npc)
 
-        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True)
+        self.text_log.prompt("Attack-", callback=_on_dir, single_char=True, tag="attack:direction")
 
     def _consume_pass_turn(self) -> None:
         """End the turn on the party's tile with no message (unhandled keys and
@@ -578,9 +588,11 @@ class TownScreen(BaseScreen):
         # it. They hunt the party for the rest of the visit (towns reset on
         # entry). User ruling 2026-11-25 (ledger B-15): exactly LairWare.
         if self.game_map is not None:
+            self.game_map.alarmed = True
             for person in self.game_map.npcs:
                 if getattr(person, "tile_index", -1) in (18, 19):
                     person.movement = "ATTACK_AVATAR"
+                    person.turned = True
         if self.asset_mgr is None:
             return
         from py_exodus.screens.combat_screen import CombatScreen
@@ -668,7 +680,7 @@ class TownScreen(BaseScreen):
         if gm is None:
             return
         tile = gm.get_tile(self.avatar_x, self.avatar_y)
-        if str(getattr(tile, "name", "")).lower() != "moongate":
+        if tile is None or not tile.throws:
             return
         while True:
             x = random.randint(0, gm.width - 1)
@@ -911,9 +923,9 @@ class TownScreen(BaseScreen):
                     return
                 self._talk_to_direction(d, speaker=speaker)
 
-            self.text_log.prompt("DIRECT-", callback=_on_dir, single_char=True)
+            self.text_log.prompt("DIRECT-", callback=_on_dir, single_char=True, tag="talk:direction")
 
-        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Who will Transact-", callback=_on_member, single_char=True, tag="talk:member")
 
     def _talk_to_direction(self, direction: Direction, speaker: PartyMember | None = None) -> None:
         if self.game_map is None:
@@ -1071,9 +1083,10 @@ class TownScreen(BaseScreen):
                 "DIRECT-",
                 callback=lambda d_str: self._unlock_direction(d_str, member),
                 single_char=True,
+                tag="unlock:direction",
             )
 
-        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Unlock- WHOSE KEY-", callback=_on_member, single_char=True, tag="unlock:member")
 
     def _unlock_direction(self, d_str: str, member) -> None:
         d = Direction.from_name_or_key(d_str)
@@ -1169,7 +1182,7 @@ class TownScreen(BaseScreen):
             self._finish_turn(None)  # no standing effect (LW ValidDir)
 
         self.text_log.add_message("GET CHEST!")  # C64 $5AB4
-        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True)
+        self.text_log.prompt("PLR TO SEARCH-", callback=_on_who, single_char=True, tag="get:member")
 
     def _peer_gem(self) -> None:
         """PEER AT GEM: LairWare PeerGem (UltimaMain.c:2143-2159) asks whose
@@ -1182,7 +1195,7 @@ class TownScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Peer at gem!\nWHOSE GEM-", "gems",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="peer",
         )
 
     def _prompt_cast(self) -> None:
@@ -1231,6 +1244,7 @@ class TownScreen(BaseScreen):
             "Join gold to-",
             callback=self._pool_to_member,
             single_char=True,
+            tag="join:member",
         )
 
     def _pool_to_member(self, who_str: str) -> None:
@@ -1251,7 +1265,7 @@ class TownScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
-            _spent, turn_callback=self._consume_pass_turn,
+            _spent, turn_callback=self._consume_pass_turn, command="negate",
         )
 
     def _enter_portal(self) -> None:
@@ -1304,7 +1318,7 @@ class TownScreen(BaseScreen):
         too — user ruling 2026-11-14): it falls through to the generic
         "Nothing happened.".
         """
-        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
+        self.text_log.prompt("Other command! CMD:-", callback=self._run_other, tag="other:word")
 
     def _run_other(self, cmd: str) -> None:
         """One Other word (LairWare OtherCommand, UltimaMisc.c:2262-2510);
@@ -1369,9 +1383,10 @@ class TownScreen(BaseScreen):
                 "CMD:-",
                 callback=lambda phrase: self._yell(member, phrase),
                 allow_empty=False,
+                tag="yell:word",
             )
 
-        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True)
+        self.text_log.prompt("Yell, whom?-", callback=_on_member, single_char=True, tag="yell:member")
 
     def _yell(self, member, phrase: str) -> None:
         """LairWare Yell (UltimaMain.c:2544-2590): EVOCARE, with the Mark of
@@ -1398,11 +1413,13 @@ class TownScreen(BaseScreen):
             tile = gm.get_tile(tx, ty) if gm else None
             return getattr(tile, "index", -1)
 
+        from py_exodus.screens.overworld import SNAKE_NORTH, SNAKE_SOUTH
+
         oy = y
-        if _index(x, y - 1) == 59:  # snake2, LW tile value 236
-            oy -= 3
-        if _index(x, y + 1) == 58:  # snake1, LW tile value 232
-            oy += 3
+        if _index(x, y - 1) == SNAKE_SOUTH:
+            oy -= EVOCARE_ROWS
+        if _index(x, y + 1) == SNAKE_NORTH:
+            oy += EVOCARE_ROWS
         if oy == y:
             self.text_log.add_message("NO EFFECT!")
             return

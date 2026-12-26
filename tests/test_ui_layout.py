@@ -290,6 +290,16 @@ def test_autoplays_own_goal_shows_with_the_tracker_off(monkeypatch):
     assert "Sail the Whirlpool" in seen
 
 
+def test_autoplay_2s_own_rows_fill_the_box_one_a_row(monkeypatch):
+    from types import SimpleNamespace
+
+    seen = _texts(monkeypatch)
+    rows = [("Goal", "Higher level"), ("Need", "Gold"), ("Now", "Hunting near a town")]
+    _render(_party(), tracker=False, autoplay=True, subgoal=SimpleNamespace(rows=rows))
+    assert {"Goal", "Need", "Now", "Higher level", "Gold", "Hunting near a town"} <= set(seen)
+    assert "Sail the Whirlpool" not in seen
+
+
 def test_no_clue_heard_yet(monkeypatch):
     seen = _texts(monkeypatch)
     _render(_party(), tracker=False)

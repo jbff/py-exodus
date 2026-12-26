@@ -107,6 +107,10 @@ OPTIONS: tuple[Option, ...] = (
 #: The raid mode went the same day; a settings file that still names it is
 #: read without it.
 AUTOPLAY_OPTIONS: tuple[Option, ...] = (
+    Option("autoplay_version", "Autoplay Version", {
+        "2.0": "the new autoplay, written from scratch; a game keeps the one that first plays it",
+        "1.0": "the autoplay of py-exodus 1.0; a game keeps the one that first plays it",
+    }, "2.0"),
     Option("stop_before_exodus", "Stop Before Castle of Death", {
         "off": "autoplay plays the game to the end",
         "on": "autoplay stops at the castle's gate: the final fight is yours (F9 goes on)",
@@ -134,6 +138,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "quest_tracker": _ON_OFF,
     "stop_before_exodus": _ON_OFF,
     "trace": _ON_OFF,
+    "autoplay_version": {"2.0": "Autoplay 2.0", "1.0": "Autoplay 1.0"},
     "autoplay_mode": {"walkthrough": "Walkthrough", "discovery": "Discovery"},
 }
 
@@ -291,12 +296,12 @@ def apply_setting(key: str, value: str, asset_mgr: Any, audio: Any) -> None:
     font are used by every screen built from here on (the main menu builds
     a new game's screens). ``look`` itself changes nothing here: the
     Settings screen applies its five options one by one. Nor does
-    ``death_save`` or ``quest_tracker``: the state machine holds them, which
-    main and the Settings screen set."""
+    ``death_save``, ``quest_tracker`` or ``autoplay_version``: the state
+    machine holds them, which main and the menus' screens set."""
     value = _valid(key, value)
     if value is None:
         raise ValueError(f"bad value for setting {key!r}")
-    if key in ("look", "death_save", "stop_before_exodus", "trace", "quest_tracker"):
+    if key in ("look", "death_save", "stop_before_exodus", "trace", "quest_tracker", "autoplay_version"):
         return
     if key in ("music_on", "sfx_on"):
         if audio is not None:

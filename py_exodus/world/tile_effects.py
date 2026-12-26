@@ -4,11 +4,35 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from py_exodus.audio import cue
+from py_exodus.c64_text import INVALID_MOVE
 from py_exodus import audio as sfx
+from py_exodus.constants import TileAttrib, Transport
 
 if TYPE_CHECKING:
     from py_exodus.assets import TileDef
     from py_exodus.entities.party import Party
+
+# Plain ints: see assets._UNWALKABLE.
+_SNAKE = int(TileAttrib.SNAKE)
+_CREATUREUNWALKABLE = int(TileAttrib.CREATUREUNWALKABLE)
+
+
+def lets_in(tile: TileDef, transport: Transport, party: Party | None = None) -> bool:
+    """Whether the tile itself lets the party onto it, whoever or whatever is
+    there (renderer ``can_move_to`` asks about that too).
+
+    LairWare ValidDir (UltimaMain.c:3178-3192), user ruling 2026-11-25
+    (ledger T-05): on foot the force field passes only when every member
+    carries the Mark of Force (marks[3]). The refused step's 99 to the
+    first unmarked member is applied by the move handler
+    (OverworldScreen._apply_force_field_block, the town's equivalent)."""
+    if transport == Transport.SHIP:
+        return tile.sailable and not int(tile.attribs) & _SNAKE
+    if transport == Transport.HORSE:
+        return tile.walkable and not int(tile.attribs) & _CREATUREUNWALKABLE
+    if tile.rule == "energy":
+        return all_members_mark_of_force(party)
+    return tile.walkable
 
 
 # --- Mark of Force passage (LairWare ValidDir, UltimaMain.c:3178-3192) ---
@@ -72,7 +96,7 @@ def apply_force_field_strike(party: Party | None, tile, message_logger=None) -> 
     if not unmarked:
         return False
     if message_logger is not None:
-        message_logger("INVALID MOVE!")  # the move fails (C64 $7136 -> $51F5)
+        message_logger(INVALID_MOVE)  # the move fails (C64 $7136 -> $51F5)
     cue(sfx.FORCE_FIELD)  # UltimaMain.c:3180
     cue(sfx.HIT)  # UltimaMain.c:3185, the member struck
     unmarked[0].apply_damage(99, False)

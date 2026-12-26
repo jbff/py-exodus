@@ -1425,6 +1425,7 @@ def test_dungeon_chest_underfoot_is_opened_with_appar_unem(pygame_setup):
     from py_exodus.autoplay import batch
     from py_exodus.world.map import DungeonTile
 
+    random.seed(7)  # the spell can fail: three times running, about once in 40, is all the steps below
     party = readied_party()
     for m in party.members:
         m.food = 300
@@ -2039,6 +2040,12 @@ def _montor_east_armour(asset_mgr, monkeypatch, merchants):
     sm.set_screen(ts)
     shop = [n for n in ts.game_map.npcs if n.tile_name == "merchant" and n.y == 10 and n.x >= 33]
     assert len(shop) == 2
+    # The town's people start where a roll puts them: a passer-by on the
+    # counter's row would stand in the way, so only the merchants stay near.
+    ts.game_map.npcs = [
+        n for n in ts.game_map.npcs
+        if n in shop or not (32 <= n.x <= 41 and 10 <= n.y <= 14)
+    ]
     for n, (x, y) in zip(shop, merchants):
         n.x, n.y = x, y
     return sm, ts

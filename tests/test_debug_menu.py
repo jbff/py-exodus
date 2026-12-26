@@ -356,12 +356,12 @@ class TestSupplies:
         setattr(hero, attr, 0)
         spent: list[Any] = []
         debug.CHEATS.supplies = True
-        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append)
+        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append, command="item")
         text_log.submit_input("1")
         assert spent == [hero]
         assert getattr(hero, attr) == 0
         setattr(hero, attr, 2)
-        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append)
+        prompt_whose_item(text_log, party, "WHOSE?", attr, spent.append, command="item")
         text_log.submit_input("1")
         assert getattr(hero, attr) == 2
 

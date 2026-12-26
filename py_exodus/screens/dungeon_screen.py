@@ -9,6 +9,7 @@ import pygame
 from py_exodus import c64_text, debug
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
+    TORCH_TURNS,
     Direction,
 )
 from py_exodus.entities.party import PartyDeathException
@@ -34,6 +35,8 @@ from py_exodus.ui.text_log import (
     get_hud_font,
 )
 from py_exodus.world.dungeon import (
+    ENTRY_FACING,
+    ENTRY_SQUARE,
     DungeonCamera,
     DungeonEvent,
     DungeonEventType,
@@ -78,12 +81,12 @@ class DungeonScreen(BaseScreen):
         asset_mgr: AssetManager | None = None,
         audio: AudioManager | None = None,
         return_screen: BaseScreen | None = None,
-        start_x: int = 1,
-        start_y: int = 1,
+        start_x: int = ENTRY_SQUARE[0],
+        start_y: int = ENTRY_SQUARE[1],
         start_z: int = 0,
         # LairWare Enter (UltimaMain.c:1430-1433): level 1, (1, 1), heading
         # 1 (east).
-        start_dir: Direction = Direction.EAST,
+        start_dir: Direction = ENTRY_FACING,
         **kwargs: Any,
     ) -> None:
         super().__init__(return_screen=return_screen, **kwargs)
@@ -188,6 +191,17 @@ class DungeonScreen(BaseScreen):
     def place_song(self) -> int | None:
         """A dungeon's song (C64 $8B29, UltimaDngn.c:93)."""
         return sfx.SONG_DUNGEON
+
+    @property
+    def waiting(self) -> str:
+        state = super().waiting
+        if state != "closed" and (
+            self.stats_panel.inspect_index is not None
+            or self.gem_view_active
+            or self._picture == "timelord"
+        ):
+            return "view"
+        return state
 
     def handle_event(self, event: pygame.event.Event) -> None:
         # Mouse wheel scrolls the shared text log back through history
@@ -472,7 +486,7 @@ class DungeonScreen(BaseScreen):
         # played on for the rest of the walk).
         self.text_log.prompt(
             "A FOUNTAIN, WHO WILL DRINK? -", callback=_on_who, single_char=True,
-            on_cancel=lambda: _on_who(""),
+            on_cancel=lambda: _on_who(""), tag="fountain:member",
         )
 
     def _ask_rod(self) -> None:
@@ -518,6 +532,7 @@ class DungeonScreen(BaseScreen):
         self.text_log.prompt(
             "A RED HOT ROD IN THE WALL, WHO WILL TOUCH?-",
             callback=_on_who, single_char=True, on_cancel=lambda: _on_who(""),
+            tag="rod:member",
         )
 
     def _prompt_other(self) -> None:
@@ -528,7 +543,9 @@ class DungeonScreen(BaseScreen):
         noeffectdat message; pray/search/score delegate to the shared
         py_exodus.special_commands flows.
         """
-        self.text_log.prompt("Other command! CMD:-", callback=self._run_other)
+        self.text_log.prompt(
+            "Other command! CMD:-", callback=self._run_other, tag="other:word"
+        )
 
     def _run_other(self, cmd: str) -> None:
         """One Other word in the dungeon (O, or a yelled word)."""
@@ -580,7 +597,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "Join gold to-", callback=_on_member,
-            single_char=True, on_cancel=self._consume_turn,
+            single_char=True, on_cancel=self._consume_turn, tag="join:member",
         )
 
     def _negate_time(self) -> None:
@@ -593,7 +610,7 @@ class DungeonScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Negate time!\nWHOSE POWD?-", "powder",
-            _spent, turn_callback=self._consume_turn,
+            _spent, turn_callback=self._consume_turn, command="negate",
         )
 
     def _peer_gem(self) -> None:
@@ -614,7 +631,7 @@ class DungeonScreen(BaseScreen):
 
         prompt_whose_item(
             self.text_log, self.party, "Peer at a gem!\nWHO'S GEM-", "gems",
-            _spent, turn_callback=_turn,
+            _spent, turn_callback=_turn, command="peer",
         )
 
     def _open_gem_view(self) -> None:
@@ -660,11 +677,13 @@ class DungeonScreen(BaseScreen):
                     self._run_other(word)
                 self._consume_turn()
 
-            self.text_log.prompt("CMD:-", callback=_on_word, on_cancel=self._consume_turn)
+            self.text_log.prompt(
+                "CMD:-", callback=_on_word, on_cancel=self._consume_turn, tag="yell:word"
+            )
 
         self.text_log.prompt(
             "Yell, whom?-", callback=_on_member,
-            single_char=True, on_cancel=self._consume_turn,
+            single_char=True, on_cancel=self._consume_turn, tag="yell:member",
         )
 
     def _ask_then_turn(self, ask: Callable[[], None]) -> None:
@@ -759,7 +778,7 @@ class DungeonScreen(BaseScreen):
 
         self.text_log.prompt(
             "PLR TO SEARCH-", callback=_on_who, single_char=True,
-            on_cancel=self._consume_turn,
+            on_cancel=self._consume_turn, tag="get:member",
         )
 
     def _finish_dungeon_chest(self, member) -> None:
@@ -838,12 +857,12 @@ class DungeonScreen(BaseScreen):
 
         def _spent(_member) -> None:
             # User rule 2026-11-25 (P-18): light never shortens.
-            self.state.torchtime = max(self.state.torchtime, 255)
+            self.state.torchtime = max(self.state.torchtime, TORCH_TURNS)
             # UltimaMain.c:1972's TorchIgnite dropped (user ruling 2026-12-01).
 
         prompt_whose_item(
             self.text_log, self.party, "Ignite a torch\nWHOSE TORCH-", "torches",
-            _spent, turn_callback=self._consume_turn,
+            _spent, turn_callback=self._consume_turn, command="ignite",
         )
 
     def _toggle_music(self) -> None:

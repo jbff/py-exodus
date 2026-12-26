@@ -9,8 +9,7 @@ import pytest
 
 from py_exodus.assets import AssetManager
 from py_exodus.entities.party import Party
-from py_exodus.ui.renderer import occupied_cells
-from py_exodus.world.field_of_view import compute_fov, sight_mask
+from py_exodus.world.field_of_view import compute_fov, occupied_cells, sight_mask
 from py_exodus.world.map import GameMap, MapNpc
 
 FOREST, MOUNTAINS, WALL, VOID, GRASS = 6, 8, 0x46, 0x48, 2

@@ -811,9 +811,9 @@ def test_fal_divi_asks_the_cleric_letter_of_the_same_caster():
     prompts: list[str] = []
     real_prompt = log.prompt
 
-    def _spy_prompt(query, callback, single_char=False):
+    def _spy_prompt(query, callback, single_char=False, **kw):
         prompts.append(query)
-        return real_prompt(query, callback, single_char=single_char)
+        return real_prompt(query, callback, single_char=single_char, **kw)
 
     log.prompt = _spy_prompt  # type: ignore[method-assign]
 

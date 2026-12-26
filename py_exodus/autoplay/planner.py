@@ -12,7 +12,8 @@ from py_exodus.autoplay.equipment import (
     best_shop_upgrade,
 )
 from py_exodus.autoplay.policy import POLICY, hold_all_cards
-from py_exodus.constants import Status
+from py_exodus.constants import TOP_LEVEL, Status
+from py_exodus.entities.character import max_hp_at
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party
@@ -641,11 +642,11 @@ def dungeon_avg_hit(z: int, max_hp: int) -> int:
 def deep_mark_min_level(z: int) -> int:
     """The lowest level (at least 5) whose max HP (level * 100 + 50) holds
     DEEP_GATE_HITS average hits at level z plus the flee line. z 7: 9."""
-    for level in range(DEEP_GATE_MIN_LEVEL, 26):
-        max_hp = level * 100 + 50
+    for level in range(DEEP_GATE_MIN_LEVEL, TOP_LEVEL + 1):
+        max_hp = max_hp_at(level)
         if max_hp >= DEEP_GATE_HITS * dungeon_avg_hit(z, max_hp) + DEEP_GATE_FLOOR:
             return level
-    return 25
+    return TOP_LEVEL
 
 
 def deep_mark_ready(party: Party, z: int) -> bool:
@@ -653,7 +654,7 @@ def deep_mark_ready(party: Party, z: int) -> bool:
     max HP that level gives."""
     level = deep_mark_min_level(z)
     return all(
-        m.level >= level and m.max_hp >= level * 100 + 50
+        m.level >= level and m.max_hp >= max_hp_at(level)
         for m in party.members if not m.is_disabled()
     )
 

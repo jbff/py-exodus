@@ -2,9 +2,22 @@
 from __future__ import annotations
 
 import builtins
-from typing import Any
+from collections.abc import Callable, Sequence
+from functools import wraps
+from typing import Any, TypeVar
 
-from py_exodus.constants import ArmorType, Profession, Race, Sex, Status, WeaponType
+from py_exodus.constants import (
+    EXP_A_LEVEL,
+    MARK_LEVEL,
+    MOST_GOLD,
+    TOP_LEVEL,
+    ArmorType,
+    Profession,
+    Race,
+    Sex,
+    Status,
+    WeaponType,
+)
 
 _builtin_str = builtins.str
 _builtin_int = builtins.int
@@ -13,6 +26,38 @@ _builtin_int = builtins.int
 
 #: LairWare AddExp (UltimaMisc.c:475-477): experience stops at 9899.
 EXP_CAP = 9899
+#: The Marks, in the order a Character holds them: marks[0..3].
+MARK_SLOTS = ("kings", "fire", "snake", "force")
+#: The cards, in the order a Character holds them: cards[0..3].
+CARD_SLOTS = ("death", "sol", "moons", "love")
+
+
+
+def max_hp_at(level: int) -> int:
+    """A member's max HP at a level: the level is the max HP's hundreds
+    (LairWare Transact, UltimaMain.c:2345-2386)."""
+    return level * 100 + 50
+
+
+Told = TypeVar("Told")
+
+
+def while_unchanged(tells: Callable[[Sequence[Character]], Told]) -> Callable[[Sequence[Character]], Told]:
+    """What ``tells`` says of some characters is worked out again only once
+    any value of any of them is another than it was: they are looked at many
+    times a turn. It may hang on nothing but them, and what it says is for
+    reading only."""
+    last: list[Any] = [None, None]
+
+    @wraps(tells)
+    def told(people: Sequence[Character]) -> Told:
+        values = [vars(c) for c in people]
+        if values != last[0]:
+            said = tells(people)
+            last[:] = [{k: v.copy() if isinstance(v, (list, dict)) else v for k, v in now.items()} for now in values], said
+        return last[1]
+
+    return told
 
 
 class CharacterMeta(type):
@@ -137,7 +182,7 @@ class Character(metaclass=CharacterMeta):
         elif hp is not None:
             self._max_hp = hp
         else:
-            self._max_hp = self.level * 100 + 50
+            self._max_hp = max_hp_at(self.level)
 
         self.hp = hp if hp is not None else self._max_hp
 
@@ -161,7 +206,7 @@ class Character(metaclass=CharacterMeta):
         self.weapons: dict[WeaponType, _builtin_int] = {wt: 0 for wt in WeaponType}
         self.armors: dict[ArmorType, _builtin_int] = {at: 0 for at in ArmorType}
 
-        # Cards (Death, Sol, Moon, Love) & Marks (Kings, Fire, Force, Snake)
+        # Cards (CARD_SLOTS) & Marks (MARK_SLOTS)
         self.cards = list(cards) if cards is not None else [0, 0, 0, 0]
         self.marks = list(marks) if marks is not None else [0, 0, 0, 0]
 
@@ -330,7 +375,7 @@ class Character(metaclass=CharacterMeta):
         vendor purchases, chest loot, and shrine donations all debit or credit
         a member's own purse.
         """
-        self.gold = max(0, min(9999, self.gold + pts))
+        self.gold = max(0, min(MOST_GOLD, self.gold + pts))
         return self.gold
 
     def lord_british_refusal(self) -> str | None:
@@ -341,13 +386,22 @@ class Character(metaclass=CharacterMeta):
         when Exodus falls (user ruling 2026-11-25)."""
         # The port keeps LW's max-HP level as ``level`` (max HP = level * 100 + 50).
         hp_level = int(self.level)
-        if self.exp // 100 < hp_level:
+        if self.exp // EXP_A_LEVEL < hp_level:
             return "experience"
-        if hp_level >= 25:
+        if hp_level >= TOP_LEVEL:
             return "no_more"
-        if hp_level > 4 and (not self.marks or self.marks[0] == 0):
+        if hp_level >= MARK_LEVEL and (not self.marks or self.marks[0] == 0):
             return "mark"
         return None
+
+    def levels_due(self) -> _builtin_int:
+        """How many levels Lord British would raise this member now, one
+        after another: those the experience is there for, up to the level he
+        stops at."""
+        if self.lord_british_refusal():
+            return 0
+        stops = TOP_LEVEL if self.marks and self.marks[0] else MARK_LEVEL
+        return min(self.exp // EXP_A_LEVEL + 1, stops) - _builtin_int(self.level)
 
     def meet_lord_british(self) -> bool:
         """LairWare Transact, Lord British (UltimaMain.c:2345-2386).
@@ -362,7 +416,7 @@ class Character(metaclass=CharacterMeta):
             return False
         hp_level = int(self.level)
         self.level = min(99, hp_level + 1)
-        self.max_hp = min(9950, self.level * 100 + 50)
+        self.max_hp = max_hp_at(self.level)
 
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): no random stat gains on level-up — stats increase only at shrines (ruling; GBC/NES/LW all agree no gains; LW UltimaMisc.c:442-456)
 

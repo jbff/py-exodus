@@ -6,6 +6,7 @@
    "type": "world",
    "fname": "sosaria.json",
    "border_behavior": "wrap",
+   "strolled": false,
    "portals": [
     {
      "x": 45,
@@ -196,79 +197,92 @@
    "id": 1,
    "type": "city",
    "fname": "british.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 2,
    "type": "city",
    "fname": "exodus.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": false
   },
   {
    "id": 3,
    "type": "city",
    "fname": "lcb.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 4,
    "type": "city",
    "fname": "yew.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 5,
    "type": "city",
    "fname": "moon.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 6,
    "type": "city",
    "fname": "grey.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 7,
    "type": "city",
    "fname": "devil.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 8,
    "type": "city",
    "fname": "montor_e.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 9,
    "type": "city",
    "fname": "montor_w.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 10,
    "type": "city",
    "fname": "death.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 11,
    "type": "city",
    "fname": "dawn.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 12,
    "type": "city",
    "fname": "fawn.json",
-   "border_behavior": "exit"
+   "border_behavior": "exit",
+   "strolled": true
   },
   {
    "id": 13,
    "type": "city",
    "fname": "ambrosia.json",
    "border_behavior": "exit",
+   "strolled": false,
    "portals": [
     {
      "x": 55,

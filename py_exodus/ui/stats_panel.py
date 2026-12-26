@@ -271,7 +271,10 @@ class StatsPanel:
             # The goal shows either way: autoplay's, or the one it would
             # take up next while it is off (``manager``: the state machine,
             # whose autoplay settings the goal follows).
-            goal = goal_for(manager, party, goal_map_id).value if party.members else None
+            # Whoever plays may say it in their own words.
+            goal = getattr(manager, "autoplay_goal", None)
+            if goal is None and party.members:
+                goal = goal_for(manager, party, goal_map_id).value
             panel = PartyPanel(_equipment_display_names(self.asset_mgr), self.font)
             if panes is not None:
                 surface.fill(EGA_BLACK, (0, layout.MAP_PANE, layout.MAP_PANE, target_rect.bottom - layout.MAP_PANE))

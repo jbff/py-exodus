@@ -8,17 +8,21 @@ order, damage and evade follow the C64 ($5B15-$5C37, $7425; user ruling
 from __future__ import annotations
 
 import random
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.c64_text import armour_name, weapon_name
 from py_exodus.audio import cue
 from py_exodus import debug, special_commands
-from py_exodus.constants import Status
+from py_exodus.constants import MOST_GOLD, Status
 from py_exodus.entities.party import PartyDeathException
 from py_exodus import audio as sfx
 
 if TYPE_CHECKING:
     from py_exodus.entities.party import Party, PartyMember
+
+
+ROLLS = 256  # the game's roll of a byte, 0-255
 
 
 class ChestNotFound(Exception):
@@ -101,7 +105,7 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     Gold is the C64's ``rand(100) | $30`` made BCD by $7037 ($5C43-$5C4A),
     which the GBC writes as ``make_rnd(0x64) | 0x30``, less 100 when over
     100 (menucmd.c:1156-1158, dungfun2.c:651-652): 48-63 or 12-27 (user
-    ruling 2026-12-02; LairWare's 30-100). Added with AddGold's 9999 cap. Then ``RandNum(0, 255) > 63`` ends it (75%);
+    ruling 2026-12-02; LairWare's 30-100). Added with AddGold's cap (MOST_GOLD). Then ``RandNum(0, 255) > 63`` ends it (75%);
     otherwise a weapon roll ``w = RandNum(0, 255)``: when ``w < 128`` the
     weapon is ``(RandNum(0, 255) & w) & 7`` and a nonzero one is the find
     (Dagger..2-Handed Sword). With no weapon, the armour roll works the same
@@ -111,12 +115,10 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     if lines is None:
         lines = ChestOpenResult()
     # GetChestBooty's Creak dropped (user ruling 2026-12-01).
-    gold = (random.randrange(256) % 100) | 0x30  # C64 $46ED, ORA #$30
-    if gold > 100:  # $7037: the hundreds drop out
-        gold -= 100
-    if member.gold + gold > 9999:
+    gold = booty_gold(random.randrange(ROLLS))
+    if member.gold + gold > MOST_GOLD:
         cue(sfx.ERROR)  # AddGold overflowing, UltimaMain.c:1695-1698
-    member.gold = max(0, min(9999, member.gold + gold))
+    member.gold = max(0, min(MOST_GOLD, member.gold + gold))
     lines.append(f"GOLD+{gold}")  # C64 $5C3A
     lines.gold = gold
 
@@ -125,20 +127,47 @@ def chest_booty(member: PartyMember, lines: ChestOpenResult | None = None) -> in
     return gold
 
 
+def booty_gold(roll: int) -> int:
+    """A chest's gold for one roll of 0-255: the C64's ``rand(100) | $30``
+    ($46ED), less 100 when over 100 ($7037: the hundreds drop out)."""
+    gold = (roll % 100) | 0x30
+    return gold - 100 if gold > 100 else gold
+
+
+#: A chest is trapped one time in this many; the trap's kind, of TRAPS, is
+#: ``trap_kind`` of two rolls of 0-255.
+TRAPPED = 2
+TRAPS = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")
+TRAP_ACID, TRAP_POISON, BOMB, TRAP_GAS = range(len(TRAPS))  # the bomb leaves no booty
+
+
+def trap_kind(a: int, b: int) -> int:
+    """The C64's ``(rand & rand) & 3``: acid 9/16, poison 3/16, bomb 3/16, gas 1/16."""
+    return (a & b) & 0x03
+
+
+@cache
+def trap_odds() -> dict[int, float]:
+    """The chance that a chest has a trap of each kind: one in ``TRAPPED``
+    is trapped, of kind ``trap_kind``."""
+    kinds = [trap_kind(a, b) for a in range(ROLLS) for b in range(ROLLS)]
+    return {kind: kinds.count(kind) / len(kinds) / TRAPPED for kind in set(kinds)}
+
+
 def _chest_item_drops(member: PartyMember) -> list[str]:
     """LairWare GetChestBooty's item rolls (UltimaMain.c:1702-1726)."""
-    if random.randrange(256) > 63:
+    if random.randrange(ROLLS) > 63:
         return []
-    wpn = random.randrange(256)
+    wpn = random.randrange(ROLLS)
     if wpn < 128:
-        wpn = (random.randrange(256) & wpn) & 0x07
+        wpn = (random.randrange(ROLLS) & wpn) & 0x07
         if wpn != 0:
             weapon = special_commands.WEAPON_ORDER[wpn]
             special_commands.add_item(member.weapons, weapon, getattr(member, "weapon", None))
             return [f"AND A {weapon_name(weapon)}"]  # C64 $5C78
-    arm = random.randrange(256)
+    arm = random.randrange(ROLLS)
     if arm < 128:
-        arm = (random.randrange(256) & arm) & 0x03
+        arm = (random.randrange(ROLLS) & arm) & 0x03
         if arm != 0:
             armor = special_commands.ARMOR_ORDER[arm]
             special_commands.add_item(member.armors, armor, getattr(member, "armor", None))
@@ -171,7 +200,7 @@ def steal_disarm_fails(member: Any) -> bool:
     """The C64 $7425 check: the trap goes off unless ``rand < factor``
     (``CMP $53; BCS`` fails). A 25-DEX Thief dodges 154 in 256, a 25-DEX
     Fighter 25 in 256."""
-    return random.randrange(256) >= disarm_factor(member)
+    return random.randrange(ROLLS) >= disarm_factor(member)
 
 
 def c64_bomb_damage(level: int, rng: Any = None) -> int:
@@ -182,10 +211,23 @@ def c64_bomb_damage(level: int, rng: Any = None) -> int:
     surface), whose bytes $08 $10 $18 .. $40 read as BCD are 8, 10, 18,
     20, 28, 30, 38, 40. LairWare read both as binary (0-119 plus
     (level + 1) * 8); user ruling 2026-12-02: the C64 wins."""
+    roll = rng.randint(0, ROLLS - 1) if rng is not None else random.randrange(ROLLS)
+    return c64_bomb(level, roll)
+
+
+@cache
+def bomb_hits(level: int) -> tuple[int, ...]:
+    """What the bomb takes from each member on dungeon level ``level``,
+    counted from 0 as the game's z is (the top level and the surface are
+    both 0), one for each roll."""
+    return tuple(c64_bomb(level, roll) for roll in range(ROLLS))
+
+
+def c64_bomb(level: int, roll: int) -> int:
+    """The bomb's share for one roll of 0-255 (:func:`c64_bomb_damage`)."""
     from py_exodus.combat.resolver import from_bcd
 
     level_byte = ((int(level) + 1) << 3) & 0xFF
-    roll = rng.randint(0, 255) if rng is not None else random.randrange(256)
     return from_bcd(roll & 0x77) + from_bcd(level_byte)
 
 
@@ -207,23 +249,23 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
                 not ($5BA0-$5BA6)
       3 Gas   — every living member is poisoned, no damage     ($5BEC)
     """
-    if random.randrange(2) != 0:  # hasTrap = rand.nextInt(2) == 0
+    if random.randrange(TRAPPED) != 0:  # hasTrap = rand.nextInt(2) == 0
         return [], False
 
-    which_trap = (random.randrange(256) & random.randrange(256)) & 0x03
-    name = ("ACID TRAP!", "POISON TRAP!", "BOMB TRAP!", "GAS TRAP!")[which_trap]
+    which_trap = trap_kind(random.randrange(ROLLS), random.randrange(ROLLS))
+    name = TRAPS[which_trap]
 
     if not steal_disarm_fails(member):  # C64 $5C19 -> $7425
         cue(sfx.FAIL)  # the $FA chirp, $5C32
         return [name, "TRAP EVADED!"], False  # C64 $5C1F
 
-    if which_trap == 1:  # POISON
+    if which_trap == TRAP_POISON:
         if member.status != Status.POISONED and not debug.blocks_poison():
             member.status = Status.POISONED
         cue(sfx.HIT)  # $F7, $5B7D
         return [name], False  # C64 $5B66
 
-    if which_trap == 2:  # BOMB ($5BA9)
+    if which_trap == BOMB:  # $5BA9
         # Party-wide through the apply_damage chokepoint, living members only
         # ($7410). A wipe is caught here, as the acid trap's is, so BOMB
         # TRAP! still reaches the log (the death had no named cause); the
@@ -239,7 +281,7 @@ def _chest_trap(party: Party, member: PartyMember) -> tuple[list[str], bool]:
             pass
         return [name], True  # C64 $5B91
 
-    if which_trap == 3:  # GAS: poisons the whole party, no damage
+    if which_trap == TRAP_GAS:  # poisons the whole party, no damage
         # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): Gas trap poisons every living member (GBC menucmd.c:1077-1147; LW UltimaMain.c:1665-1681 case 3)
         # Same status write as the POISON branch above — a party-wide loop
         # instead of the opener alone, skipping dead members.
@@ -262,11 +304,16 @@ def _apply_fire_lava(member: PartyMember) -> None:
     the BCD subtract at $7049, so 0-7, 10-17, 20-27 or 30-37 HP (32
     values, mean 18.5) on the opener; LairWare read it as binary, 0-55.
     No Mark of Fire immunity."""
-    from py_exodus.combat.resolver import from_bcd
-
     if member.is_disabled():
         return
     try:
-        member.apply_damage(from_bcd(random.randrange(256) & 0x37))
+        member.apply_damage(acid(random.randrange(ROLLS)))
     except PartyDeathException:
         pass
+
+
+def acid(roll: int) -> int:
+    """The acid's share for one roll of 0-255 (:func:`_apply_fire_lava`)."""
+    from py_exodus.combat.resolver import from_bcd
+
+    return from_bcd(roll & 0x37)

@@ -556,7 +556,7 @@ def test_cli_autoplay_flag_and_headless_app(pygame_setup):
     args_default = parse_args([])
     assert args_default.autoplay is False
 
-    app = GameApp(headless=True, sound_enabled=False, autoplay=True)
+    app = GameApp(headless=True, sound_enabled=False, autoplay=True, autoplay_version="1.0")
     assert app.autoplay.enabled is True
     assert app.autoplay.toggle() is False
     assert app.autoplay.toggle() is True

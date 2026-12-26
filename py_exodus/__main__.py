@@ -10,6 +10,7 @@ import pygame
 
 from py_exodus.assets import AssetManager
 from py_exodus.audio import DEFAULT_SOUNDTRACK, AudioManager, set_cue_sink
+from py_exodus.ap2_controller import Ap2Controller
 from py_exodus.autoplay import AutoPlayController
 from py_exodus.autoplay.notetaker import NoteTaker
 from py_exodus.constants import (
@@ -26,6 +27,9 @@ from py_exodus.state_machine import MODIFIER_KEYS, StateMachine
 # batches step 1/60 s (autoplay/batch.py FRAME_DT) and never reach it.
 MAX_FRAME_DT = 0.25
 
+
+#: The autoplays to choose from (settings: ``autoplay_version``).
+CONTROLLERS: dict[str, Any] = {"1.0": AutoPlayController, "2.0": Ap2Controller}
 
 #: Screens where Tab/F2 set the next fight's auto-combat.
 MAP_SCREENS = ("OverworldScreen", "TownScreen", "DungeonScreen")
@@ -53,6 +57,7 @@ class GameApp:
         discovery: bool = False,
         music_on: bool = True,
         sfx_on: bool = True,
+        autoplay_version: str | None = None,
         **kwargs: Any,
     ) -> None:
         self.scale = scale
@@ -130,7 +135,11 @@ class GameApp:
         self._seed = seed
         self._trace_dir = trace_dir
         self.tracer: Any = None
-        self.autoplay = AutoPlayController(enabled=autoplay)
+        # Either autoplay sits behind the same controls (_settle_autoplay).
+        if autoplay_version is not None:
+            self.state_machine.autoplay_version = autoplay_version
+        self._seated = self.state_machine.autoplay_version
+        self.autoplay = CONTROLLERS[self._seated](enabled=autoplay)
         self.set_trace(trace)
         self.autoplay.stop_before_exodus = stop_before_exodus
         self.autoplay.discovery = discovery
@@ -173,18 +182,42 @@ class GameApp:
     def start_full_autoplay(self) -> None:
         """Full Autoplay on, as F9 turns it on (the Autoplay screen's Watch
         actions)."""
+        self._settle_autoplay()
         if not self.autoplay.enabled:
             self.autoplay.full_autoplay_key()
         elif self.autoplay.one_goal_mode:
             self.autoplay.full_autoplay_key()
         self._autoplay_changed()
 
+    def _settle_autoplay(self) -> None:
+        """Put the autoplay of the game in play behind the controls. A game
+        goes by one for good from the first time it is on (user 2026-12-26)."""
+        party = self.state_machine.game_party()
+        version = self.state_machine.autoplay_for(party)
+        if version != self._seated:
+            self._seat(version)
+        if party is not None and self.autoplay.enabled:
+            party.autoplay_version = version
+
+    def _seat(self, version: str) -> None:
+        """What the player set (on or off, F8, the speed, the mode, the stop
+        at the castle) goes over to the new one."""
+        old = self.autoplay
+        new = CONTROLLERS[version](enabled=old.enabled, step_interval=old.step_interval, tracer=old.tracer)
+        for name in ("one_goal_mode", "stop_before_exodus", "discovery", "notes"):
+            setattr(new, name, getattr(old, name))
+        old.enabled = False
+        old.update(0.0, self.state_machine)  # it lets go of the game's switches
+        self._seated, self.autoplay = version, new
+        self.state_machine.autoplay_controller = new
+
     def _autoplay_changed(self) -> None:
         """After F9, F8 or a Watch action: the state machine shows what
-        the controller holds. The trace notes each hand-over between the
-        player and autoplay."""
+        the controller holds, and a game it now plays is its own. The trace
+        notes each hand-over between the player and autoplay."""
+        self._settle_autoplay()
         if self.tracer is not None:
-            self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled),
+            self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled), "version": self._seated,
                                           "one_goal": bool(self.autoplay.one_goal_mode)})
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
@@ -248,6 +281,7 @@ class GameApp:
                         # F9 Full Autoplay (on/off; in one-goal mode it goes
                         # on as Full Autoplay); F8 autoplay until the next
                         # main goal (F8 again: off).
+                        self._settle_autoplay()
                         if event.key == pygame.K_F9:
                             self.autoplay.full_autoplay_key()
                         else:
@@ -286,11 +320,13 @@ class GameApp:
                 break
 
             # 2. Logic Update
+            self._settle_autoplay()
             self.autoplay.update(dt, self.state_machine)
             self.state_machine.update(dt)
             self.notes.watch_map(self.state_machine.current_screen)
-            if not (self.autoplay.enabled and self.autoplay.discovery):  # discovery keeps its own
-                self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled)
+            finding_out = self.autoplay.enabled and self.autoplay.discovery
+            if self._seated != "1.0" or not finding_out:  # the old autoplay's discovery keeps the notebook itself
+                self.notes.watch(self.state_machine.current_screen, quiet=self.autoplay.enabled and not finding_out)
             self.audio.update()  # the next queued sound effect
 
             # 3. Render directly onto display surface (or internal_surface if headless)
@@ -419,6 +455,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "everyone, buys the clues and acts only on what it has been told. The "
         "Autoplay screen: Autoplay Mode.",
     )
+    parser.add_argument(
+        "--autoplay-version",
+        dest="autoplay_version",
+        choices=tuple(CONTROLLERS),
+        default=None,
+        help="Which autoplay plays: 2.0 (the default) or 1.0, the autoplay of "
+        "py-exodus 1.0. The Autoplay screen: Autoplay Version.",
+    )
+    parser.add_argument(
+        "--switch-autoplay",
+        action="store_true",
+        help="For testing: a game one autoplay has played goes on with the one "
+        "set (--autoplay-version), and is that one's from then on. What the "
+        "first had found out by itself is not handed over.",
+    )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
 
@@ -499,9 +550,11 @@ def main(argv: list[str] | None = None) -> None:
         stop_before_exodus=args.stop_before_exodus == "on",
         discovery=args.autoplay_mode == "discovery",
         music_on=args.music_on == "on", sfx_on=args.sfx_on == "on",
+        autoplay_version=args.autoplay_version,
     )
     app.state_machine.cli_settings = cli_settings
     app.state_machine.cli_look = args.look
+    app.state_machine.switch_autoplay = args.switch_autoplay
     app.state_machine.death_save = args.death_save == "on"
     app.state_machine.quest_tracker = args.quest_tracker == "on"
     try:
