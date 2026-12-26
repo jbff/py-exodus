@@ -1,11 +1,15 @@
 """What if you left Britain, and this was waiting outside?
 
     uv run python examples/ambush.py
+    uv run python examples/ambush.py 1.0
 
-Autoplay fights its way out, and plays on from there. Esc closes it.
+Autoplay 2.0 (or 1.0) fights it out, and plays on if the party lives. Esc closes it.
 """
+import sys
+
 from headless import Game
 
+from py_exodus.ap2_controller import Ap2Controller
 from py_exodus.autoplay.controller import AutoPlayController
 
 game = Game(seed=4, at=(46, 22), window=True)
@@ -22,7 +26,7 @@ for i, (x, y) in enumerate(ring):
 game.show(2)
 
 # Now let autoplay deal with it.
-autoplay = AutoPlayController(enabled=True, step_interval=0.12)
+autoplay = (AutoPlayController if "1.0" in sys.argv else Ap2Controller)(enabled=True, step_interval=0.12)
 game.sm.autoplay_controller, game.sm.autoplay_enabled = autoplay, True
 while not game.party.is_party_dead():
     autoplay.update(1 / 30, game.sm)

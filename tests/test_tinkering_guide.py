@@ -79,11 +79,12 @@ def test_a_fight_can_be_watched():
     assert out.splitlines()[-1].startswith("won with [")
 
 
-def look_at(example: str, ending: str) -> str:
+def look_at(example: str, ending: str, *args: str) -> str:
     """An example that opens the window, with nobody to watch it: no waiting,
     and Esc after 400 pictures."""
     code = (
-        "import headless, runpy\n"
+        "import headless, runpy, sys\n"
+        f"sys.argv = {[example, *args]!r}\n"
         "seen = []\n"
         "def show(self, seconds=0):\n"
         "    seen.append(self)\n"
@@ -96,9 +97,10 @@ def look_at(example: str, ending: str) -> str:
     return run("-c", code + ending, SDL_VIDEODRIVER="dummy")
 
 
-def test_autoplay_fights_its_way_out_of_the_ambush():
-    out = look_at("ambush.py", "print(type(game.screen).__name__, len(seen))")
-    assert out.split()[-2:] == ["CombatScreen", "400"]
+@pytest.mark.parametrize("autoplay, controller", [((), "Ap2Controller"), (("1.0",), "AutoPlayController")])
+def test_autoplay_fights_the_ambush(autoplay, controller):
+    out = look_at("ambush.py", "print(type(game.sm.autoplay_controller).__name__, type(game.screen).__name__, len(seen))", *autoplay)
+    assert out.split()[-3:] == [controller, "CombatScreen", "400"]
 
 
 def test_hello_world_is_written_in_lava():

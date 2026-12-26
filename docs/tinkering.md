@@ -45,7 +45,7 @@ There are two autoplays, and most tools work with only one of them:
 | Step into a game | `scripts/ap2_moment.py` | `python -m py_exodus.autoplay.moment` |
 | Film a game | `examples/film_game.py` | `examples/film_game.py --autoplay 1.0` |
 | Play without the game, on paper | `scripts/quest_paper.py` | None |
-| Watch the ambush | No version yet | `examples/ambush.py` |
+| Watch the ambush | `examples/ambush.py` | `examples/ambush.py 1.0` |
 
 **The two kinds of batch don't mix.** They write different files, and the summary, comparison and reading tools for Autoplay 1.0's can't read Autoplay 2.0's. They also count differently: Autoplay 1.0's batches in *steps* (keys, waits and the rounds of a fight), Autoplay 2.0's in the game's *turns*. To set the two autoplays side by side, play both with `ap2_batch.py`, the old one with `--ap1`: then both are counted in turns.
 
@@ -330,7 +330,7 @@ level 4 -> 5    WELCOME MY CHILD / THOU ART GREATER
 level 5 -> 5    WELCOME MY CHILD / EXPERIENCE MORE!
 ```
 
-**Build a scene nobody has seen.** `examples/ambush.py` puts a ring of dragons, balrons and daemons around the party outside Britain, then hands the keys to Autoplay 1.0 (it has no Autoplay 2.0 version yet). `examples/hello.py` is the first program every programmer writes, in lava, across Sosaria. Both are under 35 lines and open the game's window; Esc closes it. They are the ones in the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw).
+**Build a scene nobody has seen.** `examples/ambush.py` puts a ring of dragons, balrons and daemons around the party outside Britain, then hands the keys to Autoplay 2.0, or to Autoplay 1.0 if you add `1.0`. Both take a good few of them along before the party falls. `examples/hello.py` is the first program every programmer writes, in lava, across Sosaria. Both scripts are under 35 lines and open the game's window; Esc closes it. They are the ones in the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw).
 
 ```
 uv run python examples/ambush.py
@@ -471,7 +471,7 @@ The examples, with their options under `--help`. (`examples/watch_castle.py` is 
 |---|---|---|
 | `examples/headless.py` | Neither | The helper the others use: a game without a window, played by key |
 | `examples/meet_lord_british.py` | Neither | Sets up one scene and plays it |
-| `examples/ambush.py` | 1.0 | Rings the party with monsters and lets autoplay fight its way out |
+| `examples/ambush.py` | Both: 2.0, or 1.0 with `1.0` | Rings the party with monsters and lets autoplay fight it out |
 | `examples/hello.py` | Neither | Writes on Sosaria, in lava |
 | `examples/christmas.py` | Neither | Paints a Christmas scene in tiles, and opens the presents |
 | `examples/fight_odds.py` | Neither | Fights the same battle many times and counts the wins |
