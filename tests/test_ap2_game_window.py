@@ -165,12 +165,55 @@ def test_the_step_interval_paces_the_keys(app):
     assert turns <= 3
 
 
-def test_f8_says_there_is_no_one_goal_mode(app):
+def test_f8_plays_to_the_next_goal_and_stops(app):
+    a = app()
+    party = _on_sosaria(a)
+    sm = a.state_machine
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    _key(a, pygame.K_F8, frames=5)
+    assert a.autoplay.enabled and a.autoplay.one_goal_mode and sm.autoplay_one_goal
+    first = a.autoplay.one_goal
+    assert first
+    planner = a.autoplay._player.planner
+    for _ in range(6000):
+        if not a.autoplay.enabled:
+            break
+        a.run(max_frames=1)
+    assert not a.autoplay.enabled and not a.autoplay.one_goal_mode and not sm.autoplay_one_goal
+    assert planner.errands[0].need != first
+    assert "Autoplay stops. Next: " in " ".join(map(str, sm.current_screen.text_log.lines))
+    moves = party.moves
+    a.run(max_frames=60)
+    assert party.moves == moves
+
+
+def test_an_emergency_is_not_the_next_goal(app):
     a = app()
     _on_sosaria(a)
+    _key(a, pygame.K_F8, frames=30)
+    errand = a.autoplay._player.planner.errands[0]
+    assert a.autoplay.one_goal == errand.need
+    errand.need, errand.emergency = "hp", "near_death"
+    assert not a.autoplay._at_the_next_goal(a.state_machine) and a.autoplay.enabled
+    errand.emergency = None
+    assert a.autoplay._at_the_next_goal(a.state_machine) and not a.autoplay.enabled
+
+
+def test_f8_again_is_off_and_f9_goes_on_without_the_stop(app):
+    a = app()
+    _on_sosaria(a)
+    sm = a.state_machine
     _key(a, pygame.K_F8)
-    assert not a.autoplay.enabled and not a.state_machine.autoplay_one_goal
-    assert "no one-goal mode" in " ".join(map(str, a.state_machine.current_screen.text_log.lines))
+    _key(a, pygame.K_F8)
+    assert not a.autoplay.enabled and not sm.autoplay_one_goal
+    _key(a, pygame.K_F8)
+    _key(a, pygame.K_F9)
+    assert a.autoplay.enabled and not a.autoplay.one_goal_mode and not sm.autoplay_one_goal
+    _key(a, pygame.K_F8)  # from Full Autoplay: this goal, then stop
+    assert a.autoplay.enabled and a.autoplay.one_goal_mode
+    _key(a, pygame.K_F9)
+    _key(a, pygame.K_F9)
+    assert not a.autoplay.enabled
 
 
 EXODUS_GATE = (10, 53)

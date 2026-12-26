@@ -15,9 +15,13 @@ screens are not the player's: there the old autoplay's menu steps start or
 form the party, as they do for the old autoplay. That is why this file is
 not in py_exodus/player: the player imports nothing of the old autoplay.
 
-What the old autoplay has and this does not: one-goal mode (F8 says so and
-does nothing), and the step-by-step trace. The notebook (F5) and the mini
-map are the game loop's, in both modes: the player keeps its own Book.
+F8 plays until the next goal: the need of the quest that all the errands
+under way are for, the panel's Goal line. An emergency met on the way (a
+wound healed, a chest opened) is no goal of its own.
+
+What the old autoplay has and this does not: the step-by-step trace. The
+notebook (F5) and the mini map are the game loop's, in both modes: the
+player keeps its own Book.
 """
 
 from __future__ import annotations
@@ -46,7 +50,7 @@ class Ap2Controller:
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self.stop_before_exodus = False
         self.one_goal_mode = False
-        self.one_goal: str | None = None
+        self.one_goal: str | None = None  # None: taken at the first look that has one
         self.notes: Any = None
         self.subgoal: Any = None
         self._timer = 0.0
@@ -69,19 +73,25 @@ class Ap2Controller:
     # --- the keys -------------------------------------------------------
     def toggle(self) -> bool:
         self.enabled = not self.enabled
+        self.one_goal_mode, self.one_goal = False, None
         self._timer = 0.0
         return self.enabled
 
     def full_autoplay_key(self) -> bool:
-        """F9: on or off."""
+        """F9: on or off; in one-goal mode, on without the stop."""
+        if self.enabled and self.one_goal_mode:
+            self.one_goal_mode, self.one_goal = False, None
+            return True
         return self.toggle()
 
     def one_goal_key(self, state_machine: Any) -> bool:
-        """F8: not in Autoplay 2.0. Says so; changes nothing."""
-        log = getattr(state_machine.current_screen, "text_log", None)
-        if log is not None:
-            log.add_message("Autoplay 2.0 has no one-goal mode (F9: Full Autoplay).")
-        return self.enabled
+        """F8: play until the next goal; in one-goal mode, off."""
+        if self.enabled and self.one_goal_mode:
+            return self.toggle()
+        if not self.enabled:
+            self.toggle()
+        self.one_goal_mode, self.one_goal = True, self._goal()
+        return True
 
     def adjust_speed(self, faster: bool) -> float:
         """[ and ]: the step interval, as the old autoplay's."""
@@ -101,7 +111,7 @@ class Ap2Controller:
             self._player = None
         sm.autoplay_enabled = self.enabled
         sm.autoplay_step_interval = self.step_interval
-        sm.autoplay_one_goal = False
+        sm.autoplay_one_goal = self.one_goal_mode
         if not self.enabled:
             sm.autoplay_goal = None
             return False
@@ -116,7 +126,7 @@ class Ap2Controller:
             return False
         if type(screen).__name__ in MENUS:
             return self._menu_step(sm)
-        if self._at_the_gate(sm):
+        if self._at_the_gate(sm) or self._at_the_next_goal(sm):
             return False
         answer = self.step(sm)
         if isinstance(answer, Press):
@@ -196,7 +206,31 @@ class Ap2Controller:
             log.add_message("Enter when ready (F9 resumes).")
         return True
 
+    def _goal(self) -> str | None:
+        """The need of the quest the errands are for; None before the first,
+        and while there is only an emergency to see to."""
+        errands = self._player.planner.errands if self._player is not None else ()
+        return errands[0].need if errands and not errands[0].emergency else None
+
+    def _at_the_next_goal(self, sm: Any) -> bool:
+        """One-goal mode: off once the goal is another, back on a map with
+        nothing pending."""
+        from py_exodus.autoplay.controller import _safe_stop
+
+        goal = self._goal() if self.one_goal_mode else None
+        if goal is None or not _safe_stop(sm.current_screen):
+            return False
+        if self.one_goal is None:
+            self.one_goal = goal
+        if goal == self.one_goal:
+            return False
+        label = self._player.said()[0][1]
+        self._off(sm)
+        sm.current_screen.text_log.add_message(f"Autoplay stops. Next: {label}.")
+        return True
+
     def _off(self, sm: Any) -> None:
         self.enabled = False
+        self.one_goal_mode, self.one_goal = False, None
         self._timer = 0.0
-        sm.autoplay_enabled = False
+        sm.autoplay_enabled = sm.autoplay_one_goal = False

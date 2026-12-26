@@ -432,7 +432,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--ap2",
         action="store_true",
         help="Autoplay 2.0 instead of the old autoplay, behind the same keys "
-        "(F9, [ and ], the Autoplay screen).",
+        "(F9, F8, [ and ], the Autoplay screen).",
     )
     args = parser.parse_args(argv)
     from py_exodus.settings import LOOK_KEYS, LOOK_VALUES
