@@ -27,19 +27,20 @@ def targets(party: Sequence[Character]) -> list[dict[str, int]]:
     have them. Where nobody's Wisdom gives magic point for point, the one
     who can have the most magic for the cure buys it (``_cure``). The dead
     count: they are raised again."""
-    return _targets(tuple((c.profession, c.race) for c in party))
+    return _targets(tuple((c.profession, c.race, c.intelligence, c.wisdom) for c in party))
 
 
 @cache
-def _targets(party: tuple[tuple[Profession, Race], ...]) -> list[dict[str, int]]:
-    """Their classes and races say it all."""
-    wanted = [_own(profession) for profession, _ in party]
+def _targets(party: tuple[tuple[Profession, Race, int, int], ...]) -> list[dict[str, int]]:
+    """Their classes and races say it all, but by which stat a Druid comes to
+    the cure: that hangs on the Intelligence and the Wisdom they have."""
+    wanted = [_own(profession) for profession, *_ in party]
     if party and not any("wisdom" in w for w in wanted):
-        cures = [_cure(profession, race) for profession, race in party]
+        cures = [_cure(*who) for who in party]
         # Of two as good, the one with fewer stats to buy.
         healer = max(range(len(party)), key=lambda i: (cures[i][0], -len(cures[i][1])))
         wanted[healer] = {**wanted[healer], **cures[healer][1]}
-    return [{stat: min(n, _cap(race, stat)) for stat, n in w.items()} for (_, race), w in zip(party, wanted)]
+    return [{stat: min(n, _cap(race, stat)) for stat, n in w.items()} for (_, race, *_), w in zip(party, wanted)]
 
 
 def stats_short(party: Sequence[Character]) -> list[dict[str, int]]:
@@ -117,11 +118,11 @@ def _own(profession: Profession) -> dict[str, int]:
 
 
 @cache
-def _cure(profession: Profession, race: Race) -> tuple[int, dict[str, int]]:
+def _cure(profession: Profession, race: Race, intelligence: int, wisdom: int) -> tuple[int, dict[str, int]]:
     """The most magic the member can have for ALCORT, and the least to buy for
-    it, or for all of it if that is less: of Wisdom, or of Intelligence where
-    that gives more (a Druid's magic is the higher of two parts), or of both
-    (a Ranger's is the lower)."""
+    it, or for all of it if that is less: of Wisdom, or of Intelligence, or of
+    both (a Ranger's magic is the lower of two parts). Where either will do (a
+    Druid's is the higher), the one that takes fewer points from what they have."""
     if not Spell.ALCORT.castable_with(profession, STAT_MOST):
         return 0, {}
 
@@ -130,10 +131,12 @@ def _cure(profession: Profession, race: Race) -> tuple[int, dict[str, int]]:
         return _magic(profession, have.get("intelligence", 0), have.get("wisdom", 0))
 
     ways = (("wisdom",), ("intelligence",), ("wisdom", "intelligence"))
-    stats = max(ways, key=lambda way: min(Spell.ALCORT.cost, magic(way, STAT_MOST)))  # of equals, the first
-    most = magic(stats, STAT_MOST)
-    n = next(n for n in range(STAT_MOST + 1) if magic(stats, n) >= min(Spell.ALCORT.cost, most))
-    return most, dict.fromkeys(stats, n)
+    most = magic(max(ways, key=lambda way: min(Spell.ALCORT.cost, magic(way, STAT_MOST))), STAT_MOST)  # of equals, the first
+    enough = min(Spell.ALCORT.cost, most)
+    bars = (dict.fromkeys(way, next(n for n in range(STAT_MOST + 1) if magic(way, n) >= enough))
+            for way in ways if magic(way, STAT_MOST) >= enough)  # fmt: skip
+    has = {"intelligence": intelligence, "wisdom": wisdom}
+    return most, min(bars, key=lambda bar: sum(max(0, n - has[stat]) for stat, n in bar.items()))  # of equals, the first
 
 
 @cache

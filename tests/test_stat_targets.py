@@ -74,6 +74,23 @@ def test_a_druid_reaches_the_cure_by_the_stat_its_race_can_have():
     assert targets(party("elf druid")) == [want(55, 60, intelligence=70)]
 
 
+@pytest.mark.parametrize("race, intelligence, wisdom, stat", [
+    ("human", 25, 10, "intelligence"), ("human", 10, 25, "wisdom"), ("human", 10, 10, "wisdom"),
+    ("human", 60, 70, "wisdom"),  # the cure learnt: no more to buy
+    ("elf", 5, 45, "intelligence"),  # an elf's Wisdom never gives it
+    ("dwarf", 5, 5, "wisdom"),
+])  # fmt: skip
+def test_a_druid_buys_the_stat_that_wants_fewer_points(race, intelligence, wisdom, stat):
+    """Either gives the magic (the user, 2026-12-26); and as it is bought it stays the one."""
+    [druid] = members = with_stats([f"{race} druid"], (intelligence, wisdom))
+    while True:
+        [wanted] = targets(members)
+        assert {"intelligence", "wisdom"} & set(wanted) == {stat} and wanted[stat] == 70
+        if getattr(druid, stat) >= 70:
+            break
+        setattr(druid, stat, getattr(druid, stat) + 1)
+
+
 @pytest.mark.parametrize("cure, points, shares", [
     ({"wisdom": 50, "intelligence": 60}, 45, {"wisdom": 18, "intelligence": 27}),
     ({"wisdom": 32, "intelligence": 60}, 27, {"intelligence": 27}),  # asked again at the second shrine
