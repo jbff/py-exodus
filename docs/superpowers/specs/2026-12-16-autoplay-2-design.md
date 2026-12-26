@@ -241,6 +241,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
 - **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.
 - **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
+- **A rod is touched by all who lack its Mark, at the first visit (user, 2026-12-26).** An exploration has one member touch a rod to learn what it is. As soon as it is known to give a Mark that others of the living lack, each of them touches it there and then, but nobody it could kill. Until then the others walked on, and the party came back another time for their Marks. Nothing is remembered: on a rod, whoever lacks what it can give touches it.
 - **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). So are the pubs, the oracles, the Circle of Light and Dawn once they have told everything, or the party pays Dawn's guards again for nothing. Whoever carries out the errands must write these down.
 
 Changed **(after the hands, 2026-12-17)**:

@@ -143,11 +143,13 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     """On a level whose plan is not known, a member who holds a gem peers.
     On a fountain of no known kind the fittest member who is not poisoned
     (a poisoned one is told nothing by a poisoning fountain) tastes it, if
-    over the order's ``taster`` percent of their most HP. On a rod of no
-    known Mark one member touches it whom it would not kill and who lacks a
-    Mark it can be (``_rod_tells``): of those, the one with the fewest Marks,
-    whom any Mark tells most, and of them the one with the most HP. What was
-    tried often enough shuts out none of the others. None: nothing."""
+    over the order's ``taster`` percent of their most HP. On a rod one member
+    touches it whom it would not kill and who lacks a Mark it can be
+    (``_rod_tells``): of those, the one with the fewest Marks, whom any Mark
+    tells most, and of them the one with the most HP. Asked again after each
+    touch, so once it is known which Mark it gives, everyone living who lacks
+    that one has touched it before the party walks on. What was tried often
+    enough shuts out none of the others. None: nothing."""
     levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
     tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
     living = sight.living
@@ -160,8 +162,9 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
         parts.append(peer(order, sight, chart))
     if tile == DungeonTile.FOUNTAIN_UNTYPED and taster and living[taster].hp * 100 > order.taster * living[taster].max_hp:
         parts.append(attempt(order, Do("space", (("fountain:member", str(taster)),), f"taste {square}")))
-    if tile == DungeonTile.MARK and toucher:
-        parts.append(attempt(order, Do("space", (("rod:member", str(toucher)),), f"touch {square} of {len(levels.may_be(at))}")))
+    if tile in MARK_TILES and toucher:
+        trial = f"touch {square} of {len(levels.may_be(at))} for {toucher}"
+        parts.append(attempt(order, Do("space", (("rod:member", str(toucher)),), trial)))
     return next((part for part in parts if isinstance(part, Do)), None)
 
 

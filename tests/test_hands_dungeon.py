@@ -339,9 +339,12 @@ def test_explore_sees_what_it_can_reach(play, assets):
         assert levels.tile(PERINIAN, 0, x, y) is not None, (x, y)
         assert drawn_as(levels.tile(PERINIAN, 0, x, y)) == drawn_as(dmap.get_tile(x, y, 0)), (x, y)
     assert not any(levels.tile(PERINIAN, 1, x, y) for x in range(16) for y in range(16))  # depth 1: no deeper
-    # Each fountain and rod it stood on was tasted or touched by one member, once, and is known now.
+    # Each fountain it stood on was tasted by one member, once, and the first rod touched by all
+    # four; the second gives the same Mark, which one touch tells. They are known now.
     spaces = [i for i, key in enumerate(keys) if key == "space"]
-    assert all(keys[i + 1] in "1234" for i in spaces) and len(spaces) == len([p for p, _ in levels.found() if p[:2] == (PERINIAN, 0)]) > 0
+    found = [tile for place, tile in levels.found() if place[:2] == (PERINIAN, 0)]
+    assert found.count(DungeonTile.MARK_KINGS) == 2 and marks(play) == [["kings"]] * 4
+    assert all(keys[i + 1] in "1234" for i in spaces) and len(spaces) == len(found) + 3
 
 
 # --- leaving, fights, and orders for elsewhere ---------------------------------
@@ -572,22 +575,37 @@ def test_nobody_tastes_under_sixty_percent(play, assets):
     assert order.memory["to"] != [12, 8, 0]
 
 
-def test_one_member_the_rod_would_not_kill_touches_it(play, assets):
+def test_everyone_who_lacks_its_mark_touches_a_rod_at_the_first_visit(play, assets):
     """Beside a rod of Kings whose Mark is not known. Member 1 would die of
     it; member 2 has a Mark already; of the others, member 4 has the most
-    HP: member 4 alone touches it, and the Levels learn its Mark."""
+    HP: member 4 touches it first, and the Levels learn its Mark. Then it is
+    known to be one that members 2 and 3 lack, and they touch it before the
+    party walks on (the user, 2026-12-26)."""
     chart = seen_chart(assets)
     beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
     health(play, (ROD_HURT, 140, 100, 120))
     play.party.members[1].marks[MARK_SLOTS.index("fire")] = 1
     hp = [m.hp for m in play.party.members]
     order = explore(chart)
-    end, keys = run(play, given(chart, order), quiet(play), upto=8)
+    end, keys = run(play, given(chart, order), quiet(play), upto=12)
     rod = order.memory["stood"][1]
     assert chart.levels.tile(PERINIAN, rod[2], rod[0], rod[1]) == DungeonTile.MARK_KINGS
-    assert keys.count("space") == 1 and keys[keys.index("space") + 1] == "4"
-    assert marks(play) == [[], ["fire"], [], ["kings"]]
-    assert [m.hp for m in play.party.members] == hp[:3] + [hp[3] - ROD_HURT]
+    first = keys.index("space")
+    assert keys.count("space") == 3 and keys[first : first + 6] == ["space", "4", "space", "3", "space", "2"]
+    assert marks(play) == [[], ["fire", "kings"], ["kings"], ["kings"]]
+    assert [m.hp for m in play.party.members] == hp[:1] + [h - ROD_HURT for h in hp[1:]]
+
+
+def test_who_has_the_mark_a_rod_turns_out_to_give_does_not_touch_it(play, assets):
+    """Members 2 and 3 have it already, so only the first and member 1 do."""
+    chart = seen_chart(assets)
+    beside(play, DungeonTile.MARK_KINGS, PERINIAN, level=0)
+    health(play, (120, 140, 140, 130))
+    for member in play.party.members[1:3]:
+        member.marks[MARK_SLOTS.index("kings")] = 1
+    _, keys = run(play, given(chart, explore(chart)), quiet(play), upto=8)
+    assert [keys[i + 1] for i, key in enumerate(keys) if key == "space"] == ["4", "1"]
+    assert marks(play) == [["kings"]] * 4
 
 
 def test_a_rod_whose_mark_the_toucher_has_is_known_by_it(play, assets):

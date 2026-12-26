@@ -25,6 +25,7 @@ from py_exodus.world.dungeon import (
     LADDERS_DOWN,
     LEFT_A_MARK,
     LADDERS_UP,
+    MARK_TILES,
     NO_LADDER,
     NO_STEP,
     ONCE_TILES,
@@ -223,8 +224,11 @@ class Levels:
         return self.tables.known[map_id]
 
     def may_be(self, rod: Place) -> frozenset[str]:
-        """The Marks a rod of no known Mark can be one of: any, until a touch
-        tells more."""
+        """The Marks a rod can be one of: its own, once that is known; until
+        then any, or those a touch has left."""
+        tile = self.tile(*rod)
+        if tile in MARK_TILES and tile != DungeonTile.MARK:
+            return frozenset({tile.name.removeprefix("MARK_").lower()})
         return self._rods.get(rod, frozenset(MARK_SLOTS))
 
     @staticmethod
