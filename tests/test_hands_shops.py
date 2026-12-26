@@ -681,6 +681,34 @@ def test_from_sosaria_to_all_spares_sold(play, full, shop, spot):
     assert play.party.gold == sold[shop]
 
 
+def longer_than_a_page(play, i, shop):
+    """One of every weapon, or of every armour, in a member's pack: their list
+    then waits at "(more)"."""
+    kinds = {"weapons": WeaponType, "armour": ArmorType}[shop]
+    stack = getattr(member(play, i).character, {"weapons": "weapons", "armour": "armors"}[shop])
+    stack.update({kind: 1 for kind in kinds if kind.name != "NONE"})
+    assert len(stack) + 1 > play.screen.text_log.page_rows()
+
+
+@pytest.mark.parametrize("shop, spot", [("weapons", WEAPONS[0]), ("armour", ARMOUR[0])])
+def test_a_list_longer_than_a_page_is_read_to_its_question(play, full, shop, spot):
+    bare(play, PALADIN)
+    town(play, spot)
+    longer_than_a_page(play, PALADIN, shop)
+    end, keys = run(play, ordered(full, gear(shop, spot)))
+    held = (weapons if shop == "weapons" else armours)(play)[PALADIN]
+    assert end == Done() and held.name != "NONE" and "escape" in keys and "t" not in keys
+
+
+@pytest.mark.parametrize("shop, spot", [("weapons", WEAPONS[0]), ("armour", ARMOUR[0])])
+def test_spares_from_a_list_longer_than_a_page_are_sold(play, full, shop, spot):
+    rich(play, 0, 0, 0, 0)
+    town(play, spot)
+    longer_than_a_page(play, PALADIN, shop)
+    end, _ = run(play, ordered(full, sell(shop, spot)))
+    assert end == Done() and play.party.gold > 0
+
+
 def test_the_sword_is_readied_and_the_dagger_sold(play, full):
     rich(play, 0, 0, 0, 0)
     member(play, THIEF).character.weapon = WeaponType.DAGGER

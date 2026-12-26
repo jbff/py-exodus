@@ -5,7 +5,7 @@ from collections.abc import Iterable
 
 from py_exodus.hands.answers import Answer, Done, Failed, Press, Wait
 from py_exodus.hands.eyes import MAPS, Sight
-
+from py_exodus.ui.text_log import TextLog
 
 
 class Command:
@@ -13,7 +13,8 @@ class Command:
     the first answer under its name that is left, so one asked again needs
     another. An answer is one key, or at a question that ends with Return the
     characters to type. A question after the last answer is closed: that is
-    how a conversation is ended.
+    how a conversation is ended. The wait between the pages of a long list
+    ("(more)") is no question: the page is turned, by the key that closes.
 
     Done means that the command is over, not that it worked; the picture tells
     that. The game acts on a key at once, so if it waits for a command again
@@ -62,7 +63,7 @@ class Command:
         return Press(self._key)
 
     def _answer(self, question: str, typed: str | None) -> Press:
-        if self.given:
+        if self.given or question == TextLog.PAGE_TAG:
             return Press("escape")
         answer = next((a for a in self._answers if a[0] == question), None)
         if not self._pressed or self._unexpected or not answer:

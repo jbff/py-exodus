@@ -170,6 +170,17 @@ def test_a_question_asked_again_wants_another_answer(play):
     assert (end, keys) == (Failed(f"unexpected: {letter}"), ["c", "1", "z", "escape"])
 
 
+def test_the_pages_of_a_long_list_are_turned(play):
+    log, answers = play.screen.text_log, []
+    rows = [f"ROW {n}" for n in range(3 * log.page_rows())]
+    command = Command("t", [*TALK, ("which:one", "b")])
+    one(play, command)
+    log.add_paged(rows, lambda: log.prompt("WHICH-", callback=answers.append, single_char=True, tag="which:one"), answers=True)
+    end, keys = run(play, command)
+    assert (end, keys, answers) == (Done(), ["escape", "escape", "b"], ["b"])
+    assert all(row in said(play.screen) for row in rows)
+
+
 def test_it_has_not_failed_while_a_question_is_open(play):
     log = play.screen.text_log
     command = Command("t", TALK)
