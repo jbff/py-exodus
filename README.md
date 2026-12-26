@@ -49,7 +49,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party's ship on the coast by two chests, a town and another ship near; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![Dardin's Pit, level 2: torchlit stone, doors and ladders, and the mini-map of the level](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party's ship on the coast, with a chest, a town and an orc beside it; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![Dardin's Pit, level 2: a ladder up, torchlit stone and doors, more ladders beyond, and the mini-map of the level](docs/screenshots/dungeon.png) |
 
 | Sosaria, C64 original | A dungeon, C64 original |
 |---|---|
@@ -65,7 +65,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The notebook (`F5`): the quest | The notebook: every clue heard |
 |---|---|
-| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics and Ambrosia, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-two clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
+| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-three clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
 
 | Ztats (`Z`) | Peer at a gem (`P`) |
 |---|---|
