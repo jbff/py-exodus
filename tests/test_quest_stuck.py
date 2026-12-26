@@ -90,10 +90,9 @@ def run(p: Planner, v: View, book: Book, answer: Answer, errands: int = ERRANDS)
         result, after = answer(e, there)
         aside = min(ASIDE_STEPS, ASIDE_TIMES * steps)
         log.append(Turn(e.way, e.spot, v, after, result, clock, aside, known, book.changes > known))
-        if result == "stopped":
-            p.tick(steps)
-        else:
-            p.over(result, after, book, steps)
+        p.tick(steps)
+        if result != "stopped":
+            p.over(result, after, book, 0)
         v, clock = after, clock + steps
     nothing_repeated_for_nothing(log)
     return log
@@ -206,7 +205,8 @@ def test_the_dungeon_door_is_set_aside_for_all_its_steps(p, full):
     assert p.now(v, full).way == "raid"
     p.over("failed", v, full, 10)
     while p.now(v, full).way != "raid":
-        p.over("done", v, full, 100)
+        p.tick(100)
+        p.over("done", v, full, 0)
         steps += 100
     assert steps == 2000
 
@@ -255,7 +255,8 @@ def test_no_frigate_comes(p, full, well, gold, food):
         if e.way == "set_out":
             break
         v = well(e, v)[1]
-        p.over("done", v, full, 100)
+        p.tick(100)
+        p.over("done", v, full, 0)
     assert e.way == "set_out" and v.ship
 
 

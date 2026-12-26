@@ -91,7 +91,7 @@ class Planner:
         self.costs = costs
         self._lots = lots or Lots()  # for places as near as each other
         self.errands: list[Errand] = []  # the last is being done
-        self._clock = 0
+        self._clock = 0  # in the game's turns
         # (way, spot, whether that is only where the party stood) -> the book's
         # changes, level and gold when it failed, and the clock when it is back.
         self._aside: dict[tuple[str, Spot, bool], tuple[int, int, int, int]] = {}
@@ -138,14 +138,14 @@ class Planner:
             else:
                 self._go_on()
 
-    def over(self, result: str, view: View, book: Book, steps: int, here: bool = False) -> None:
-        """The errand being done has ended, ``steps`` after the last tick (``here``: failed for where it stands)."""
+    def over(self, result: str, view: View, book: Book, keys: int, here: bool = False) -> None:
+        """The errand being done has ended, ``keys`` after the last tick, and no turn (``here``: failed for where it stands)."""
         if result not in ("done", "failed"):
             raise ValueError(f"an errand ends done or failed, not {result!r}")
         if not self.errands:
             raise ValueError("there is no errand to be over")
         self._look(view, book)
-        self.tick(steps)
+        self.tick(keys, 0)
         if result == "failed":
             self.tick(int(not self.errands[-1].spent))  # one at least, or what is set aside might stay so for ever
             self._fail(here)
@@ -158,9 +158,11 @@ class Planner:
         self._look(view, book)
         return self._base() == len(self.errands) - 1 and bool(self._served) and self._passed(self._served[-1][0])
 
-    def tick(self, steps: int) -> None:
-        """Steps gone by in the errand being done."""
-        self._clock += steps
+    def tick(self, steps: int, turns: int | None = None) -> None:
+        """Steps gone by in the errand being done, and the game's turns, by
+        which a way that failed is set aside: one a step unless said. In a
+        real game ``steps`` are the keys, which its budget counts."""
+        self._clock += steps if turns is None else turns
         if self.errands:
             self.errands[-1].spent += steps
 

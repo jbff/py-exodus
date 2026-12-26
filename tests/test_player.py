@@ -242,6 +242,16 @@ def test_an_errand_packed_again_never_gets_its_old_order_back(assets):
     assert player._now.errand is not left.errand and player._now.order is not left.order
 
 
+def test_the_planner_counts_the_games_turns_and_a_budget_the_keys(assets):
+    """What failed is set aside for ten times a price in turns (the user,
+    2026-12-26): the keys of a menu pass none."""
+    (sm, party), player = opening(assets, 3), Player.new(assets)
+    player.step(sm)
+    began, keys = party.moves, len(play(sm, player, 150))
+    turns = party.moves - began
+    assert player.planner.to_dict()["clock"] in (turns, turns - 1) and turns < keys == 150
+
+
 def test_a_discovery_game_saved_and_loaded_is_the_same(assets):
     sm, _ = opening(assets, 0)
     whole = play(sm, Player.new(assets, discovery=True), 500)
@@ -267,7 +277,7 @@ def test_a_save_from_before_the_chart_was_kept_loads_with_the_full_one(assets):
 
 def test_no_table_is_saved(assets):
     saved = Player.new(assets, discovery=True).to_dict()
-    assert saved.keys() == {"planner", "book", "choices", "outs", "now", "chart", "levels", "lots"}
+    assert saved.keys() == {"planner", "book", "choices", "outs", "now", "turn", "chart", "levels", "lots"}
     assert saved["levels"].keys() == {"tiles", "plans", "words", "rods"}
 
 

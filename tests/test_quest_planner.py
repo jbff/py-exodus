@@ -1224,17 +1224,18 @@ def test_a_long_errand_is_set_aside_two_thousand_steps(p, full):
 
 
 @pytest.mark.parametrize(
-    "at, walk, rest",
-    [(Spot(0, 19, 44), 0, 40), (Spot(0, 19, 14), 30, 340), (Spot(18, 1, 1, 7), 153, 1570)],
+    "at, walk",
+    [(Spot(0, 19, 44), 0), (Spot(0, 19, 14), 30), (Spot(18, 1, 1, 7), 153)],
     ids=("there", "a walk away", "deep in a dungeon"),
 )
-def test_a_place_far_off_is_set_aside_the_longer(p, full, at, walk, rest):
-    """Ten times the errand's estimate, the walk there included. A dig itself
-    takes 4 steps. The weapons are had."""
+def test_a_place_far_off_is_set_aside_the_longer(p, full, at, walk):
+    """Ten times the errand's estimate, the walk there included. The weapons
+    are had."""
     isle = Spot(0, 19, 44)
     v = everyone(grown(ship=True, at=at), exotics=frozenset({"weapon"}))
     e = p.now(v, full)
     assert (e.way, e.spot, p.costs.travel(at, isle)) == ("dig_armour", isle, walk)
+    rest = 10 * (walk + p.costs.do("dig", p._level))
     p.over("failed", v, full, 0)
     p.tick(rest - 1)
     assert p.now(v, full).way != "dig_armour"
@@ -1462,7 +1463,8 @@ def test_old_set_asides_are_forgotten(p, full):
     p.over("failed", v, full, 10)
     p.now(v, full)
     assert len(p.to_dict()["aside"]) == 1
-    p.over("failed", v, full, 2000)
+    p.tick(2000)
+    p.over("failed", v, full, 0)
     assert len(p.to_dict()["aside"]) == 1
 
 

@@ -92,6 +92,7 @@ class Player:
         self.choices: list[Choice] = []
         self._outs: list[_Out] = []  # those the planner still has
         self._now: _Out | None = None
+        self._turn: int | None = None  # the game's, at the last look
 
     @classmethod
     def new(cls, assets: AssetManager, *, discovery: bool = False) -> Player:
@@ -106,6 +107,8 @@ class Player:
         """One look and at most one key. ``Done`` once the quest is won,
         ``Failed("over")`` once the game is."""
         sight = self.hands.look(sm)
+        self.planner.tick(0, sight.turn - (sight.turn if self._turn is None else self._turn))
+        self._turn = sight.turn
         on_a_map = sight.place in MAPS and not sight.over
         asked = self._now and self._now.order  # the last key was its, and this look the answer
         if on_a_map:
@@ -122,7 +125,7 @@ class Player:
             answer = over
         if isinstance(answer, Press):
             self._now.keys += 1
-            self.planner.tick(1)
+            self.planner.tick(1, 0)  # its turns are counted at the next look
         elif isinstance(answer, (Done, Failed)):
             self._ended(answer, sm)
         return answer
@@ -234,6 +237,7 @@ class Player:
             "choices": [{**asdict(c), "spot": c.spot and list(c.spot)} for c in self.choices],
             "outs": outs,
             "now": self._outs.index(self._now) if self._now else None,
+            "turn": self._turn,
             **self.known(),
         }
 
@@ -263,6 +267,7 @@ class Player:
         Older games kept the map an order was last on (``map_id``)."""
         player = cls.knowing(data, assets)
         player.planner.from_dict(data["planner"])
+        player._turn = data.get("turn")
         errands = player.planner.errands
         player.choices = [Choice(**{**c, "spot": c["spot"] and Spot(*c["spot"])}) for c in data["choices"]]
         outs = [
