@@ -1,4 +1,4 @@
-"""--ap2: Autoplay 2.0 in the game's own window, behind the old autoplay's
+"""Autoplay 2.0 in the game's own window, behind the old autoplay's
 keys (F9, [ and ], F8, the Autoplay screen's Watch actions)."""
 import json
 import random
@@ -8,7 +8,6 @@ import pygame
 import pytest
 
 from py_exodus import __main__ as entry
-from py_exodus.autoplay import AutoPlayController
 from py_exodus.autoplay.batch import build_party
 from py_exodus.autoplay.discovery import SOSARIA_SIZE, seen_count
 from py_exodus.ap2_controller import Ap2Controller
@@ -21,7 +20,7 @@ def app(pygame_setup):
     made = []
 
     def make(**kw):
-        a = entry.GameApp(headless=True, sound_enabled=False, ap2=True, **kw)
+        a = entry.GameApp(headless=True, sound_enabled=False, autoplay_version="2.0", **kw)
         # A frame is always 1/60 s: nothing here hangs on the clock.
         a.clock = SimpleNamespace(tick=lambda fps: 1000 / 60)
         made.append(a)
@@ -44,19 +43,6 @@ def _key(app, key, frames=1, unicode=""):
     pygame.event.clear()
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key, mod=0, unicode=unicode))
     app.run(max_frames=frames)
-
-
-def test_the_flag_picks_the_controller():
-    assert entry.parse_args(["--ap2"]).ap2
-    assert not entry.parse_args([]).ap2
-
-
-def test_without_the_flag_the_old_autoplay_plays(pygame_setup):
-    a = entry.GameApp(headless=True, sound_enabled=False)
-    try:
-        assert type(a.autoplay) is AutoPlayController
-    finally:
-        a.cleanup()
 
 
 def _facts(player):
@@ -255,7 +241,7 @@ def test_the_panel_follows_the_mode_and_f6_switches_it_for_the_run(app):
 
 
 def test_autoplay_flag_starts_a_game_from_the_title(app):
-    """--ap2 --autoplay: the title and the roster are passed as the old
+    """--autoplay: the title and the roster are passed as the old
     autoplay passes them, then Autoplay 2.0 plays."""
     a = app(autoplay=True)
     a.autoplay.step_interval = a.autoplay.MIN_INTERVAL

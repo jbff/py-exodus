@@ -57,6 +57,10 @@ class StateMachine:
         # Settings -> Quest Tracker, F6 in the game (user 2026-12-20): the
         # player's own choice; what is on screen is ``tracker_shown``.
         self.quest_tracker: bool = True
+        # The Autoplay screen's Autoplay Version (or --autoplay-version).
+        from py_exodus.settings import OPTION_BY_KEY
+
+        self.autoplay_version: str = OPTION_BY_KEY["autoplay_version"].default
         # The spell card F4 opens: the one last shown (Tab switches it).
         self.quickref_spell_card: str = "wizard"
         # The settings given on the command line this run (main sets it;

@@ -91,6 +91,15 @@ def test_the_game_opened_has_a_window(tmp_path):
     assert out.splitlines()[-1] == "[] here"
 
 
+def test_the_game_opened_is_autoplay_1s(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    ran = []
+    monkeypatch.setattr(moment.subprocess, "run", lambda c, **k: ran.append(c) or SimpleNamespace(returncode=0))
+    assert moment._open_game(tmp_path) == 0
+    assert ran[0][1:] == ["-m", "py_exodus", "--autoplay-version", "1.0"]
+
+
 def test_resume_opens_the_last_moment_as_it_was_left(tmp_path, own_saves, monkeypatch, capsys):
     import os
 

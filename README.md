@@ -2,7 +2,7 @@
 
 > **This is the `autoplay-2` branch, a workshop.** The released game is on [`master`](https://github.com/jbff/py-exodus/tree/master), whose changes are merged in here regularly.
 >
-> **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. When it can play a whole game it replaces the old autoplay, and this branch is merged back into `master`. Until then, `F9` here is still the old one, unless the game is started with `--ap2`.
+> **What it's for:** Autoplay 2.0, a new Full Autoplay written from scratch to be simpler than the old one. It has two halves: one *plans*, with a single tree of quest goals, and the other is the *hands*, which look at the game and press the keys. Here it is the autoplay the game uses; the old one, Autoplay 1.0, can still be chosen on the Autoplay screen. This branch is to be merged back into `master`.
 >
 > **Where it stands (December 25, 2026):**
 > - **7 of 8 stages done, and it wins.** The two halves now play whole games, from a new party to the fall of Exodus. Of 100 games played to the end (seeds 0-99), 96 were won.
@@ -18,7 +18,7 @@
 >
 > **Watch a whole game:** `uv run python scripts/watch_ap2.py --seed 1 --win` (`--kit` stops it at all the Marks and Exotics, `--level 6` sooner still; `--discovery` lets it find out everything for itself)
 >
-> **Play with it in the game itself:** `uv run python -m py_exodus --ap2` puts Autoplay 2.0 behind the usual keys (`F9`, `F8`, `[` and `]`, the Autoplay screen's Watch actions); it picks up any game, a loaded one too. Add `--autoplay-mode discovery` for a party that finds everything out: what it has learned is saved with the game.
+> **Play with it in the game itself:** `uv run python -m py_exodus` has Autoplay 2.0 behind the usual keys (`F9`, `F8`, `[` and `]`, the Autoplay screen's Watch actions). Add `--autoplay-mode discovery` for a party that finds everything out: what it has learned is saved with the game.
 >
 > **Take over where it got into trouble:** `uv run python scripts/ap2_moment.py --seed 913 --play` plays one of its batch seeds to the first death and opens the game there: choose Journey Onward (`--discovery` for a discovery game).
 
@@ -124,7 +124,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--autoplay` | Start in Full Autoplay. |
 | `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
 | `--autoplay-mode NAME` | `walkthrough` (default) or `discovery` (see Autoplay below). |
-| `--ap2` | Autoplay 2.0 instead of the old autoplay, behind the same keys, in either mode. |
+| `--autoplay-version NAME` | `2.0` (default) or `1.0`, the autoplay of py-exodus 1.0 (see Autoplay below). |
 | `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
 | `--c64` | Short for `--look c64`. |
 | `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
@@ -134,7 +134,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets the **Autoplay Version**, **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, randomish or truly random one. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
 
 ## Controls
 
@@ -155,6 +155,8 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 ## Autoplay
 
 **Auto-Combat** follows LairWare's auto-combat (heal the wounded, attack the nearest, step back when hurt), with a few additions: a lagging member gets the killing blows, casters below level 25 open with area spells, Wizards use area spells against big groups, and Wizards cast Fulgar at sea.
+
+**Two autoplays.** Autoplay 2.0, the default, plans everything from one tree of quest goals. Autoplay 1.0, the one py-exodus 1.0 came with, can still be chosen on the Autoplay screen (**Autoplay Version**). The walk through the game, the results and the batch tools below are 1.0's; 2.0's figures are at the top of this page.
 
 **Full Autoplay** works through the game in steps: outfit the party and level it up, take the Mark of Kings, capture a frigate and dig up the Exotics, visit the dungeons for the other Marks, sail through the whirlpool to Ambrosia for the Cards and stats, raid the chests of Dardin's Pit and the Mines of Morinia for gold to buy more stats, then pass the Great Earth Serpent and win in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do, and it knows only what a seasoned player would. The Autoplay box under the map shows its current goal, what it is doing now, and its route.
 

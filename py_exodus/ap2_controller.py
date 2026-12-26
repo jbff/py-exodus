@@ -1,4 +1,4 @@
-"""Autoplay 2.0 behind the game's own autoplay controls (``--ap2``).
+"""Autoplay 2.0 behind the game's own autoplay controls.
 
 The game window drives the old autoplay through its controller (F9, the
 speed keys [ and ], the panel's goal, the Autoplay screen's Watch actions).

@@ -109,7 +109,7 @@ def death_line(death: dict) -> str:
 
 def open_game(folder: Path) -> int:
     print(f"Opening {folder.name}: choose Journey Onward in the game's window. F9 is Autoplay 2.0.", flush=True)
-    return subprocess.run([sys.executable, "-m", "py_exodus", "--ap2"], env=game_env(folder), cwd=ROOT).returncode
+    return subprocess.run([sys.executable, "-m", "py_exodus", "--autoplay-version", "2.0"], env=game_env(folder), cwd=ROOT).returncode
 
 
 def main(argv: list[str] | None = None) -> int:

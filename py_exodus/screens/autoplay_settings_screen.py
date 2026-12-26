@@ -1,8 +1,8 @@
 """The main menu's Autoplay screen: autoplay's settings, and watching a
 party play.
 
-Setting rows for ``settings.AUTOPLAY_OPTIONS`` (Stop Before Castle of Death,
-the autoplay mode), kept in ``settings.json`` and put into effect at once.
+Setting rows for ``settings.AUTOPLAY_OPTIONS`` (which autoplay plays, Stop
+Before Castle of Death, the autoplay mode), kept in ``settings.json`` and put into effect at once.
 
 Then four Watch actions (user 2026-12-09: one press from the menu to a
 watched game). Each starts the game on Sosaria with Full Autoplay on:
@@ -102,6 +102,8 @@ class AutoplaySettingsScreen(BaseScreen):
         if ctrl is not None:
             self.values["stop_before_exodus"] = "on" if ctrl.stop_before_exodus else "off"
             self.values["autoplay_mode"] = "discovery" if ctrl.discovery else "walkthrough"
+        if self.manager is not None:
+            self.values["autoplay_version"] = self.manager.autoplay_version
         all_cli = set(getattr(self.manager, "cli_settings", ()) or ())
         self.cli_keys: set[str] = {o.key for o in self.options if o.key in all_cli}
 
@@ -160,6 +162,8 @@ class AutoplaySettingsScreen(BaseScreen):
         ctrl = getattr(self.manager, "autoplay_controller", None)
         if key == "stop_before_exodus" and ctrl is not None:
             ctrl.stop_before_exodus = value == "on"
+        if key == "autoplay_version" and self.manager is not None:
+            self.manager.autoplay_version = value
         if key == "autoplay_mode" and ctrl is not None:
             ctrl.discovery = value == "discovery"
         saved = cfg.load_saved()

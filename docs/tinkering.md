@@ -172,7 +172,7 @@ For a seed of Autoplay 2.0's batches (`scripts/ap2_batch.py`) there is a tool of
 uv run python scripts/ap2_moment.py --seed 913 --discovery --play
 ```
 
-It plays the batch's game, key for key, tells of the first death (who, of what, where, on which errand) and opens the game with `--ap2`, so `F9` gives the party back to Autoplay 2.0; in discovery what the party has found out goes with it. When the party dies out in a town or below before it is back on the surface, the moment is its last turn there before the first death. It counts in the game's turns, as those batches do: `--turn N` stops at turn N instead, and `--max-turns` is how long to look. Moments are kept under `traces/ap2-moments`. A batch played by an older version of the code needs that version to be the same game.
+It plays the batch's game, key for key, tells of the first death (who, of what, where, on which errand) and opens the game with `--autoplay-version 2.0`, so `F9` gives the party back to Autoplay 2.0; in discovery what the party has found out goes with it. When the party dies out in a town or below before it is back on the surface, the moment is its last turn there before the first death. It counts in the game's turns, as those batches do: `--turn N` stops at turn N instead, and `--max-turns` is how long to look. Moments are kept under `traces/ap2-moments`. A batch played by an older version of the code needs that version to be the same game.
 
 ## Choose a party
 
