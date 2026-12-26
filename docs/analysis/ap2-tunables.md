@@ -71,7 +71,7 @@ games did, in turns and in gold, food, HP, experience, poison and deaths.
 
 | setting | from | logged |
 |---|---|---|
-| hunt | steps: measured to level 4, old above; what it brings: old | new |
+| hunt | turns and what it brings, the chests of its own fight counted in: measured in 600 of its own games, 2026-12-26 | new |
 | raid | turns, gold and experience: measured in 600 of its own games, 2026-12-26; to level 4 a guess; what else it does to the party: old | new |
 | raid_short | turns and gold: measured in 600 of its own games, 2026-12-26; the rest 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
 | mark, mark_kings | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: 90 and 30 trials, one band; the rest guesses | new |

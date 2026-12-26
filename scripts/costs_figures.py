@@ -61,18 +61,6 @@ HEALED = {
     "town": (100,) * len(BANDS),
     "fountain": (100 * MAX_PARTY_MEMBERS,) * len(BANDS),
 }
-#: The hunt's outing at levels 1-4, its one home, in the table the planner
-#: reads and in the record (``--apply``) alike: the steps
-#: from a hunt's start to its first fight, the walk there taken off, the
-#: median of those that ended in one (2,173 of 2,232 hunts), measured in
-#: Autoplay 2.0's own games (scripts/opening_figures.py, its ``done``, seeds
-#: 0-31 at 471209c). The hunt has no patience of its own (list B, 2026-12-19):
-#: its budget, a few times this, ends one where nothing comes. The band's
-#: gold a step stays as the recordings give it. A median, where the other
-#: rows of band 1-4 are medians of all outings (the recordings) or means
-#: (OPENING).
-HUNT_FIRST_FIGHT = {"turns": 48, "n": 2173}
-
 #: A record, not applied (the user, 2026-12-18): the planner stays on the
 #: guessed table until it has the pieces these figures need (food against a
 #: plan's length, getting well when poor and hurt, the risk of death,
@@ -95,8 +83,7 @@ HUNT_FIRST_FIGHT = {"turns": 48, "n": 2173}
 #: died in 1000) is a record here, not its length.
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
 #: there is spare gear, not what it brings. The hunt's row
-#: has no steps here: its one home is HUNT_FIRST_FIGHT (a median of the
-#: hunts that found a fight, where these rows are means of all outings).
+#: has no turns here: their one home is scripts/costs_games.py.
 PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
     "hunt": {"n": 4808, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
@@ -166,10 +153,8 @@ NOTE = (
     "for a place by sea and, where the way below ground is not known (on paper, or in "
     "a dungeon not yet seen), for each dungeon level; where it is, the planner counts "
     "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
-    "the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt "
-    "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 600 whole games of its own, "
-    "by band, with the gold a raid brings, a long one's experience, and the best rate of gold (scripts/costs_games.py); "
+    "the hit points one takes from the party (scripts/fights_below.py). from: ap2 games marks what its outings took in 600 whole games of its own, "
+    "by band, with what a hunt brings, the gold of a raid, a long one's experience, and the best rate of gold (scripts/costs_games.py); "
     "packed: the turns on Sosaria and off it that the food for a visit is packed for, the 90th percentile's, not the median's. "
     "What the trips to the Marks do to the party, and what else a short raid brings, is measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "

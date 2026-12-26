@@ -44,6 +44,7 @@ VISIT_TURNS = {
     "explore_depths": {"1-4": (1128, 0), "5-9": (1128, 0), "10-17": (1128, 59), "18-25": (1128, 1528)},
     "explore_dungeon": {"1-4": (225, 9), "5-9": (225, 2132), "10-17": (231, 825), "18-25": (250, 71)},
     "fight": {"1-4": (4, 1075), "5-9": (4, 2484), "10-17": (3, 2296), "18-25": (2, 7748)},
+    "hunt": {"1-4": (54, 36010), "5-9": (72, 13316), "10-17": (58, 5514), "18-25": (52, 17168)},
     "leave": {"1-4": (92, 8), "5-9": (92, 297), "10-17": (56, 21), "18-25": (83, 37)},
     "mark": {"1-4": (5, 0), "5-9": (5, 33), "10-17": (5, 128), "18-25": (3, 76)},
     "mark_kings": {"1-4": (4, 0), "5-9": (4, 90), "10-17": (4, 0), "18-25": (4, 0)},
@@ -64,6 +65,16 @@ PACKED = {
     "raid_short": {"1-4": (0, 368), "5-9": (0, 368), "10-17": (0, 310), "18-25": (0, 337)},
     "talk_locked": {"1-4": (73, 882), "5-9": (73, 882), "10-17": (74, 892), "18-25": (71, 860)},
 }
+#: What a hunt brings: a mean, as its turns are, for the party takes one after
+#: the other until it has enough, and all of it over all the turns is what
+#: counts. The chests of its own fight are in both, with a fight that breaks in
+#: while one is opened and what that leaves; the walk to it is not.
+HUNT_BRINGS = {
+    "1-4": {"exp": 5, "gold": 47, "food": -23, "hp": -5, "poisoned": 4, "died": 1},
+    "5-9": {"exp": 7, "gold": 46, "food": -23, "hp": -48, "poisoned": 20, "died": 1},
+    "10-17": {"exp": 7, "gold": 47, "food": -28, "hp": -19, "poisoned": 29, "died": 0},
+    "18-25": {"exp": 8, "gold": 49, "food": -32, "hp": -27, "poisoned": 22, "died": 0},
+}
 #: What a raid brings, from the same visits, the median: its gold, and of a long one
 #: the experience. A short one's is the trial raids' (scripts/costs_below.py).
 BRINGS = {
@@ -71,6 +82,7 @@ BRINGS = {
         "1-4": {"gold": 1182, "exp": 100}, "5-9": {"gold": 1182, "exp": 100}, "10-17": {"gold": 2982, "exp": 67}, "18-25": {"gold": 3877, "exp": 98},
     },
     "raid_short": {"1-4": {"gold": 628}, "5-9": {"gold": 628}, "10-17": {"gold": 875}, "18-25": {"gold": 923}},
+    "hunt": HUNT_BRINGS,
 }  # fmt: skip
 #: ``gold_per_1000_turns``: the most an outing earned there, all the gold over
 #: all the turns. To level 4 that is a hunt, its walk and the chests of its own
@@ -92,5 +104,7 @@ def games(data: dict, least: int) -> dict:
     for key, bands in BRINGS.items():
         for label, brings in bands.items():
             data["outcome"][key][label].update(brings)
+            if "died" in brings:
+                data["risk"][key][label] = {"n": OUTINGS[key][label][1]}
     data["gold_per_1000_turns"] = dict(GOLD_RATE)
     return data

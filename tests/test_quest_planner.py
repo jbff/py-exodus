@@ -716,20 +716,20 @@ def test_in_an_emergency_what_waits_gives_place_to_a_cheaper_way_that_lacks_noth
 
 
 def test_in_an_emergency_what_waits_stays_for_a_cheaper_way_that_lacks_something(t, c, full):
-    """With gold for the grocer the healer's own magic is now the cheapest, but
-    the food for the rest before it is still to be bought: the party goes on
-    earning the healer's price."""
-    def hurt(gold):
-        v = everyone(view(levels=(3,) * 4, gold=gold, at=Spot(SOSARIA, *BRITAIN_GATE), max_mp=(0, 0, 25, 0)), hp=20, food=STARVING + 1)
-        return replace(v, members=(*v.members[:2], replace(v.members[2], can_heal=True), v.members[3]))
+    """With a member who can heal by now the party's own magic is the cheapest,
+    but the rest before it is still to be taken: the party goes on earning
+    the healer's price."""
+    def hurt(gold, heals=True):
+        v = everyone(view(levels=(3,) * 4, gold=gold, at=Spot(SOSARIA, *BRITAIN_GATE), max_mp=(0, 0, 25, 0)), hp=10, food=STARVING + 6)
+        return replace(v, members=(*v.members[:2], replace(v.members[2], can_heal=heals), v.members[3]))
     p = Planner(t, c)
-    p.now(hurt(0), full)
+    p.now(hurt(0, heals=False), full)
     assert ways(p) == ["pay_heal", "hunt_hurt"]
     p.over("done", hurt(100), full, 50)
     p.now(hurt(100), full)
     afresh = Planner(t, c)
     afresh.now(hurt(100), full)
-    assert ways(p) == ["pay_heal", "hunt_hurt"] and ways(afresh) == ["cast_heal", "rest", "grocer"]
+    assert ways(p) == ["pay_heal", "hunt_hurt"] and ways(afresh) == ["cast_heal", "rest"]
 
 
 def test_the_raised_one_is_fed_before_a_healer_is_paid(t, c, full):

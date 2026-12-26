@@ -75,7 +75,7 @@ import costs_recordings  # noqa: E402,F401
 import costs_ships  # noqa: E402
 import costs_towns  # noqa: E402
 from costs_figures import (  # noqa: E402
-    ESTIMATES, HEALED, HUNT_FIRST_FIGHT, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
+    ESTIMATES, HEALED, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
     PAPER_OPENING, RESTS, TRAVEL,
 )  # fmt: skip
 from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_of, read  # noqa: E402
@@ -198,7 +198,7 @@ def opening(data: dict) -> dict:
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
-        if "turns" in row and key not in RESTS:  # the hunt's have one home: HUNT_FIRST_FIGHT
+        if "turns" in row and key not in RESTS:  # the hunt's have one home: costs_games.py
             data["do"][key][label] = {"turns": row["turns"], "n": row["n"], "from": "opening"}
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
         data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
@@ -301,7 +301,6 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         "travel": TRAVEL,
         "paper": PAPER,
     }
-    data["do"]["hunt"][LABELS[0]] = {**HUNT_FIRST_FIGHT, "from": "ap2"}  # after the gold rates
     return _own(data), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
 
