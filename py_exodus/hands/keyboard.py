@@ -22,6 +22,11 @@ _KEYS: dict[str, tuple[int, str]] = {
 }
 
 
+def key_code(key: str) -> int:
+    """The game's code for a key the hands press."""
+    return _KEYS[key][0]
+
+
 def press(sm: Any, key: str) -> None:
     """Send one key to the game; ValueError for one the hands never press."""
     if key not in _KEYS or key == "v" and sm.current_screen.waiting != "question":

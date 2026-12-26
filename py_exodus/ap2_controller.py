@@ -19,8 +19,11 @@ F8 plays until the next goal: the need of the quest that all the errands
 under way are for, the panel's Goal line. An emergency met on the way (a
 wound healed, a chest opened) is no goal of its own.
 
-What the old autoplay has and this does not: the step-by-step trace. The
-notebook (F5) and the mini map are the game loop's, in both modes: the
+The trace gets a row for each key, as the old autoplay's: ``goal`` is the
+need of the quest (or the emergency) the errands are for, ``why`` the ways
+under way, the one being done first, and ``sub`` the panel's lines. It has no
+``trip`` rows: the player plans errands, and finds its way a key at a time.
+The notebook (F5) and the mini map are the game loop's, in both modes: the
 player keeps its own Book.
 """
 
@@ -32,6 +35,7 @@ from typing import Any
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.hands.answers import Failed, Press
+from py_exodus.hands.keyboard import key_code
 from py_exodus.state_machine import MENUS
 
 
@@ -44,7 +48,7 @@ class Ap2Controller:
 
     def __init__(self, enabled: bool = False, step_interval: float = 0.08, tracer: Any = None) -> None:
         self.enabled = enabled
-        self.tracer = tracer  # kept for the Settings screen; steps aren't traced
+        self.tracer = tracer
         self.step_interval = max(self.MIN_INTERVAL, min(self.MAX_INTERVAL, step_interval))
         self.stop_before_exodus = False
         self.one_goal_mode = False
@@ -141,6 +145,8 @@ class Ap2Controller:
         sm.autoplay_goal = self._player.why()
         self.subgoal = SimpleNamespace(rows=self._player.said())
         sm.autoplay_subgoal = self.subgoal
+        if self.tracer is not None and isinstance(answer, Press):
+            self._trace(sm, answer.key)
         party = getattr(sm.current_screen, "party", party)
         over = party is not None and (
             party.exodus_defeated or (party.members and party.is_party_dead())
@@ -148,6 +154,14 @@ class Ap2Controller:
         if answer == Failed("over") or over:
             self._off(sm)
         return answer
+
+    def _trace(self, sm: Any, key: str) -> None:
+        errands = self._player.planner.errands
+        goal = SimpleNamespace(name=errands[0].emergency or errands[0].need) if errands else None
+        self.tracer.record_step(
+            sm, key_code(key), goal=goal, why="<".join(e.way for e in reversed(errands)) or None,
+            sub="; ".join(f"{row[0]}: {row[1]}" for row in self.subgoal.rows),
+        )
 
     def _new_player(self, sm: Any, party: Any) -> None:
         from py_exodus.player.player import Player
@@ -172,6 +186,7 @@ class Ap2Controller:
         if self._menus is None:
             self._menus = AutoPlayController(enabled=True)
         self._menus.enabled = True
+        self._menus.tracer = self.tracer
         key = self._menus.step(sm)
         if not self._menus.enabled:  # a game over on the title, a dead party
             self._off(sm)

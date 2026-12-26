@@ -150,10 +150,11 @@ def test_record_game_trace_is_a_general_setting(pygame_setup):
     assert rows[-1]["t"] == "end" and rows[-1]["outcome"].startswith("STOPPED")
 
 
-def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup):
+@pytest.mark.parametrize("version", ["1.0", "2.0"])
+def test_the_trace_marks_each_key_manual_or_autoplay(pygame_setup, version):
     """Every key the player presses is its own row (src M), the same spot
     or not; autoplay's rows are src A."""
-    app = GameApp(headless=True, sound_enabled=False, autoplay_version="1.0")
+    app = GameApp(headless=True, sound_enabled=False, autoplay_version=version)
     app.set_trace(True)
     _overworld_game(app)
     for k, ch in ((pygame.K_z, "z"), (pygame.K_ESCAPE, ""), (pygame.K_LSHIFT, "")):

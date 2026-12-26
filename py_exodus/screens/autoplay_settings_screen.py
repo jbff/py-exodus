@@ -396,7 +396,7 @@ class AutoplaySettingsScreen(BaseScreen):
             about = cfg.description(option.key, self.values.get(option.key, option.default))
             if self._greyed(self.selected_idx):
                 about = (f"{cfg.display_name(option.key, self.committed)} has played your saved game, "
-                         "so it stays with it. A new game can have the other.")
+                         "so that game stays with it. A new game can have the other.")
         else:
             about = self.actions[self.selected_idx - len(self.options)][2]
         if about:

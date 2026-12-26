@@ -1,7 +1,11 @@
 """Autoplay 2.0 in the game's own window, behind the old autoplay's
 keys (F9, [ and ], F8, the Autoplay screen's Watch actions)."""
+import gzip
 import json
 import random
+import subprocess
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pygame
@@ -249,3 +253,36 @@ def test_autoplay_flag_starts_a_game_from_the_title(app):
     party = getattr(a.state_machine.current_screen, "party", None)
     assert type(a.state_machine.current_screen).__name__ not in ("StartScreen", "RosterScreen")
     assert a.autoplay._player is not None and party is not None and party.moves > 0
+
+
+def _played(a, party, frames):
+    """The keys the game is sent, and the party at the end."""
+    sm, keys = a.state_machine, []
+    real = sm.handle_event
+    sm.handle_event = lambda e: (keys.append(e.key) if e.type == pygame.KEYDOWN else None, real(e))[1]
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    a.autoplay.enabled = True
+    a.run(max_frames=frames)
+    return keys, party.to_dict()
+
+
+def test_a_recorded_game_is_the_same_game_and_reads_as_a_story(app, tmp_path):
+    plain = app()
+    keys, end = _played(plain, _on_sosaria(plain, seed=3), 1500)
+    a = app(trace=True, trace_dir=tmp_path)
+    party = _on_sosaria(a, seed=3)
+    assert _played(a, party, 1500) == (keys, end)
+    path = a.tracer.path
+    a.set_trace(False)
+    with gzip.open(path, "rt") as f:
+        rows = [json.loads(line) for line in f]
+    steps = [r for r in rows if r["t"] in ("s", "r")]
+    assert {r["src"] for r in steps} == {"A"} and all(r["key"] in keys for r in steps)
+    step = next(r for r in steps if r["t"] == "s")
+    needs, ways = a.autoplay._player.planner.tree.needs, a.autoplay._player.planner.tree.ways
+    assert step["goal"] in needs and set(step["why"].split("<")) <= set(ways) and step["sub"].startswith("Goal: ")
+    story = subprocess.run(
+        [sys.executable, "examples/read_trace.py", str(path)],
+        cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True,
+    ).stdout
+    assert step["goal"] in story and "the last goal: " in story

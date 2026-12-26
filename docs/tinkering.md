@@ -127,13 +127,13 @@ The `t` field says what kind of line it is:
 | `start`, `party` | The seed, and the four members |
 | `s` | A step: the map and square, the goal, the key, and everyone's HP, MP, food and level |
 | `r` | A key pressed while standing still |
-| `trip` | A journey planned: where to, what it costs, each leg |
+| `trip` | A journey planned: where to, what it costs, each leg (Autoplay 1.0 only) |
 | `combat_start`, `combat_end` | Who was fought, and what it cost or won |
-| `autoplay` | Autoplay switched on or off |
+| `autoplay` | Autoplay switched on or off, and which one, 2.0 or 1.0 |
 | `resumed` | A saved game picked up, with the whole party |
 | `end` | The outcome |
 
-In `s` and `r` lines, `src` is `A` for a key autoplay pressed and `M` for yours, and `why` names the line of code that chose autoplay's key. When autoplay does something silly, `why` is the place to start:
+In `s` and `r` lines, `src` is `A` for a key autoplay pressed and `M` for yours, and `why` names the line of code that chose Autoplay 1.0's key; for Autoplay 2.0 it names the errands under way, the one being done first (`hunt<buy_armour`: hunting, for the armour). When autoplay does something silly, `why` is the place to start:
 
 ```
 "why": "_maybe_ready_bare_kit:4956<_step_2d:1388"

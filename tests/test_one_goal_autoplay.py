@@ -259,7 +259,7 @@ def test_f8_in_the_game_loop(pygame_setup, asset_mgr, sample_party):
 
     press(pygame.K_F8)
     assert app.autoplay.enabled and app.autoplay.one_goal_mode and sm.autoplay_one_goal
-    assert noted == [("autoplay", {"on": True, "one_goal": True})]  # the hand-over is traced
+    assert noted == [("autoplay", {"on": True, "version": app._seated, "one_goal": True})]  # the hand-over is traced
     press(pygame.K_F9)
     assert app.autoplay.enabled and not app.autoplay.one_goal_mode
     press(pygame.K_F8)

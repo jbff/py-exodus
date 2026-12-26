@@ -217,7 +217,7 @@ class GameApp:
         notes each hand-over between the player and autoplay."""
         self._settle_autoplay()
         if self.tracer is not None:
-            self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled),
+            self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled), "version": self._seated,
                                           "one_goal": bool(self.autoplay.one_goal_mode)})
         self.state_machine.autoplay_enabled = self.autoplay.enabled
         self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
