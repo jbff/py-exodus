@@ -54,8 +54,7 @@ def view(
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
     sites = gates.sites(book, SOSARIA) if book is not None else {}
-    grounds = book.grounds() if book is not None else frozenset()
-    route = to_a_chest(sight, chart, sites=sites, grounds=grounds) if surface or dungeon else None
+    route = to_a_chest(sight, chart) if surface or dungeon else None
     reach = surface and (in_reach(sight, (sight.x, sight.y), chart) or adrift(sight))
     windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     chest, in_reach_, shut_in, hunted, dark, on_isle, moongate, shooter, under_fire = SIGNALS

@@ -18,7 +18,7 @@ from py_exodus.hands.go import NO_HEADWAY, Go
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.keyboard import press
-from py_exodus.hands.order import Order
+from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.route import find, price
 from py_exodus.player.player import Player
 from py_exodus.player.view import view
@@ -409,36 +409,30 @@ def test_from_aboard_it_lands_for_a_chest_on_the_shore(play, full):  # noqa: F81
     assert not any(o["tile"] == "chest" for o in play.party.dynamic_objects)
 
 
-def test_it_does_not_land_for_a_chest_where_the_whirlpool_can_take_the_ship(play, full):  # noqa: F811
+def test_it_does_not_leave_its_ship_for_a_chest_with_the_whirlpool_in_sight(play, full):  # noqa: F811
     """Seeds 947 and 959 (2026-12-24): ashore for one chest on an isle of two
     squares, the whirlpool beside the ship; it sank it that same turn, and
-    the party stood there to the end. For a chest a step from it the ship is
-    empty for four turns: one move of the whirlpool."""
-    aboard(play, (21, 44))
-    monsters(play)
-    play.party.dynamic_objects = [{"tile": "chest", "x": 20, "y": 44}]
+    the party stood there to the end. Nor on the mainland, nor when it only
+    comes in sight on the way."""
+    order = Order("open_hand", "opened", None)
 
     def goes(whirl):
         play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
-        return to_a_chest(look(play.sm), full)
+        sight = look(play.sm)
+        way = to_a_chest(sight, full)
+        assert ("chest" in view(sight, play.party, full).signals) is (way is not None)
+        assert isinstance(JOBS["open_hand"](order, sight, full), Walk) is (way is not None)
+        return way
 
-    assert goes((21, 43)) is None and "chest" not in view(look(play.sm), play.party, full).signals
-    assert goes((22, 45)) is None
-    assert goes((21, 42)).squares == ("x", (20, 44))
-    play.party.dynamic_objects = [{"tile": "chest", "x": 19, "y": 44}]
-    assert goes((21, 42)) is None  # a step further: six turns, two moves
-    play.party.dynamic_objects.append({"tile": "chest", "x": 20, "y": 44})
-    assert goes((21, 42)).squares[-1] == (20, 44)
+    monsters(play)
+    land = next((x, y) for x in range(43, 48) for y in range(15, 20) if full.tile(SOSARIA, x, y) == "grass")
+    for ship, chest in (((21, 44), (20, 44)), (BAY, land)):
+        aboard(play, ship)
+        play.party.dynamic_objects = [{"tile": "chest", "x": chest[0], "y": chest[1]}]
+        assert goes(FAR).squares[-1] == chest and "x" in goes(FAR).squares
+        assert goes((ship[0], ship[1] + 5)) is None and goes((ship[0], ship[1] + 1)) is None
     aboard(play, (21, 44))
     play.party.dynamic_objects = [{"tile": "chest", "x": 20, "y": 44}]
-    play.screen.whirlpool.x, play.screen.whirlpool.y = 21, 42
-    walk = JOBS["open_hand"](Order("open_hand", "opened", None), look(play.sm), full)
-    assert walk.goals == ((20, 44),) and walk.stay == 1  # its walk asks the same at the step off the ship
-    for whirl, stay, answer in (((21, 43), 1, Failed("by the whirlpool")), ((21, 43), 0, Press("x")), ((21, 42), 1, Press("x"))):
-        play.screen.whirlpool.x, play.screen.whirlpool.y = whirl  # it may have come up since the chest was chosen
-        way = trip((20, 44), ())
-        way.stay = stay
-        assert way.step(look(play.sm), full) == answer
     play.party.transport = Transport.FOOT  # ashore already: it has no ship to stay on
     play.party.x = 19
     assert goes((21, 43)) is not None
@@ -485,7 +479,7 @@ def test_nor_is_a_chest_on_an_isle_chosen_then(play, full):  # noqa: F811
         play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
         sight = look(play.sm)
         assert ("chest" in view(sight, play.party, full, book=book).signals) is chosen
-        order = Order("open_hand", "opened", None, sites=[], grounds=book.grounds())
+        order = Order("open_hand", "opened", None)
         assert isinstance(JOBS["open_hand"](order, sight, full), Done) is not chosen
 
 
