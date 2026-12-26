@@ -1,6 +1,6 @@
 """Render the README screenshots into docs/screenshots/ (headless).
 
-    uv run python scripts/readme_screenshots.py [--seed 25]
+    uv run python scripts/readme_screenshots.py [--seed N]
 
 - intro.png: the intro during the duel, under the title art.
 - view.png: the View, LairWare's demo strip under the title.
@@ -12,15 +12,15 @@
 - pictures.png and pictures_c64.png: the fountain, the Mark (the red-hot
   rod) and the shrine pictures side by side, 2x: ours, and the C64
   original's tile scenes (``--vignettes c64``) in the C64 tile set.
-- sosaria.png and dungeon.png: frames from a headless Full Autoplay run of
-  the batch party (autoplay/batch.py) in Discovery mode, which fills the
-  mini-map and the notebook as it goes. sosaria_c64.png and dungeon_c64.png
+- sosaria.png and dungeon.png: frames from a game of Autoplay 2.0 with the
+  standard party in Discovery mode, played without a window, which fills
+  the mini-map and the notebook as it goes. sosaria_c64.png and dungeon_c64.png
   are the same moments in the C64 original's look (its tiles, message font
   and wireframe dungeon). At the Sosaria moment, ztats.png, peer.png,
   card_commands.png, card_wizard.png, roster.png, notebook_quest.png and
   notebook_log.png are taken over the
-  same game. Each is the first frame at or after ``--sosaria-frame`` /
-  ``--dungeon-frame`` on that screen; a seed replays the same game, so the
+  same game. Each is the first frame at or after ``--sosaria-turn`` /
+  ``--dungeon-turn`` on that screen; a seed replays the same game, so the
   moments are the same on every run of the same code. The panel is drawn
   with autoplay shown off, as a player would see it.
 
@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import random
 import sys
 import tempfile
 from pathlib import Path
@@ -38,7 +37,7 @@ from pathlib import Path
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
 os.environ["PY_EXODUS_SAVE_DIR"] = tempfile.mkdtemp(prefix="py-exodus-shots-")
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path[:0] = [str(Path(__file__).resolve().parent.parent), str(Path(__file__).resolve().parent)]
 
 import pygame  # noqa: E402
 
@@ -105,54 +104,45 @@ class _C64Look:
             camera.view, camera._scene_key = self.view, None
 
 
-def _play(am, seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
-    """Run autoplay; capture each wanted shot at or after its frame
-    ("sosaria", "dungeon"). At the Sosaria moment the UI
-    shots over the map are taken too, and the C64 look of Sosaria and the
-    dungeon with each."""
-    from py_exodus.autoplay import batch
-    from py_exodus.autoplay.controller import AutoPlayController
-    from py_exodus.autoplay.notetaker import NoteTaker
-    from py_exodus.screens.overworld import OverworldScreen
-    from py_exodus.state_machine import StateMachine
+def _play(seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
+    """Autoplay 2.0 plays the seed's Discovery game (scripts/ap2_batch.py's);
+    each wanted shot ("sosaria", "dungeon") is taken at or after its turn. At
+    the Sosaria moment the UI shots over the map are taken too, and the C64
+    look of Sosaria and the dungeon with each."""
+    import watch_ap2
 
-    random.seed(seed)
-    batch._seed_dungeon_rngs()
-    party = batch.build_party()
-    sm = StateMachine(asset_mgr=am, audio=None)
-    sm.set_screen(OverworldScreen(party=party, asset_mgr=am))
-    ctrl = AutoPlayController(enabled=True, step_interval=0.08)
-    ctrl.discovery = True
-    notes = NoteTaker()
-    sm.autoplay_enabled = True
+    am = watch_ap2.load_assets()
     got: dict[str, pygame.Surface] = {}
-    frame = 0
-    while not all(n in got for n in wants) and frame < 2_000_000:
-        ctrl.update(batch.FRAME_DT, sm)
-        sm.update(batch.FRAME_DT)
-        frame += 1
+
+    def stop_at(sm, player) -> bool:
         screen = sm.current_screen
-        notes.watch_map(screen)  # as the game's own loop does
-        shot = _moment(screen, sm)
-        if shot in wants and shot not in got and frame >= wants[shot]:
-            sm.autoplay_enabled = False  # the panel as a player sees it
+        shot = _moment(screen)
+        if shot in wants and shot not in got and screen.party.moves >= wants[shot]:
+            was = sm.autoplay_goal, sm.autoplay_enabled
+            sm.autoplay_goal, sm.autoplay_enabled = None, False  # the panel as a player sees it
             got[shot] = _shot(sm.render)
             with _C64Look(am, screen):
                 got[f"{shot}_c64"] = _shot(sm.render)
             if shot == "sosaria":
                 got.update(_over_the_map(screen, sm, am))
-            sm.autoplay_enabled = True
-            print(f"{shot}: frame {frame}")
-        if party.is_party_dead() or getattr(party, "exodus_defeated", 0):
-            break
+            sm.autoplay_goal, sm.autoplay_enabled = was
+            print(f"{shot}: turn {screen.party.moves}")
+        return all(n in got for n in wants)
+
+    args = watch_ap2.arguments(["--win", "--discovery"])  # not headless: it keeps the notebook
+    watch_ap2.opening(seed, args, am, lambda sm, pressed: None, stop_at=stop_at)
     return got
 
 
-def _moment(screen, sm) -> str | None:
-    """Which played shot this frame could be."""
+def _moment(screen) -> str | None:
+    """Which played shot this frame could be: nothing asked, nothing playing."""
+    from py_exodus.autoplay.controller import _safe_stop
+
+    if not _safe_stop(screen):
+        return None
     name = type(screen).__name__
     if name == "OverworldScreen":
-        return "sosaria"
+        return "sosaria" if screen.map_id == 0 else None
     if name == "DungeonScreen":
         # Shown lit (a dungeon's first frame is the dark entry).
         return "dungeon" if getattr(screen.state, "is_torch_on", True) else None
@@ -294,9 +284,10 @@ def _book(am, chapter: int | None) -> pygame.Surface:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--seed", type=int, default=25)
-    ap.add_argument("--sosaria-frame", type=int, default=292_484)
-    ap.add_argument("--dungeon-frame", type=int, default=172_862)
+    ap.add_argument("--seed", type=int, default=12)
+    ap.add_argument("--out", type=Path, default=OUT, help="the folder to write them to (docs/screenshots)")
+    ap.add_argument("--sosaria-turn", type=int, default=36_044)
+    ap.add_argument("--dungeon-turn", type=int, default=29_213)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")
     args = ap.parse_args()
 
@@ -305,7 +296,7 @@ def main() -> None:
     from py_exodus.autoplay import batch
 
     am = batch._assets()
-    OUT.mkdir(parents=True, exist_ok=True)
+    args.out.mkdir(parents=True, exist_ok=True)
     shots = {
         "intro": lambda: _intro_frame(am, view_only=False, seconds=22),
         "view": lambda: _intro_frame(am, view_only=True, seconds=12),
@@ -327,11 +318,10 @@ def main() -> None:
     }
     if only is None or only & played_names:
         played = _play(
-            am,
             args.seed,
             {
-                "sosaria": args.sosaria_frame,
-                "dungeon": args.dungeon_frame,
+                "sosaria": args.sosaria_turn,
+                "dungeon": args.dungeon_turn,
             },
         )
         images.update(
@@ -339,8 +329,8 @@ def main() -> None:
             if img is not None and (only is None or n in only)
         )
     for name, surf in images.items():
-        pygame.image.save(surf, OUT / f"{name}.png")
-        print(f"wrote {OUT / f'{name}.png'}")
+        pygame.image.save(surf, args.out / f"{name}.png")
+        print(f"wrote {args.out / f'{name}.png'}")
 
 if __name__ == "__main__":
     main()
