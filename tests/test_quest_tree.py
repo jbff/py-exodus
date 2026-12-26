@@ -526,31 +526,35 @@ def test_every_spot_the_walkthrough_fills_has_a_known_kind(full):
 # --- every need can be reached -------------------------------------------------
 
 
-def _open(t, v, book, way_id, path=()):
-    """The planner's rule for an open way, with every fountain out of reach.
-    Returns the errands from this way down to the one to do first, or None."""
-    w = t.ways[way_id]
-    if way_id in path or w.near is not None:
-        return None
-    path = (*path, way_id)
-    short = [a for a in w.needs + w.pack if not a.may_lack and not measure(v, t.test_of(a))]
-    if not book.knows(*w.knows) or (w.spot and not book.spots(w.spot)):
-        short.insert(0, Ask("learn"))
-    first = None
-    for ask in short:
-        chain = _reach(t, v, book, ask.need, path)
-        if chain is None:
-            return None  # one closed need closes the way: look no further
-        first = first or chain
-    return [way_id] + (first or [])
+def _lacks(t, v, book, way):
+    """What the way asks for that is not so, by the planner's rule."""
+    short = [a.need for a in way.needs + way.pack if not a.may_lack and not measure(v, t.test_of(a))]
+    unknown = not book.knows(*way.knows) or (way.spot and not book.spots(way.spot))
+    return ["learn"] * bool(unknown) + short
 
 
-def _reach(t, v, book, need, path=()):
-    for way in t.needs[need].ways:
-        chain = _open(t, v, book, way, path)
-        if chain:
-            return chain
-    return None
+def _chains(t, v, book, closed=()):
+    """The errands down to the one to do first, for each way that is open and
+    each need that can be met, every fountain out of reach. Found from what
+    lacks nothing upwards, so no way ever leads round to itself."""
+    lacks = {w.id: _lacks(t, v, book, w) for w in t.ways.values() if w.near is None and w.id not in closed}
+    ways, needs = {}, {}
+    while True:
+        new = {w: [w, *(needs[lack[0]] if lack else [])] for w, lack in lacks.items() if w not in ways and all(n in needs for n in lack)}
+        if not new:
+            return ways, needs
+        ways.update(new)
+        for n in t.needs.values():
+            if n.id not in needs and (way := next((w for w in n.ways if w in ways), None)):
+                needs[n.id] = ways[way]
+
+
+def _open(t, v, book, way_id, closed=()):
+    return _chains(t, v, book, closed)[0].get(way_id)
+
+
+def _reach(t, v, book, need):
+    return _chains(t, v, book)[1].get(need)
 
 
 def _nothing_to_share(t, v, need):
@@ -615,8 +619,8 @@ def test_the_poisoned_and_the_starving_do_not_just_rest(t, full, v, walkthrough)
     book = full if walkthrough else discovery_book()
     assert _open(t, view(hp=(30,) * 4), book, "rest_heal") == ["rest_heal"]
     chain = _open(t, v, book, "rest_heal")
-    # Hunting for the gold, near death as it is, or asking where there is a shop.
-    assert chain and chain[-1] == ("hunt_hurt" if walkthrough else "talk") and len(chain) > 1
+    # Hunting for the gold, near death as it is; in discovery for a bribe, to go into a town it has not seen.
+    assert chain and chain[-1] == "hunt_hurt" and len(chain) > 1
     v = everyone(v, hp=60)  # nothing but what keeps it alive is looked for nearer to death
     for need in t.needs.values():
         if need.ways and need.id not in NO_SHIP:
