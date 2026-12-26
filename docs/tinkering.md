@@ -603,7 +603,7 @@ The default pictures aren't files. They are drawn by code, in `py_exodus/ui/`.
 | `type` | `world`, `city`, `dungeon` or `combat` |
 | `fname` | Its file in `assets/maps/` |
 | `border_behavior` | `wrap` on Sosaria, which has no edge; `exit` in the other 64 by 64 maps |
-| `strolled` | `true` where people leave the party alone, so that Autoplay 2.0 (in development) knows every street and shop it can walk to as soon as it enters. `false` where it has to explore: Sosaria, Ambrosia and the Castle of Death. The game's rules don't use it. |
+| `strolled` | `true` where people leave the party alone, so that Autoplay 2.0 knows every street and shop it can walk to as soon as it enters. `false` where it has to explore: Sosaria, Ambrosia and the Castle of Death. The game's rules don't use it. |
 | `portals` | The ways in: the square (`x`, `y`), the map it leads to (`dest`), and where you arrive (`start_x`, `start_y`). Dests 55 to 58 are the shrines. |
 | `moongates` | The eight gates on Sosaria, by moon phase |
 
@@ -666,7 +666,7 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
-| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. In development: the game doesn't play by them yet. |
+| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. |
 | `assets/data/clues.json` | Autoplay 2.0's clue table: every fact a party can learn, and the lines of the game that tell it. |
 | `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py`. |
 | `assets/fonts/` | Barlow Semi Condensed |
