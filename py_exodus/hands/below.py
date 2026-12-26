@@ -9,8 +9,8 @@ dark is nobody's business here.
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from collections.abc import Collection, Iterator
-from heapq import heappop, heappush
 
 from py_exodus.constants import Direction
 from py_exodus.hands.eyes import Member
@@ -82,20 +82,21 @@ def spread(
     led = _led(levels, map_id, depth, members)
     came: dict[Place, Place] = {}
     best = {start: 0}
-    queue = [(0, start)]
+    queue = defaultdict(list, {0: [start]})  # by cost: no key counts for nothing, so none is added to those in hand
     while queue:
-        cost, at = heappop(queue)
-        if cost > best[at]:
-            continue
-        yield cost, at, came
-        if (nexts := led.get(at)) is None:
-            to_all = (to for _, to in steps(levels, map_id, at, depth))
-            nexts = led[at] = tuple((to, _toll(levels, map_id, at, to, members)) for to in to_all)
-        for to, toll in nexts:
-            total = cost + toll
-            if to not in best or total < best[to]:
-                best[to], came[to] = total, at
-                heappush(queue, (total, to))
+        cost = min(queue)
+        for at in sorted(queue.pop(cost)):
+            if cost > best[at]:
+                continue
+            yield cost, at, came
+            if (nexts := led.get(at)) is None:
+                to_all = (to for _, to in steps(levels, map_id, at, depth))
+                nexts = led[at] = tuple((to, _toll(levels, map_id, at, to, members)) for to in to_all)
+            for to, toll in nexts:
+                total = cost + toll
+                if to not in best or total < best[to]:
+                    best[to], came[to] = total, at
+                    queue[total].append(to)
 
 
 def _led(levels: Levels, map_id: int, depth: int, members: tuple[Member, ...]) -> dict[Place, tuple[tuple[Place, int], ...]]:

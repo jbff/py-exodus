@@ -315,17 +315,23 @@ def way_over(
     def look(
         start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
     ) -> Route | None:
-        if ships is None and start in on and on[start] not in map(on.get, goals):
-            return None  # known without walking all over that land
+        if ships is None and apart(chart, start, goals):
+            return None
         if (start, off, ships, craft) not in begun:
             terms = {"craft": craft, "blocked": off | closed, "fire": fire, "ships": ships, "marks": sight.marks,
                      "word": word}  # fmt: skip
             begun[start, off, ships, craft] = Ways(chart, SOSARIA, start, **terms)
         return begun[start, off, ships, craft].to(goals)
 
-    on = lands(chart, SOSARIA)
     aboard, phase = sight.craft == Transport.SHIP, sight.phase
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
+
+
+def apart(chart: Chart, start: Square, goals: Iterable[Square]) -> bool:
+    """Whether none of ``goals`` is on the land of Sosaria that ``start`` is
+    on: known without walking all over that land. False on the water."""
+    on = lands(chart, SOSARIA)
+    return start in on and on[start] not in map(on.get, goals)
 
 
 def linked(chart: Chart, table: Sites, start: Square, goals: Set[Square], sails: Set[Square] = frozenset()) -> bool:

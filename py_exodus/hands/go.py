@@ -293,6 +293,8 @@ class Go:
         def look(
             start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
         ) -> Route | None:
+            if ships is None and self._map_id == SOSARIA and gates.apart(chart, start, goals):
+                return None
             walls, how = blocked - goals | self.off | closed | shut | off, {**terms, "ships": ships, "craft": craft}
             through = look_for(start, goals, blocked=walls, **how)
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through

@@ -3,10 +3,10 @@ ship where there is one: by land to a ship, over the sea, and by land again."""
 from __future__ import annotations
 
 import math
+from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Set
 from dataclasses import dataclass
 from functools import cache
-from heapq import heappop, heappush
 from typing import Any, NamedTuple
 
 from py_exodus.constants import Transport
@@ -78,7 +78,11 @@ class Ways:
         self._start = (*chart.on_map(map_id, *start), Transport(craft))
         self._came: dict[_Node, _Node] = {}
         self._best = {self._start: 0}
-        self._queue = [(0, self._start)]
+        #: What is to be looked at next, by its cost, and those of the cost in
+        #: hand. No step costs nothing, so none is added to the ones in hand:
+        #: in order, they come as they would from a heap, for less.
+        self._queue: defaultdict[int, list[_Node]] = defaultdict(list)
+        self._steps, self._in_hand = 0, iter([self._start])
         self._reached: dict[Square, tuple[int, _Node]] = {}  # the squares done with, and the cheapest way there
 
     def to(self, goals: Iterable[Square]) -> Route | None:
@@ -94,8 +98,15 @@ class Ways:
         dearer = frozenset().union(*self._terms)  # where it is not the ground alone that counts
         goes_round = self._chart.wraps(self._map_id)
         beside = {craft: _beside(goes_round, craft) for craft in self._grounds}
-        while queue:
-            steps, at = heappop(queue)
+        while True:
+            at = next(self._in_hand, None)
+            if at is None:
+                if not queue:
+                    return None
+                self._steps = min(queue)
+                self._in_hand = iter(sorted(queue.pop(self._steps)))
+                continue
+            steps = self._steps
             if steps > best[at]:
                 continue
             x, y, craft = at
@@ -111,15 +122,14 @@ class Ways:
                 toll = _toll(ground, next_, craft, *self._terms, door) if door or next_ in dearer else ground.steps.get(next_)
                 if toll is not None and (to not in best or steps + toll < best[to]):
                     best[to], came[to] = steps + toll, at
-                    heappush(queue, (steps + toll, to))
+                    queue[steps + toll].append(to)
             if self._changes and (craft == Transport.SHIP or square in ships):
                 to = (x, y, _OTHER[craft])
                 if to not in best or steps + 1 < best[to]:
                     best[to], came[to] = steps + 1, at
-                    heappush(queue, (steps + 1, to))
+                    queue[steps + 1].append(to)
             if square in ends:
                 return steps, at
-        return None
 
 
 def yells(chart: Chart, map_id: int, marks: Set[str], word: str) -> dict[Square, Square]:

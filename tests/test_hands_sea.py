@@ -238,7 +238,7 @@ def test_the_sea_is_looked_over_only_when_a_route_is_chosen(bay, full, monkeypat
     monkeypatch.setattr(go_module, "find", lambda *a, **how: looked.append(how["ships"]) or find(*a, **how))
     end, keys, _ = walk(bay, trip(FAWN), full)
     assert end == Done() and len(keys) > 30 and "space" not in keys and "down" not in keys
-    assert looked == [None, {BAY}]  # by land, and with no way there by sea too
+    assert looked == [{BAY}]  # the town is on another land: no way there by land is looked for
 
 
 # --- a fight on the way ---------------------------------------------------------------

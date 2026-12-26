@@ -61,8 +61,8 @@ nearest next, and out (``haul``).
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
 from functools import partial
+from itertools import pairwise
 from typing import NamedTuple
 
 from py_exodus.entities import risk
@@ -103,33 +103,38 @@ class Crossed:
     asked for so far lie, and gone on with from there (as route.Ways)."""
 
     def __init__(self, levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> None:
-        self._first: dict[below.Goal, Passage] = {}
-        self._more = self._spread(levels, dungeon, start, members, depth)
+        self._levels, self._dungeon = levels, dungeon
+        self._first: dict[below.Goal, below.Place] = {}  # each square as it is first come to
+        self._cost: dict[below.Place, int] = {}  # with what a danger counts for on the route
+        self._came: dict[below.Place, below.Place] = {}
+        self._more = below.spread(levels, dungeon, start, members, depth)
 
     def get(self, square: below.Goal) -> Passage | None:
         """None: there is no way to it."""
-        while square not in self._first and next(self._more, None):
-            pass
-        return self._first.get(square)
+        if square not in self._first:
+            for cost, at, came in self._more:
+                self._cost[at], self._came = cost, came
+                if self._first.setdefault(at[:3], at) == at and at[:3] == square:
+                    break
+        at = self._first.get(square)
+        return None if at is None else self._passage(at)
 
-    def _spread(self, levels: Levels, dungeon: int, start: below.Place, members: tuple[Member, ...], depth: int) -> Iterator[bool]:
-        on: dict[below.Place, Passage] = {start: Passage(0, 0, frozenset())}
-        counted = {start: 0}  # with what a danger counts for on the route
-        tiles: dict[below.Goal, DungeonTile | None] = {}
-        for cost, at, came in below.spread(levels, dungeon, start, members, depth):
-            x, y, z, _ = at
-            square = x, y, z
-            if (before := came.get(at)) is not None:
-                tile = tiles[square] if square in tiles else tiles.setdefault(square, levels.tile(dungeon, z, x, y))
-                new = tile in DANGERS and square != before[:3]
-                turns, hurt, dangers = on[before]
-                # The fights a turn there brings; none on a square with something on it.
-                hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
-                on[at] = Passage(turns + (1 if new else cost - counted[before]), hurt, dangers | {square} if new else dangers)
-                counted[at] = cost
-            if square not in self._first:
-                self._first[square] = on[at]
-                yield True
+    def _passage(self, at: below.Place) -> Passage:
+        """The way there, from its start: the places come to for good keep where they were come to from."""
+        places = [at]
+        while (before := self._came.get(places[-1])) is not None:
+            places.append(before)
+        turns, hurt, dangers = 0, 0, set()
+        for one, to in pairwise(reversed(places)):
+            x, y, z, _ = to
+            tile = self._levels.tile(self._dungeon, z, x, y)
+            new = tile in DANGERS and to[:3] != one[:3]
+            turns += 1 if new else self._cost[to] - self._cost[one]
+            # The fights a turn there brings; none on a square with something on it.
+            hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
+            if new:
+                dangers.add(to[:3])
+        return Passage(turns, hurt, frozenset(dangers))
 
 
 class Trips:
@@ -148,6 +153,7 @@ class Trips:
         #: The searches those walks have begun, and what all of them hang on
         #: but where they start. The party moves on; the moongates stay.
         self._begun: gates.Begun = {}
+        self._begun_round: gates.Begun = {}  # and those that go round the shunned squares
         self._begun_by: tuple = ()
         # Good for one look: the tolls asked for, and the ways from where
         # the party stands in a dungeon.
@@ -233,11 +239,13 @@ class Trips:
         found_by = start, sight.craft, sight.moons, sites, begun_by
         if found_by != self._found_by:
             from_gates = set(sites.values()) if begun_by == self._begun_by else ()
-            self._begun = {terms: ways for terms, ways in self._begun.items() if terms[0] in from_gates}
+            self._begun, self._begun_round = (
+                {terms: ways for terms, ways in begun.items() if terms[0] in from_gates} for begun in (self._begun, self._begun_round)
+            )
             self._found_by, self._begun_by, self._walks = found_by, begun_by, {}
         if goals not in self._walks:
             over = partial(gates.way_over, sight, self._chart, start, set(goals), fire, ships, sites)
-            round_ = over({}, said, self.closed | self.shunned) if start and goals and self.shunned else None
+            round_ = over(self._begun_round, said, self.closed | self.shunned) if start and goals and self.shunned else None
             self._walks[goals] = round_ or (over(self._begun, said, self.closed) if start and goals else None)
         return self._walks[goals]
 

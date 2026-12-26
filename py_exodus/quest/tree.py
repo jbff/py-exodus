@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import dataclass, replace
+from itertools import chain
 from pathlib import Path
 from typing import Any
 
@@ -266,7 +267,7 @@ class Tree:
         as that rest eats it (``rested``). The one test of "could it rest?":
         the planner's own, for whoever else asks (the player, of the squares
         a shooter can hit)."""
-        asks = (*way.needs, *(self.rested(a, view, asked, way) for a in way.pack))
+        asks = chain(way.needs, (self.rested(a, view, asked, way) for a in way.pack))  # a rest is worked out last
         return all(measure(view, self.test_of(a)) for a in asks)
 
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
