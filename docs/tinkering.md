@@ -40,14 +40,14 @@ There are two autoplays, and most tools work with only one of them:
 |---|---|---|
 | Play a batch | `scripts/ap2_batch.py play` | `python -m py_exodus.autoplay.batch` |
 | Summarize a batch | `scripts/ap2_batch.py wipes`, `scripts/ap2_measures.py` | `scripts/autoplay_atlas.py` |
-| Compare two batches | No tool yet. `scripts/ap2_batch.py same` only says which games are identical. | `examples/compare_batches.py` |
+| Compare two batches | `examples/compare_batches.py`, `scripts/ap2_batch.py same` | `examples/compare_batches.py` |
 | Read one game | A batch's game: open its file. A game you recorded: `examples/read_trace.py` | `examples/read_trace.py` |
 | Step into a game | `scripts/ap2_moment.py` | `python -m py_exodus.autoplay.moment` |
 | Film a game | `examples/film_game.py` | `examples/film_game.py --autoplay 1.0` |
 | Play without the game, on paper | `scripts/quest_paper.py` | None |
 | Watch the ambush | `examples/ambush.py` | `examples/ambush.py 1.0` |
 
-**The two kinds of batch don't mix.** They write different files, and the summary, comparison and reading tools for Autoplay 1.0's can't read Autoplay 2.0's. They also count differently: Autoplay 1.0's batches in *steps* (keys, waits and the rounds of a fight), Autoplay 2.0's in the game's *turns*. To set the two autoplays side by side, play both with `ap2_batch.py`, the old one with `--ap1`: then both are counted in turns.
+**The two kinds of batch don't mix.** They write different files, and the summary and reading tools for Autoplay 1.0's can't read Autoplay 2.0's. They also count differently: Autoplay 1.0's batches in *steps* (keys, waits and the rounds of a fight), Autoplay 2.0's in the game's *turns*. To set the two autoplays side by side, play both with `ap2_batch.py`, the old one with `--ap1`: then both are counted in turns.
 
 The lists under [Every script](#every-script) say the same of each script and example.
 
@@ -152,29 +152,29 @@ It also reads games you recorded yourself, by either autoplay ([Read one game](#
 
 ## Compare two batches
 
-Did a change help? Play the same seeds before and after it.
-
-**Autoplay 1.0:**
+Did a change help? Play the same seeds before and after it. One command serves the batches of either autoplay:
 
 ```
 uv run python examples/compare_batches.py traces/before traces/after
 ```
 
 ```
-50 seeds in both
-  before  47 won, median win 56,861 steps
-  after   48 won, median win 72,330 steps
-  seed 25: WON at 61,108 -> WIPED at 3,722
-  seed 27: WIPED at 518 -> WON at 69,381
-  seed 31: WIPED at 1,258 -> WON at 62,236
-  seed 34: WON at 71,329 -> WIPED at 11,670
-  seed 38: WIPED at 10,476 -> WON at 75,034
-  won in both: +15,181 steps (median)
+32 seeds ended in both
+  before  30 won, median win 114,697 turns
+  after   30 won, median win 116,488 turns
+  the same game, key for key: 0
+  seed 1127: reached at 108,166 -> dead at 54,652
+  seed 1140: dead at 14,926 -> reached at 133,864
+  seed 1141: reached at 124,195 -> dead at 8,205
+  seed 1153: dead at 8,052 -> reached at 113,560
+  won in both: +3,900 turns (median), 10 sooner, 18 later
 ```
 
-The total moved by one, but five games changed sides. Be careful with that: a change in the code also changes the dice from that point on, so some seeds flip by luck alone. Look at what happened in the flipped games before you blame or thank the change, and play 100 seeds or more before you trust a small difference.
+These are games of Autoplay 2.0, in Discovery. For Autoplay 1.0's own batches it counts in steps, says `WON` and `WIPED`, and leaves out the line on identical games. It won't set steps beside turns: to compare the two autoplays, play both with `ap2_batch.py`.
 
-**Autoplay 2.0:** `compare_batches.py` has no version for it yet, and finds `0 seeds in both` in its batches. Run `wipes` on each folder and compare the totals. To check that a change made *no* difference, such as a tidied function, ask whether the games are the same, key for key:
+The totals are the same, but four games changed sides. Be careful with that: a change in the code also changes the dice from that point on, so some seeds flip by luck alone. Look at what happened in the flipped games before you blame or thank the change, and play 100 seeds or more before you trust a small difference.
+
+To check that a change to Autoplay 2.0 made *no* difference, such as a tidied function, ask by which turn each pair of games had parted, if they did:
 
 ```
 uv run python scripts/ap2_batch.py same traces/before traces/after
@@ -480,7 +480,7 @@ The examples, with their options under `--help`. (`examples/watch_castle.py` is 
 | `examples/watch_fight.py` | Neither | Shows one such battle in the game's window |
 | `examples/explore_castle.py` | Neither | Explores the Castle of Death knowing only what it has seen |
 | `examples/watch_castle.py` | Neither | Shows that explorer at work, in the terminal or the game's window |
-| `examples/compare_batches.py` | 1.0's batches | Compares two batches of games, seed by seed |
+| `examples/compare_batches.py` | Batches of both | Compares two batches of games, seed by seed |
 | `examples/read_trace.py` | 1.0's batches; recorded games of both | Turns one game's trace into a story |
 | `examples/film_game.py` | Both: 2.0, or `--autoplay 1.0` | Films any part of a batch's game, to an mp4 |
 | `examples/edit_save.py` | Neither | Shows a save, changes it, or mends its checksum |

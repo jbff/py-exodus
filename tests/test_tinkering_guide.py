@@ -168,6 +168,31 @@ def test_comparing_batches_names_the_seeds_that_changed(tmp_path):
     assert "won in both: +40 steps" in out
 
 
+def write_batch(folder: Path, *ends: tuple[int, str, int, str]) -> None:
+    """A batch of scripts/ap2_batch.py's, of which only the ends are read; ``""`` for a game cut off."""
+    folder.mkdir()
+    for seed, how, turn, digest in ends:
+        end = {"kind": "end", "seed": seed, "end": how, "turn": turn, "digest": digest}
+        (folder / f"seed{seed:03}.jsonl").write_text(json.dumps(end)[: None if how else -5] + "\n")
+
+
+def test_comparing_batches_of_autoplay_2_counts_in_turns(tmp_path):
+    write_batch(tmp_path / "before", (1, "reached", 100, "a"), (2, "dead", 5, "b"), (3, "reached", 70, "c"), (4, "", 1, "d"))
+    write_batch(tmp_path / "after", (1, "reached", 140, "x"), (2, "reached", 90, "y"), (3, "reached", 70, "c"), (4, "dead", 1, "d"))
+    out = run(EXAMPLES / "compare_batches.py", tmp_path / "before", tmp_path / "after")
+    assert "3 seeds ended in both" in out and "the same game, key for key: 1" in out
+    assert "seed 2: dead at 5 -> reached at 90" in out and "seed 1:" not in out
+    assert "won in both: +20 turns (median), 0 sooner, 1 later" in out
+
+
+def test_steps_are_not_compared_with_turns(tmp_path):
+    write_trace(tmp_path / "before", 1, "WON@100")
+    write_batch(tmp_path / "after", (1, "reached", 140, "x"))
+    done = subprocess.run([sys.executable, EXAMPLES / "compare_batches.py", tmp_path / "before", tmp_path / "after"],
+                          capture_output=True, text=True, cwd=ROOT)
+    assert done.returncode == 1 and "counts in steps, the second in turns" in done.stderr
+
+
 def test_reading_a_trace_tells_its_goals_and_its_end(tmp_path):
     out = run(EXAMPLES / "read_trace.py", write_trace(tmp_path, 7, "WON@9"))
     assert "OUTFIT" in out and "WON@9" in out

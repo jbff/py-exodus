@@ -238,8 +238,13 @@ def lines(path: Path) -> list[dict]:
 
 
 def ended(path: Path) -> dict | None:
-    told = lines(path) if path.exists() else []
-    return told[-1] if told and told[-1]["kind"] == "end" else None
+    """A game's last line, if it is its end, whole; the rest is not read."""
+    last = path.read_text(encoding="utf-8").rstrip().rpartition("\n")[2] if path.exists() else ""
+    try:
+        told = json.loads(last)
+    except json.JSONDecodeError:
+        return None
+    return told if told["kind"] == "end" else None
 
 
 def wipe(path: Path) -> dict:
