@@ -640,21 +640,22 @@ def test_a_raid_is_as_long_as_the_hands_walk_to_the_chests_known(assets, play, c
     a door whose dungeon nobody has seen is not counted."""
     sight = look(play.sm)
     trips = Trips(chart, t)
-    (short, few), (deep, many) = (trips.haul(sight, door(chart, PERINIAN), depth) for depth in (t.top_levels, None))
+    (short, few), (deep, many) = (trips.haul(sight, "raid", door(chart, PERINIAN), depth) for depth in (t.top_levels, None))
     assert few == 5 and many > 100 and 100 < short < 200 < deep  # its other top chests lie past the depth
-    assert trips.haul(sight, door(chart, PERINIAN), t.top_levels) == (short, few)
-    assert trips.haul(sight, Spot(0, 45, 18), None) is None  # a castle's door
+    assert trips.haul(sight, "raid", door(chart, PERINIAN), t.top_levels) == (short, few)
+    assert trips.haul(sight, "raid", Spot(0, 45, 18), None) is None  # a castle's door
+    assert trips.haul(sight, "explore_dungeon", door(chart, PERINIAN), None) is None  # not for the chests
     chart.levels = Levels(assets)
-    assert Trips(chart, t).haul(sight, door(chart, PERINIAN), None) is None
+    assert Trips(chart, t).haul(sight, "raid", door(chart, PERINIAN), None) is None
 
 
 def test_a_raid_is_counted_again_when_its_own_dungeon_is_better_known(play, chart, t, monkeypatch):
     sight, counts = look(play.sm), []
     trips, raid = Trips(chart, t), Trips._raid
     monkeypatch.setattr(Trips, "_raid", staticmethod(lambda *a: counts.append(a[2]) or raid(*a)))
-    before = trips.haul(sight, door(chart, PERINIAN), 3)
+    before = trips.haul(sight, "raid", door(chart, PERINIAN), 3)
     x, y, z = next(at for at, tile in chart.levels.known(PERINIAN) if tile == DungeonTile.CHEST)
     chart.levels._learn((DARDIN, 0, 1, 1), DungeonTile.CHEST)
-    assert trips.haul(sight, door(chart, PERINIAN), 3) == before and len(counts) == 1
+    assert trips.haul(sight, "raid", door(chart, PERINIAN), 3) == before and len(counts) == 1
     chart.levels._learn((PERINIAN, z, x, y), DungeonTile.NOTHING)
-    assert trips.haul(sight, door(chart, PERINIAN), 3)[1] == before[1] - 1 and len(counts) == 2
+    assert trips.haul(sight, "raid", door(chart, PERINIAN), 3)[1] == before[1] - 1 and len(counts) == 2

@@ -85,6 +85,7 @@ from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, GREMLINS_TAKE, f
 from py_exodus.world.map import DungeonTile
 
 NO_WAY = math.inf
+RAID = "raid"  # the visit that is for the chests (hands/dungeon_jobs.VISITS)
 #: By level, from the top: the hit points a turn on an empty square takes in fights, on the average.
 _FIGHTS = tuple(fight_odds(z) * hp for z, hp in enumerate(costs.load().fight_hp))
 
@@ -399,10 +400,13 @@ class Trips:
             return 0
         return sum(not levels.plan_known(dungeon, z) for z in range(min(depth or Order.depth, Order.depth)))
 
-    def haul(self, sight: Sight, spot: Spot | None, depth: int | None) -> tuple[int, int] | None:
+    def haul(self, sight: Sight, does: str, spot: Spot | None, depth: int | None) -> tuple[int, int] | None:
         """The steps of a raid through the door ``spot`` on Sosaria, as the
         hands walk it (hands/dungeon_jobs) with the dungeon as a new visit
-        finds it, and the chests it comes to. None: the way in is not known."""
+        finds it, and the chests it comes to. None: the job ``does`` is no
+        raid, or the way in is not known."""
+        if does != RAID:
+            return None
         dungeon = self._chart.leads_to(spot.x, spot.y) if spot and spot.map_id == SOSARIA else None
         levels, depth = self._chart.levels, depth or Order.depth
         if dungeon is None or not levels.holds(dungeon) or not levels.way_out(dungeon) or not sight.members:
@@ -415,7 +419,7 @@ class Trips:
     @staticmethod
     def _raid(sight: Sight, levels: Levels, dungeon: int, depth: int) -> tuple[int, int]:
         at: below.Place = (*ENTRY_SQUARE, 0, ENTRY_FACING.name.lower())
-        left = set(VISITS["raid"](levels, dungeon, depth, sight.members))
+        left = set(VISITS[RAID](levels, dungeon, depth, sight.members))
         steps, known = 0, len(left)
         while way := below.find(levels, dungeon, at, left, sight.members, depth) if left else None:
             at, steps = way.squares[-1], steps + len(way.squares)

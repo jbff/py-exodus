@@ -3286,7 +3286,7 @@ def test_a_raid_goes_where_the_chests_known_pay_its_gold_soonest(t, c, full):
     v = seafarer(gold=4400, torches=30)
     near, far = sorted(full.spots("dungeon"), key=lambda s: c.travel(v.at, s))[:2]
     hauls = {near: (150, 5), far: (900, 80)}
-    v = replace(v, haul=lambda spot, depth: hauls.get(spot, (2000, 1)))
+    v = replace(v, haul=lambda does, spot, depth: hauls.get(spot, (2000, 1)) if does == "raid" else None)
     p = Planner(t, c)
     e = p.now(v, full)
     assert (e.need, e.spot) == ("gold", near)

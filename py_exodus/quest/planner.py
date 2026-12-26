@@ -26,7 +26,6 @@ from py_exodus.quest.view import (
 )  # fmt: skip
 
 GOLD = "gold"
-RAID = "raid"  # what the hands call it (tree.Way.does): counted by the chests known (View.haul)
 NO_PATH: frozenset[str] = frozenset()
 LEARN = Ask("learn")  # what an unknown fact or place comes down to
 
@@ -422,19 +421,22 @@ class Planner:
         return _Look(free, spot, needs, items, [a for a in pack if a.need == GOLD])
 
     def _raided(self, way: Way, ask: Ask, look: _Look) -> _Look:
-        """A raid is for the dungeon where it meets ``ask`` in the fewest
-        steps, by the chests the party knows in each (View.haul); any other
-        way as it is looked at."""
-        if way.does != RAID or len(look.free) < 2:
+        """A visit that is counted by the chests the party knows (View.haul)
+        is for the dungeon where it meets ``ask`` in the fewest steps; any
+        other way as it is looked at."""
+        if len(look.free) < 2 or not self._is_counted(way, look):
             return look
         spot = min(look.free, key=lambda s: self._outings(way, ask, s)[1] * (self._steps(way, s) + self._risk(way, s)))
         if (key := (way.id, spot)) not in self._raids:
             self._raids[key] = look if spot == look.spot else self._look_for(way, tuple(look.free), look.free, spot)
         return self._raids[key]
 
+    def _is_counted(self, way: Way, look: _Look) -> bool:
+        return any(self._view.haul(way.does, spot, way.depth) for spot in look.free)
+
     def _haul(self, way: Way, spot: Spot | None) -> tuple[int, int] | None:
-        """A raid's steps there, each chest opened, and its chests, where they are known."""
-        if way.does != RAID or not (haul := self._view.haul(spot, way.depth)):
+        """The steps of a visit there, each chest opened, and its chests, where they are counted."""
+        if not (haul := self._view.haul(way.does, spot, way.depth)):
             return None
         walk, chests = haul
         return walk + chests * self.costs.do("open_hand", self._level), chests
@@ -482,7 +484,7 @@ class Planner:
                 if look and name not in found:
                     found.add(name)
                     todo += [a.need for a in look.needs + look.items + look.gold]
-                    todo += [a.need for a in way.pack] if (way := self.tree.ways[name]).does == RAID else []  # at any dungeon
+                    todo += [a.need for a in way.pack] if self._is_counted(way := self.tree.ways[name], look) else []  # at any dungeon
         self._reach[need] = frozenset(found)
         return self._reach[need]
 

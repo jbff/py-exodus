@@ -118,10 +118,12 @@ class View:
     #: The food each of the living loses to the gremlins the party knows on
     #: the ways of a visit that explores there. Asked for as ``unmapped`` is.
     robbed: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
-    #: The steps of a raid through the door ``spot`` to the chests known in its
-    #: top ``depth`` levels, and how many those are; None: as the cost table
-    #: has it. Asked for as ``unmapped`` is.
-    haul: Callable[[Spot | None, int | None], tuple[int, int] | None] = field(default=lambda spot, depth: None, compare=False)
+    #: The steps of a visit that ``does`` that, through the door ``spot``, to the
+    #: chests known in its top ``depth`` levels, and how many those are; None:
+    #: it is no visit for the chests, or as long as the cost table has it. Asked for as ``unmapped`` is.
+    haul: Callable[[str, Spot | None, int | None], tuple[int, int] | None] = field(
+        default=lambda does, spot, depth: None, compare=False
+    )
     #: Whether the living hold the food for a step through a moongate and the
     #: way home after it. Asked for as ``trips`` is.
     fed_for_gate: Callable[[], bool] = field(default=lambda: False, compare=False)
