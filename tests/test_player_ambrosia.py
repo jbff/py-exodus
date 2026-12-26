@@ -125,13 +125,6 @@ def test_with_none_left_its_turns_still_pass(there):
     assert play.party.moves - began > 100
 
 
-def test_a_gate_of_sosaria_is_none_on_ambrosia(there, full):  # noqa: F811
-    """Where a town of Sosaria has its gate, Ambrosia has none to go back into."""
-    play, player = there  # noqa: F811
-    play.party.x, play.party.y = next(at for at in full.ways_in(MAP_NAME_TO_ID["LCB"]))
-    assert "at_gate" not in player._view(play.sm, look(play.sm)).signals
-
-
 def test_a_won_game_is_told_as_won(ready, assets):  # noqa: F811
     """The game sets its flag as the fourth Card goes in: the errand is done,
     and so is the quest."""

@@ -396,8 +396,11 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def _into(order: Order, sight: Sight, chart: Chart, way: Route, off: frozenset[Square]) -> Next:
-    """On to the nearest town by ``way``, or in, at its gate."""
-    return Walk(SOSARIA, tuple(sorted(order.towns - off)), off=off) if way.squares else go_back_in(order, sight, chart)
+    """On to the nearest town by ``way``, or in, at its gate: the game gives
+    Sosaria no turn for the going in, so no shot flies."""
+    if way.squares:
+        return Walk(SOSARIA, tuple(sorted(order.towns - off)), off=off)
+    return attempt(order, Do("e", trial="enter"), "shut")
 
 
 def go_home(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -409,12 +412,6 @@ def go_home(order: Order, sight: Sight, chart: Chart) -> Next:
     if (sight.x, sight.y) in land and sight.craft != Transport.SHIP:
         return Done()
     return Walk(SOSARIA, tuple(sorted(land - set(grounds.gates(chart, land)))))
-
-
-def go_back_in(order: Order, sight: Sight, chart: Chart) -> Next:
-    """Into the town or castle at whose gate the party stands: the game
-    gives Sosaria no turn for the going in, so no shot flies."""
-    return attempt(order, Do("e", trial="enter"), "shut") if sight.place == "surface" else Done()
 
 
 def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:

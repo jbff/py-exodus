@@ -301,7 +301,7 @@ def test_who_raises_the_dead_has_food_for_them(t):
     for way in t.needs["alive"].ways:
         first, *others = t.ways[way].pack
         assert first.need in ("gold", "raise_mp") and others[0] == Ask("rations"), way
-        assert others[1:] == ([Ask("in_shelter")] if t.ways[way].does == "cast" else []), way
+        assert others[1:] == ([Ask("out_of_reach")] if t.ways[way].does == "cast" else []), way
     assert t.needs["rations"].test == Test("rations", 4 * t.starving)  # what a rest wants for each at the least
 
 
@@ -421,7 +421,6 @@ def test_emergencies_in_the_specs_order(t):
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
         "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
-        "starving_held_in",
         "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -451,7 +450,7 @@ def test_emergencies_in_the_specs_order(t):
 
 def test_emergencies_stop_well_above_where_they_start(t):
     pairs = [(e.off, e.fill) for e in t.emergencies if e.off and e.fill]
-    assert len(pairs) == 4
+    assert len(pairs) == 3
     for off, fill_ in pairs:
         assert fill_.at_least > off.at_least
         assert fill_.who == off.who
@@ -496,23 +495,17 @@ def test_resting_wants_no_poison_and_some_food(t):
     assert t.ways["rest_to_cure"].pack == (Ask("ashore"), Ask("out_of_reach"), *food)
     for way in ("rest", "rest_heal", "rest_near_death"):
         assert t.ways[way].pack == (Ask("cured"), *t.ways["rest_to_cure"].pack), way
-    assert t.ways["rest_heal_town"].pack == t.ways["rest_town"].pack == (Ask("cured"), *t.ways["rest_to_cure_town"].pack)
-    assert t.needs["cure_mp"].ways == ("rest_to_cure", "rest_to_cure_town")
+    assert t.ways["rest_heal_town"].pack == t.ways["rest_town"].pack == (Ask("cured"), *food)
+    assert t.needs["cure_mp"].ways == ("rest_to_cure",)
     assert t.needs["out_of_reach"].ways == ("step_out",) and t.needs["ashore"].ways == ("go_home",)
 
 
 def test_no_spell_is_cast_in_a_shots_reach(t):
     """A cast outside a fight is a turn where the party stands, as a rest
-    is: the party steps out of every shot's reach first (seeds 78 and 96), or
-    back into the town at whose gate it stands (seeds 23 and 96), which takes
-    no turn on Sosaria. No rest does: in a town it would walk out again."""
+    is: the party steps out of every shot's reach first (seeds 78 and 96)."""
     casts = [w for w in t.ways.values() if w.does == "cast"]
     assert {w.id for w in casts} == {"cast_heal", "heal_to_last", "cast_cure", "cast_raise"}
-    assert all(w.pack[-1] == Ask("in_shelter") for w in casts)
-    assert t.needs["in_shelter"].test == t.needs["out_of_reach"].test
-    assert t.needs["in_shelter"].ways == ("go_back_in", "step_out") and t.needs["out_of_reach"].ways == ("step_out",)
-    assert t.ways["go_back_in"].needs == (Ask("at_gate"),)
-    assert not any(Ask("in_shelter") in w.pack for w in t.ways.values() if w.rests)
+    assert all(w.pack[-1] == Ask("out_of_reach") for w in casts)
 
 
 def test_no_way_is_left_out(t):
@@ -815,7 +808,7 @@ def _set(*keys, value):
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
         (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
-        (_set("emergencies", 10, "need", value=None), "dying"),
+        (_set("emergencies", 9, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
     ],
@@ -941,7 +934,7 @@ def test_in_the_last_castle_and_in_dawn_nothing_but_a_death_calls_the_party_out(
     inn = {e.id for e in t.emergencies if e.needs == (Ask("held_in"),)}
     out = {e.id for e in t.emergencies if e.needs == (Ask("free_to_go"),)}
     assert (inn, out) == (
-        {"dying_held_in", "poisoned_held_in", "starving_held_in"}, {"hunted", "dying", "starving"}
+        {"dying_held_in", "poisoned_held_in"}, {"hunted", "dying", "starving"}
     )  # fmt: skip
     assert next(e for e in t.emergencies if e.id == "poisoned").needs == (Ask("free_to_cure"),)
     assert not measure(inside, t.needs["free_to_cure"].test) and measure(outside, t.needs["free_to_cure"].test)

@@ -2883,12 +2883,6 @@ def test_poison_in_the_last_castle_is_cured_by_magic_or_not_at_all(p, full):
     assert p.now(everyone(v, poisoned=True), full).way == "cast_cure"
 
 
-def test_food_in_the_last_castle_is_shared_out_but_not_fetched(p, full):
-    e, v = at_the_end(p, full)
-    v = replace(v, members=(replace(v.members[0], food=0), *v.members[1:]))
-    assert p.now(v, full).way == "share_food"
-
-
 # --- saves from another version, and nothing to say ----------------------------------------
 
 
@@ -2967,17 +2961,11 @@ def test_no_last_gold_on_food_past_the_outing(p, full):
     assert (ways(p), e.out) == (["see_lord_british", "hunt", "grocer"], True)
 
 
-def test_a_party_at_a_gate_in_a_shots_reach_goes_back_in_to_cast(p, full):
-    """Seeds 23 and 96: it had just left the town, and every walk out of
-    reach is a turn in it. Going in is none. With no gate, or to rest, it
-    steps out."""
-    v = view(at=Spot(0, 7, 44), signals=frozenset({"in_reach", "at_gate"}), hp=(150, 150, 30, 150), gold=0)
+def test_a_party_in_a_shots_reach_steps_out_to_cast_or_rest(p, full):
+    v = view(at=Spot(0, 7, 44), signals=frozenset({"in_reach"}), hp=(150, 150, 30, 150), gold=0)
     v = everyone(v, max_mp=25, mp=20, can_heal=True, armed=True, armoured=True)
     e = p.now(v, full)
-    assert (ways(p)[-2:], e.emergency) == (["cast_heal", "go_back_in"], "dying")
-    p.errands.clear()
-    p.now(replace(v, signals=frozenset({"in_reach"})), full)
-    assert ways(p)[-2:] == ["cast_heal", "step_out"]
+    assert (ways(p)[-2:], e.emergency) == (["cast_heal", "step_out"], "dying")
     p.errands.clear()
     p.now(everyone(v, mp=0), full)
     assert ways(p)[-1] == "step_out"

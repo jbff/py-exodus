@@ -409,8 +409,8 @@ raised; the whole-stage review gives the figure.
 ## 10. The tree, the Book and the numbers
 
 **New in the tree.** Ways: `step_through`, `explore_gate`, `dig_isle`,
-`explore_castle`, `buy_gems`. Needs: `castle_plan`, `gems`, and the conditions
-`gate_seen` and `fed_for_gate`. One emergency: `gate`, after `chest`.
+`explore_castle`, `buy_gems`. Needs: `castle_plan`, `gems`, and the condition
+`fed_for_gate`. One emergency: `gate`, after `chest`.
 Changed: `explore_dungeon` and `explore_depths` pack gems; `enter_castle` asks for
 `castle_plan`; `ambrosia_cards` and `ambrosia_stats` take the loop's first waypoint as
 their spot. A way whose job is not built yet is closed by itself

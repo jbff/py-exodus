@@ -222,7 +222,7 @@ A **bar** is how much of something is enough. It can be:
 
 ### Emergencies
 
-Dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `starving_held_in`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
+Dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
 
 The names ending in `held_in` are for a party in Dawn or the Castle of Death, which it can't just walk out of.
 

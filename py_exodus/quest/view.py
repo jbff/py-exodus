@@ -24,7 +24,7 @@ MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
 EXOTIC_KINDS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("chest", "in_reach", "shut_in", "hunted", "dark", "at_gate", "on_isle", "gate", "shooter", "under_fire")
+SIGNALS = ("chest", "in_reach", "shut_in", "hunted", "dark", "on_isle", "gate", "shooter", "under_fire")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
 #: the walk to the chest in sight and in the turn that opens it, and the trap of that chest opened by hand.
 TOLLS = ("chest_walk", "chest_trap")
@@ -298,10 +298,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     # With someone dead the party goes into no dungeon, but may be in one.
     "out_of_reach": lambda v, n: int("in_reach" not in v.signals),
     "ashore": lambda v, n: int("on_isle" not in v.signals),
-    "at_gate": lambda v, n: int("at_gate" in v.signals),
     "opened": lambda v, n: int("chest" not in v.signals),
     "chest_seen": lambda v, n: int("chest" in v.signals),
-    "gate_seen": lambda v, n: int("gate" in v.signals),
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
     "in_town": lambda v, n: int(v.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)),  # or Lord British's castle
     "held_in": lambda v, n: int(v.at.map_id in HOLDS),

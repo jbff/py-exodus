@@ -413,21 +413,6 @@ def test_no_spell_is_cast_in_a_shots_reach(play, full, need, status):
     assert run(play, ordered(full, cast(need, 60))) == (Failed("in reach"), [])
 
 
-def test_back_into_town_takes_no_turn_on_sosaria(play, full):
-    """Seed 23: just out of the town at (7,44), a pirate at (7,46). Every
-    walk out of reach is a turn in it; going back in is none."""
-    at(play, 7, 44)
-    monsters(play, ("pirate", 7, 46))
-    sight = look(play.sm)
-    assert in_reach(sight, (7, 44), full)
-    was = hps_of(play)
-    back = Order("go_back_in", "in_shelter", None)
-    end, keys = run(play, ordered(full, back))
-    assert end == Done() and keys == ["e"] and look(play.sm).place == "town" and hps_of(play) == was
-    assert run(play, ordered(full, back)) == (Done(), [])
-    assert run(play, ordered(full, Order("step_out", "in_shelter", None))) == (Done(), [])  # no shot flies here
-
-
 def test_a_fight_in_the_middle_of_a_rest(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)

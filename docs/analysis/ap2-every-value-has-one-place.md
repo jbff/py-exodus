@@ -31,7 +31,7 @@
 | The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
 | The near-death line | quest_tree.json "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
 | The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_held_in) |
-| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fills of starving and starving_held_in) |
+| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fill of starving) |
 | The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
 | The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon, touch_kings) |
 | How many levels the top of a dungeon is (3) | quest_tree.json "top_levels" (Tree.top_levels) | the tree's ways raid_short and explore_dungeon (their "depth", which player/orders puts in the order and player/trips prices), quest/sim (the short raid, the exploration of the top). scripts/costs_recordings SHORT is not a reader: it is the old autoplay's words in its recordings, its own 3 |
@@ -108,7 +108,7 @@
 | What a walk up to prey is worth: the chest a fight leaves | quest_tree.json: a hunt's "prey" (the bar "chest_gold_spell", `entities/upkeep.chest_gold_spell`) | player/orders (Order.prey), hands/field_jobs (the hunt) |
 | What a lost game counts for: so many raisings | `entities/risk.LOST_IN_RAISINGS`, in gold `lost_game` | entities/risk, quest/tree (bar lost_game: what a hunt near death stakes) |
 | What a last resort puts at risk whatever its trip may cost | a way's "stakes" in quest_tree.json ("lost_game"; "heal" for a sale) | quest/planner (the way's price, and whether the danger is worth it: `worth`) |
-| Where a cast may be taken in a shot's reach: back in the town at whose gate the party stands, else a step out; a rest only by a step out | quest_tree.json: the needs in_shelter and out_of_reach, and the way go_back_in | the planner, hands/field_jobs (`go_back_in`, `step_out`) |
+| What a cast or a rest in a shot's reach waits for: a step out of it | quest_tree.json: the need out_of_reach and its way step_out | the planner, hands/field_jobs (`step_out`) |
 | What the party can notice, and the dangers in sight a way may name as its risks | `quest/view.SIGNALS`, `TOLLS` | quest/tree (a way's `risks`), player/view (which fills View.signals and View.tolls by these names), quest/view (`worth`) |
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/costs_figures.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |

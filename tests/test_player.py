@@ -998,19 +998,6 @@ def test_only_a_party_that_could_rest_gets_out_of_the_fire(assets, food, poison,
     assert (player.planner.errands[-1].way == "end_shooting") == flees, player.planner.errands
 
 
-def test_a_party_at_a_towns_gate_is_seen_there(assets):
-    """The gates of the towns and castles; no dungeon's, nor the Castle of
-    Death's, nor Dawn's forest, where there is none to go back into, and
-    nothing of the kind anywhere else."""
-    sm, party = opening(assets, 1)
-    player = Player(assets, everything())
-    for name, is_one in (("YEW", True), ("BRITISH", True), ("PERINIAN", False), ("EXODUS", False), ("DAWN", False)):
-        party.x, party.y = player.chart.ways_in(MAP_NAME_TO_ID[name])[0]
-        assert ("at_gate" in player._view(sm, look(sm)).signals) == is_one, name
-    party.x, party.y = party.x + 1, party.y + 2
-    assert "at_gate" not in player._view(sm, look(sm)).signals
-
-
 def test_watching_keeps_the_window_unless_headless(tmp_path):
     """Loading the script leaves the video driver as it found it: batch.py's
     own "no window" must not turn the watcher's window off."""
