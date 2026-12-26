@@ -105,6 +105,7 @@ class Go:
         self.meet = meet
         self.off: Set[Square] = frozenset()  # squares never to step on
         self.closed: Set[Square] = frozenset()  # nor on these, while a shot can hit there: but for the prey's
+        self.shunned: Set[Square] = frozenset()  # nor on these, where there is a way round
         self.wary: Set[Square] = frozenset()  # squares a step counts route._WARY on
         self.prey: Set[Square] = frozenset()  # where the monsters it goes up to stand
         self.ships: Set[Square] = frozenset()  # where an empty ship lies, as far as is known
@@ -168,7 +169,12 @@ class Go:
         opened |= whirls
         shots = fire - unseen_reach(chart, sight.map_id)  # a shooter's in sight: the map's own were priced when the way was chosen
         closed = self.closed & hit  # by one who follows too: it had better wait for him than turn its back
-        way = partial(self._way, sight, chart, here, opened, people, terms, closed)
+        shunned = self.shunned & hit
+        through = partial(self._way, sight, chart, here, opened, people, terms, closed)
+        round_ = partial(self._way, sight, chart, here, opened, people, terms, closed | shunned)
+
+        def way(**how: Any) -> Route | None:
+            return shunned and round_(**how) or through(**how)
 
         def cost(squares: tuple[Step, ...]) -> float:
             toll = price(chart, self._map_id, squares, **terms, pirates=self.pirates)
@@ -176,7 +182,7 @@ class Go:
 
         # A new route only as the class says: none yet, pushed off it, blocked, or a cheaper one under fire.
         boards = {at for at, key in zip((here, *self._route), self._route) if key == CHANGES[Transport.FOOT]}
-        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not closed.isdisjoint(self._route)
+        off = not self._key(chart, here) or self._locked(chart) or self._ship_gone(sight, chart, here) or not (closed | shunned).isdisjoint(self._route)
         off = off or bool(boards & (self.ships - ships)) or not whirls.isdisjoint(self._route)  # the whirlpool has come to the ship it was going to, or into its way
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()

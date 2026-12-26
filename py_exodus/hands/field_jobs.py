@@ -211,7 +211,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     shot's reach if it can (``_wait``)."""
     if order.memory.get("fought"):
         return Done()
-    prey = {(f.x, f.y) for f in foes(sight)}
+    prey = {(f.x, f.y) for f in foes(sight) if not (order.shy and f.name in SHOOTERS)}
     way = enter(order, sight, chart, SOSARIA)
     if way and sight.place == "surface":
         attacked, wait = _attack(sight, chart, prey), _wait(order, sight, chart)
