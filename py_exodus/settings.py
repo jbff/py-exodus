@@ -108,8 +108,8 @@ OPTIONS: tuple[Option, ...] = (
 #: read without it.
 AUTOPLAY_OPTIONS: tuple[Option, ...] = (
     Option("autoplay_version", "Autoplay Version", {
-        "2.0": "the new autoplay, written from scratch",
-        "1.0": "the autoplay of py-exodus 1.0",
+        "2.0": "the new autoplay, written from scratch; a game keeps the one that first plays it",
+        "1.0": "the autoplay of py-exodus 1.0; a game keeps the one that first plays it",
     }, "2.0"),
     Option("stop_before_exodus", "Stop Before Castle of Death", {
         "off": "autoplay plays the game to the end",
@@ -138,6 +138,7 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
     "quest_tracker": _ON_OFF,
     "stop_before_exodus": _ON_OFF,
     "trace": _ON_OFF,
+    "autoplay_version": {"2.0": "Autoplay 2.0", "1.0": "Autoplay 1.0"},
     "autoplay_mode": {"walkthrough": "Walkthrough", "discovery": "Discovery"},
 }
 

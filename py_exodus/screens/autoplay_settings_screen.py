@@ -16,6 +16,11 @@ watched game). Each starts the game on Sosaria with Full Autoplay on:
   (``party_gen.install_new_party``). With a game in progress it asks
   first (Y/N); with no room in the roster for four more it changes
   nothing and says so.
+
+A game goes by one autoplay for good (user 2026-12-26). Once the saved game
+has, its Autoplay Version row shows that one, greyed, and can't be changed.
+The setting itself is for the next game: the question before a new party
+starts names it, and Left/Right change it there.
 """
 from __future__ import annotations
 
@@ -92,6 +97,12 @@ class AutoplaySettingsScreen(BaseScreen):
         self.status_detail: str = ""
         #: A Watch action waiting for Y/N (a game in progress would end).
         self.pending: tuple[str, random.Random | None] | None = None
+        #: The autoplay the saved game goes by; None: free to choose.
+        self.committed: str | None = None
+        if self.manager is not None:
+            from py_exodus.screens.start import StartScreen
+
+            self.committed = self.manager.committed_autoplay(StartScreen.saved_journey(asset_mgr)[0])
 
         saved = cfg.load_settings()
         self.values: dict[str, str] = {
@@ -125,6 +136,9 @@ class AutoplaySettingsScreen(BaseScreen):
             elif key in (pygame.K_n, pygame.K_ESCAPE):
                 self.pending = None
                 self.status_message = self.status_detail = ""
+            elif key in (pygame.K_LEFT, pygame.K_a, pygame.K_RIGHT, pygame.K_d):
+                self.cycle(1 if key in (pygame.K_RIGHT, pygame.K_d) else -1, self._version_row)
+                self._ask()
             return
         if key in (pygame.K_UP, pygame.K_w):
             self.selected_idx = (self.selected_idx - 1) % self._row_count
@@ -145,9 +159,27 @@ class AutoplaySettingsScreen(BaseScreen):
         elif key == pygame.K_ESCAPE:
             self.exit_screen()
 
-    def cycle(self, step: int) -> str:
-        """Cycle the currently selected setting option, apply and persist it."""
-        option = self.options[self.selected_idx]
+    @property
+    def _version_row(self) -> int:
+        return [o.key for o in self.options].index("autoplay_version")
+
+    def _greyed(self, row: int) -> bool:
+        """The saved game's autoplay is settled (not while asking about a new game)."""
+        return self.committed is not None and self.pending is None and row == self._version_row
+
+    def _ask(self) -> None:
+        """Y/N: a new game over the one in progress, and which autoplay plays it."""
+        kind = self.pending[0].removeprefix("watch_")
+        version = cfg.display_name("autoplay_version", self.values["autoplay_version"])
+        self.status_message = f"Start a new game with a {_KIND_LABELS[kind]}, played by {version}?"
+        self.status_detail = "Your party goes back to the roster.   Y: yes   N: no   Left/Right: the other autoplay"
+
+    def cycle(self, step: int, row: int | None = None) -> str:
+        """Cycle a setting option (the selected one), apply and persist it."""
+        row = self.selected_idx if row is None else row
+        option = self.options[row]
+        if self._greyed(row):
+            return self.committed
         names = list(option.choices)
         current = self.values.get(option.key, option.default)
         i = names.index(current) if current in names else 0
@@ -195,8 +227,7 @@ class AutoplaySettingsScreen(BaseScreen):
             raise ValueError(f"Unknown autoplay action: {action_id!r}")
         if not confirmed and StartScreen.saved_journey(self.asset_mgr)[0] is not None:
             self.pending = (action_id, rng)
-            self.status_message = f"Start a new game with a {_KIND_LABELS[kind]}?"
-            self.status_detail = "Your party goes back to the roster.   Y: yes   N: no"
+            self._ask()
             return False
         if not self.create_party(kind, rng):
             return False
@@ -319,20 +350,22 @@ class AutoplaySettingsScreen(BaseScreen):
 
         # 1. Setting rows
         for i, option in enumerate(self.options):
-            sel = i == self.selected_idx
+            sel, greyed = i == self.selected_idx, self._greyed(i)
             if sel:
                 bar = pygame.Rect(mid - half, y - px(4), half * 2, line_h + px(8) - px(2))
                 pygame.draw.rect(
                     surface, StartScreen.MENU_BAR_COLOUR, bar, border_radius=max(1, px(4))
                 )
-            colour = EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
+            colour = EGA_DARK_GRAY if greyed else EGA_BRIGHT_GREEN if sel else EGA_LIGHT_GRAY
             label = row_font.render(option.label, True, colour)
             surface.blit(label, (mid - gap // 2 - label.get_width(), y))
-            name = cfg.display_name(option.key, self.values.get(option.key, option.default))
-            if option.key in self.cli_keys:
+            name = cfg.display_name(
+                option.key, self.committed if greyed else self.values.get(option.key, option.default)
+            )
+            if option.key in self.cli_keys and not greyed:
                 name += " *"
-            text = f"<  {name}  >" if sel else name
-            value_colour = EGA_YELLOW if sel else EGA_LIGHT_GRAY
+            text = f"<  {name}  >" if sel and not greyed else name
+            value_colour = EGA_DARK_GRAY if greyed else EGA_YELLOW if sel else EGA_LIGHT_GRAY
             value = row_font.render(text, True, value_colour)
             surface.blit(value, (mid + gap // 2, y))
             y += line_h + px(8)
@@ -358,6 +391,9 @@ class AutoplaySettingsScreen(BaseScreen):
         if self.selected_idx < len(self.options):
             option = self.options[self.selected_idx]
             about = cfg.description(option.key, self.values.get(option.key, option.default))
+            if self._greyed(self.selected_idx):
+                about = (f"{cfg.display_name(option.key, self.committed)} has played your saved game, "
+                         "so it stays with it. A new game can have the other.")
         else:
             about = self.actions[self.selected_idx - len(self.options)][2]
         if about:

@@ -32,9 +32,7 @@ from typing import Any
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.hands.answers import Failed, Press
-
-#: Screens the player doesn't play: the old autoplay's menu steps do.
-MENUS = ("StartScreen", "RosterScreen")
+from py_exodus.state_machine import MENUS
 
 
 class Ap2Controller:
@@ -124,7 +122,7 @@ class Ap2Controller:
         self._timer = min(self._timer + dt, self.step_interval)
         if self._timer < self.step_interval:
             return False
-        if type(screen).__name__ in MENUS:
+        if type(screen).__name__ in MENUS:  # not the player's: the old autoplay's menu steps play them
             return self._menu_step(sm)
         if self._at_the_gate(sm) or self._at_the_next_goal(sm):
             return False

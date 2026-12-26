@@ -190,12 +190,18 @@ class GameApp:
         self._autoplay_changed()
 
     def _settle_autoplay(self) -> None:
-        """Put the autoplay the setting asks for behind the controls. What
-        the player set (on or off, F8, the speed, the mode, the stop at the
-        castle) goes over to it."""
-        version = self.state_machine.autoplay_version
-        if version == self._seated:
-            return
+        """Put the autoplay of the game in play behind the controls. A game
+        goes by one for good from the first time it is on (user 2026-12-26)."""
+        party = self.state_machine.game_party()
+        version = self.state_machine.autoplay_for(party)
+        if version != self._seated:
+            self._seat(version)
+        if party is not None and self.autoplay.enabled:
+            party.autoplay_version = version
+
+    def _seat(self, version: str) -> None:
+        """What the player set (on or off, F8, the speed, the mode, the stop
+        at the castle) goes over to the new one."""
         old = self.autoplay
         new = CONTROLLERS[version](enabled=old.enabled, step_interval=old.step_interval, tracer=old.tracer)
         for name in ("one_goal_mode", "stop_before_exodus", "discovery", "notes"):
@@ -207,8 +213,9 @@ class GameApp:
 
     def _autoplay_changed(self) -> None:
         """After F9, F8 or a Watch action: the state machine shows what
-        the controller holds. The trace notes each hand-over between the
-        player and autoplay."""
+        the controller holds, and a game it now plays is its own. The trace
+        notes each hand-over between the player and autoplay."""
+        self._settle_autoplay()
         if self.tracer is not None:
             self.tracer.note("autoplay", {"on": bool(self.autoplay.enabled),
                                           "one_goal": bool(self.autoplay.one_goal_mode)})

@@ -330,6 +330,10 @@ class Party:
         # with the game: as loaded, or while it plays the call that tells it.
         self.autoplay2: dict[str, Any] | Callable[[], dict[str, Any]] | None = None
 
+        # The autoplay this game goes by ("2.0" or "1.0"), from the first time
+        # one is turned on; None until then. Saved with the game.
+        self.autoplay_version: str | None = None
+
         # Beat-Exodus flag (LW Party[16]): set to 1 when the final Exodus
         # card lands (LW UltimaMisc.c:2359). The game ends there (user
         # ruling 2026-11-25), so no rule reads it: it marks the win for
@@ -782,6 +786,7 @@ class Party:
             "sosaria_objects": list(self.sosaria_objects),
             **({"discovery": self.discovery} if self.discovery is not None else {}),
             **({"autoplay2": known} if (known := self.autoplay2_knows()) is not None else {}),
+            **({"autoplay_version": self.autoplay_version} if self.autoplay_version else {}),
         }
 
     @classmethod
@@ -815,6 +820,9 @@ class Party:
 
         p.discovery = data.get("discovery")
         p.autoplay2 = data.get("autoplay2")
+        # A save from before the version was kept: what Autoplay 2.0 has found
+        # out is there only if it played. Of any other nothing is known.
+        p.autoplay_version = data.get("autoplay_version") or ("2.0" if p.autoplay2 is not None else None)
         return p
 
     def autoplay2_knows(self) -> dict[str, Any] | None:
