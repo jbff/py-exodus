@@ -7,7 +7,7 @@ It is about Autoplay 2.0 only: Autoplay 1.0 reads none of these four files. For 
 | File in `assets/data/` | What it holds |
 |---|---|
 | [`quest_tree.json`](#quest_treejson) | What the party wants, the ways to get it, and the dangers that interrupt |
-| [`quest_costs.json`](#quest_costsjson) | What each kind of trip costs in steps, and what it brings |
+| [`quest_costs.json`](#quest_costsjson) | What each kind of trip costs in turns, and what it brings |
 | [`clues.json`](#cluesjson) | The facts a party can learn, and the lines of the game that tell them |
 | [`hunting_circuits.json`](#hunting_circuitsjson) | Where to walk when hunting |
 
@@ -34,10 +34,10 @@ Whenever the party is free to choose, the planner:
 
 So the party may be "Visiting a grocer, to stock up on food, for experience, for a higher level". The panel in the game shows that chain.
 
-**What a way costs** is counted in steps:
+**What a way costs** is counted in the game's turns:
 
-- the walk there, and the steps of the job itself, for as many outings as it takes;
-- the time to earn the gold it needs, at what the party earns in 1,000 steps. In an emergency, gold in hand counts as free;
+- the walk there, a turn for each step, and the turns of the job itself, for as many outings as it takes;
+- the time to earn the gold it needs, at what the party earns in 1,000 turns. In an emergency, gold in hand counts as free;
 - the cost of everything else it lacks, worked out the same way.
 
 An errand that has set out is finished. Only a higher emergency interrupts it. An errand that fails is set aside for a while, and tried again sooner if the party gains 500 gold or a level, or learns something. Those last numbers are in `py_exodus/quest/planner.py`, not in the data.
@@ -64,7 +64,7 @@ Three changes to try, each on its own:
 |---|---|
 | In `quest_tree.json`, in the needs of `enter_castle`, move `["outfitted:weapons"]` and `["outfitted:armour"]` to just before `["mark:kings"]` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
 | In `quest_tree.json`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
-| In `quest_costs.json`, multiply every `steps` under `do` for `raid` and `raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
+| In `quest_costs.json`, multiply every `turns` under `do` for `raid` and `raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
 **The game on paper tests choices, not fights.** Its wins and losses are rolled from rough guesses. To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
 
@@ -215,7 +215,7 @@ A **bar** is how much of something is enough. It can be:
 | `brings` | What one outing brings, where the game itself says so. It replaces the cost table's figure. |
 | `stakes` | Gold it puts at risk, added to its price. It keeps a desperate way for when no cheaper one is open. |
 | `risks` | Dangers it must be worth: `chest_walk` and `chest_trap` |
-| `gain_steps` | How many steps a visit to Lord British may cost for each percent of maximum HP the waiting levels would add |
+| `gain_steps` | How many turns a visit to Lord British may cost for each percent of maximum HP the waiting levels would add |
 | `prey` | The gold that reaching a monster is worth, weighed against its shots on the way |
 | `shares` | What it shares out among the members |
 | `waits` | The cost row with the longest wait for a moongate on the way. It counts for the food to pack. |
@@ -243,7 +243,7 @@ Two ways in `shut_in`, `wait` and `fight`, have no job in the hands yet, so they
 
 ## `quest_costs.json`
 
-The price list. Costs are in steps: time, counted as the steps a party could have walked in it.
+The price list. Costs are in the game's turns, not in keys pressed: a step is one turn, and so is a whole sale at a counter. A fight's rounds are not counted. The magic of a chest spell is added by the planner, as the turns it takes to come back. Until the long visits are measured again, their rows (`raid`, `explore`, `ambrosia`, `talk_locked` and `dawn` among them) are still the keys they took.
 
 **Level bands.** Most figures are given for four bands: `1-4`, `5-9`, `10-17` and `18-25`. The party's band is that of its second-lowest living member.
 
@@ -253,9 +253,9 @@ The price list. Costs are in steps: time, counted as the steps a party could hav
 | `bands` | The four bands | The planner |
 | `do` | What one outing costs, by row and band | The planner |
 | `outcome` | What one outing changes, by row and band | The planner, in part |
-| `gold_per_1000_steps` | What a party earns, by band. It turns a price in gold into steps. | The planner |
+| `gold_per_1000_turns` | What a party earns, by band. It turns a price in gold into turns. | The planner |
 | `gates` | Where each map opens on Sosaria, by map number. `sea`: it can't be walked to from the start. | The planner |
-| `travel` | Extra steps and HP of a journey: see below | The planner |
+| `travel` | Extra turns and HP of a journey: see below | The planner |
 | `risk`, `ships` | How many outings some figures are from | The scripts |
 | `paper` | Dangers for the game on paper, in 1,000 | `quest_paper.py` only |
 
@@ -263,12 +263,12 @@ The price list. Costs are in steps: time, counted as the steps a party could hav
 
 | Field | Meaning |
 |---|---|
-| `steps` | Steps of one outing at its place. The walk there is added from the map. |
+| `turns` | Turns of one outing at its place. The walk there is added from the map. |
 | `n` | How many outings it was measured from |
 | `guess` | `true` if there were too few to measure |
 | `from` | Which games it was measured in, if not Autoplay 1.0's recordings |
 
-Only `steps` changes what the party does. A raid is the exception: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to this row.
+Only `turns` changes what the party does. A raid is the exception: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to this row.
 
 **In `outcome`**, for one outing:
 
@@ -286,10 +286,10 @@ Only `steps` changes what the party does. A raid is the exception: where the par
 
 | Field | Now | Meaning |
 |---|---|---|
-| `sea` | 100 | Steps added for a place across the sea |
-| `level` | 20 | Steps for each dungeon level, where the way down is not known |
-| `whirlpool` | 500 | Steps added to a trip to Ambrosia, for finding the whirlpool at sea |
-| `way_out` | 1800 | Steps added from inside Ambrosia, while no way out is known |
+| `sea` | 100 | Turns added for a place across the sea |
+| `level` | 20 | Turns for each dungeon level, where the way down is not known |
+| `whirlpool` | 500 | Turns added to a trip to Ambrosia, for finding the whirlpool at sea |
+| `way_out` | 1800 | Turns added from inside Ambrosia, while no way out is known |
 | `fight_hp` | 13 to 157 | HP a fight takes from the party, for dungeon levels 1 to 8 |
 
 **This file is written by a script.** `scripts/quest_costs.py` makes it from recorded games, so what you change by hand is lost when someone runs that. To compare it with your own games, use `scripts/ap2_measures.py`.
@@ -334,7 +334,7 @@ What the party has found out in a game is not in any of these. It is saved with 
 
 Some were measured in recorded games, some were carried over from Autoplay 1.0, some were chosen by the author, and some are plain guesses. [`docs/analysis/ap2-tunables.md`](analysis/ap2-tunables.md) says which is which, setting by setting, and what would measure it. A few to know about:
 
-- **Measured:** the `steps` without `guess`, and `fight_hp`.
+- **Measured:** the `turns` without `guess`, and `fight_hp`.
 - **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for Ambrosia.
 - **Guesses:** `starving`, `fed`, `top_levels`, `share_gain`, `taster_pct`, `sea` and `level`. These are good ones to try changing.
 

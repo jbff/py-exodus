@@ -112,7 +112,8 @@ class Outings:
     For the tuning (scripts/ap2_measures.py) each says besides what the
     planner reckoned (``estimate``, and ``walk`` of it the way there) and
     the keys it had by the time it was there: on its spot's map (``door``)
-    and within a square of its spot (``there``); the turn it set out and the
+    and within a square of its spot (``there``), and its turns by then
+    (``door_turns``, ``there_turns``); the turn it set out and the
     turn it ended; the least health and food as it set out (``set_out``,
     ``food_out``) and as it ended; and what it did to the ``supplies``, to
     the most HP and to the facts in the Book."""
@@ -143,21 +144,23 @@ class Outings:
                 self._kept[id(out)] = (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk,
                                 "turn": out.turn, "need": e.need, "emergency": e.emergency, "estimate": e.steps,
                                 "food_out": held["least_food"], "gold_out": now["gold"], "ship": out.view["ship"],
-                                "facts": -len(self.player.book.facts), "began": held, "door": None, "there": None})
+                                "facts": -len(self.player.book.facts), "began": held, "door": None, "there": None,
+                                "door_turns": None, "there_turns": None})
         r, s = self._kept[id(out)][1], self._now[1]
         r["least"] = min(r["least"], _least(now))
         r["poisoned"] |= any(b and not a for a, b in zip(s["poisoned"], now["poisoned"]))
         r["died"] |= any(a and not b for a, b in zip(s["alive"], now["alive"]))
         if r["there"] is None and sm is not None and out.errand.spot:
-            self._arrived(r, out, sm)
+            self._arrived(r, out, sm, r["turns"] + now["turn"] - s["turn"])
 
-    def _arrived(self, r: dict, out: Any, sm: Any) -> None:
+    def _arrived(self, r: dict, out: Any, sm: Any, turns: int) -> None:
         screen, spot = next((s for s in reversed(sm.screen_stack) if isinstance(s, MAP_SCREENS)), None), out.errand.spot
         map_id, x, y, z, _facing = _where(screen)
         if map_id == spot.map_id:
-            r["door"] = out.keys if r["door"] is None else r["door"]
+            if r["door"] is None:
+                r["door"], r["door_turns"] = out.keys, turns
             if z == spot.z and max(abs(x - spot.x), abs(y - spot.y)) <= 1:
-                r["there"] = out.keys
+                r["there"], r["there_turns"] = out.keys, turns
 
     def _stop(self, e: dict) -> None:
         """Another order takes over: what this one's stretch did."""

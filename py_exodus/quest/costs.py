@@ -1,4 +1,5 @@
-"""What things cost, in steps, for the planner.
+"""What things cost, in the game's turns, for the planner. A step is a turn,
+on Sosaria and off it; a sale is one too, however many keys it takes.
 
 All of it is data (``assets/data/quest_costs.json``, measured from recorded
 games by ``scripts/quest_costs.py``). This file only reads it. A ``level`` is
@@ -45,9 +46,9 @@ def level_of(living: Iterable[int]) -> int:
 @dataclass(frozen=True)
 class Costs:
     uppers: tuple[int, ...]  # the highest level of each band
-    do_: dict[str, tuple[int, ...]]  # key -> steps of an outing, by band
+    do_: dict[str, tuple[int, ...]]  # key -> turns of an outing, by band
     outcomes: dict[str, tuple[dict[str, int], ...]]
-    rates: tuple[int, ...]  # gold per 1000 steps, by band
+    rates: tuple[int, ...]  # gold per 1000 turns, by band
     gates: dict[int, tuple[int, int, bool]]  # map -> (x, y, by sea)
     sea: int  # added to a trip to or from a place by sea
     whirlpool: int  # added to a trip to Ambrosia: the search for it at sea
@@ -59,7 +60,7 @@ class Costs:
         return band(self.uppers, level)
 
     def do(self, key: str, level: int) -> int:
-        """Steps one outing of ``key`` takes a party at ``level``."""
+        """The turns one outing of ``key`` takes a party at ``level``."""
         return self.do_[key][self._band(level)]
 
     def outcome(self, key: str, level: int) -> dict[str, int]:
@@ -72,11 +73,11 @@ class Costs:
         the raid they happened in."""
         return dict(self.outcomes[key][self._band(level)])
 
-    def gold_steps(self, gold: float, level: int) -> float:
-        """Steps to earn ``gold``, at the best a raid or a hunt pays there;
+    def gold_turns(self, gold: float, level: int) -> float:
+        """The turns to earn ``gold``, at the best a raid or a hunt pays there;
         no end of them for no end of gold."""
-        steps = max(0, gold) * 1000 / self.rates[self._band(level)]
-        return math.ceil(steps) if steps < math.inf else math.inf
+        turns = max(0, gold) * 1000 / self.rates[self._band(level)]
+        return math.ceil(turns) if turns < math.inf else math.inf
 
     def price(self, item: str) -> int:
         """Gold for one of what is bought by the piece (entities/upkeep.py)."""
@@ -153,9 +154,9 @@ def load(path: Path | None = None) -> Costs:
     bands = data["bands"]
     return Costs(
         uppers=tuple(int(b.split("-")[1]) for b in bands),
-        do_={k: tuple(rows[b]["steps"] for b in bands) for k, rows in data["do"].items()},
+        do_={k: tuple(rows[b]["turns"] for b in bands) for k, rows in data["do"].items()},
         outcomes={k: tuple(rows[b] for b in bands) for k, rows in data["outcome"].items()},
-        rates=tuple(data["gold_per_1000_steps"][b] for b in bands),
+        rates=tuple(data["gold_per_1000_turns"][b] for b in bands),
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
         sea=data["travel"]["sea"],
         whirlpool=data["travel"]["whirlpool"],

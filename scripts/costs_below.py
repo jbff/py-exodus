@@ -8,11 +8,8 @@ trips went deep for a short raid's chests and raided on the way to a rod.
 Measured on 2026-12-20 with a party at the Mark of Kings' level (band
 5-9). Each row says where it came from:
 
-``games``: real games of Autoplay 2.0, seeds 0-47 played to level 6
-(``scripts/opening_figures.py --seeds 0-47 --level 6``), which replay by
-seed. ``light_torch``: the errand's own keys, 168 errands. A fountain's are
-with the whole games' (scripts/costs_games.py), and what it heals stays the
-script's HEALED.
+What lighting a torch and a fountain take is with the whole games'
+(scripts/costs_games.py), and what a fountain heals stays the script's HEALED.
 
 ``rig``: the dungeon day's party (``scripts/watch_dungeon.py --raids
 0-29``), not a real game. What a short raid takes and its gold are with the
@@ -47,17 +44,16 @@ from __future__ import annotations
 
 MEASURED_IN = "5-9"  # the band of the party they were measured with
 BELOW = {
-    "mark_kings": {"steps": 11, "n": 30, "from": "rods", "gold": 0, "food": -8, "hp": -197, "exp": 0, "poisoned": 0, "died": 0},
-    "mark": {"steps": 11, "n": 90, "from": "rods", "gold": 196, "food": -32, "hp": -465, "exp": 31, "poisoned": 611, "died": 11},
+    "mark_kings": {"turns": 11, "n": 30, "from": "rods", "gold": 0, "food": -8, "hp": -197, "exp": 0, "poisoned": 0, "died": 0},
+    "mark": {"turns": 11, "n": 90, "from": "rods", "gold": 196, "food": -32, "hp": -465, "exp": 31, "poisoned": 611, "died": 11},
     "raid_short": {"n": 30, "from": "rig", "food": -20, "hp": -66, "exp": 6, "poisoned": 0, "died": 0},
-    "light_torch": {"steps": 2, "n": 168, "from": "games"},
-    "leave": {"steps": 27, "n": 5, "from": "trials"},
+    "leave": {"turns": 27, "n": 5, "from": "trials"},
 }  # fmt: skip
 #: What nobody has measured in full.
 GUESS = {
-    "explore_depths": {"steps": 1834, "gold": 335, "food": -60, "hp": -731, "exp": 49, "poisoned": 880, "died": 2, "healed": 0},
+    "explore_depths": {"turns": 1834, "gold": 335, "food": -60, "hp": -731, "exp": 49, "poisoned": 880, "died": 2, "healed": 0},
 }
-_NOT_OUTCOME = ("steps", "n", "from")
+_NOT_OUTCOME = ("turns", "n", "from")
 
 
 def below(data: dict, least: int) -> dict:
@@ -71,8 +67,8 @@ def below(data: dict, least: int) -> dict:
         for label in labels:
             n = row["n"] if label == MEASURED_IN else 0
             guess = {"guess": True} if n < least else {}
-            if "steps" in row:
-                data["do"].setdefault(key, {})[label] = {"steps": row["steps"], "n": n, "from": f"ap2 {row['from']}", **guess}
+            if "turns" in row:
+                data["do"].setdefault(key, {})[label] = {"turns": row["turns"], "n": n, "from": f"ap2 {row['from']}", **guess}
             own = {f: x for f, x in row.items() if f not in _NOT_OUTCOME}
             if own:
                 kept = {f: x for f, x in data["outcome"][key][label].items() if f != "guess"}
@@ -80,7 +76,7 @@ def below(data: dict, least: int) -> dict:
                 data["risk"].setdefault(key, {})[label] = {"n": n, **guess}
     for key, row in GUESS.items():
         for label in labels:
-            data["do"].setdefault(key, {})[label] = {"steps": row["steps"], "n": 0, "guess": True}
-            data["outcome"].setdefault(key, {})[label] = {f: x for f, x in row.items() if f != "steps"}
+            data["do"].setdefault(key, {})[label] = {"turns": row["turns"], "n": 0, "guess": True}
+            data["outcome"].setdefault(key, {})[label] = {f: x for f, x in row.items() if f != "turns"}
             data["risk"].setdefault(key, {})[label] = {"n": 0, "guess": True}
     return data

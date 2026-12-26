@@ -200,16 +200,16 @@ def test_risk_per_thousand_comes_from_discovery_games_in_every_band():
     assert t["outcome"]["raid"]["1-4"]["died"] == 900  # no discovery samples here: the nearest band's
     assert t["risk"]["raid"]["10-17"] == {"n": 15}
     assert t["risk"]["raid"]["1-4"] == {"n": 0, "guess": True}
-    assert t["do"]["raid"]["5-9"]["steps"] == 100 and "from" not in t["do"]["raid"]["5-9"]
+    assert t["do"]["raid"]["5-9"]["turns"] == 100 and "from" not in t["do"]["raid"]["5-9"]
 
 
 def test_a_figure_from_a_discovery_game_is_marked_and_the_ten_sample_rule_holds():
     walk = row("raid", 7, 10)
     disc = row("raid", 2, 10, steps=40) + row("talk", 3, 12, steps=30) + row("mark", 2, 9, steps=40)
     t = script.table(walk, disc)
-    assert t["do"]["raid"]["1-4"] == {"steps": 40, "n": 10, "from": "discovery"}  # none in the walkthrough
-    assert t["do"]["talk"]["1-4"] == {"steps": 30, "n": 12, "from": "discovery"}
-    assert t["do"]["talk"]["5-9"]["guess"] and t["do"]["talk"]["5-9"]["steps"] == 30
+    assert t["do"]["raid"]["1-4"] == {"turns": 40, "n": 10, "from": "discovery"}  # none in the walkthrough
+    assert t["do"]["talk"]["1-4"] == {"turns": 30, "n": 12, "from": "discovery"}
+    assert t["do"]["talk"]["5-9"]["guess"] and t["do"]["talk"]["5-9"]["turns"] == 30
     assert t["do"]["mark"]["1-4"]["guess"] and t["do"]["mark"]["1-4"]["n"] == 9
 
 
@@ -217,13 +217,13 @@ def test_discovery_stands_in_for_the_walkthrough_in_the_lowest_band_only():
     walk = row("raid", 7, 12, steps=100)
     disc = row("raid", 12, 30, steps=900)  # a band the walkthrough has too few in
     t = script.table(walk, disc)
-    assert t["do"]["raid"]["10-17"] == {"steps": 100, "n": 0, "guess": True}  # the walkthrough's nearest, not 900
+    assert t["do"]["raid"]["10-17"] == {"turns": 100, "n": 0, "guess": True}  # the walkthrough's nearest, not 900
     assert t["risk"]["raid"]["10-17"] == {"n": 30}  # but its risk is discovery's
 
 
 def test_a_walkthrough_town_row_is_not_replaced_by_discovery():
     t = script.table(row("town", 7, 10, steps=50) + row("hunt", 7, 10), row("town", 7, 50, steps=900))
-    assert t["do"]["town"]["5-9"] == {"steps": 50, "n": 10}
+    assert t["do"]["town"]["5-9"] == {"turns": 50, "n": 10}
 
 
 def test_a_town_errand_runs_from_entering_to_leaving():
@@ -246,14 +246,14 @@ def test_the_file_holds_what_the_script_has_by_hand():
     assert data["paper"] == script.PAPER and data["note"] == script.NOTE
     keys = {*script.KEYS, *script.MOONS, *script.costs_towns.LONG_VISITS}
     assert set(data["outcome"]) == keys and set(data["do"]) == keys - set(script.RESTS)
-    assert {k: {row["steps"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}, "dawn_gate": {96}}
+    assert {k: {row["turns"] for row in data["do"][k].values()} for k in script.MOONS} == {"gate": {12}, "explore_gate": {48}, "dawn_gate": {96}}
     for key, bands in data["outcome"].items():
         healed = script.HEALED.get(key, (0,) * 4)
         assert [bands[label]["healed"] for label in script.LABELS] == list(healed), key
     for key in ("cast_heal",):
         steps = script.ESTIMATES[key]
         steps = (steps,) * 4 if isinstance(steps, int) else steps
-        assert [data["do"][key][label]["steps"] for label in script.LABELS] == list(steps), key
+        assert [data["do"][key][label]["turns"] for label in script.LABELS] == list(steps), key
 
 
 def test_the_opening_is_a_record_not_applied():
@@ -270,7 +270,7 @@ def test_the_opening_is_a_record_not_applied():
         if key in script.RESTS:  # a rest's steps are never the table's
             assert key not in measured["do"]
         else:
-            assert measured["do"][key]["1-4"] == (hunt if key == "hunt" else {"steps": row["steps"], "n": row["n"], "from": "opening"})
+            assert measured["do"][key]["1-4"] == (hunt if key == "hunt" else {"turns": row["turns"], "n": row["n"], "from": "opening"})
         assert all(measured["outcome"][key]["1-4"][f] == row[f] for f in script.OUTCOME_FIELDS), key
         assert measured["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
                                                          if key in script.PAPER_OPENING else None)
@@ -278,7 +278,7 @@ def test_the_opening_is_a_record_not_applied():
     assert measured["do"]["cast"]["1-4"]["guess"]  # too few outings
     assert data["do"]["hunt"]["1-4"] == {**script.HUNT_FIRST_FIGHT, "from": "ap2"}
     # The gold a step earns there: all the hunts' gold over all their steps.
-    assert measured["gold_per_1000_steps"]["1-4"] == script.OPENING["hunt"]["rate"]
+    assert measured["gold_per_1000_turns"]["1-4"] == script.OPENING["hunt"]["rate"]
     assert script.opening(json.loads(json.dumps(measured))) == measured  # applied once is applied
 
 
@@ -291,17 +291,17 @@ def test_the_trips_below_ground_are_autoplay_2s_own():
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
     applied = script.costs_ships.ships(home.below(json.loads(json.dumps(data)), script.MIN_SAMPLES), script.MIN_SAMPLES)
     assert applied == data  # applied once is applied
-    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "light_torch", "leave"}
-    assert {row["from"] for row in home.BELOW.values()} == {"games", "rig", "rods", "trials"}
+    assert set(home.BELOW) == {"mark_kings", "mark", "raid_short", "leave"}
+    assert {row["from"] for row in home.BELOW.values()} == {"rig", "rods", "trials"}
     for key, row in home.BELOW.items():
         few = row["n"] < script.MIN_SAMPLES
-        assert ("steps" in row) == (key not in script.costs_games.OUTINGS)  # one home for each
-        if "steps" in row:
-            assert script.ESTIMATES[key] == row["steps"]
+        assert ("turns" in row) == (key not in script.costs_games.OUTINGS)  # one home for each
+        if "turns" in row:
+            assert script.ESTIMATES[key] == row["turns"]
             measured = data["do"][key][home.MEASURED_IN]
-            assert (measured["steps"], measured["n"], measured["from"]) == (row["steps"], row["n"], f"ap2 {row['from']}")
+            assert (measured["turns"], measured["n"], measured["from"]) == (row["turns"], row["n"], f"ap2 {row['from']}")
             assert measured.get("guess", False) == few
-            assert data["do"][key]["1-4"] == {"steps": row["steps"], "n": 0, "from": measured["from"], "guess": True}
+            assert data["do"][key]["1-4"] == {"turns": row["turns"], "n": 0, "from": measured["from"], "guess": True}
         brings = {f: x for f, x in row.items() if f in script.OUTCOME_FIELDS}
         assert all(data["outcome"][key][home.MEASURED_IN][f] == x for f, x in brings.items())
         if brings:  # what it brings is a guess wherever what it takes is
@@ -323,7 +323,7 @@ def test_what_its_outings_take_is_from_its_own_whole_games():
         assert tuple(bands) == script.LABELS and script.ESTIMATES[key] == tuple(steps for steps, _n in bands.values())
         for label, (steps, n) in bands.items():
             guess = {"guess": True} if n < script.MIN_SAMPLES else {}
-            assert data["do"][key][label] == {"steps": steps, "n": n, "from": "ap2 games", **guess}
+            assert data["do"][key][label] == {"turns": steps, "n": n, "from": "ap2 games", **guess}
 
 
 def test_the_long_visits_are_autoplay_2s_own():
@@ -335,7 +335,7 @@ def test_the_long_visits_are_autoplay_2s_own():
     assert set(home.LONG_VISITS) == {"talk_locked", "dawn"}
     for key, rows in home.LONG_VISITS.items():
         for label, row in rows.items():
-            assert data["do"][key][label] == {"steps": row["steps"], "n": row["n"], "from": "ap2 visits"}
+            assert data["do"][key][label] == {"turns": row["turns"], "n": row["n"], "from": "ap2 visits"}
         assert data["do"][key]["1-4"]["guess"] and "1-4" not in rows
 
 
@@ -350,7 +350,7 @@ def test_the_ships_a_hunt_brings_are_autoplay_2s_own_count():
         "1-4": {"n": 118}, "5-9": {"n": 4, "guess": True}, "10-17": {"n": 0, "guess": True}, "18-25": {"n": 0, "guess": True},
     }  # fmt: skip
     for label in script.LABELS:
-        hunts = home.TURNS / data["do"]["hunt"][label]["steps"]
+        hunts = home.TURNS / data["do"]["hunt"][label]["turns"]
         assert abs(hunts * data["outcome"]["hunt"][label]["ship"] / 1000 - home.BOARDED) < home.BOARDED / 20
         others = {key for key, rows in data["outcome"].items() if rows[label]["ship"]} - {"hunt"}
         assert not others
@@ -362,12 +362,12 @@ def test_a_touch_is_priced_without_its_way_and_a_visit_with_it():
     than the shortest way in. The exploration of the depths is a whole visit
     into them, which nobody measured: a guess in every band."""
     data = json.loads((SCRIPT.parent.parent / "assets" / "data" / "quest_costs.json").read_text(encoding="utf-8"))
-    do, whole = data["do"], script.costs_below.GUESS["explore_depths"]["steps"]
+    do, whole = data["do"], script.costs_below.GUESS["explore_depths"]["turns"]
     for label in script.LABELS:
         for touch in ("mark", "mark_kings"):
-            assert 8 <= do[touch][label]["steps"] < 27  # two keys a member; the Mines' shaft to the rod of Kings
+            assert 8 <= do[touch][label]["turns"] < 27  # two keys a member; the Mines' shaft to the rod of Kings
             assert bool(do[touch][label].get("guess")) == (label != "5-9")
-        assert do["explore_depths"][label] == {"steps": whole, "n": 0, "guess": True} and whole > do["raid"][label]["steps"]
+        assert do["explore_depths"][label] == {"turns": whole, "n": 0, "guess": True} and whole > do["raid"][label]["turns"]
         assert data["risk"]["explore_depths"][label] == {"n": 0, "guess": True}
     ways = tree.load().ways
     assert ways["touch_kings"].cost == "mark_kings" and ways["explore_depths"].cost == "explore_depths"

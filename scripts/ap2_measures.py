@@ -42,7 +42,7 @@ from py_exodus.quest.view import AMBROSIA, DUNGEONS  # noqa: E402
 TREE, COSTS = quest_tree.load(), cost_table.load()
 #: The cost rows that are counted by the visit to the dungeon, not by the errand.
 BY_VISIT = ("raid", "raid_short", "explore_dungeon", "explore_depths")
-#: Those whose steps begin at the very square, the way below ground counted apart.
+#: Those whose turns begin at the very square, the way below ground counted apart.
 AT_THE_SQUARE = ("mark", "mark_kings", "fountain", "dig")
 FIELDS = ("gold", "food", "hp", "exp")
 
@@ -92,10 +92,10 @@ class Games:
             o["cost"] = TREE.ways[o["way"]].cost
         trips = _by_game(o for o in self.outings if o["cost"] == "ambrosia")
         for p in self.rows["place"]:
-            if p["at"][0] == AMBROSIA and p.get("keys") is not None:
+            if p["at"][0] == AMBROSIA:
                 o = next((o for o in trips[p["game"]] if o.get("turn", 0) <= p["turn"] <= o["until"]), None)
                 if o:
-                    o.setdefault("landed", p["keys"])
+                    o.setdefault("landed", p["turn"])
 
     def of(self, *ways: str) -> list[dict]:
         return [o for o in self.outings if o["way"] in ways and o.get("keys")]
@@ -104,21 +104,22 @@ class Games:
         return f"{count / max(1, self.n):,.1f} a game"
 
 
-def own_keys(o: dict) -> int | None:
-    """The keys of an outing at its place, the way there taken off: from
+def own_turns(o: dict) -> int | None:
+    """The game's turns of an outing at its place, the way there taken off: from
     its map's door, or for ``AT_THE_SQUARE`` from its square, or from the
     landing on Ambrosia; where it began on that map already, less the walk the
-    planner reckoned. None: it never got there."""
-    keys, spot = o.get("keys", 0), o.get("spot")
+    planner reckoned. None: it never got there, or the batch is of before
+    2026-12-26, when only the keys were written down on arrival."""
+    turns, spot = o.get("turns", 0), o.get("spot")
     if o["cost"] == "ambrosia":
-        return keys - o["landed"] if "landed" in o else None
+        return min(turns, o["until"] - o["landed"]) if "landed" in o else None
     if not spot:
-        return keys
+        return turns
     if o["cost"] in AT_THE_SQUARE:
-        return keys - o["there"] if "there" in o else None
+        return turns - o["there_turns"] if "there_turns" in o else None
     if spot[0] == SOSARIA or o["at"][0] == spot[0]:
-        return max(0, keys - o.get("walk", 0))
-    return keys - o["door"] if "door" in o else None
+        return max(0, turns - o.get("walk", 0))
+    return turns - o["door_turns"] if "door_turns" in o else None
 
 
 def table(title: str, head: tuple[str, ...], rows: list[tuple]) -> list[str]:
@@ -129,23 +130,23 @@ def table(title: str, head: tuple[str, ...], rows: list[tuple]) -> list[str]:
 
 
 def costs(g: Games) -> list[str]:
-    """quest_costs.json, row by row: the median steps of the outings that
+    """quest_costs.json, row by row: the median turns of the outings that
     were done, and what an outing did to the party, whatever its end."""
     by: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for v in g.rows["visit"]:
         way = TREE.ways.get(v.get("way") or "")
         if way and way.cost in BY_VISIT:
-            by[way.cost, COSTS._band(v["level"])].append(v | {"own": v.get("keys", 0), "result": "done"})
+            by[way.cost, COSTS._band(v["level"])].append(v | {"own": v.get("turns", 0), "result": "done"})
     for o in g.outings:
         if o["cost"] not in BY_VISIT and o.get("keys"):
-            by[o["cost"], COSTS._band(o["level"])].append(o | {"own": own_keys(o)})
-    steps, brings = [], []
+            by[o["cost"], COSTS._band(o["level"])].append(o | {"own": own_turns(o)})
+    turns, brings = [], []
     for (key, band), rows in sorted(by.items()):
         name = f"{key}, to level {COSTS.uppers[band]}"
         own = [r["own"] for r in rows if r["result"] == "done" and r["own"] is not None]
         if own and key in COSTS.do_:
             now, middle = COSTS.do_[key][band], statistics.median(own)
-            steps.append((name, now, f"{middle:,.0f}", f"{pct(own, 90):,.0f}", len(own), off(now, middle, len(own))))
+            turns.append((name, now, f"{middle:,.0f}", f"{pct(own, 90):,.0f}", len(own), off(now, middle, len(own))))
         now = COSTS.outcomes[key][band]
         told = {f: statistics.median([r.get(f, 0) for r in rows]) for f in ("gold", "food", "hp")}
         told |= {"exp": statistics.mean([r.get("exp", 0) for r in rows])}
@@ -156,20 +157,20 @@ def costs(g: Games) -> list[str]:
     for band, now in enumerate(COSTS.rates):
         of = {k: [r for r in by.get((k, band), ()) if r["own"] is not None] for k in dict.fromkeys(earners)}
         # The whole of what it took, the walk there too, is what the gold costs the party.
-        paid = {k: (sum(r.get("gold", 0) for r in rs), sum(r.get("keys", 0) for r in rs), len(rs)) for k, rs in of.items() if rs}
-        for k, (gold, keys, n) in paid.items():
-            rate = 1000 * gold / max(1, keys)
-            exp = 1000 * sum(r.get("exp", 0) for r in of[k]) / max(1, keys)
+        paid = {k: (sum(r.get("gold", 0) for r in rs), sum(r.get("turns", 0) for r in rs), len(rs)) for k, rs in of.items() if rs}
+        for k, (gold, took, n) in paid.items():
+            rate = 1000 * gold / max(1, took)
+            exp = 1000 * sum(r.get("exp", 0) for r in of[k]) / max(1, took)
             rates.append((f"{k}, to level {COSTS.uppers[band]}", now, f"{rate:,.0f}", f"{exp:,.0f}", n))
             if k == "hunt":  # the chests its fights leave are errands of their own
                 chests = [o for c in ("open_cast", "open_hand") for o in by.get((c, band), ()) if o["at"][0] == SOSARIA]
-                gold, keys = (paid[k][i] + sum(o.get(f, 0) for o in chests) for i, f in enumerate(("gold", "keys")))
-                rates.append((f"hunt and the chests of Sosaria, to level {COSTS.uppers[band]}", now, f"{1000 * gold / max(1, keys):,.0f}", "-", n))
+                gold, took = (paid[k][i] + sum(o.get(f, 0) for o in chests) for i, f in enumerate(("gold", "turns")))
+                rates.append((f"hunt and the chests of Sosaria, to level {COSTS.uppers[band]}", now, f"{1000 * gold / max(1, took):,.0f}", "-", n))
     return [
-        *table("Steps of an outing, at its place (quest_costs.json do)", ("row", "now", "measured", "p90", "n", ""), steps),
+        *table("Turns of an outing, at its place (quest_costs.json do)", ("row", "now", "measured", "p90", "n", ""), turns),
         *table("What an outing does: now / measured (quest_costs.json outcome; medians, exp a mean)",
                ("row", *FIELDS, "poisoned in 1000", "died in 1000", "n"), brings),
-        *table("Gold and experience a 1000 keys (gold_per_1000_steps: the best a raid or a hunt pays; raids: from the door in)",
+        *table("Gold and experience a 1000 turns (gold_per_1000_turns: the best a raid or a hunt pays; raids: from the door in)",
                ("row", "gold now", "gold", "exp a member", "n"), rates),
     ]  # fmt: skip
 

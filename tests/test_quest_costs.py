@@ -36,7 +36,7 @@ def test_a_raid_is_not_free():
 
 def test_gold_is_dearer_to_the_weak():
     c = costs.load()
-    assert c.gold_steps(500, 2) > c.gold_steps(500, 7) > 0
+    assert c.gold_turns(500, 2) > c.gold_turns(500, 7) > 0
 
 
 def test_travel_wraps_round_the_world():

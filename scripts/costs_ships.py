@@ -27,7 +27,7 @@ def ships(data: dict, least: int) -> dict:
     fights each band's figure is from: with fewer than ``least``, a guess."""
     for key, rows in data["outcome"].items():
         for label, row in rows.items():
-            hunted = round(1000 * data["do"]["hunt"][label]["steps"] * BOARDED / TURNS)
+            hunted = round(1000 * data["do"]["hunt"][label]["turns"] * BOARDED / TURNS)
             row["ship"] = hunted if key == "hunt" else 0
     counts = {label: FIGHTS.get(label, 0) for label in data["bands"]}
     data["ships"] = {label: {"n": n, **({"guess": True} if n < least else {})} for label, n in counts.items()}

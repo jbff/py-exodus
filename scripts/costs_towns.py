@@ -23,13 +23,13 @@ from __future__ import annotations
 
 LONG_VISITS: dict[str, dict[str, dict[str, int]]] = {
     "talk_locked": {
-        "5-9": {"steps": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
-        "10-17": {"steps": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
-        "18-25": {"steps": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
+        "5-9": {"turns": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
+        "10-17": {"turns": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
+        "18-25": {"turns": 1653, "n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
     },
     "dawn": {
-        "10-17": {"steps": 690, "n": 10, "gold": 0, "food": -84, "hp": -42, "died": 0},
-        "18-25": {"steps": 690, "n": 10, "gold": 0, "food": -84, "hp": -34, "died": 0},
+        "10-17": {"turns": 690, "n": 10, "gold": 0, "food": -84, "hp": -42, "died": 0},
+        "18-25": {"turns": 690, "n": 10, "gold": 0, "food": -84, "hp": -34, "died": 0},
     },
 }
 _OUTCOME = ("gold", "food", "hp", "died")
@@ -44,7 +44,7 @@ def towns(data: dict, least: int) -> dict:
             near = min(rows, key=lambda other: (abs(labels.index(other) - i), labels.index(other)))
             row, n = rows[near], rows.get(label, {"n": 0})["n"]
             guess = {"guess": True} if n < least else {}
-            data["do"].setdefault(key, {})[label] = {"steps": row["steps"], "n": n, "from": "ap2 visits", **guess}
+            data["do"].setdefault(key, {})[label] = {"turns": row["turns"], "n": n, "from": "ap2 visits", **guess}
             brings = {f: row[f] for f in _OUTCOME}
             data["outcome"].setdefault(key, {})[label] = {"exp": 0, "healed": 0, "poisoned": 0, "ship": 0, **brings}
             data["risk"].setdefault(key, {})[label] = {"n": n, **guess}

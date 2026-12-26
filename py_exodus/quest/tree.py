@@ -13,14 +13,14 @@ from pathlib import Path
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, STAT_MOST, TOP_LEVEL, Spell, Status
+from py_exodus.constants import EXP_A_LEVEL, MARK_LEVEL, MAX_PARTY_MEMBERS, SOSARIA, STAT_MOST, TOP_LEVEL, Spell, Status
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import (
     CURE, HEAL, RAISE, RECALL, STATUS_WORDS, chest_gold_hand, chest_gold_spell, fee, healer_prices, rations_eaten,
 )  # fmt: skip
 from py_exodus.quest.view import (
-    Spot, Test, View, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
+    Spot, Test, View, chest_refill, heal_magic, magic_to_set_out, measure, poison_takes, refill_turns, rest_turns,
 )  # fmt: skip
 from py_exodus.special_commands import BRIBE
 
@@ -58,6 +58,7 @@ HEALS = "heals"
 POISON_TOLL = "poison"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
 PER_ASK = (REST, HEALS)
+CHEST_MAGIC = "open_mp"  # the need of the magic for the chest spell
 INDOORS = "indoors"  # the need of a rest in a town, where one turn in four counts
 
 
@@ -280,11 +281,15 @@ class Tree:
         slow = indoors or _on_ambrosia(view)
         return rest_turns(view, self.test_of(asked)) * (AGE_EVERY_OFF_SOSARIA if slow else 1)
 
-    def refills(self, way: Way, view: View, asked: Ask) -> int:
+    def refills(self, way: Way, view: View, asked: Ask, outings: int = 1) -> int:
         """The turns a cast that heals waits for its magic between castings
         (quest/view ``refill_turns``), as long as a rest is where the party
         is. In a town they are priced as outside, like every rest there
-        (``slowed``)."""
+        (``slowed``). And those that bring back what the chest spell takes
+        (quest/view ``chest_refill``), wherever the party stands: four times as
+        many off Sosaria."""
+        if any(a.need == CHEST_MAGIC for a in way.pack):
+            return chest_refill(view, outings) * (1 if view.at.map_id == SOSARIA else AGE_EVERY_OFF_SOSARIA)
         if not any(a.outing == HEALS for a in way.pack):
             return 0
         return refill_turns(view, self.test_of(asked, way)) * (AGE_EVERY_OFF_SOSARIA if _on_ambrosia(view) else 1)

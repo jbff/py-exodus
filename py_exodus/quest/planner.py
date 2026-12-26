@@ -525,8 +525,8 @@ class Planner:
         # which only touches the comparison of costs.
         later = self._left_to_buy(way, ask)
         owed = price + later - self._view.gold if urgent else price * fees + later
-        cost = visits * (steps + self._risk(way, spot)) + self.costs.gold_steps(owed, self._level)
-        cost += self.tree.refills(way, self._view, ask)  # the magic that comes back between castings
+        cost = visits * (steps + self._risk(way, spot)) + self.costs.gold_turns(owed, self._level)
+        cost += self.tree.refills(way, self._view, ask, outings)  # the magic that comes back, between castings or after them
         if cost >= limit:
             return None
         below = path | {way.id}
@@ -636,7 +636,7 @@ class Planner:
         return min(spots, key=lambda s: self._travel(s, way.spot) + self._risk(way, s), default=None)
 
     def _risk(self, way: Way, spot: Spot | None) -> float:  # of the trip there (View.trips) and the way's own stakes, as
-        return self.costs.gold_steps(self._view.trips(way.id, spot) + way.stakes, self._level)  # steps; no end: no way
+        return self.costs.gold_turns(self._view.trips(way.id, spot) + way.stakes, self._level)  # turns; no end: no way
 
     def _at_a_post(self, way: Way, need: str | None = None) -> Spot | None:
         """A place of this way's own kind by the gate where a waiting errand

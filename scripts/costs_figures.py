@@ -9,7 +9,7 @@ import costs_games
 from costs_recordings import BANDS
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
-from py_exodus.constants import MAX_PARTY_MEMBERS, VIEWPORT_TILES
+from py_exodus.constants import MAX_PARTY_MEMBERS
 from py_exodus.quest.costs import DEFAULT_PATH
 
 MIN_SAMPLES = 10
@@ -26,13 +26,11 @@ MIN_SAMPLES = 10
 #: written in the table alone: change them there.
 TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 
-#: Plain estimates, in steps, for what the recordings do not say. Searching,
-#: capturing and the rest are not outings the walkthrough makes; a spell, a
-#: rest or a step is a few keys, and so is ``here``, the counter of a shop in
-#: the town the party is in already.
+#: Plain estimates, in turns, for what the recordings do not say: searching,
+#: capturing and the rest are not outings the walkthrough makes.
 ESTIMATES = {
-    "cast": 6, "dig": 150, "set_out": 400,
-    "step": 1, "wait": 1, "castle": 400, "dawn": 150, "here": 10,
+    "set_out": 400,
+    "step": 1, "wait": 1, "castle": 400, "dawn": 150,
     "hunt": 150, "raid": 400,
     "fight": 12,
 }
@@ -40,37 +38,31 @@ ESTIMATES = {
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal", "rest_heal_town", "rest_town")
-ESTIMATES |= {key: row["steps"] for key, row in costs_below.BELOW.items() if "steps" in row}  # as Autoplay 2.0 makes them
-ESTIMATES |= {key: tuple(steps for steps, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
-ESTIMATES |= {key: row["steps"] for key, row in costs_below.GUESS.items()}
-#: A chest in sight: the walk to it, at most half the screen across, and the
-#: spell or the G.
-_CHEST_WALK = VIEWPORT_TILES // 2
-ESTIMATES |= {"open_cast": ESTIMATES["cast"] + _CHEST_WALK, "open_hand": ESTIMATES["step"] + _CHEST_WALK}
+ESTIMATES |= {key: row["turns"] for key, row in costs_below.BELOW.items() if "turns" in row}  # as Autoplay 2.0 makes them
+ESTIMATES |= {key: tuple(turns for turns, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
+ESTIMATES |= {key: row["turns"] for key, row in costs_below.GUESS.items()}
 #: The healer the table assumes, by band: their magic, and a member's HP.
 _HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))
 
 
-def _cast_heal(magic: int, hp: int) -> tuple[int, int]:
+def _cast_heal(magic: int, hp: int) -> int:
     """Casting until the magic is out: SANCTU MANI while it can be cast, then
     SANCTU, each healing its average. What it heals, in hundredths of a
-    member's HP, and the steps of the spells. The turns that bring the magic
+    member's HP. The turns that bring the magic
     back are the planner's (quest/tree ``refills``), not the table's."""
-    left, casts, healed = magic, 0, 0.0
+    left, healed = magic, 0.0
     for spell in healing_spells(hp):  # as badly hurt as can be
         while left >= spell.cost:
-            left, casts, healed = left - spell.cost, casts + 1, healed + sum(PRAYER_HEALS[spell]) / 2
-    return round(100 * healed / hp), casts * ESTIMATES["cast"]
+            left, healed = left - spell.cost, healed + sum(PRAYER_HEALS[spell]) / 2
+    return round(100 * healed / hp)
 
 
-_CAST_HEAL = [_cast_heal(magic, hp) for magic, hp in _HEALER]
-ESTIMATES["cast_heal"] = tuple(steps for _healed, steps in _CAST_HEAL)
 #: What one outing heals, in hundredths of a member's HP, added up over the
 #: members, by band: worked out from the game's rules, not measured.
 #: cast_heal: as ``_cast_heal``. A healer's heal makes one member whole, a
 #: fountain every member. A rest heals all it is asked for (RESTS).
 HEALED = {
-    "cast_heal": tuple(healed for healed, _steps in _CAST_HEAL),
+    "cast_heal": tuple(_cast_heal(magic, hp) for magic, hp in _HEALER),
     "town": (100,) * len(BANDS),
     "fountain": (100 * MAX_PARTY_MEMBERS,) * len(BANDS),
 }
@@ -84,7 +76,7 @@ HEALED = {
 #: gold a step stays as the recordings give it. A median, where the other
 #: rows of band 1-4 are medians of all outings (the recordings) or means
 #: (OPENING).
-HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
+HUNT_FIRST_FIGHT = {"turns": 48, "n": 2173}
 
 #: A record, not applied (the user, 2026-12-18): the planner stays on the
 #: guessed table until it has the pieces these figures need (food against a
@@ -102,7 +94,7 @@ HUNT_FIRST_FIGHT = {"steps": 48, "n": 2173}
 #: fell to a quarter of the HP or less) and ``died`` go to the game on
 #: paper too, for every key here. ``rate``: the hunt's gold a thousand
 #: steps, all its gold over all its steps; it is the band's
-#: ``gold_per_1000_steps``. Fewer than MIN_SAMPLES outings and the guess
+#: ``gold_per_1000_turns``. Fewer than MIN_SAMPLES outings and the guess
 #: stays. A rest's length is the game's (RESTS): what a measured rest did
 #: (579 turns: 17 hundredths healed, 50 rations eaten, 7 poisoned and 27
 #: died in 1000) is a record here, not its length.
@@ -114,14 +106,14 @@ PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
     "hunt": {"n": 4808, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
              "hurt": 95, "rate": 495},
-    "town": {"n": 1764, "steps": 70, "gold": 0, "food": -9, "hp": -21, "exp": 0, "poisoned": 20, "died": 47,
+    "town": {"n": 1764, "turns": 70, "gold": 0, "food": -9, "hp": -21, "exp": 0, "poisoned": 20, "died": 47,
              "hurt": 79},
-    "rest": {"n": 60, "steps": 13, "gold": 0, "food": -2, "hp": -7, "exp": 0, "poisoned": 0, "died": 17, "hurt": 0},
-    "rest_heal": {"n": 150, "steps": 160, "gold": 0, "food": -14, "hp": 10, "exp": 0, "poisoned": 2, "died": 7,
+    "rest": {"n": 60, "turns": 13, "gold": 0, "food": -2, "hp": -7, "exp": 0, "poisoned": 0, "died": 17, "hurt": 0},
+    "rest_heal": {"n": 150, "turns": 160, "gold": 0, "food": -14, "hp": 10, "exp": 0, "poisoned": 2, "died": 7,
                   "hurt": 0, "healed": 5},
-    "cast_heal": {"n": 629, "steps": 7, "gold": 0, "food": 0, "hp": 33, "exp": 0, "poisoned": 2, "died": 6, "hurt": 0,
+    "cast_heal": {"n": 629, "turns": 7, "gold": 0, "food": 0, "hp": 33, "exp": 0, "poisoned": 2, "died": 6, "hurt": 0,
                   "healed": 15},
-    "sell": {"n": 49, "steps": 58, "gold": 0, "food": -4, "hp": -76, "exp": 0, "poisoned": 0, "died": 286, "hurt": 0},
+    "sell": {"n": 49, "turns": 58, "gold": 0, "food": -4, "hp": -76, "exp": 0, "poisoned": 0, "died": 286, "hurt": 0},
 }
 #: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
 #: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
@@ -153,8 +145,8 @@ OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
 NOTE = (
     "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by "
     "scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) "
-    "and two sets of discovery games (200). Costs are steps. do: the median "
-    "steps of one outing by level band (the second-lowest living member's), n "
+    "and two sets of discovery games (200). Costs are the game's turns. do: the median "
+    "turns of one outing by level band (the second-lowest living member's), n "
     "the outings measured; a band with fewer than 10 takes the nearest band's "
     "figure, or a plain estimate where the recordings say nothing, and is "
     "marked guess; from: discovery marks a figure measured in discovery games "
@@ -170,7 +162,7 @@ NOTE = (
     "game's rules (HEALED in the script); "
     "poisoned and died are outings in 1000 in which someone was newly "
     "poisoned or died, for hunt, raid and mark taken from discovery games "
-    "(risk: how many outings that is, by band). gold_per_1000_steps: the best "
+    "(risk: how many outings that is, by band). gold_per_1000_turns: the best "
     "a raid or hunt earned in the band, in Autoplay 2.0's own games. gates: where a map opens on Sosaria; sea: no walk "
     "there from the start, so a ship or a moongate. travel: way_out is the steps added for a place on Sosaria "
     "from inside Ambrosia while the hands know no way to its way out, the middle of the 8 such visits in 200 "
@@ -181,11 +173,11 @@ NOTE = (
     "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
     "the hit points one takes from the party (scripts/fights_below.py). from: ap2 marks the hunt "
     "at levels 1-4, the steps to its first fight in Autoplay 2.0's own games "
-    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 100 whole games of its own, "
-    "by band (Ambrosia, exploring, talking, a fountain, a town, selling, the short raid and its gold: "
-    "scripts/costs_games.py), and lighting a torch. from: ap2 games, ap2 rig, ap2 rods and ap2 trials "
+    "(HUNT_FIRST_FIGHT in the script). from: ap2 games marks what its outings took in 600 and 100 whole games of its own, "
+    "by band (spells, chests, a fountain, a torch, digging, a town, a shop's counter, selling, talking, Ambrosia, "
+    "exploring, the short raid and its gold, and the best rate of gold: scripts/costs_games.py). from: ap2 rig, ap2 rods and ap2 trials "
     "mark the trips below ground as Autoplay 2.0 makes them (the Marks, "
-    "what else a short raid brings, lighting a torch, leaving), measured in band "
+    "what else a short raid brings, leaving), measured in band "
     "5-9 in its real games, with the dungeon day's party, or in the day's "
     "trials, and a guess from there in the other bands (scripts/costs_below.py); "
     "what such a row brings is marked in risk, with how many outings it is from. "

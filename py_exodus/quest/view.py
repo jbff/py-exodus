@@ -487,6 +487,18 @@ def _members_refill(members: tuple[Member, ...], test: Test) -> int:
     return math.ceil(max(0, magic - max(healer.mp, heal_magic(view, test))) / healer.mp_a_turn)
 
 
+def chest_refill(view: View, chests: int) -> int:
+    """Turns that age the party which bring back the magic the chest spell
+    takes for so many ``chests``, but for what whoever casts it lacks for the
+    first: that is a rest's, and priced as one."""
+    cost = Spell.APPAR_UNEM.cost
+    casters = [(min(m.mp, cost), m.mp_a_turn) for m in view.members if m.alive and m.can_open]
+    if not casters:
+        return 0
+    held, a_turn = max(casters)
+    return math.ceil((chests * cost - (cost - held)) / a_turn)
+
+
 def poison_takes(view: View, outside: int, inside: int) -> int:
     """The percent of their most HP the poison takes from the poisoned, the
     most any of them loses, in ``outside`` turns on Sosaria and ``inside``

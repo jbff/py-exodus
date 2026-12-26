@@ -696,7 +696,7 @@ def test_sharing_out_the_food_costs_what_is_still_to_be_bought_after_it(p, full)
     share, few, many = (p.tree.ways["share_food"], Ask("food", 70), Ask("food", 200))
     p._look(replace(v, gold=0), full)
     cheap, dear = (p._plan(share, ask, frozenset(), 0, None).cost for ask in (few, many))
-    assert dear - cheap == pytest.approx(p.costs.gold_steps(p._left_to_buy(share, many), 2)) and dear > cheap
+    assert dear - cheap == pytest.approx(p.costs.gold_turns(p._left_to_buy(share, many), 2)) and dear > cheap
 
 
 def test_in_an_emergency_what_waits_gives_place_to_a_cheaper_way_that_lacks_nothing(t, c, full):
@@ -1113,10 +1113,10 @@ def test_the_healer_is_one_visit_and_a_fee_for_each(t, c, hurt):
     visit = min(c.travel(v.at, s) for s in book.spots("healer")) + c.do("town", TOP_LEVEL)
     assert plan.gold == FEE * hurt
     if hurt == 1:
-        assert plan.cost == visit + c.gold_steps(FEE, TOP_LEVEL) and plan.shop == []
+        assert plan.cost == visit + c.gold_turns(FEE, TOP_LEVEL) and plan.shop == []
     else:  # the gold for the others first
         assert [a for a, _ in plan.shop] == [Ask("gold", FEE * hurt)]
-        assert plan.cost == visit + c.gold_steps(FEE * hurt, TOP_LEVEL) + plan.shop[0][1].cost
+        assert plan.cost == visit + c.gold_turns(FEE * hurt, TOP_LEVEL) + plan.shop[0][1].cost
 
 
 def no_fountains(book=None):
@@ -2111,12 +2111,12 @@ def test_gold_in_hand_is_free_to_an_emergency_and_to_nothing_else(p, t, c):
         p.now(v, book)
         dying = next(e for e in t.emergencies if e.id == "dying")
         plan = p._plan(t.ways["pay_heal"], Ask("hp", p.tree.fit, "living"), frozenset(), 1000, dying)
-        assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_steps(fees, TOP_LEVEL)
+        assert plan.cost == p._steps(t.ways["pay_heal"], plan.spot) + c.gold_turns(fees, TOP_LEVEL)
     p = Planner(t, c)
     v = grown(level=TOP_LEVEL, gold=500, torches=0)
     p.now(v, book)
     plan = p._plan(t.ways["buy_torches"], Ask("torches", TORCHES), frozenset(), 500, None)
-    assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_steps(TORCHES * PIECE["torch"], TOP_LEVEL)
+    assert plan.cost == p._steps(t.ways["buy_torches"], plan.spot) + c.gold_turns(TORCHES * PIECE["torch"], TOP_LEVEL)
 
 
 def test_no_second_visit_to_the_town_the_party_is_in(p, t, c, full):
@@ -2615,7 +2615,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         outings = max(1, math.ceil(short_of / brings)) if piece else 1
         fee = price * heads  # not urgent: the gold in hand is not free
         outings = 1 if way.each else outings
-        own = outings * (min(near, default=0) + length) + p.costs.gold_steps(fee, level)
+        own = outings * (min(near, default=0) + length) + p.costs.gold_turns(fee, level)
         own += p.tree.refills(way, v, ask)
         cost = own + sum(f[0] for _, f in found)
         if cost == math.inf:

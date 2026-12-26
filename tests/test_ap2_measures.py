@@ -1,5 +1,5 @@
 """The report on Autoplay 2.0's settings (scripts/ap2_measures.py): what an
-outing's own steps are, and that every setting is in its list."""
+outing's own turns are, and that every setting is in its list."""
 import json
 import re
 import sys
@@ -16,7 +16,7 @@ DOC = (ROOT / "docs" / "analysis" / "ap2-tunables.md").read_text(encoding="utf-8
 
 
 def outing(way, **what):
-    return {"kind": "outing", "way": way, "level": 1, "result": "done", "at": [0, 44, 20, 0], "until": 90, "keys": 50, **what}
+    return {"kind": "outing", "way": way, "level": 1, "result": "done", "at": [0, 44, 20, 0], "until": 90, "keys": 70, "turns": 50, **what}
 
 
 def batch(folder, *rows, end="reached", seed=1):
@@ -25,14 +25,16 @@ def batch(folder, *rows, end="reached", seed=1):
     return ap2_measures.Games([folder])
 
 
-def test_an_outings_own_steps_are_without_the_way_there(tmp_path):
-    town = outing("grocer", spot=[5, 9, 9, 0], walk=30, door=35)
+def test_an_outings_own_turns_are_without_the_way_there(tmp_path):
+    town = outing("grocer", spot=[5, 9, 9, 0], walk=30, door=45, door_turns=35)
     counter = outing("grocer", spot=[5, 9, 9, 0], at=[5, 1, 1, 0], walk=10)
     hunt = outing("hunt", spot=[0, 48, 23, 0], walk=20)
     never = outing("grocer", spot=[5, 9, 9, 0], walk=30)
     rest = outing("rest")
-    games = batch(tmp_path, town, counter, hunt, never, rest)
-    assert [ap2_measures.own_keys(o) for o in games.outings] == [15, 40, 30, None, 50]
+    shrine = outing("ambrosia_cards", spot=[0, 12, 5, 0], turn=0)
+    landing = {"kind": "place", "turn": 60, "at": [ap2_measures.AMBROSIA, 6, 6, 0]}
+    games = batch(tmp_path, town, counter, hunt, never, rest, shrine, landing)
+    assert [ap2_measures.own_turns(o) for o in games.outings] == [15, 40, 30, None, 50, 30]
 
 
 def test_the_report_sets_the_measure_beside_the_setting(tmp_path):

@@ -21,7 +21,7 @@ round in circles) and writes a file a game, seedNNN.jsonl, a line each:
 - ``outing``, ``visit``: what each errand and each visit to a dungeon did to
   the party, against what the planner reckoned (ap2_records.Outings and
   Visits), written at the end; what is 0 or none is left out, but
-  for the keys it took to arrive;
+  for the keys and turns it took to arrive;
 - ``mark``: every 500 keys, a digest of all the game has come to since its
   beginning: the party after every key, and the dice;
 - ``end``: how it ended, the turn, what was had when, the seconds it took,
@@ -78,7 +78,7 @@ from py_exodus.screens.combat_screen import CombatScreen  # noqa: E402
 from py_exodus.state_machine import StateMachine  # noqa: E402
 
 EVERY_TURNS, EVERY_KEYS = 100, 500
-ARRIVED = ("door", "there")  # 0 there is on the spot at once; none is never
+ARRIVED = ("door", "there", "door_turns", "there_turns")  # 0 there is on the spot at once; none is never
 #: Discovery wins have taken up to 221,000 turns (2026-12-23).
 MOST_TURNS = 300_000
 ENDS = {"WON": "reached", "WIPED": "dead"}  # the old autoplay's words for them; any other is "neither"

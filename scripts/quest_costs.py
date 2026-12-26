@@ -109,7 +109,7 @@ def _per_thousand(count: int, n: int) -> int:
 def _row(os: list[Outing]) -> dict:
     n = len(os)
     return {
-        "steps": _median([o.steps for o in os]),
+        "turns": _median([o.steps for o in os]),
         "outcome": {
             "gold": _median([o.gold for o in os]),
             "food": _median([o.food for o in os]),
@@ -135,7 +135,7 @@ def _nearest(good: Iterable[int], b: int) -> int:
 
 
 def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
-    """``do``, ``outcome``, ``risk`` and ``gold_per_1000_steps`` from the
+    """``do``, ``outcome``, ``risk`` and ``gold_per_1000_turns`` from the
     walkthrough's outings and (optional) discovery games'."""
     mw, md = _measure(walk), _measure(disc)
 
@@ -163,9 +163,9 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 n = src["n"] if band == b else n
             else:
                 steps = ESTIMATES.get(key, 0)  # none for a rest: it keeps no steps
-                src = {"steps": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
+                src = {"turns": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
                 from_disc = False
-            entry: dict = {"steps": src["steps"], "n": n}
+            entry: dict = {"turns": src["turns"], "n": n}
             if n < MIN_SAMPLES:
                 entry["guess"] = True
             if from_disc:
@@ -182,7 +182,7 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 outcome[key][LABELS[b]]["poisoned"] = src["poisoned"]
                 outcome[key][LABELS[b]]["died"] = src["died"]
             risk.setdefault(key, {})[LABELS[b]] = {"n": n, **({"guess": True} if n < MIN_SAMPLES else {})}
-    return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_steps": _gold_rates(do, outcome)}
+    return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_turns": _gold_rates(do, outcome)}
 
 
 def opening(data: dict) -> dict:
@@ -199,11 +199,11 @@ def opening(data: dict) -> dict:
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
-        if "steps" in row and key not in RESTS:  # the hunt's have one home: HUNT_FIRST_FIGHT
-            data["do"][key][label] = {"steps": row["steps"], "n": row["n"], "from": "opening"}
+        if "turns" in row and key not in RESTS:  # the hunt's have one home: HUNT_FIRST_FIGHT
+            data["do"][key][label] = {"turns": row["turns"], "n": row["n"], "from": "opening"}
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
         data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
-    data["gold_per_1000_steps"] = {**_gold_rates(data["do"], data["outcome"]), label: OPENING["hunt"]["rate"]}
+    data["gold_per_1000_turns"] = {**_gold_rates(data["do"], data["outcome"]), label: OPENING["hunt"]["rate"]}
     return data
 
 
@@ -213,7 +213,7 @@ def _gold_rates(do: dict, outcome: dict) -> dict:
     rates: dict[int, int] = {}
     for b, label in enumerate(LABELS):
         found = [
-            1000 * outcome[k][label]["gold"] // do[k][label]["steps"]
+            1000 * outcome[k][label]["gold"] // do[k][label]["turns"]
             for k in ("hunt", "raid")
             if not do[k][label].get("guess") and outcome[k][label]["gold"] > 0
         ]
@@ -275,7 +275,7 @@ def _moons(data: dict) -> dict:
     """The rows of MOONS, a guess in every band, and nothing they bring."""
     for key, steps in MOONS.items():
         for label in data["bands"]:
-            data["do"].setdefault(key, {})[label] = {"steps": steps, "n": 0, "guess": True}
+            data["do"].setdefault(key, {})[label] = {"turns": steps, "n": 0, "guess": True}
             data["outcome"].setdefault(key, {})[label] = {**dict.fromkeys(OUTCOME_FIELDS, 0), "healed": 0}
     return data
 

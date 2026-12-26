@@ -10,7 +10,7 @@ from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
 from py_exodus.quest import tree
 from py_exodus.quest.from_game import view_of
-from py_exodus.quest.view import Member, Spot, Test, View, heal_magic, measure, refill_turns, rest_turns, shortfall
+from py_exodus.quest.view import Member, Spot, Test, View, chest_refill, heal_magic, measure, refill_turns, rest_turns, shortfall
 from tests.quest_helpers import FIT, member, view
 
 
@@ -359,3 +359,12 @@ def test_the_wait_between_castings_is_for_the_magic_the_healer_does_not_hold():
     assert wait(650, 20) == 5 * one - 20  # what it holds counts
     assert wait(650, 0) == wait(650, 25)  # the rest that fills it first is another errand's price
     assert wait(650, 25, heals=False) == wait(650, 5, max_mp=5) == 0  # nobody casts at all
+
+
+@pytest.mark.parametrize("mp, chests, turns", [(0, 1, 0), (3, 1, 3), (5, 1, 5), (20, 1, 5), (0, 3, 10), (20, 3, 15)])
+def test_a_chest_spells_magic_is_counted_once(mp, chests, turns):
+    """What the caster lacks for the first chest is the rest's before it."""
+    caster = Member(level=1, hp=100, max_hp=100, mp=mp, max_mp=20, food=100, can_open=True)
+    assert chest_refill(View(members=(caster,)), chests) == turns
+    assert chest_refill(View(members=(replace(caster, mp_a_turn=2),)), 1) == -(-min(mp, 5) // 2)
+    assert chest_refill(View(members=(replace(caster, can_open=False),)), chests) == 0

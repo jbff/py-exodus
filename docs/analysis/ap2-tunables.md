@@ -67,7 +67,7 @@ The values are not kept up to date here: the script reads them where they live
 
 By band of levels. The old autoplay's games gave most of it, and those play
 otherwise than Autoplay 2.0; the script sets every row beside what the new
-games did, in steps and in gold, food, HP, experience, poison and deaths.
+games did, in turns and in gold, food, HP, experience, poison and deaths.
 
 | setting | from | logged |
 |---|---|---|
@@ -75,18 +75,20 @@ games did, in steps and in gold, food, HP, experience, poison and deaths.
 | raid | old in every band; to level 4 a guess | new |
 | raid_short | steps and gold: measured in its own games, 2026-12-25; the rest 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
 | mark, mark_kings | measured: 90 and 30 trials, one band; the rest guesses | new |
-| fight, dig | old; dig in one band | new |
-| fountain | steps: measured in its own games, 2026-12-25; what it brings: 134 errands, one band | new |
-| light_torch, leave | measured: 168 errands and 5 trials, one band | new |
-| town, talk, sell, ambrosia, explore, explore_dungeon | steps: measured in its own games, 2026-12-25; what they do to the party: old, sell a guess | new |
+| fight | old | new |
+| fountain | turns: measured in 600 of its own games, 2026-12-26; what it brings: 134 errands, one band | new |
+| leave | measured: 5 trials, one band | new |
+| town, talk, sell | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: old, sell a guess | new |
+| ambrosia, explore, explore_dungeon | keys: measured in its own games, 2026-12-25; what they do to the party: old | new |
 | explore_depths | steps: 1,834, measured: the median of 73 won discovery games (it was a guessed 658); what it does to the party: a guess, the old autoplay's trips to the rods | new |
 | talk_locked, dawn | measured: 20 and 10 trials a band; talk_locked a 90th percentile on purpose | new |
-| cast_heal | the casting: measured in its own games, 2026-12-25; the wait for its magic is the game's own rule, added at the look | new |
-| cast, here, step, wait, open_cast, open_hand | guess, or worked out from the game's rules | new |
+| cast_heal | the casting: a turn, measured in 600 of its own games, 2026-12-26; the wait for its magic is the game's own rule, added at the look | new |
+| cast, open_cast, open_hand, light_torch, dig, here | turns: measured in 600 of its own games, 2026-12-26 | new |
+| step, wait | one turn, the game's rule | new |
 | set_out, castle | guess | new |
 | gate, explore_gate, dawn_gate | worked out from the moons, not a choice | new |
 | ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
-| gold_per_1000_steps | measured in its own games, 2026-12-25 | new |
+| gold_per_1000_turns | measured in 600 of its own games, 2026-12-26 | new |
 | travel: sea | 100, guess | new |
 | travel: way_out, from inside Ambrosia with no way home known | 1,800, measured: the middle of 8 visits in 200 discovery games | new |
 | travel: level, only where the way below is not known | 20, guess | *play* |
