@@ -74,10 +74,11 @@ BRINGS = {
 }  # fmt: skip
 #: ``gold_per_1000_turns``: the most an outing earned there, all the gold over
 #: all the turns. To level 4 that is a hunt, its walk and the chests of its own
-#: fights counted in; to level 9 a short raid, and above it a long one, from
-#: the dungeon's door in. In 1,000 turns the others earned: hunts 1,773, 3,104
-#: and 2,546 from level 5 on, short raids 3,576 and 3,687 from level 10 on.
-GOLD_RATE = {"1-4": 930, "5-9": 2969, "10-17": 4748, "18-25": 4776}
+#: fight counted in, with a fight that breaks in while one is opened and what
+#: that leaves; to level 9 a short raid, and above it a long one, from the
+#: dungeon's door in. In 1,000 turns the others earned: hunts 414, 476 and 231
+#: from level 5 on, short raids 3,576 and 3,687 from level 10 on.
+GOLD_RATE = {"1-4": 678, "5-9": 2969, "10-17": 4748, "18-25": 4776}
 
 
 def games(data: dict, least: int) -> dict:
