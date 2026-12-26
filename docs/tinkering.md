@@ -5,6 +5,7 @@ py-exodus can play itself, thousands of games over, without a window. Everything
 This guide is for people who want to poke at the code. To play the game, see the [README](../README.md). To see the tools at work first, watch the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw) (4 minutes).
 
 - [Setting up](#setting-up)
+- [Which autoplay a tool is for](#which-autoplay-a-tool-is-for)
 - [Play a hundred games](#play-a-hundred-games)
 - [Summarize a batch](#summarize-a-batch)
 - [Compare two batches](#compare-two-batches)
@@ -28,19 +29,69 @@ uv sync
 
 Run every command below from the repository's folder. Your own save is safe: batches, moments, tests and the examples use folders of their own. The exceptions are `scripts/reset_new_game.py` and the party generators' `--apply`, which are meant to change it.
 
+## Which autoplay a tool is for
+
+There are two autoplays, and most tools work with only one of them:
+
+- **Autoplay 2.0** is the game's default. Its code is in `py_exodus/quest/`, `hands/` and `player/`. Its plans and costs are data you can change: see [Autoplay 2.0's data files](autoplay-2-data.md).
+- **Autoplay 1.0** came with py-exodus 1.0. Its code is in `py_exodus/autoplay/`.
+
+| To | Autoplay 2.0 | Autoplay 1.0 |
+|---|---|---|
+| Play a batch | `scripts/ap2_batch.py play` | `python -m py_exodus.autoplay.batch` |
+| Summarize a batch | `scripts/ap2_batch.py wipes`, `scripts/ap2_measures.py` | `scripts/autoplay_atlas.py` |
+| Compare two batches | No tool yet. `scripts/ap2_batch.py same` only says which games are identical. | `examples/compare_batches.py` |
+| Read one game | A batch's game: open its file. A game you recorded: `examples/read_trace.py` | `examples/read_trace.py` |
+| Step into a game | `scripts/ap2_moment.py` | `python -m py_exodus.autoplay.moment` |
+| Film a game | `examples/film_game.py` | `examples/film_game.py --autoplay 1.0` |
+| Play without the game, on paper | `scripts/quest_paper.py` | None |
+| Watch the ambush | No version yet | `examples/ambush.py` |
+
+**The two kinds of batch don't mix.** They write different files, and the summary, comparison and reading tools for Autoplay 1.0's can't read Autoplay 2.0's. They also count differently: Autoplay 1.0's batches in *steps* (keys, waits and the rounds of a fight), Autoplay 2.0's in the game's *turns*. To set the two autoplays side by side, play both with `ap2_batch.py`, the old one with `--ap1`: then both are counted in turns.
+
+The lists under [Every script](#every-script) say the same of each script and example.
+
 ## Play a hundred games
 
+**With Autoplay 2.0:**
+
 ```
-uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 8 --out-dir traces/mine
+uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 8 --out traces/ap2-mine
 ```
 
 Each seed is one whole game: the real game and its autoplay, without the drawing and the waiting. A line is printed as each game ends:
 
 ```
+seed 4: reached, turn 41,021, 89.4 s
+```
+
+`reached` is a game won, here at the game's turn 41,021 after a minute and a half of computing. `dead` is a party wiped out, and `neither` a game that got stuck or ran out of turns. The totals come at the end.
+
+| Option | Effect |
+|---|---|
+| `--seeds` | `7`, or `0-99` |
+| `--workers` | Games played at once. Give it up to one per processor core. |
+| `--out` | Where the games go, one file per seed (`seed007.jsonl`) |
+| `--turns` | When to give up on a game |
+| `--discovery` | Play in discovery mode |
+| `--party randomish` | A sensible random party for each seed. It is the only other party these batches have. |
+| `--ap1` | Autoplay 1.0 plays instead, written down the same way |
+
+A batch that was cut off goes on where it stopped: a seed whose game has ended is not played again. So give each kind of batch a folder of its own.
+
+**With Autoplay 1.0:**
+
+```
+uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 8 --out-dir traces/mine
+```
+
+It prints a line for each game too:
+
+```
 {'seed': 8, 'outcome': 'WON@58244', 'secs': 61.4, 'lv': [25, 25, 25, 25], 'gold': 13047, 'living': 4}
 ```
 
-That game was won at autoplay's 58,244th step (a step is a key pressed), after about a minute of computing.
+That game was won at autoplay's 58,244th step, after about a minute of computing.
 
 | Outcome | Meaning |
 |---|---|
@@ -58,11 +109,25 @@ That game was won at autoplay's 58,244th step (a step is a key pressed), after a
 | `--discovery` | Play in discovery mode |
 | `--party-file`, `--random-party`, `--truly-random-party`, `--party-seed` | Other parties: see [Choose a party](#choose-a-party) |
 
-**A seed replays the same game** every time, as long as the code is the same. That is what makes the rest of this guide possible. It holds for batches only: the game in a window runs by the clock, so it goes differently each time.
+**A seed replays the same game** every time, with either autoplay, as long as the code and the data files are the same. That is what makes the rest of this guide possible. It holds for batches only: the game in a window runs by the clock, so it goes differently each time.
 
 **Don't edit the code while a batch runs.** The workers can load your half-made change. To keep working meanwhile, run the batch from a second checkout (`git worktree add ../py-exodus-batch`).
 
 ## Summarize a batch
+
+**Autoplay 2.0:** `wipes` counts how the games ended, and groups the lost ones by what killed the party and what it was doing. It takes several folders at once.
+
+```
+uv run python scripts/ap2_batch.py wipes traces/ap2-mine
+```
+
+`ap2_measures.py` sets each of Autoplay 2.0's numbers beside what the games measured: what an errand really took against what the planner reckoned, food and torches packed against what was used, and so on. A `*` marks a row with 30 cases or more that is off by half or more: a place to look first.
+
+```
+uv run python scripts/ap2_measures.py traces/ap2-mine
+```
+
+**Autoplay 1.0:**
 
 ```
 uv run python scripts/autoplay_atlas.py traces/mine --list
@@ -83,9 +148,13 @@ share of steps by goal (incl. combat): GRIND_AND_LEVEL=71%, AMBROSIA_CARDS_SHRIN
 
 `--list` adds a line for each seed. `--seed-min` and `--seed-max` look at some of them.
 
+It also reads games you recorded yourself, by either autoplay ([Read one game](#read-one-game)). In a batch of Autoplay 2.0's it finds nothing: `no traces`.
+
 ## Compare two batches
 
-Did a change help? Play the same seeds before and after it, then:
+Did a change help? Play the same seeds before and after it.
+
+**Autoplay 1.0:**
 
 ```
 uv run python examples/compare_batches.py traces/before traces/after
@@ -105,9 +174,17 @@ uv run python examples/compare_batches.py traces/before traces/after
 
 The total moved by one, but five games changed sides. Be careful with that: a change in the code also changes the dice from that point on, so some seeds flip by luck alone. Look at what happened in the flipped games before you blame or thank the change, and play 100 seeds or more before you trust a small difference.
 
+**Autoplay 2.0:** `compare_batches.py` has no version for it yet, and finds `0 seeds in both` in its batches. Run `wipes` on each folder and compare the totals. To check that a change made *no* difference, such as a tidied function, ask whether the games are the same, key for key:
+
+```
+uv run python scripts/ap2_batch.py same traces/before traces/after
+```
+
 ## Read one game
 
-A trace is a gzipped text file with one JSON object on each line. `examples/read_trace.py` turns one into a story:
+**A game of Autoplay 2.0's batches** is a plain text file with one JSON object on each line, and no tool to retell it. The `kind` field says what each line is: `errand` lines tell the story, with `why` in words, and `fight`, `death` and `end` lines the rest. The full list is at the top of `scripts/ap2_batch.py`.
+
+**A trace** is what Autoplay 1.0's batches write, and what the game itself records, whichever autoplay plays. It is a gzipped text file, also with one JSON object on each line. `examples/read_trace.py` turns one into a story:
 
 ```
 uv run python examples/read_trace.py traces/mine/trace_7.jsonl.gz
@@ -141,38 +218,49 @@ In `s` and `r` lines, `src` is `A` for a key autoplay pressed and `M` for yours,
 
 The full description is at the top of `py_exodus/autoplay/tracer.py`.
 
-**Record your own games** with `uv run exodus --trace`, or turn on **Record Game Trace** in the game's Settings.
+**Record your own games** with `uv run exodus --trace`, or turn on **Record Game Trace** in the game's Settings. It works with both autoplays and with your own play.
 
-**Film it.** `examples/film_game.py` plays the same seed again and writes what it sees to a video, from any point to any other. It needs `ffmpeg`, and the same party options as the batch had. For a game of these batches, give `--autoplay 1.0`; `--from` and `--to` are then the trace's steps. Without it the film is of Autoplay 2.0's game of the seed (`scripts/ap2_batch.py`), and they are the game's turns:
+**Film it.** `examples/film_game.py` plays a batch's seed again and writes what it sees to a video, from any point to any other. It needs `ffmpeg`. It films either autoplay:
+
+- **Autoplay 2.0** unless you say otherwise. `--from` and `--to` are the game's turns. For a batch with `--party randomish`, give `--random-party`.
+- **Autoplay 1.0** with `--autoplay 1.0`. `--from` and `--to` are the trace's steps. `--party-file`, `--random-party` and `--truly-random-party` work as in the batch.
 
 ```
+uv run python examples/film_game.py 7 game.mp4 --from 5000 --to 6000
 uv run python examples/film_game.py 7 game.mp4 --autoplay 1.0 --from 5000 --to 6000
 ```
 
 ## Step into a game
 
-```
-uv run python -m py_exodus.autoplay.moment --seed 43290 --discovery --play
-```
+Take a batch's game over at the moment it went wrong. There is a tool for each autoplay.
 
-This replays a batch seed up to its first death, saves it there and opens the game: choose **Journey Onward** and you are in charge. It stops at the first moment the party stands on Sosaria's surface.
-
-| Option | Effect |
-|---|---|
-| `--step N` | Stop at step N instead of the first death |
-| `--play` | Open the game at once. Without it the moment is only saved. |
-| `--resume` | Go on with the last moment you played |
-| `--max-steps` | How long to look for the moment |
-
-It takes the batch's party options too. Give it the same ones the batch had, or it will be a different game. Moments are kept under `traces/moments`.
-
-For a seed of Autoplay 2.0's batches (`scripts/ap2_batch.py`) there is a tool of its own, used the same way:
+**Autoplay 2.0:**
 
 ```
 uv run python scripts/ap2_moment.py --seed 913 --discovery --play
 ```
 
-It plays the batch's game, key for key, tells of the first death (who, of what, where, on which errand) and opens the game with `--autoplay-version 2.0`, so `F9` gives the party back to Autoplay 2.0; in discovery what the party has found out goes with it. When the party dies out in a town or below before it is back on the surface, the moment is its last turn there before the first death. It counts in the game's turns, as those batches do: `--turn N` stops at turn N instead, and `--max-turns` is how long to look. Moments are kept under `traces/ap2-moments`. A batch played by an older version of the code needs that version to be the same game.
+It replays a seed of `ap2_batch.py`, key for key, up to its first death. It tells who died, of what, where and on which errand, saves the game there and opens it: choose **Journey Onward** and you are in charge. `F9` gives the party back to Autoplay 2.0.
+
+| Option | Effect |
+|---|---|
+| `--turn N` | Stop at the game's turn N instead of the first death |
+| `--play` | Open the game at once. Without it the moment is only saved. |
+| `--resume` | Go on with the last moment you played |
+| `--max-turns` | How long to look for the moment |
+| `--discovery`, `--party randomish` | As the batch had them |
+
+It stops at the first moment the party stands on Sosaria's surface. If the party dies out in a town or below before that, the moment is its last turn on the surface before the first death. In discovery, what the party has found out goes with it. Moments are kept under `traces/ap2-moments`.
+
+**Autoplay 1.0:**
+
+```
+uv run python -m py_exodus.autoplay.moment --seed 43290 --discovery --play
+```
+
+It does the same for a seed of `py_exodus.autoplay.batch`, with `--step N` and `--max-steps` in that batch's steps. It takes the batch's party options too, but for `--party-seed`. Moments are kept under `traces/moments`.
+
+With either, give the options the batch had, and use the code the batch was played with, or it will be a different game.
 
 **Hand a game from one autoplay to the other.** A game stays with the autoplay that first plays it. To go on with the other all the same, start the game with `--switch-autoplay` and the version you want:
 
@@ -184,7 +272,7 @@ Load the game and press `F9`. From then on it is that autoplay's, also without t
 
 ## Choose a party
 
-The standard party is a Thief, a Fighter, a Cleric and a Wizard. To test others:
+The standard party is a Thief, a Fighter, a Cleric and a Wizard. **Autoplay 2.0's batches** have one other kind, `--party randomish`: a sensible random party for each seed, the same one that `--random-party` gives. **Autoplay 1.0's batches** have more:
 
 | Option | Party |
 |---|---|
@@ -200,7 +288,7 @@ uv run python scripts/generate_random_party.py --seed 42 --out my_party.json
 uv run python -m py_exodus.autoplay.batch --seeds 0-9 --party-file my_party.json --out-dir traces/my-party
 ```
 
-`scripts/generate_truly_random_party.py` works the same way. With `--apply` instead of `--out`, either one puts the party in your own game.
+`scripts/generate_truly_random_party.py` works the same way. With `--apply` instead of `--out`, either one puts the party in your own game, where both autoplays can play it.
 
 ## Drive the game from Python
 
@@ -242,7 +330,7 @@ level 4 -> 5    WELCOME MY CHILD / THOU ART GREATER
 level 5 -> 5    WELCOME MY CHILD / EXPERIENCE MORE!
 ```
 
-**Build a scene nobody has seen.** `examples/ambush.py` puts a ring of dragons, balrons and daemons around the party outside Britain, then hands the keys to autoplay. `examples/hello.py` is the first program every programmer writes, in lava, across Sosaria. Both are under 35 lines and open the game's window; Esc closes it. They are the ones in the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw).
+**Build a scene nobody has seen.** `examples/ambush.py` puts a ring of dragons, balrons and daemons around the party outside Britain, then hands the keys to Autoplay 1.0 (it has no Autoplay 2.0 version yet). `examples/hello.py` is the first program every programmer writes, in lava, across Sosaria. Both are under 35 lines and open the game's window; Esc closes it. They are the ones in the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw).
 
 ```
 uv run python examples/ambush.py
@@ -264,7 +352,7 @@ uv run python examples/christmas.py --c64
 
 ## One-off experiments
 
-Most questions about the game take a page of code to answer. Two that did:
+Most questions about the game take a page of code to answer. None of the examples in this section use an autoplay: the fights are fought by the game's own Auto-Combat, which both autoplays use too. Two questions that did:
 
 **How much does a party's level matter?** `examples/fight_odds.py` sets up the same fight many times and lets the game's own Auto-Combat play it.
 
@@ -335,63 +423,65 @@ The tests run without a window and never touch your save. `tests/play_driver.py`
 
 ## Every script
 
-| Script | What it does | Needs |
-|---|---|---|
-| `autoplay_atlas.py` | Summarizes a folder of traces | |
-| `quest_paper.py` | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
-| `watch_hands.py` | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
-| `watch_dungeon.py` | The dungeon day: the 24 trials of the hands below ground (lighting a torch, the rod of Kings, fountains, a raid, chests, traps, gremlins, strange winds, a gem, exploring, leaving), each from a party walked to its start, and the last with fights thrown in. `--trial 4` shows one in the window, `--headless` plays the day and says which ended as written; `--raids 0-29` measures a short raid for the cost table instead | |
-| `dungeon_trials.py` | Not run on its own: the trials of `watch_dungeon.py` | |
-| `costs_below.py` | Not run on its own: what the trips below ground cost as Autoplay 2.0 makes them, and where each figure came from; `quest_costs.py` puts them in the cost table | |
-| `costs_games.py` | Not run on its own: what Autoplay 2.0's outings took in its own whole games; `quest_costs.py` puts them in the cost table | |
-| `costs_figures.py` | Not run on its own: the figures of the cost table that no recording gives, its keys and its notes, for `quest_costs.py` | |
-| `costs_recordings.py` | Not run on its own: reads the outings out of recorded games, for `quest_costs.py` | |
-| `watch_ap2.py` | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--kit` plays on until the party has all four Marks and both Exotics; `--win` plays the whole game, and tells the turns of the cure, each trip for stats, the Cards, level 25 and the win; `--discovery` starts it knowing nothing, and with `--win` prints its Book by page at the end: each fact with its line, place and turn, and each town, dungeon and gate with the turn it was seen; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
-| `ap2_batch.py` | Plays whole games of Autoplay 2.0 by the batch (`play --seeds 0-49 --workers 8 --out traces/DIR`, `--discovery`, `--party randomish` for a random party with each seed), each to a win or a wipe, and writes each down: the party every 100 turns, every errand, fight and death, and how a wipe came about, and what each errand, dungeon visit and blow did, for the tuning. `--ap1` plays the old autoplay on the same seeds, with turns, keys and time counted the same way. `same DIR DIR` tells whether two runs of the seeds are the same games, key for key | |
-| `ap2_moment.py` | Plays a seed of `ap2_batch.py` to its first death and opens the game there for you to take over ([Step into a game](#step-into-a-game)) | |
-| `ap2_measures.py` | Reads the games `ap2_batch.py` wrote and prints each of Autoplay 2.0's settings beside what the games measured: costs, walks, food and torches packed, health lines, budgets ([every setting](analysis/ap2-tunables.md)). `--won` takes the won games only, `--seeds 0-49` a part of them | |
-| `ap2_records.py` | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, each visit to a dungeon, and each new map, blow and fountain | |
-| `watch_sea.py` | The sea day: the trials of the hands aboard a ship. `--voyages 0-19` sails real seas instead, `--gates 0-23` goes to the Dungeon of the Snake and home by moongate from each phase of the moons; `--headless` for no window | |
-| `watch_ambrosia.py` | The Ambrosia day: a level 9 party at the landing visits the shrines and sails home. `--job stats`, `cards` or `home` says what for; with no ship it wins one from a pirate, `--ship` puts one in the pond; `--seeds 0-9 --headless` plays many | |
-| `watch_explore.py` | Looking round: a party at `--level` (5) in discovery, knowing nothing of the map, looks Sosaria over till no region on foot has a way there; `--ship` puts a frigate in the bay and looks the sea over too. It tells the towns and dungeons it found against the map's, what each turn passed waited for, and the seconds a 1,000 turns; `--seeds 0-9 --headless` plays many | |
-| `watch_castle.py` | The Castle day: a level 25 party with everything sails past the serpent, enters the Castle of Death and puts in the Cards. It says what the fights and the ball took; `--stats start` leaves out what the shrines sell, `--dead 1` sets out with one dead, `--fights` lists each fight, `--headless` for no window | |
-| `depths_trials.py` | Not run on its own: the trips to the rods, for `watch_dungeon.py --rods` | |
-| `fights_below.py` | Measures what a fight below ground takes from the party, by its level and the dungeon's, for the cost table | |
-| `costs_ships.py` | Not run on its own: how often a hunt leaves the party a ship; `quest_costs.py` puts it in the cost table | |
-| `costs_towns.py` | Not run on its own: what the long visits cost as Autoplay 2.0 makes them, behind a town's locked doors and to Dawn; `quest_costs.py` puts it in the cost table | |
-| `opening_figures.py` | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
-| `quest_costs.py` | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
-| `generate_random_party.py`, `generate_truly_random_party.py` | Make parties | |
-| `reset_new_game.py` | **Deletes your saved game** and puts the standard party on the roster | |
-| `render_maps.py` | Draws every map as a PNG, into `maps_rendered/` | |
-| `readme_screenshots.py` | Takes the README's screenshots from a real game of Autoplay 2.0 (`--out DIR` to look at them first) | |
-| `gen_original_sfx.py` | Works out the original's sound effects from its speaker timing and writes them as WAV files | |
-| `render_sid_music.py` | Records the C64's music as loops | A SID file from your own copy of the game, and `sidplayfp` |
-| `transcode_music.py` | Turns the MIDI soundtrack into OGG files | The MIDI files |
-| `extract_c64_font.py` | Reads the C64's font | A memory dump from your own copy of the game |
-| `extract_lairware_rsrc.py` | Reads the intro's data from LairWare's Mac port | That port's source |
+The second column says which autoplay a script plays, measures or reads: 2.0, 1.0, both or neither.
+
+| Script | Autoplay | What it does | Needs |
+|---|---|---|---|
+| `autoplay_atlas.py` | 1.0's batches; recorded games of both | Summarizes a folder of traces | |
+| `quest_paper.py` | 2.0 | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
+| `watch_hands.py` | 2.0 | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
+| `watch_dungeon.py` | 2.0 | The dungeon day: the 24 trials of the hands below ground (lighting a torch, the rod of Kings, fountains, a raid, chests, traps, gremlins, strange winds, a gem, exploring, leaving), each from a party walked to its start, and the last with fights thrown in. `--trial 4` shows one in the window, `--headless` plays the day and says which ended as written; `--raids 0-29` measures a short raid for the cost table instead | |
+| `dungeon_trials.py` | 2.0 | Not run on its own: the trials of `watch_dungeon.py` | |
+| `costs_below.py` | 2.0 | Not run on its own: what the trips below ground cost as Autoplay 2.0 makes them, and where each figure came from; `quest_costs.py` puts them in the cost table | |
+| `costs_games.py` | 2.0 | Not run on its own: what Autoplay 2.0's outings took in its own whole games; `quest_costs.py` puts them in the cost table | |
+| `costs_figures.py` | 2.0 | Not run on its own: the figures of the cost table that no recording gives, its keys and its notes, for `quest_costs.py` | |
+| `costs_recordings.py` | 2.0, from 1.0's games | Not run on its own: reads the outings out of recorded games, for `quest_costs.py` | |
+| `watch_ap2.py` | 2.0 | Watches Autoplay 2.0 play the opening of a real game: the planner chooses each errand and the hands carry it out, until the party reaches level 5 or dies. The panel's Goal says why, the terminal has a line an errand. `--level 2` makes it short; `--kit` plays on until the party has all four Marks and both Exotics; `--win` plays the whole game, and tells the turns of the cure, each trip for stats, the Cards, level 25 and the win; `--discovery` starts it knowing nothing, and with `--win` prints its Book by page at the end: each fact with its line, place and turn, and each town, dungeon and gate with the turn it was seen; `--seeds 0-99 --headless --workers 8` plays many and prints the totals | |
+| `ap2_batch.py` | 2.0; 1.0 with `--ap1` | Plays whole games of Autoplay 2.0 by the batch (`play --seeds 0-49 --workers 8 --out traces/DIR`, `--discovery`, `--party randomish` for a random party with each seed), each to a win or a wipe, and writes each down: the party every 100 turns, every errand, fight and death, and how a wipe came about, and what each errand, dungeon visit and blow did, for the tuning. `--ap1` plays the old autoplay on the same seeds, with turns, keys and time counted the same way. `same DIR DIR` tells whether two runs of the seeds are the same games, key for key; `wipes DIR` counts the ends and groups the wipes by cause | |
+| `ap2_moment.py` | 2.0 | Plays a seed of `ap2_batch.py` to its first death and opens the game there for you to take over ([Step into a game](#step-into-a-game)) | |
+| `ap2_measures.py` | 2.0 | Reads the games `ap2_batch.py` wrote and prints each of Autoplay 2.0's settings beside what the games measured: costs, walks, food and torches packed, health lines, budgets ([every setting](analysis/ap2-tunables.md)). `--won` takes the won games only, `--seeds 0-49` a part of them | |
+| `ap2_records.py` | 2.0 | Not run on its own: `watch_ap2.py`'s records of a game: each death as it stood, what each outing brought, each visit to a dungeon, and each new map, blow and fountain | |
+| `watch_sea.py` | 2.0 | The sea day: the trials of the hands aboard a ship. `--voyages 0-19` sails real seas instead, `--gates 0-23` goes to the Dungeon of the Snake and home by moongate from each phase of the moons; `--headless` for no window | |
+| `watch_ambrosia.py` | 2.0 | The Ambrosia day: a level 9 party at the landing visits the shrines and sails home. `--job stats`, `cards` or `home` says what for; with no ship it wins one from a pirate, `--ship` puts one in the pond; `--seeds 0-9 --headless` plays many | |
+| `watch_explore.py` | 2.0 | Looking round: a party at `--level` (5) in discovery, knowing nothing of the map, looks Sosaria over till no region on foot has a way there; `--ship` puts a frigate in the bay and looks the sea over too. It tells the towns and dungeons it found against the map's, what each turn passed waited for, and the seconds a 1,000 turns; `--seeds 0-9 --headless` plays many | |
+| `watch_castle.py` | 2.0 | The Castle day: a level 25 party with everything sails past the serpent, enters the Castle of Death and puts in the Cards. It says what the fights and the ball took; `--stats start` leaves out what the shrines sell, `--dead 1` sets out with one dead, `--fights` lists each fight, `--headless` for no window | |
+| `depths_trials.py` | 2.0 | Not run on its own: the trips to the rods, for `watch_dungeon.py --rods` | |
+| `fights_below.py` | 2.0 | Measures what a fight below ground takes from the party, by its level and the dungeon's, for the cost table | |
+| `costs_ships.py` | 2.0 | Not run on its own: how often a hunt leaves the party a ship; `quest_costs.py` puts it in the cost table | |
+| `costs_towns.py` | 2.0 | Not run on its own: what the long visits cost as Autoplay 2.0 makes them, behind a town's locked doors and to Dawn; `quest_costs.py` puts it in the cost table | |
+| `opening_figures.py` | 2.0 | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
+| `quest_costs.py` | 2.0, from 1.0's games | Measures Autoplay 2.0's cost table from recorded games; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
+| `generate_random_party.py`, `generate_truly_random_party.py` | 1.0's batches; your own game with either | Make parties | |
+| `reset_new_game.py` | Both | **Deletes your saved game** and puts the standard party on the roster | |
+| `render_maps.py` | Neither | Draws every map as a PNG, into `maps_rendered/` | |
+| `readme_screenshots.py` | 2.0 | Takes the README's screenshots from a real game of Autoplay 2.0 (`--out DIR` to look at them first) | |
+| `gen_original_sfx.py` | Neither | Works out the original's sound effects from its speaker timing and writes them as WAV files | |
+| `render_sid_music.py` | Neither | Records the C64's music as loops | A SID file from your own copy of the game, and `sidplayfp` |
+| `transcode_music.py` | Neither | Turns the MIDI soundtrack into OGG files | The MIDI files |
+| `extract_c64_font.py` | Neither | Reads the C64's font | A memory dump from your own copy of the game |
+| `extract_lairware_rsrc.py` | Neither | Reads the intro's data from LairWare's Mac port | That port's source |
 
 The last five made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
 
-The examples, with their options under `--help`:
+The examples, with their options under `--help`. (`examples/watch_castle.py` is not the script of the same name: it has an explorer of its own, and no autoplay.)
 
-| Example | What it does |
-|---|---|
-| `examples/headless.py` | The helper the others use: a game without a window, played by key |
-| `examples/meet_lord_british.py` | Sets up one scene and plays it |
-| `examples/ambush.py` | Rings the party with monsters and lets autoplay fight its way out |
-| `examples/hello.py` | Writes on Sosaria, in lava |
-| `examples/christmas.py` | Paints a Christmas scene in tiles, and opens the presents |
-| `examples/fight_odds.py` | Fights the same battle many times and counts the wins |
-| `examples/tier_odds.py` | Pits young parties against 8 of every wandering monster, beside the spawn tiers |
-| `examples/monster_heat.py` | Counts where wandering monsters get stuck, and draws the heat map |
-| `examples/watch_fight.py` | Shows one such battle in the game's window |
-| `examples/explore_castle.py` | Explores the Castle of Death knowing only what it has seen |
-| `examples/watch_castle.py` | Shows that explorer at work, in the terminal or the game's window |
-| `examples/compare_batches.py` | Compares two batches of games, seed by seed |
-| `examples/read_trace.py` | Turns one game's trace into a story |
-| `examples/film_game.py` | Films any part of a batch's game, to an mp4 |
-| `examples/edit_save.py` | Shows a save, changes it, or mends its checksum |
+| Example | Autoplay | What it does |
+|---|---|---|
+| `examples/headless.py` | Neither | The helper the others use: a game without a window, played by key |
+| `examples/meet_lord_british.py` | Neither | Sets up one scene and plays it |
+| `examples/ambush.py` | 1.0 | Rings the party with monsters and lets autoplay fight its way out |
+| `examples/hello.py` | Neither | Writes on Sosaria, in lava |
+| `examples/christmas.py` | Neither | Paints a Christmas scene in tiles, and opens the presents |
+| `examples/fight_odds.py` | Neither | Fights the same battle many times and counts the wins |
+| `examples/tier_odds.py` | Neither | Pits young parties against 8 of every wandering monster, beside the spawn tiers |
+| `examples/monster_heat.py` | Neither | Counts where wandering monsters get stuck, and draws the heat map |
+| `examples/watch_fight.py` | Neither | Shows one such battle in the game's window |
+| `examples/explore_castle.py` | Neither | Explores the Castle of Death knowing only what it has seen |
+| `examples/watch_castle.py` | Neither | Shows that explorer at work, in the terminal or the game's window |
+| `examples/compare_batches.py` | 1.0's batches | Compares two batches of games, seed by seed |
+| `examples/read_trace.py` | 1.0's batches; recorded games of both | Turns one game's trace into a story |
+| `examples/film_game.py` | Both: 2.0, or `--autoplay 1.0` | Films any part of a batch's game, to an mp4 |
+| `examples/edit_save.py` | Neither | Shows a save, changes it, or mends its checksum |
 
 ## File formats
 
@@ -666,9 +756,9 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
-| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. |
-| `assets/data/clues.json` | Autoplay 2.0's clue table: every fact a party can learn, and the lines of the game that tell it. |
-| `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py`. |
+| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. Every field is explained in [Autoplay 2.0's data files](autoplay-2-data.md). |
+| `assets/data/clues.json` | Autoplay 2.0's clue table: every fact a party can learn, and the lines of the game that tell it ([more](autoplay-2-data.md#cluesjson)). |
+| `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py` ([more](autoplay-2-data.md#hunting_circuitsjson)). |
 | `assets/fonts/` | Barlow Semi Condensed |
 
 The rest of the game's messages are in the code, beside what they belong to.
@@ -686,7 +776,11 @@ The default music is the OGG files in `assets/sound/`, named for where they play
 | `py_exodus/screens/` | Each screen: the surface, towns, dungeons, fights, the menus |
 | `py_exodus/world/` | Maps, line of sight, what each tile does |
 | `py_exodus/combat/` | Fights and Auto-Combat |
-| `py_exodus/autoplay/` | Full Autoplay, the tracer, the batch runner and moments |
+| `py_exodus/quest/` | Autoplay 2.0's planner: the quest tree, the costs, what the party knows, and the game on paper |
+| `py_exodus/hands/` | Autoplay 2.0's hands: they look at the game and press the keys |
+| `py_exodus/player/` | What joins the two: each errand of the planner's becomes an order for the hands |
+| `py_exodus/ap2_controller.py` | Autoplay 2.0 in the game's window: `F9`, `F8`, the speed keys and the panel |
+| `py_exodus/autoplay/` | Autoplay 1.0, with its batch runner and moments; and the tracer, which records both |
 | `assets/` | Maps, monsters, text, tiles and sound |
 | `examples/` | The examples in this guide |
 | `docs/analysis/` | Rules research, known differences and open questions |

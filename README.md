@@ -155,7 +155,7 @@ For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 
 
 **Play a moment:** `uv run python scripts/ap2_moment.py --seed 913 --play` plays a batch seed of 2.0 to its first death (or to `--turn N`), saves it in a folder of its own and opens the game there: choose Journey Onward and take over. Your own save is left alone. `--resume` alone goes on with the last moment played. For 1.0 it is `uv run python -m py_exodus.autoplay.moment`.
 
-The [tinkering guide](docs/tinkering.md) has the rest.
+The [tinkering guide](docs/tinkering.md) has the rest, and says which tools are for which autoplay. Autoplay 2.0's plans and costs are JSON files you can change: [here is what is in them](docs/autoplay-2-data.md).
 
 ## Rules decisions
 
@@ -204,7 +204,7 @@ Everything else follows full logic audits against LairWare's Mac port and the C6
 
 ## Development
 
-- **Tinkering:** [`docs/tinkering.md`](docs/tinkering.md) is the guide to the tools: playing and comparing batches of games, reading traces, stepping into a game at any moment, driving the game from a few lines of Python ([`examples/`](examples/)), and the format of every file: saves, maps, tiles, shops and the rest.
+- **Tinkering:** [`docs/tinkering.md`](docs/tinkering.md) is the guide to the tools: playing and comparing batches of games, reading traces, stepping into a game at any moment, driving the game from a few lines of Python ([`examples/`](examples/)), and the format of every file: saves, maps, tiles, shops and the rest. [`docs/autoplay-2-data.md`](docs/autoplay-2-data.md) explains the files Autoplay 2.0 plans by: its quests, costs, clues and hunting grounds.
 - **Tests:** `uv run python -m pytest`.
 - **Builds:** `.github/workflows/release.yml` builds the downloads with PyInstaller (`packaging/`) whenever a `v*` tag is pushed.
 - **Tools:** `scripts/readme_screenshots.py` renders the README screenshots; `scripts/render_maps.py` renders the maps to PNGs.
