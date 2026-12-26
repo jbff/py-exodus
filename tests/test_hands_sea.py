@@ -19,7 +19,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order, Walk
-from py_exodus.hands.route import find, price
+from py_exodus.hands.route import Ways, find, price
 from py_exodus.player.player import Player
 from py_exodus.player.view import view
 from py_exodus.quest import fill
@@ -236,7 +236,7 @@ def test_a_voyage_is_priced_as_it_was_found(full):  # noqa: F811
 
 def test_the_sea_is_looked_over_only_when_a_route_is_chosen(bay, full, monkeypatch):  # noqa: F811
     looked = []
-    monkeypatch.setattr(go_module, "find", lambda *a, **how: looked.append(how["ships"]) or find(*a, **how))
+    monkeypatch.setattr(go_module, "Ways", lambda *a, **how: looked.append(how["ships"]) or Ways(*a, **how))
     end, keys, _ = walk(bay, trip(FAWN), full)
     assert end == Done() and len(keys) > 30 and "space" not in keys and "down" not in keys
     assert looked == [{BAY}]  # the town is on another land: no way there by land is looked for

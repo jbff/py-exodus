@@ -14,7 +14,7 @@ from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import foes, under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
-from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price, yells
+from py_exodus.hands.route import CHANGES, DOOR, Route, Step, Ways, find, price, yells
 from py_exodus.screens.final import EXODUS_MAP_ID
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.shots import CANNON_RANGE
@@ -290,19 +290,27 @@ class Go:
         another goal than the one it is walking to, while that has a way:
         round them to the same one, or through."""
         keys = sight.keys
-        look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
+        begun: dict[tuple, Ways] = {}  # for the next goal from the same square to go on with
+
+        def look_for(start: Square, goals: Set[Square], walls: frozenset[Square], last: Set[Square], ships: Set[Square] | None, craft: str) -> Route | None:
+            asked = start, walls, last, ships is None, craft
+            if asked not in begun:
+                how = {**terms, "ships": ships, "craft": craft, "keys": keys, "word": self.word}
+                begun[asked] = Ways(chart, self._map_id, start, blocked=walls, last=last, **how)
+            return begun[asked].to(goals)
 
         def look(
-            start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
+            start: Square, goals: Set[Square], last: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
         ) -> Route | None:
             if ships is None and self._map_id == SOSARIA and gates.apart(chart, start, goals):
                 return None
-            walls, how = blocked - goals | self.off | closed | shut | off, {**terms, "ships": ships, "craft": craft}
+            walls, how = frozenset(blocked - goals | self.off | closed | shut), (last, ships, craft)
             same = goals.intersection(self._route[-1:]) if self._map_id == EXODUS_MAP_ID else ()
-            through = same and look_for(start, same, blocked=walls, **how) or look_for(start, goals, blocked=walls, **how)
+            through = same and look_for(start, same, walls, *how) or look_for(start, goals, walls, *how)
             if through and self._map_id == EXODUS_MAP_ID:
                 goals = {(start, *through.squares)[-1]}
-            around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
+            met = through and not people.isdisjoint(through.squares)  # else it is the way round them too
+            around = look_for(start, goals, walls | people, *how) if met else through
             if around and around.steps // DOOR > through.steps // DOOR:
                 around = None
             return around or through

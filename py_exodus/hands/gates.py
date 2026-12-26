@@ -284,8 +284,8 @@ def way(
     """The way there: by land if there is any, and from aboard by ship; else
     the cheapest by ship or by the gates, a turn of waiting for a gate counted as a
     step; with none of these, by a ship to a gate and on (discovery seeds 1305
-    and 93, 2026-12-26). ``look(start, goals, off, ships)`` finds the cheapest without a
-    gate, never on ``off``; with no ``ships`` (None), in the craft it is in,
+    and 93, 2026-12-26). ``look(start, goals, last, ships)`` finds the cheapest without a
+    gate, never on from one of ``last``; with no ``ships`` (None), in the craft it is in,
     or the ``craft`` given."""
     as_it_is = look(start, goals, frozenset(), ships if aboard else None)
     if as_it_is:
@@ -313,15 +313,15 @@ def way_over(
     ships, begun = frozenset(ships), {} if begun is None else begun
 
     def look(
-        start: Square, goals: Set[Square], off: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
+        start: Square, goals: Set[Square], last: Set[Square], ships: Set[Square] | None, craft: str = sight.craft
     ) -> Route | None:
         if ships is None and apart(chart, start, goals):
             return None
-        if (start, off, ships, craft) not in begun:
-            terms = {"craft": craft, "blocked": off | closed, "fire": fire, "ships": ships, "marks": sight.marks,
+        if (start, last, ships, craft) not in begun:
+            terms = {"craft": craft, "blocked": closed, "last": last, "fire": fire, "ships": ships, "marks": sight.marks,
                      "word": word}  # fmt: skip
-            begun[start, off, ships, craft] = Ways(chart, SOSARIA, start, **terms)
-        return begun[start, off, ships, craft].to(goals)
+            begun[start, last, ships, craft] = Ways(chart, SOSARIA, start, **terms)
+        return begun[start, last, ships, craft].to(goals)
 
     aboard, phase = sight.craft == Transport.SHIP, sight.phase
     return way(chart, look, start, goals, aboard=aboard, ships=ships, table=sites, phase=phase)
@@ -391,12 +391,13 @@ def _by_gates(
     on = lands(chart, SOSARIA)
     moored = {on.get(at) for at in chart.beside(SOSARIA, ships)} - {None} if ships else set()
 
+    sites = frozenset(table.values())
     landed = partial(look, craft=Transport.FOOT) if aboard else look  # no gate takes the ship along
 
     def walks(at: Square, look: Callable[..., Route | None] = landed) -> Walks:
         ashore, by = _ashore(chart, at, sails), ships if afloat(chart, SOSARIA, at) else sails or None  # from the water it may sail ashore
         near = {n: site for n, site in table.items() if on.get(site) in ashore}
-        found = ((n, look(at, {site}, frozenset(table.values()) - {site}, by)) for n, site in near.items())
+        found = ((n, look(at, {site}, sites, by)) for n, site in near.items())  # one search for them all
         return [(n, walk) for n, walk in found if walk]
 
     best = None

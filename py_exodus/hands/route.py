@@ -4,14 +4,15 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Collection, Iterable, Mapping, Set
+from collections.abc import Callable, Collection, Iterable, Mapping, Set
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from typing import Any, NamedTuple
 
 from py_exodus.constants import Transport
 from py_exodus.hands.chart import BESIDE, SIZE, Chart, Square, nexts
 from py_exodus.hands.fire import SHOT_COST
+from py_exodus.lots import Lots
 
 _WARY = 10  # steps that a square to keep off counts for
 DOOR = 10_000  # and a locked door: more than any way around it
@@ -51,7 +52,7 @@ class Ways:
     A square not known is a wall, and so is a ``blocked`` one. Lava counts as
     ``wary``, and a force field is a wall, but for the ``marks`` (Sight.marks). A square in ``fire`` costs a step and the shots
     (fire.SHOT_COST). A square that takes the party elsewhere is only ever a
-    goal; so is the one past a town's edge, which leaves it. A locked door
+    goal; so is the one past a town's edge, which leaves it, and each of the ``last``. A locked door
     takes one of the ``keys`` and is stepped onto from the west or the east,
     but any way with fewer doors is better. Of ways as good as each other, the same one is
     always chosen: in a discovery by its lots (lots.py).
@@ -69,8 +70,10 @@ class Ways:
         self, chart: Chart, map_id: int, start: Square, *, craft: str = "foot", blocked: Set[Square] = frozenset(),
         wary: Set[Square] = frozenset(), fire: Set[Square] = frozenset(), dear: Set[Square] = frozenset(),
         ships: Set[Square] | None = None, keys: int = 0, marks: Set[str] = frozenset(), word: str = "",
+        last: Set[Square] = frozenset(),
     ) -> None:  # fmt: skip
         self._chart, self._map_id, self._keys = chart, map_id, keys
+        self._last = last
         self._blocked, self._changes, self._terms = blocked, ships is not None, (wary, fire, dear, ships or frozenset())
         crafts = Transport if self._changes else (Transport(craft),)
         self._grounds = {c: _ground(chart, map_id, c, marks) for c in crafts}
@@ -84,8 +87,7 @@ class Ways:
         self._queue: defaultdict[int, list[_Node]] = defaultdict(list)
         self._steps, self._in_hand = 0, iter([self._start])
         self._reached: dict[Square, tuple[int, _Node]] = {}  # the squares done with, and the cheapest way there
-        lines = chart.lots.lines
-        self._order = lines and (lambda at: (lines[at[:2]], at[2]))  # of those of the same cost
+        self._order = _order(chart.lots)  # of those of the same cost
 
     def to(self, goals: Iterable[Square]) -> Route | None:
         """The cheapest way to the nearest of ``goals``, or None."""
@@ -119,7 +121,8 @@ class Ways:
             x, y, craft = at
             square, ground = (x, y), self._grounds[craft]
             self._reached.setdefault(square, (steps, at))
-            leads = beside[craft][square] if square not in ground.away or square in ships or at == self._start else ()
+            on = (square not in ground.away or square in ships) and square not in self._last or at == self._start
+            leads = beside[craft][square] if on else ()
             if craft == Transport.SHIP and square in self._yells:
                 leads = (*leads, (self._yells[square], (*self._yells[square], craft), 0))
             for next_, to, dx in leads:
@@ -139,6 +142,13 @@ class Ways:
                 if not self._chart.lots:
                     return steps, at
                 there.append((steps, at))
+
+
+@lru_cache(maxsize=1)
+def _order(lots: Lots) -> Callable[[_Node], int] | None:
+    """The place of a node among those of the same cost, by its square and then its craft; None: as they are."""
+    crafts = list(enumerate(sorted(Transport)))
+    return lots.lines and {(*at, craft): i * len(crafts) + j for at, i in lots.lines.items() for j, craft in crafts}.__getitem__
 
 
 def yells(chart: Chart, map_id: int, marks: Set[str], word: str) -> dict[Square, Square]:

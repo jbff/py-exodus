@@ -15,6 +15,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.fire import SHOT_COST
 from py_exodus.hands.keyboard import press
 from py_exodus.hands.route import _WARY, DOOR, Route, Ways, _toll, find, price
+from py_exodus.lots import Lots
 from py_exodus.screens.town import TownScreen
 from py_exodus.ui.renderer import can_move_to
 from py_exodus.world.dungeon import FOUNTAIN_TILES, GREMLINS_TAKE, MARK_TILES
@@ -193,6 +194,20 @@ def test_ways_gone_on_with_are_those_looked_for_alone(full, map_id, start, terms
     found = [ways.to(goals) for goals in asked]
     assert found == [find(full, map_id, start, goals, **terms) for goals in asked]
     assert None in found and len(set(found)) > 5
+
+
+@pytest.mark.parametrize("number", [None, 7])
+def test_one_search_finds_the_ways_to_all_the_last_squares(assets, number):
+    """Each is the way that is found with the others walled off: none leads
+    over another, and of ways as good as each other it is the same one."""
+    full, start = Chart.full(assets), (45, 19)
+    full.lots = Lots(number)
+    near = sorted(full.walks(SOSARIA, {start}, Transport.FOOT) - {start})
+    last = frozenset(random.Random(3).sample(near, 40))
+    ways = Ways(full, SOSARIA, start, last=last)
+    found = {at: ways.to([at]) for at in last}
+    assert found == {at: find(full, SOSARIA, start, [at], blocked=last - {at}) for at in last}
+    assert any(found[at] != find(full, SOSARIA, start, [at]) for at in last)  # one lies in the way of another
 
 
 def test_a_way_is_by_the_map_as_it_is_known_now(blank):

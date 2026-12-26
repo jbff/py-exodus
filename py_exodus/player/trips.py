@@ -107,6 +107,7 @@ class Crossed:
         self._first: dict[below.Goal, below.Place] = {}  # each square as it is first come to
         self._cost: dict[below.Place, int] = {}  # with what a danger counts for on the route
         self._came: dict[below.Place, below.Place] = {}
+        self._ways = {start: Passage(0, 0, frozenset())}  # by place: what the way to it takes, as far as it is asked for
         self._more = below.spread(levels, dungeon, start, members, depth)
 
     def get(self, square: below.Goal) -> Passage | None:
@@ -122,19 +123,18 @@ class Crossed:
     def _passage(self, at: below.Place) -> Passage:
         """The way there, from its start: the places come to for good keep where they were come to from."""
         places = [at]
-        while (before := self._came.get(places[-1])) is not None:
-            places.append(before)
-        turns, hurt, dangers = 0, 0, set()
+        while places[-1] not in self._ways:
+            places.append(self._came[places[-1]])
         for one, to in pairwise(reversed(places)):
+            turns, hurt, dangers = self._ways[one]
             x, y, z, _ = to
             tile = self._levels.tile(self._dungeon, z, x, y)
             new = tile in DANGERS and to[:3] != one[:3]
             turns += 1 if new else self._cost[to] - self._cost[one]
             # The fights a turn there brings; none on a square with something on it.
             hurt += _FIGHTS[z] * (tile == DungeonTile.NOTHING)
-            if new:
-                dangers.add(to[:3])
-        return Passage(turns, hurt, frozenset(dangers))
+            self._ways[to] = Passage(turns, hurt, dangers | {to[:3]} if new else dangers)
+        return self._ways[at]
 
 
 class Trips:
