@@ -566,6 +566,36 @@ def test_a_monster_in_the_gap_does_not_send_the_look_round_elsewhere(ready, asse
     assert ends["dragon"] == ends["nobody"] != ends["cleric"]
 
 
+def test_a_monster_in_the_way_does_not_send_the_party_back_to_a_nearer_goal(ready, full):  # noqa: F811
+    """A balron in the corridor to the far one of two goals: the way back to
+    the near one, which it had turned away from, was shorter than round him,
+    and so it went to and fro between them till it failed."""
+    inside(ready, (33, 49))
+    near, far = (35, 28), (9, 15)
+    go = Go([far], CASTLE)
+    sight = replace(look(ready.sm), figures=())
+    go.step(sight, full)
+    assert go._route[0] == (32, 49)
+    go.goals = [near, far]
+    go.step(replace(sight, figures=(Figure("balron", 32, 49, hostile=True, stands=True),)), full)
+    assert go._route[-1] == far
+
+
+def test_one_who_follows_is_in_the_way_only_beside_the_party(ready, assets, full):  # noqa: F811
+    """A cleric five squares up, in a gap two squares wide, who steps aside as
+    the party does: with his square shut it stepped to and fro before him."""
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(CASTLE)):
+        if i // 64 >= 27:
+            chart._put(CASTLE, i % 64, i // 64, name)
+    his, off = (27, 27), {}
+    for at in ((27, 32), (27, 28)):
+        inside(ready, at)
+        sight = replace(look(ready.sm), figures=(Figure("cleric", *his, follows=True),))
+        off[at] = about(Order("explore_castle", "", None), sight, chart).off
+    assert his not in off[27, 32] and his in off[27, 28]
+
+
 @pytest.mark.parametrize("hostile", [True, False])
 def test_only_a_monster_in_the_only_way_is_attacked(ready, full, hostile):  # noqa: F811
     inside(ready, (31, 13))

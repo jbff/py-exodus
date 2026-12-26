@@ -123,16 +123,20 @@ def way_out(order: Order, sight: Sight, chart: Chart) -> Walk | Failed:
 
 
 def _standing(sight: Sight, chart: Chart) -> frozenset[Square]:
-    """Whom a look round is kept off: everyone in sight; one out of sight who
-    stands (known.py: another may have gone, so the walk goes to see); and
-    with one beside the party who follows it and does not attack, every
-    square he is nearer to than it is: no way leads past him. But not off
+    """Whom a look round is kept off: everyone in sight; and one out of sight who
+    stands (known.py: another may have gone, so the walk goes to see). One who
+    follows the party and does not attack stands elsewhere by the time it gets
+    to him: he is in the way only beside it, and then so is every
+    square he is nearer to than it is, as no way leads past him. And not off
     those it may fight indoors (fire.foes): the monsters of the Castle of Death."""
     here = (sight.x, sight.y)
     off = in_the_way(sight) | {(f.x, f.y) for f in sight.figures if f.stands}
     if sight.place != "surface":
         off -= {(f.x, f.y) for f in foes(sight)}
-    for his in ((f.x, f.y) for f in sight.figures if f.follows and not f.hostile and (f.x - here[0], f.y - here[1]) in KEYS):
+    follow = {(f.x, f.y) for f in sight.figures if f.follows and not f.hostile}
+    beside = {(x, y) for x, y in follow if (x - here[0], y - here[1]) in KEYS}
+    off -= follow - beside
+    for his in beside:
         ours, theirs = (chart._steps(sight.map_id, {at}) for at in (here, his))
         off |= {at for at, steps in theirs.items() if steps < ours.get(at, steps + 1)}
     return frozenset(off)

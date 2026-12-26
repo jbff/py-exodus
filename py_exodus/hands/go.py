@@ -291,7 +291,8 @@ class Go:
         way is over a ``blocked`` square, unless it is to it, nor over ``off`` or ``closed``.
         ``shut``: round a head wind, not by those squares, nor by a pirate.
         In the Castle of Death whoever is in the way does not send it to
-        another goal: round them to the same one, or through."""
+        another goal than the one it is walking to, while that has a way:
+        round them to the same one, or through."""
         keys = sight.keys
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
 
@@ -301,7 +302,8 @@ class Go:
             if ships is None and self._map_id == SOSARIA and gates.apart(chart, start, goals):
                 return None
             walls, how = blocked - goals | self.off | closed | shut | off, {**terms, "ships": ships, "craft": craft}
-            through = look_for(start, goals, blocked=walls, **how)
+            same = goals.intersection(self._route[-1:]) if self._map_id == EXODUS_MAP_ID else ()
+            through = same and look_for(start, same, blocked=walls, **how) or look_for(start, goals, blocked=walls, **how)
             if through and self._map_id == EXODUS_MAP_ID:
                 goals = {(start, *through.squares)[-1]}
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
