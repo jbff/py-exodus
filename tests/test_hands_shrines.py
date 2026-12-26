@@ -464,6 +464,28 @@ def test_the_cure_by_two_stats(play, full):
     assert play.party.gold == 0 and stat(play, "intelligence")[3] == 25 + 25
 
 
+def test_a_ranger_raises_both_stats_on_each_trip(play, full):
+    """His magic is half the lower one, and the gold of one trip leaves
+    them level, so there is magic after the first (the user, 2026-12-26)."""
+    healer(play, Profession.RANGER, Race.HUMAN, intelligence=10, wisdom=20)
+    purses(play, 4500)
+    put(play, NORTH_SHORE)
+    stood, note = visited(play)
+    visit(play, full, "cure_learnt", ship=NORTH_BAY, before=note)
+    ranger = play.party.members[2]
+    assert (ranger.wisdom, ranger.intelligence) == (37, 38) and stood == ["death", "moons"]
+    assert play.party.gold == 0 and ranger.compute_max_mp() == 18
+
+
+def test_with_the_second_shrine_out_of_reach_a_ranger_buys_at_the_first(play, full):
+    """On foot there is no way to Intelligence: the rest of the gold goes to Wisdom."""
+    healer(play, Profession.RANGER, Race.HUMAN, intelligence=10, wisdom=20)
+    purses(play, 4500)
+    visit(play, full, "cure_learnt")
+    ranger = play.party.members[2]
+    assert (ranger.wisdom, ranger.intelligence) == (65, 10) and play.party.gold == 0
+
+
 def test_with_no_way_to_the_cures_shrine_it_buys_as_on_any_trip(play, full):
     """On foot there is none to Intelligence."""
     healer(play, Profession.DRUID, Race.ELF, intelligence=10, wisdom=10)

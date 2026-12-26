@@ -52,7 +52,7 @@ from py_exodus.entities.party import (
     Party,
     mana_a_tick,
 )
-from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points, cure_shares
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
 from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.chart import BESIDE
@@ -1022,11 +1022,12 @@ class Game:
 
     def _give(self, card: str, points: int, visited: list[str], cure: bool) -> int:
         """As hands/ambrosia_jobs ``_give``: the cure first, and nothing for
-        anybody else while it wants gold at a shrine still to come."""
-        spent = self._offer(card, points_given(self._cures(card), points)) if cure else 0
+        anybody else while it wants gold at a shrine still to come, which gets its share."""
         after = self._next_shrine(visited, True, cure)
         if cure and after and any(self._cures(after)):
-            return spent
+            both = {c: sum(self._cures(c)) for c in (card, after)}
+            return self._offer(card, points_given(self._cures(card), cure_shares(both, points).get(card, 0)))
+        spent = self._offer(card, points_given(self._cures(card), points)) if cure else 0
         return spent + self._offer(card, points_given(self._short(card), points - spent))
 
     def _offer(self, card: str, given: list[int]) -> int:

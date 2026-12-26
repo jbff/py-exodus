@@ -8,7 +8,7 @@ from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import Profession, Race, Spell, Status
 from py_exodus.entities import stat_targets
 from py_exodus.entities.character import Character
-from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points, cure_to_come, stats_short, targets
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points, cure_shares, cure_to_come, stats_short, targets
 from py_exodus.quest import from_game
 from py_exodus.quest.view import Spot
 from py_exodus.world.shrine import SHRINE_STATS
@@ -72,6 +72,19 @@ def test_a_rangers_magic_takes_both_stats():
 def test_a_druid_reaches_the_cure_by_the_stat_its_race_can_have():
     """An elf's Wisdom stops at 50, too little for ALCORT."""
     assert targets(party("elf druid")) == [want(55, 60, intelligence=70)]
+
+
+@pytest.mark.parametrize("cure, points, shares", [
+    ({"wisdom": 50, "intelligence": 60}, 45, {"wisdom": 18, "intelligence": 27}),
+    ({"wisdom": 32, "intelligence": 60}, 27, {"intelligence": 27}),  # asked again at the second shrine
+    ({"wisdom": 60, "intelligence": 60}, 45, {"wisdom": 23, "intelligence": 22}),
+    ({"wisdom": 37, "intelligence": 60}, 22, {"intelligence": 22}),
+    ({"wisdom": 50, "intelligence": 60}, 5, {"intelligence": 5}),
+    ({"wisdom": 10, "intelligence": 10}, 45, {"wisdom": 10, "intelligence": 10}),
+    ({"wisdom": 50}, 45, {"wisdom": 45}), ({"wisdom": 50}, 0, {}), ({}, 45, {}),
+])  # fmt: skip
+def test_two_stats_that_bring_the_cure_are_raised_together(cure, points, shares):
+    assert cure_shares(cure, points) == shares
 
 
 def test_of_two_as_good_the_one_with_less_to_buy():

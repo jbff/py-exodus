@@ -7,7 +7,7 @@ caster's own stat to the game's most (``constants.STAT_MOST``).
 """
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from functools import cache
 from itertools import product
 
@@ -85,6 +85,18 @@ def _to_the_cure(profession: Profession, intelligence: int, wisdom: int, *short:
     ways = sorted(product(*(range(n + 1) for n in short)), key=sum)
     magic = ((way, _magic(profession, intelligence + way[0], wisdom + way[1])) for way in ways)
     return next((way for way, most in magic if Spell.ALCORT.castable_with(profession, most)), None)
+
+
+def cure_shares(cure: Mapping[str, int], points: int) -> dict[str, int]:
+    """What ``points`` buy now of the points of each stat that bring the
+    ``cure``: each goes to the stat furthest short, so two are raised
+    together, and a Ranger, whose magic is the lower half, has some with the
+    first of them. Asked again at the second shrine with what is left, it
+    says the same. A stat that gets none is left out."""
+    left = dict(cure)
+    for _ in range(min(points, sum(left.values()))):
+        left[max(left, key=left.__getitem__)] -= 1
+    return {stat: n - left[stat] for stat, n in cure.items() if n > left[stat]}
 
 
 def _cap(race: Race, stat: str) -> int:

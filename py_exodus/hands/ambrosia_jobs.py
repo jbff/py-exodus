@@ -8,7 +8,7 @@ from dataclasses import replace
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SIZE
 from py_exodus.entities.character import CARD_SLOTS
-from py_exodus.entities.stat_targets import BUYING_ORDER
+from py_exodus.entities.stat_targets import BUYING_ORDER, cure_shares
 from py_exodus.hands import look_round, sea
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -145,11 +145,13 @@ def _stat(known: dict[str, Square], card: str) -> str:
 def _cure(order: Order, sight: Sight, chart: Chart, known: dict[str, Square], unseen: Set[str]) -> dict[str, int]:
     """On the trip for the cure (user, 2026-12-21: as early as possible), the
     points that still bring it the soonest, at the shrines open to it, or
-    still to be found."""
+    still to be found: as many as the gold in hand buys, two stats raised
+    together (``cure_shares``)."""
     if order.need != "cure_learnt":
         return {}
     stats = {_stat(known, card) for card in known if _open(order, chart, known, card)} | unseen
-    return {stat: n for m in sight.living.values() for stat, n in m.cure.items() if stat in stats}
+    wanted = {stat: n for m in sight.living.values() for stat, n in m.cure.items() if stat in stats}
+    return cure_shares(wanted, _points(sight))
 
 
 def _turn(cure: dict[str, int]) -> Callable[[str], tuple[bool, int]]:
@@ -212,7 +214,7 @@ def _give(order: Order, sight: Sight, chart: Chart, card: str, unseen: Set[str],
     if not _for_stats(order) or first in unseen and first != _stat(known, card):
         return None
     stat, cure = _stat(known, card), _cure(order, sight, chart, known, unseen)
-    short = {i: (m.cure if cure else m.short).get(stat, 0) for i, m in sight.living.items()}
+    short = {i: cure.get(stat, 0) * (stat in m.cure) if cure else m.short.get(stat, 0) for i, m in sight.living.items()}
     who = max(short, key=short.__getitem__)
     points = min(short[who], _points(sight))
     if not points:
