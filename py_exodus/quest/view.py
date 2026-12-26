@@ -236,16 +236,23 @@ def unmet(view: View, danger: Test) -> int:
 
 
 def kept(members: tuple[Member, ...]) -> int:
-    """The gold that is not spent on gear or stock: to bring back each of the dead (``back_alive``)."""
-    return sum(back_alive(members, _status(m)) for m in members if not m.alive)
+    """The gold that is not spent on gear or stock: to bring back each of the dead (``_back``)."""
+    return sum(_back(members, m) for m in members if not m.alive)
 
 
 def back_alive(members: tuple[Member, ...], status: str) -> int:
-    """What it takes to have a member of that ``status`` back: the healer's
-    fee, and a heal too when nobody living has the magic for one. Who is
-    raised has no hit points, and dies again in the next fight."""
-    healer = any(m.alive and m.can_heal for m in members)
-    return fee(status) + (0 if healer else healer_prices()[HEAL])
+    """What it takes to have a member of that ``status`` back: the first in
+    the party, as the healer takes them (hands/town_jobs.pay_healer)."""
+    first = next((m for m in members if _status(m) == status), None)
+    return _back(members, first) if first else fee(status)
+
+
+def _back(members: tuple[Member, ...], raised: Member) -> int:
+    """The healer's fee to have ``raised`` back, and a heal's too when neither
+    they nor anyone living can cast one. Who is raised has no hit points, and
+    dies again in the next fight; but they keep their magic, and heal themselves."""
+    healer = any(m.can_heal for m in members if m.alive or m is raised)
+    return fee(_status(raised)) + (0 if healer else healer_prices()[HEAL])
 
 
 def _status(m: Member) -> str:
@@ -255,7 +262,7 @@ def _status(m: Member) -> str:
 
 def too_poor(view: View) -> bool:
     """Someone is dead, and there is not the gold to raise any of them."""
-    fees = [back_alive(view.members, _status(m)) for m in view.members if not m.alive]
+    fees = [_back(view.members, m) for m in view.members if not m.alive]
     return bool(fees) and view.gold < min(fees)
 
 
