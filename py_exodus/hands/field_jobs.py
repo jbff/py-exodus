@@ -18,7 +18,7 @@ from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.eyes import REACH, Member, Sight
 from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under_fire
-from py_exodus.hands.go import KEYS, adrift, ship_lost
+from py_exodus.hands.go import KEYS, adrift, stays_aboard
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import CHANGES, Route, find
 from py_exodus.hands.sea import afloat
@@ -425,11 +425,13 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
     return Do("a", (("attack:direction", attacked),)) if attacked else None
 
 
-def to_a_chest(sight: Sight, chart: Chart, hidden: Square | None = None) -> Route | None:
+def to_a_chest(
+    sight: Sight, chart: Chart, hidden: Square | None = None, *, sites: gates.Sites = {}, grounds: Set[Square] = frozenset()
+) -> Route | None:
     """The cheapest way onto a chest lying on Sosaria in sight, or on
     ``hidden``, where one was seen and the way hides it now: from aboard,
-    ashore too, but not where the whirlpool may take the empty ship
-    meanwhile (``_ship_lost``). A chest in a town is the town's. Whether its shots are worth the chest is the
+    ashore too, but not where the ship is not to be left for the whirlpool
+    (``_kept_aboard``, by the moongates' ``sites`` and hunting ``grounds`` known). A chest in a town is the town's. Whether its shots are worth the chest is the
     planner's to weigh (fire.toll). Below ground the chest in reach is the
     one seen underfoot: G and the chest spell open no other."""
     if sight.place == "dungeon":
@@ -437,21 +439,21 @@ def to_a_chest(sight: Sight, chart: Chart, hidden: Square | None = None) -> Rout
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
     if hidden and sight.place == "surface" and hidden not in sight.seen:
         chests.add(hidden)
-    while (route := _way(sight, chart, chests, ships=frozenset())) and _ship_lost(sight, route):
+    while (route := _way(sight, chart, chests, ships=frozenset())) and _kept_aboard(sight, chart, route, sites, grounds):
         chests.discard(route.squares[-1])
     return route
 
 
-def _ship_lost(sight: Sight, route: Route) -> bool:
+def _kept_aboard(sight: Sight, chart: Chart, route: Route, sites: gates.Sites, grounds: Set[Square]) -> bool:
     """Whether the whirlpool in sight can get to the ship that the ``route``
     to a chest leaves, before the party has opened the chest and is back
-    aboard (go.ship_lost: the one rule, the walk's own too)."""
+    aboard (go.stays_aboard: the one rule, the walk's own too)."""
     leaves = CHANGES[Transport.SHIP]
     if leaves not in route.squares:
         return False
     ashore = route.squares.index(leaves)
     ship = ((sight.x, sight.y), *route.squares)[ashore]
-    return ship_lost(sight, ship, route.squares[ashore + 1 :], 1)  # the turn that opens the chest
+    return stays_aboard(sight, chart, ship, route.squares[ashore + 1 :], 1, sites, grounds)  # the turn that opens the chest
 
 
 def _way(
@@ -509,7 +511,8 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
     if sight.place == "dungeon" and not sight.lit:
         return Failed("dark")
     seen = order.memory.get("chest")
-    route = to_a_chest(sight, chart, seen and tuple(seen))
+    sites = {n: (x, y) for n, x, y in order.sites}
+    route = to_a_chest(sight, chart, seen and tuple(seen), sites=sites, grounds=order.grounds)
     if route is None:
         return Done()
     if isinstance(opening, Failed) or not route.squares:

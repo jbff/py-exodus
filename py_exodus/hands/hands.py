@@ -111,6 +111,7 @@ class Hands:
             self.note(sight)
             sight = replace(sight, figures=self._known)  # the picture the jobs choose by
             order.sites = [[n, *at] for n, at in sorted(gates.sites(self._book, SOSARIA).items())]
+            order.grounds = self._book.grounds()
             order.towns, order.bribes = self._book.towns(), self._book.knows("bribe")
             order.shy = bool(self.shunned)
             order.no_talk = sorted(self._book.heard_in(sight.map_id) | self._book.foes(sight.map_id))
@@ -166,11 +167,12 @@ class Hands:
             self._trip, self._go = (part.map_id, part.trip), Go(part.goals, part.map_id)
         self._go.goals, self._go.meet = part.goals, part.meet  # people move
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
-        self._go.closed, self._go.stay, self._go.clear = self.closed, part.stay, part.clear
+        self._go.closed, self._go.stay = self.closed, part.stay
         self._go.shunned = self.shunned
         self._go.ships = sea.ships(self._book, part.map_id)
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
+        self._go.grounds = self._book.grounds()
         answer = self._go.step(sight, self._chart)
         # There, and still sent there: what it came for is not.
         return Failed("not there") if answer == Done() else answer

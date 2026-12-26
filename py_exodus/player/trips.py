@@ -266,9 +266,7 @@ class Trips:
         ship. A ship may be lost; a gate can't be."""
         self._look_from(sight)
         start, goals = self._start(sight), tuple((s.x, s.y) for s in self._book.spots(GROUND))
-        if not (start and goals) or self._by_land(start, goals):
-            return False
-        if gates.linked(self._chart, gates.sites(self._book, SOSARIA), start, set(goals)):
+        if not start or not gates.cut_off(self._chart, gates.sites(self._book, SOSARIA), start, self._book.grounds()):
             return False
         return self._walk(sight, goals) is not None
 

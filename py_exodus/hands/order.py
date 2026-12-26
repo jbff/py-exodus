@@ -17,7 +17,7 @@ from py_exodus.world.map import DungeonMap
 
 TRIES = 2  # at what the game may refuse without a word the hands can see
 #: Of an order, what the hands keep as the Book has it at each look.
-_OF_THE_BOOK = ("sites", "towns", "bribes", "no_talk", "looked", "looked_now", "unheard", "lines", "guards")
+_OF_THE_BOOK = ("sites", "grounds", "towns", "bribes", "no_talk", "looked", "looked_now", "unheard", "lines", "guards")
 
 
 @dataclass
@@ -33,6 +33,7 @@ class Order:
     has no more to tell; ``found``, what it found out by doing, each as
     [kind, map, x, y, level]. ``sites`` the hands keep as the Book has them
     at each look: the moongates' sites known by now, each [number, x, y];
+    ``grounds``, where on Sosaria each hunting circuit known begins;
     and so ``towns``: where on Sosaria a town or a castle is entered that is a
     shelter (Book.towns); ``bribes``: whether it has heard of bribes;
     ``no_talk``: who in the town the party is in has been heard, or has come at it to fight; ``looked``, the squares of it that have been in
@@ -61,6 +62,7 @@ class Order:
     cards: list[str] = field(default_factory=list)
     word: str = ""
     sites: list[list[int]] = field(default_factory=list)
+    grounds: frozenset[Square] = frozenset()
     towns: frozenset[Square] = frozenset()
     shy: bool = False  # two shots could kill a member, and a shooter is in sight: it is no prey
     bribes: bool = False
@@ -96,7 +98,6 @@ class Walk:
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
     instead: Walk | Do | None = None  # with no way there, this: so what it is after has the turns to come to it
     skips: tuple[str, ...] = ()  # with no way there, the job passes these over: its memory has them as "passed"
-    clear: bool = False  # off a ship only with no whirlpool in sight: a dig, which may be on an isle
     stay: int = 0  # a walk it comes straight back from: the turns it takes at the goal. Then no ship is left for the whirlpool (go.ship_lost)
 
 

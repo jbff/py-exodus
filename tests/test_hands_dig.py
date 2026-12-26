@@ -8,6 +8,7 @@ from py_exodus.constants import ArmorType, Status, Transport, WeaponType, sosari
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.orders import opened, order_for
 from py_exodus.player.player import Player
@@ -276,7 +277,9 @@ def test_it_does_not_leave_its_ship_to_dig_with_the_whirlpool_in_sight(play, ful
     (31, 3) to dig on the isle, the whirlpool near; the ship was sunk, and
     the party stood there to the turn limit."""
     site = SITES["weapon"][1:3]
-    end, keys = run(moor(play, (31, 3), whirl), ordered(full, job(site)))
+    hands = Hands(full, everything())  # it knows the mainland by its hunting grounds
+    hands.give(job(site))
+    end, keys = run(moor(play, (31, 3), whirl), hands)
     if lands:
         assert end == Done() and keys[0] == "x" and has(play, "weapon")[0]
     else:

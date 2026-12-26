@@ -22,6 +22,7 @@ from py_exodus.hands.order import Order
 from py_exodus.hands.route import find, price
 from py_exodus.player.player import Player
 from py_exodus.player.view import view
+from py_exodus.quest import fill
 from py_exodus.quest.book import Book
 from py_exodus.quest.view import Spot
 from py_exodus.world.grounds import circuit, landmass
@@ -441,6 +442,51 @@ def test_it_does_not_land_for_a_chest_where_the_whirlpool_can_take_the_ship(play
     play.party.transport = Transport.FOOT  # ashore already: it has no ship to stay on
     play.party.x = 19
     assert goes((21, 43)) is not None
+
+
+@pytest.mark.parametrize("does, spot, moored, whirl, lands", [
+    ("talk", MAP_NAME_TO_ID["FAWN"], (28, 3), (26, 3), False),  # seed 1605 (2026-12-26): the ship was sunk, and the party stood on the isle to the end
+    ("talk", MAP_NAME_TO_ID["FAWN"], (28, 3), (28, 6), False),
+    ("talk", MAP_NAME_TO_ID["FAWN"], (28, 3), FAR, True),
+    ("talk", MAP_NAME_TO_ID["DEATH"], (59, 33), (59, 35), False),  # seed 1735
+    ("talk", MAP_NAME_TO_ID["DEATH"], (57, 41), (60, 43), False),  # seed 1724
+    ("talk", MAP_NAME_TO_ID["LCB"], BAY, (47, 17), True),  # the mainland: whoever loses the ship there is not cut off
+])  # fmt: skip
+def test_no_ship_is_left_for_an_isle_with_the_whirlpool_in_sight(play, full, does, spot, moored, whirl, lands):  # noqa: F811
+    """The user (2026-12-26): the rule of the digs, for every isle with no moongate."""
+    aboard(play, moored)
+    monsters(play)
+    play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
+    hands = Hands(full, fill.everything())
+    hands.give(Order(does, "learn", Spot(spot, 1, 1)))
+    assert hands.step(play.sm) == (Press("x") if lands else Failed("by the whirlpool"))
+
+
+def test_nor_for_prey_on_an_isle(play, full):  # noqa: F811
+    """Seed 1735 again: refused at the town it hunted on the same isle, and lost the ship so."""
+    aboard(play, (59, 36))
+    monsters(play, ("orc", 57, 36))
+    play.party.wind_direction = Direction.NORTH
+    play.screen.whirlpool.x, play.screen.whirlpool.y = 61, 38
+    way = trip((58, 36), ())
+    for grounds, answer in ((fill.everything().grounds(), Failed("by the whirlpool")), (frozenset(), Press("x"))):
+        way.grounds = grounds
+        assert way.step(look(play.sm), full) == answer
+
+
+def test_nor_is_a_chest_on_an_isle_chosen_then(play, full):  # noqa: F811
+    """Discovery seed 1787 (2026-12-26): refused at the step off its ship, it
+    chose the chest again a square on, for 37 turns, beside the whirlpool."""
+    aboard(play, (59, 36))
+    monsters(play)
+    play.party.dynamic_objects = [{"tile": "chest", "x": 58, "y": 36}]
+    book = fill.everything()
+    for whirl, chosen in (((62, 39), False), (FAR, True)):
+        play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
+        sight = look(play.sm)
+        assert ("chest" in view(sight, play.party, full, book=book).signals) is chosen
+        order = Order("open_hand", "opened", None, sites=[], grounds=book.grounds())
+        assert isinstance(JOBS["open_hand"](order, sight, full), Done) is not chosen
 
 
 def test_home_from_an_isle(play, full):  # noqa: F811

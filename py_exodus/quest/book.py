@@ -134,6 +134,10 @@ class Book:
         """Where on Sosaria each town or castle known that is a shelter is entered."""
         return frozenset((at.x, at.y) for at in self.spots(TOWN))
 
+    def grounds(self) -> frozenset[tuple[int, int]]:
+        """Where on Sosaria each hunting circuit known begins."""
+        return frozenset((at.x, at.y) for at in self.spots(GROUND))
+
     def crossed(self, kind: str) -> tuple[Spot, ...]:
         """Those of the kind crossed off."""
         return tuple(self._crossed.get(kind, ()))

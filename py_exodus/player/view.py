@@ -55,12 +55,13 @@ def view(
     carry the party, if it goes there now, to a number whose site the
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
     surface, dungeon = sight.place == "surface", sight.place == "dungeon"
-    route = to_a_chest(sight, chart) if surface or dungeon else None
+    sites = gates.sites(book, SOSARIA) if book is not None else {}
+    grounds = book.grounds() if book is not None else frozenset()
+    route = to_a_chest(sight, chart, sites=sites, grounds=grounds) if surface or dungeon else None
     reach = surface and (in_reach(sight, (sight.x, sight.y), chart) or adrift(sight))
     windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
     town = book is not None and Spot(sight.map_id, sight.x, sight.y) in book.spots(TOWN)
     chest, in_reach_, shut_in, hunted, dark, at_gate, on_isle, moongate, shooter, under_fire = SIGNALS
-    sites = gates.sites(book, SOSARIA) if book is not None else {}
     news = book is not None and gates.in_sight(
         sight, chart, sites, sea.ships(book, SOSARIA), word(book)
     )

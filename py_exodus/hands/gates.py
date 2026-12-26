@@ -345,6 +345,15 @@ def linked(chart: Chart, table: Sites, start: Square, goals: Set[Square], sails:
     return not known.isdisjoint(_ashore(chart, start, sails)) and not known.isdisjoint(on.get(at) for at in goals)
 
 
+def cut_off(chart: Chart, table: Sites, at: Square, grounds: Set[Square]) -> bool:
+    """On an isle: no way by land or by the moongates from ``at`` to any of
+    the hunting ``grounds``, so that only a ship leads off it. With none of
+    them known it can't be told, and nothing is one."""
+    on = lands(chart, SOSARIA)
+    by_land = at in on and on[at] in map(on.get, grounds)
+    return bool(grounds) and not by_land and not linked(chart, table, at, grounds)
+
+
 def _ashore(chart: Chart, start: Square, sails: Set[Square] = frozenset()) -> set[Square]:
     """The land ``start`` is on, as ``lands`` has it, and those that the ships
     of ``sails`` that lie by it can sail to. A party on the water, aboard or on
