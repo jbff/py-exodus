@@ -19,6 +19,7 @@ from py_exodus.hands import sea
 from py_exodus.hands.answers import Done, Failed
 from py_exodus.hands.chart import AROUND, Chart, Square, nexts
 from py_exodus.hands.eyes import Sight
+from py_exodus.hands.fire import foes
 from py_exodus.hands.go import KEYS, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, enter
 from py_exodus.hands.route import find
@@ -125,9 +126,12 @@ def _standing(sight: Sight, chart: Chart) -> frozenset[Square]:
     """Whom a look round is kept off: everyone in sight; one out of sight who
     stands (known.py: another may have gone, so the walk goes to see); and
     with one beside the party who follows it and does not attack, every
-    square he is nearer to than it is: no way leads past him."""
+    square he is nearer to than it is: no way leads past him. But not off
+    those it may fight indoors (fire.foes): the monsters of the Castle of Death."""
     here = (sight.x, sight.y)
     off = in_the_way(sight) | {(f.x, f.y) for f in sight.figures if f.stands}
+    if sight.place != "surface":
+        off -= {(f.x, f.y) for f in foes(sight)}
     for his in ((f.x, f.y) for f in sight.figures if f.follows and not f.hostile and (f.x - here[0], f.y - here[1]) in KEYS):
         ours, theirs = (chart._steps(sight.map_id, {at}) for at in (here, his))
         off |= {at for at, steps in theirs.items() if steps < ours.get(at, steps + 1)}
@@ -163,7 +167,8 @@ def about(order: Order, sight: Sight, chart: Chart) -> Walk | None:
     Whoever stands in the way (``_standing``: not an empty ship, which it
     goes aboard) is never stepped on: in a town, a castle or on
     Ambrosia the party fights nobody who does not attack it, nor waits for
-    them (user, 2026-12-22), so what lies only past them is not looked at.
+    them (user, 2026-12-22), so what lies only past them is not looked at;
+    but for the Castle of Death's monsters, whom it fights (Go).
     With no way to any, on Ambrosia (the one map off Sosaria of the place
     "surface", and the one with pirates: in towns and castles there is no
     more to do) it goes along the waters that lead on to one, for a pirate:

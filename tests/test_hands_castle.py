@@ -10,7 +10,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA, Direction, Status, Transport
 from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
 from py_exodus.entities.gear import ArmorType, WeaponType
-from py_exodus.hands.answers import Do, Done, Failed
+from py_exodus.hands.answers import Do, Done, Failed, Press
 from py_exodus.hands.castle_jobs import insert_cards, machine, plan_known
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import Figure, look
@@ -537,3 +537,38 @@ def test_looking_round_never_steps_on_anyone(ready, assets):  # noqa: F811
     standing = {(f.x, f.y) for f in sight.figures}
     walk = about(Order("explore_castle", "", None), sight, blank)
     assert standing and walk.off == standing and not standing & set(walk.goals)
+
+
+def before_the_gap(play, assets, full, who):  # noqa: F811
+    """The gap at (18,14) seen by a party at (13,14) that has looked over
+    what is west and south of it, with ``who`` in the gap (standard discovery
+    1412, 2026-12-26): the picture and the Chart."""
+    chart = Chart.blank(assets)
+    for i, name in enumerate(full.land(CASTLE)):
+        if i % 64 <= 18:
+            chart._put(CASTLE, i % 64, i // 64, name)
+    inside(play, (13, 14))
+    figures = tuple(Figure(who, 18, y, hostile=who == "dragon", stands=True) for y in (13, 14, 15))
+    return replace(look(play.sm), figures=figures), chart
+
+
+def test_a_monster_in_the_gap_does_not_send_the_look_round_elsewhere(ready, assets, full):  # noqa: F811
+    ends = {}
+    for who in ("nobody", "dragon", "cleric"):
+        sight, chart = before_the_gap(ready, assets, full, who)
+        if who == "nobody":
+            sight = replace(sight, figures=())
+        look_ = JOBS["explore_castle"](Order("explore_castle", "castle_plan", SPOT), sight, chart)
+        go = Go(look_.goals, CASTLE)
+        go.off = look_.off
+        go.step(sight, chart)
+        ends[who] = go._route[-1]
+    assert ends["dragon"] == ends["nobody"] != ends["cleric"]
+
+
+@pytest.mark.parametrize("hostile", [True, False])
+def test_only_a_monster_in_the_only_way_is_attacked(ready, full, hostile):  # noqa: F811
+    inside(ready, (31, 13))
+    figures = (Figure("dragon" if hostile else "cleric", 31, 12, hostile=hostile),)
+    answer = Go([(31, 12)], CASTLE).step(replace(look(ready.sm), figures=figures), full)
+    assert answer == (Do("a", (("attack:direction", "up"),)) if hostile else Press("space"))

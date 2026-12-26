@@ -35,6 +35,7 @@ from functools import lru_cache
 from py_exodus.entities import risk
 from py_exodus.hands.chart import SIZE, SOSARIA, Chart, Square
 from py_exodus.hands.eyes import Figure, Sight
+from py_exodus.screens.final import EXODUS_MAP_ID
 from py_exodus.world.field_of_view import SIGHT_BLOCKERS
 from py_exodus.world.monster_step import step, terrain_ok
 from py_exodus.world.shots import BLOCKERS, FIRES, ROLLS, SHOOTERS, SHOT_RANGE, SURFACE_HITS
@@ -123,10 +124,11 @@ def aimed_at(sight: Sight, chart: Chart) -> frozenset[Square]:
 
 
 def foes(sight: Sight) -> list[Figure]:
-    """The monsters in sight that the party may begin a fight with out on the
-    surface: on Sosaria any; elsewhere, on Ambrosia, pirates only, and a
-    dragon there is a wall, its reach a cost (the user, 2026-12-22)."""
-    return [f for f in sight.figures if f.hostile and (sight.map_id == SOSARIA or f.name == "pirate")]
+    """The monsters in sight that the party may begin a fight with: on
+    Sosaria and in the Castle of Death (the user, 2026-12-26) any; on
+    Ambrosia pirates only, and a dragon there is a wall, its reach a cost
+    (the user, 2026-12-22); in the towns none."""
+    return [f for f in sight.figures if f.hostile and (sight.map_id in (SOSARIA, EXODUS_MAP_ID) or f.name == "pirate")]
 
 
 def unseen_reach(chart: Chart, map_id: int) -> frozenset[Square]:

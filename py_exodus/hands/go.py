@@ -15,6 +15,7 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import foes, under_fire, unseen_reach
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, find, price, yells
+from py_exodus.screens.final import EXODUS_MAP_ID
 from py_exodus.world.map import DungeonMap
 from py_exodus.world.realtime import WHIRL_CTR_RESET
 from py_exodus.world.shots import CANNON_RANGE
@@ -216,6 +217,8 @@ class Go:
         prey = self._quarry()
         if here in hit and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
             prey |= {(f.x, f.y) for f in sight.figures if f.hostile}
+        if self._map_id == EXODUS_MAP_ID:  # there it fights whoever of them is in the only way
+            prey |= {(f.x, f.y) for f in foes(sight)}
         if self._route[0] in prey and self._route[0] in people:
             return Do("a", (("attack:direction", self._key(chart, here)),))
         if self._route[0] in people and here in hit:  # never a wait in a shot's reach
@@ -286,7 +289,9 @@ class Go:
         or ``wary`` counts ``route._WARY`` steps, one in a shot's reach what the shots
         there may take (fire.py). People are no reason for a door more. No
         way is over a ``blocked`` square, unless it is to it, nor over ``off`` or ``closed``.
-        ``shut``: round a head wind, not by those squares, nor by a pirate."""
+        ``shut``: round a head wind, not by those squares, nor by a pirate.
+        In the Castle of Death whoever is in the way does not send it to
+        another goal: round them to the same one, or through."""
         keys = sight.keys
         look_for = partial(find, chart, self._map_id, keys=keys, word=self.word)
 
@@ -297,6 +302,8 @@ class Go:
                 return None
             walls, how = blocked - goals | self.off | closed | shut | off, {**terms, "ships": ships, "craft": craft}
             through = look_for(start, goals, blocked=walls, **how)
+            if through and self._map_id == EXODUS_MAP_ID:
+                goals = {(start, *through.squares)[-1]}
             around = look_for(start, goals, blocked=walls | people, **how) if through and people else through
             if around and around.steps // DOOR > through.steps // DOOR:
                 around = None
@@ -313,8 +320,8 @@ class Go:
 
     def _wary(self, sight: Sight, chart: Chart) -> Set[Square]:
         """``wary``, and every square beside a monster, but on the way to a
-        fight of one it may fight too."""
-        fought = foes(sight) if self.prey else ()
+        fight, or in the Castle of Death, of one it may fight too."""
+        fought = foes(sight) if self.prey or self._map_id == EXODUS_MAP_ID else ()
         return self.wary | {
             chart.on_map(self._map_id, f.x + dx, f.y + dy)
             for f in sight.figures if f.hostile and f not in fought
