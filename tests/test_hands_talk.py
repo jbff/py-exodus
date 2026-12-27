@@ -260,8 +260,9 @@ def test_the_streets_visit_spends_no_key(britain):
     assert sum(m.keys for m in play.party.members) == 2
 
 
-def locked_visit(assets, town, seed=0, keys=8):
-    """Behind the town's locked doors, from its square on Sosaria."""
+def locked_visit(assets, town, seed=0, keys=8, before=()):
+    """Behind the town's locked doors, from its square on Sosaria. Those who
+    stand at first on the squares ``before`` were heard on another errand."""
     play = new_game(assets, seed=seed)
     party(play, gold=1000, keys=keys, level=12)
     for m in play.party.members:
@@ -270,7 +271,8 @@ def locked_visit(assets, town, seed=0, keys=8):
     play.party.x, play.party.y = gate.x, gate.y
     order = Order("talk", "learn", Spot(SOSARIA, gate.x, gate.y), shop="locked")
     book = Book()  # those in the streets were heard on the visit before
-    book.note_heard(town, townsfolk(MapLoader(assets).load_map(town).npcs, streets(assets, town)))
+    people = MapLoader(assets).load_map(town).npcs
+    book.note_heard(town, townsfolk(people, streets(assets, town)) | {n.number for n in people if (n.start_x, n.start_y) in before})
     end, talks, pressed = talked(play, order, book=book)
     assert "a" not in pressed and all(m.hp > 0 for m in play.party.members)
     return play, order, end, [n.start_x for n in talks if n and n.movement == "FOLLOW_AVATAR"], pressed
@@ -316,13 +318,15 @@ def people_changed(monkeypatch, change):
     monkeypatch.setattr(TownScreen, "__init__", init)
 
 
+def two(game_map):
+    """Montor West with nobody but two prisoners, in one cell."""
+    him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
+    game_map.npcs = [him, replace(him, x=25, start_x=25, number=len(game_map.npcs))]
+
+
 def test_a_cell_with_a_second_prisoner_is_not_crossed_off(assets, monkeypatch):
     """No town has one. The first, let out again, stands in its only door and
     is a wall there."""
-    def two(game_map):
-        him = next(n for n in game_map.npcs if (n.start_x, n.start_y) == (26, 12))
-        game_map.npcs = [him, replace(him, x=25, start_x=25, number=len(game_map.npcs))]
-
     people_changed(monkeypatch, two)
     _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W)
     assert end == Failed("no headway") and "no_more" not in order.memory and len(prisoners) == 1
@@ -344,6 +348,19 @@ def test_one_let_out_does_not_shut_the_hall_he_stood_in(assets, seed):
         _, order, end, _, pressed = locked_visit(assets, GULCH, seed)
     assert end == Done() and order.memory["no_more"] and pressed.count("u") == 2
     assert (35, 32) in talks and {(57, 9), (58, 9), (57, 57), (58, 57)} & set(talks)
+
+
+def test_the_door_of_one_heard_on_another_errand_is_opened_for_another_prisoner(assets, monkeypatch):
+    people_changed(monkeypatch, two)
+    _, order, end, prisoners, _ = locked_visit(assets, MONTOR_W, before=[(26, 12)])
+    assert end == Done() and order.memory["no_more"] and prisoners == [25]
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_the_door_of_one_heard_on_another_errand_is_opened_for_the_hall_behind_him(assets, seed):
+    """Death Gulch's thief at the door of the hall."""
+    _, order, _, _, pressed = locked_visit(assets, GULCH, seed, before=[(35, 32)])
+    assert "u" in pressed and len(order.memory["people"]) > 6
 
 
 def test_a_talk_is_counted_before_the_party_leaves(assets):

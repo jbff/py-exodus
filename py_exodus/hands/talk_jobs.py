@@ -276,11 +276,13 @@ def _judge(order: Order, sight: Sight, chart: Chart) -> _Judged:
     door, by the Chart, and not to the party. With a monster there it stays
     shut: let out it would attack, and a fight sets every guard on the party.
     A person there is a prisoner to be heard, whatever they may say. A
-    keeper is spoken to over the counter: with only keepers the door stays
-    shut. A guard says nothing of a door: guards walk about where others
-    are. With nobody seen, nothing is known against the door. The memory
-    keeps where a monster or a keeper was seen, as they go out of sight
-    again, and the doors of each prisoner."""
+    keeper is spoken to over the counter, and one who has been heard, on this
+    errand or before, has no more to say: with only such the door stays shut,
+    unless more is known behind it (``_cell``). A guard says nothing of a
+    door: guards walk about where others are. With nobody seen, nothing is
+    known against the door. The memory keeps where a monster, a keeper or one
+    heard was seen, as they go out of sight again, and the doors of each
+    prisoner."""
     memory, street = order.memory, chart.walks(sight.map_id, {(sight.x, sight.y)})
     notes = {(x, y): what for x, y, what in memory.get("behind", ())}
     held = memory.setdefault("held", {})
@@ -296,6 +298,8 @@ def _judge(order: Order, sight: Sight, chart: Chart) -> _Judged:
             notes[at] = "monster" if f.hostile else "keeper"
         elif not _over(order, f.who) and (doors := of(at)):
             held[str(f.who)] = sorted(map(list, doors))
+        elif f.who in order.no_talk and _cell(order, sight, chart, at):
+            notes[at] = "heard"
     memory["behind"] = [[*at, what] for at, what in sorted(notes.items())]
     calls = {
         tuple(door) for i, doors in held.items() for door in doors
@@ -305,9 +309,29 @@ def _judge(order: Order, sight: Sight, chart: Chart) -> _Judged:
     for at, what in notes.items():
         for door in of(at) if at not in street else ():
             seen.setdefault(door, set()).add(what)
-    shut = {at for at, who in seen.items() if "monster" in who or who == {"keeper"}}
-    shut |= {tuple(at) for at in memory.get("heard", ())}
+    shut = {at for at, who in seen.items() if "monster" in who or who <= {"keeper", "heard"}}
     return _Judged(frozenset(shut), frozenset(calls - shut))
+
+
+def _cell(order: Order, sight: Sight, chart: Chart, at: Square) -> bool:
+    """Nothing more is known behind the locked door of someone who stands
+    ``at``: no other door, nobody unheard and no ground that goes on."""
+    room = chart.walks(sight.map_id, {at})
+    doors = _doors(chart, sight.map_id, room)
+    unheard = any(first in room and not _over(order, who) for who, (first, _) in order.unheard.items())
+    return len(doors) == 1 and not unheard and not _beyond(sight, chart, _unseen(order, sight, chart, room, True))
+
+
+def _beyond(sight: Sight, chart: Chart, unseen: set[Square]) -> set[Square]:
+    """Of the ``unseen`` squares behind a door, those that are more than the
+    corners its doorway hides: a locked door, or ground that goes on past the
+    edge of the picture. The corners are not worth a visit and its keys:
+    every cell has them, and the keys packed are just enough for the castle's
+    prisoners."""
+    return {
+        (x, y) for x, y in unseen
+        if chart.locked(sight.map_id, x, y) or max(abs(x - sight.x), abs(y - sight.y)) >= REACH
+    }  # fmt: skip
 
 
 def _let_out(memory: dict, people: dict[int, Figure]) -> int | None:
@@ -323,12 +347,10 @@ def _let_out(memory: dict, people: dict[int, Figure]) -> int | None:
 def _leave(order: Order, loose: int, sight: Sight, chart: Chart, plain: set[Square], judged: _Judged) -> None:
     """The party is to go ``out``: then it is "done", or goes in "again" for
     a prisoner not yet heard, or with a key for what it has not seen. The
-    doors of the one it leaves for stay shut then (``heard``), unless more is
-    known behind them: another prisoner, a locked door, or ground that goes
-    on past the edge of the picture. The corners of a cell that its doorway
-    hides are not worth a visit and its keys: every cell has them, and the
-    keys packed are just enough for the castle's prisoners. It comes to an
-    end: each is heard or given up once, and every visit takes a key."""
+    doors of the one it leaves for stay shut then (he is noted as heard),
+    unless more is known behind them: another prisoner, or more than corners
+    (``_beyond``). It comes to an end: each is heard or given up once, and
+    every visit takes a key."""
     memory, held = order.memory, order.memory["held"]
     doors = set(map(tuple, held.pop(str(loose))))
     start = min(plain, key=lambda at: (abs(at[0] - sight.x) + abs(at[1] - sight.y), at))
@@ -341,12 +363,9 @@ def _leave(order: Order, loose: int, sight: Sight, chart: Chart, plain: set[Squa
     for who in others:  # the door is open now, and locked again at the next visit
         held.setdefault(who, sorted(map(list, doors)))
     unseen = _unseen(order, sight, chart, whole, True) - plain
-    ground = {
-        (x, y) for x, y in unseen - street - doors
-        if chart.locked(sight.map_id, x, y) or max(abs(x - sight.x), abs(y - sight.y)) >= REACH
-    }  # fmt: skip
+    ground = _beyond(sight, chart, unseen - street - doors)
     if not (others or ground):
-        memory["heard"] = sorted([*memory.get("heard", ()), *map(list, doors)])
+        memory["behind"].append([*memory["people"][str(loose)], "heard"])
     left = others or ground or judged.calls & street or sight.keys and unseen & street
     memory["out"] = "again" if left else "done"
 

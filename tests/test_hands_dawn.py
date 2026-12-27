@@ -15,6 +15,7 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues, tree
+from py_exodus.quest.book import Book
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import Ask
 from py_exodus.quest.view import Spot, Test, shortfall
@@ -37,6 +38,7 @@ WIZARD, FLANKS, CORNER = (57, 57), {(57, 56), (56, 57)}, (56, 56)
 ROAD = (20, 32)
 #: The doors of the castle's cells: the monsters', and three with a thief in each.
 CELLS = (46, 44), (46, 40), (40, 40), (40, 44)
+IN_CELLS = [[39, 40], [39, 44], [47, 40]]  # where the prisoners of the last three are first seen, come to their doors
 
 
 @pytest.fixture(scope="module")
@@ -149,8 +151,23 @@ def test_the_castles_prisoners_are_let_out_but_not_its_monsters(assets, fights, 
     assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
     thieves = [(n.start_x, n.start_y) for n in talks if n and n.movement == "FOLLOW_AVATAR"]
     assert sorted(thieves) == [(38, 40), (38, 44), (48, 40)]
-    assert sorted(order.memory["heard"]) == sorted(map(list, CELLS[1:]))
+    assert sorted([x, y] for x, y, what in order.memory["behind"] if what == "heard") == IN_CELLS
     assert not fights and all(m.hp > 0 for m in play.party.members)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_a_cell_whose_prisoner_was_heard_on_another_errand_stays_shut(assets, seed):
+    """Let out again, he would stand in his doorway, and the party would wait
+    before it to see the corners of his cell. The keys go on the hall and
+    the castle's two other doors."""
+    play, order = castle_visit(assets, seed)
+    book = Book()
+    people = play.screen.game_map.npcs
+    book.note_heard(BRITISH, [n.number for n in people if n.tile_name == "thief" and n.movement == "FOLLOW_AVATAR"])
+    end, talks, pressed = talked(play, order, Chart.blank(assets), book)
+    assert end == Done() and order.memory["no_more"] and "dawn_where" in heard(play)
+    assert sorted([x, y] for x, y, what in order.memory["behind"] if what == "heard") == IN_CELLS
+    assert pressed.count("u") == 3 and not [n for n in talks if n and n.movement == "FOLLOW_AVATAR"]
 
 
 def test_a_guard_behind_a_door_says_nothing_of_it(assets, fights):
