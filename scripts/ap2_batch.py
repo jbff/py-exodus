@@ -32,7 +32,8 @@ Nothing here is read by the game or its player: a seed plays the same game,
 key for key, whatever is written down.
 
 ``--party randomish`` gives each seed a random party of its own, the one the
-old autoplay's batches give it (``--random-party``). Keep each kind in a folder of its own.
+old autoplay's batches give it (``--random-party``). ``--party TFCW`` gives all seeds
+that line-up of ideal characters (line_ups.py). Keep each kind in a folder of its own.
 
 ``--ap1`` plays the old autoplay instead, by its own batch runner
 (py_exodus/autoplay/batch.py, untouched), and writes the same lines, but for
@@ -180,8 +181,12 @@ class Record:
         return told
 
 
+def game_file(folder: Path, seed: int) -> Path:
+    return folder / f"seed{seed:03}.jsonl"
+
+
 def play(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_ap2.STANDARD) -> dict:
-    record = Record(seed, out / f"seed{seed:03}.jsonl")
+    record = Record(seed, game_file(out, seed))
     args = watch_ap2.arguments(["--win", "--headless", "--turns", str(turns), "--party", party] + ["--discovery"] * discovery)
     new = Player.new.__func__
 
@@ -201,7 +206,7 @@ def play_ap1(seed: int, out: Path, discovery: bool, turns: int, party: str = wat
     """The old autoplay's game, as its own batches play it, ended after
     ``turns`` turns if it hasn't by then. Its keys are counted where the game
     takes them, as Autoplay 2.0's hands send them."""
-    record = Record(seed, out / f"seed{seed:03}.jsonl")
+    record = Record(seed, game_file(out, seed))
     sent, take, began, clock = 0, StateMachine.handle_event, time.process_time(), time.monotonic()
 
     def counted(sm: StateMachine, event: Any) -> None:
@@ -328,7 +333,8 @@ def main() -> int:
     p.add_argument("--workers", type=int, default=1)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--discovery", action="store_true")
-    p.add_argument("--party", choices=watch_ap2.PARTIES, default=watch_ap2.STANDARD, help="randomish: a random one for each seed")
+    p.add_argument("--party", type=watch_ap2.party_kind, default=watch_ap2.STANDARD,
+                   help="randomish: a random one for each seed; or a line-up, such as TFCW")
     p.add_argument("--ap1", action="store_true", help="the old autoplay plays")
     p.add_argument("--turns", type=int, default=MOST_TURNS)
     sub.add_parser("wipes").add_argument("batches", type=Path, nargs="+")
@@ -336,6 +342,8 @@ def main() -> int:
     p.add_argument("one", type=Path)
     p.add_argument("other", type=Path)
     args = ap.parse_args()
+    if getattr(args, "ap1", False) and watch_ap2.line_ups.is_line_up(args.party):
+        ap.error("the old autoplay plays no line-ups")
     if args.do == "wipes":
         print(wipes(args.batches))
     elif args.do == "same":
@@ -344,7 +352,7 @@ def main() -> int:
         return 0 if good else 1
     else:
         args.out.mkdir(parents=True, exist_ok=True)
-        left = [s for s in args.seeds if not ended(args.out / f"seed{s:03}.jsonl")]
+        left = [s for s in args.seeds if not ended(game_file(args.out, s))]
         one = functools.partial(play_ap1 if args.ap1 else play, out=args.out, discovery=args.discovery, turns=args.turns,
                                 party=args.party)
         with multiprocessing.Pool(args.workers, maxtasksperchild=1) as pool:

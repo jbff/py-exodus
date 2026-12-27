@@ -74,7 +74,8 @@ seed 4: reached, turn 41,021, 89.4 s
 | `--out` | Where the games go, one file per seed (`seed007.jsonl`) |
 | `--turns` | When to give up on a game |
 | `--discovery` | Play in discovery mode |
-| `--party randomish` | A sensible random party for each seed. It is the only other party these batches have. |
+| `--party randomish` | A sensible random party for each seed |
+| `--party TFCW` | Four classes of your choice, by their first letters: see [Choose a party](#choose-a-party) |
 | `--ap1` | Autoplay 1.0 plays instead, written down the same way |
 
 A batch that was cut off goes on where it stopped: a seed whose game has ended is not played again. So give each kind of batch a folder of its own.
@@ -292,7 +293,18 @@ Load the game and press `F9`. From then on it is that autoplay's, also without t
 
 ## Choose a party
 
-The standard party is a Thief, a Fighter, a Cleric and a Wizard. **Autoplay 2.0's batches** have one other kind, `--party randomish`: a sensible random party for each seed, the same one that `--random-party` gives. **Autoplay 1.0's batches** have more:
+The standard party is a Thief, a Fighter, a Cleric and a Wizard. **Autoplay 2.0's batches** have two other kinds. `--party randomish` is a sensible random party for each seed, the same one that `--random-party` gives. `--party TFCW` is four classes of your choice, in the order of the slots, by their first letters: here a Thief, a Fighter, a Cleric and a Wizard. Each class has one ideal character, with a race and stats to suit it; `scripts/tournament.py pool` lists them.
+
+`scripts/tournament.py` plays every such party that has a healer, 875 of them, on the same seeds, and ranks them:
+
+```
+uv run python scripts/tournament.py play --seeds 0-1 --workers 8 --out traces/round1
+uv run python scripts/tournament.py rank traces/round1 --best 200 --to round2.txt
+```
+
+`play --line-ups round2.txt` then plays only the best 200, on other seeds.
+
+**Autoplay 1.0's batches** have more:
 
 | Option | Party |
 |---|---|

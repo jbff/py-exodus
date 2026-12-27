@@ -75,6 +75,8 @@ from py_exodus.constants import MARK_LEVEL, SOSARIA  # noqa: E402
 # batch.py turns the window off for its own batches when it is imported; the
 # window here is this script's choice (--headless), so its driver is put back.
 _DRIVER = os.environ.get("SDL_VIDEODRIVER")
+import line_ups  # noqa: E402
+
 from py_exodus.autoplay.batch import build_party  # noqa: E402
 from py_exodus.autoplay.notetaker import NoteTaker  # noqa: E402
 
@@ -110,8 +112,9 @@ WIN_TURNS = 200_000
 STILL = 60 * 60 * 10
 ENDS = ("reached", "dead", "neither")
 #: Whose game it is: the standard party, or the seed's own sensible random one,
-#: the same that the old autoplay's batches play with ``--random-party``.
-PARTIES = STANDARD, RANDOMISH = "standard", "randomish"
+#: the same that the old autoplay's batches play with ``--random-party``. A
+#: line-up of ideal characters (line_ups.py) goes by its letters instead.
+STANDARD, RANDOMISH = "standard", "randomish"
 #: The needs of the tree a game with ``--kit`` is played for.
 KIT = (*(f"mark:{m}" for m in MARKS), *(f"exotic:{k}" for k in EXOTIC_KINDS))
 
@@ -230,7 +233,10 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     """One game, from the new party to its end, or to the frame at which
     ``stop_at(state machine, player)`` says yes ("stopped"; ap2_moment.py)."""
     random.seed(seed)
-    party = build_party(world_seed=seed, random_party=args.party == RANDOMISH)
+    if line_ups.is_line_up(args.party):
+        party = line_ups.party(args.party)
+    else:
+        party = build_party(world_seed=seed, random_party=args.party == RANDOMISH)
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player.new(assets, discovery=args.discovery)
@@ -371,6 +377,13 @@ def _share(n: int, whole: int) -> str:
     return f"{100 * n / whole:.1f}%" if whole else "0%"
 
 
+def party_kind(text: str) -> str:
+    """What ``--party`` takes: one of the two kinds, or a line-up."""
+    if text in (STANDARD, RANDOMISH) or line_ups.is_line_up(text):
+        return text
+    raise argparse.ArgumentTypeError(f"{text!r} is not {STANDARD}, {RANDOMISH} or a line-up such as TFCW")
+
+
 def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--seed", "--seeds", dest="seeds", type=watch_hands._seeds, default=range(1), help="7, or 0-99")
@@ -379,8 +392,8 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--win", action="store_true", help="play till Exodus has fallen instead")
     ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, {WIN_TURNS:,})")
     ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
-    ap.add_argument("--party", choices=PARTIES, default=STANDARD, help="randomish: each seed's own random party, with a "
-                    "Wizard-book caster, one who can learn ALCORT and good stats (standard)")
+    ap.add_argument("--party", type=party_kind, default=STANDARD, help="randomish: each seed's own random party, with a "
+                    "Wizard-book caster, one who can learn ALCORT and good stats; or a line-up, such as TFCW (standard)")
     ap.add_argument("--shadow", action="store_true", help="a walkthrough with a second Book, written as discovery would")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")

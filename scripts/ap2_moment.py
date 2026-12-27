@@ -120,7 +120,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max-turns", type=int, default=ap2_batch.MOST_TURNS, help="give up looking after this many turns")
     ap.add_argument("--out-dir", type=Path, default=ROOT / "traces" / "ap2-moments")
     ap.add_argument("--discovery", action="store_true", help="the discovery batch's game of the seed")
-    ap.add_argument("--party", choices=watch_ap2.PARTIES, default=watch_ap2.STANDARD, help="the batch's party of the seed")
+    ap.add_argument("--party", type=watch_ap2.party_kind, default=watch_ap2.STANDARD, help="the batch's party of the seed")
     ap.add_argument("--play", action="store_true", help="open the game on it at once")
     args = ap.parse_args(argv)
 
