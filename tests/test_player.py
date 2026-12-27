@@ -663,7 +663,7 @@ def test_a_short_game_ends_at_level_2(short_game):
     lines = [line for line in said if line.startswith("  turn")]
     assert len(lines) == len(game.choices)  # a line an errand
     assert "levels" in lines[0] and "gold" in lines[0] and game.choices[0].result in lines[0]
-    assert said[-1] == game.state and "KUMPEL" in game.state  # the party at the end
+    assert said[-1] == game.state and "KUMPAN" in game.state  # the party at the end
     # What each errand did: those that ended, and any still open at the end.
     assert [(o["way"], o["result"]) for o in game.outings[: len(game.choices)]] == [
         (c.way, c.result) for c in game.choices

@@ -23,10 +23,10 @@ STANDARD_PARTIES = {
         ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
     ),
     "2.0": (
-        ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
-        ("BUMBLEBEE", "O", "DWARF", "BARBARIAN", 25, 15, 5, 5),
-        ("GURL", "F", "ELF", "THIEF", 15, 25, 5, 5),
-        ("CUBICAIR", "M", "BOBBIT", "DRUID", 15, 5, 5, 25),
+        ("KUMPAN", "F", "ELF", "THIEF", 15, 25, 5, 5),
+        ("BUMBARDIER", "O", "DWARF", "BARBARIAN", 25, 15, 5, 5),
+        ("CHERUBICAIR", "M", "ELF", "THIEF", 15, 25, 5, 5),
+        ("GURL", "F", "BOBBIT", "DRUID", 15, 5, 5, 25),
     ),
 }
 
