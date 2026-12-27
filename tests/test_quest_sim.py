@@ -913,7 +913,7 @@ def test_a_wound_in_the_last_castle_is_seen_to_there():
                 inside.append((e.way, e.spot))
             return result
 
-    for seed in range(12):
+    for seed in range(24):
         Watched(seed, False, build_party()).play(sim.MOST_ERRANDS)
     assert inside and {way for way, _ in inside} <= {"cast_heal", "cast_cure"}
 

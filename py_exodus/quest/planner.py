@@ -17,7 +17,7 @@ from dataclasses import asdict, dataclass, field, replace
 from typing import Iterable, NamedTuple
 
 from py_exodus.constants import SOSARIA
-from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand, rations_eaten
+from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand, pieces_for, rations_eaten
 from py_exodus.lots import Lots
 from py_exodus.quest.book import GROUND, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
@@ -512,8 +512,8 @@ class Planner:
                 return None  # it may cost more than the gold it brings, or than the danger left unmet
         spot = keep if keep in look.free else look.spot
         steps = self._steps(way, spot, ask)
-        if way.buys:  # by the piece: as many as the party is short of, and those it uses up till then
-            unit, used = self.costs.price(way.buys), self._used(way, spot)
+        if way.buys:  # by the lot: as many as the party is short of, and those it uses up till then
+            used = self._used(way, spot)
             price = bill(way.buys, shortfall(self._view, self.tree.test_of(ask)), used)
         else:
             price = sum(a.at_least for a in look.gold)
@@ -554,7 +554,7 @@ class Planner:
             wants = earner and any(a.need in way.yields for a in earner.pack)  # it packs itself what this one sells: a hunt, food
             if urgent and way.stock and (staked or wants):  # what the gold reaches is bought
                 test, rest = self.tree.test_of(ask), total - price
-                bar = bar_reached(self._view, test, 0, test.at_least, (gold - rest) // unit - used)
+                bar = bar_reached(self._view, test, 0, test.at_least, pieces_for(way.buys, gold - rest) - used)
                 short = shortfall(self._view, replace(test, at_least=bar))
                 # Before a hunt only by those who starve now, and only what is worth the walk to the hungriest.
                 held = bar_reached(self._view, test, 0, bar, 0)
@@ -574,10 +574,10 @@ class Planner:
 
     def _stocked(self, way: Way, ask: Ask, spot: Spot | None, gold: int, paid: int) -> int:
         """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock with gold to spare."""
-        test, unit, used = self.tree.test_of(ask), self.costs.price(way.buys), self._used(way, spot)
-        bar = bar_reached(self._view, test, 0, test.at_least, paid // unit - used)
+        test, used = self.tree.test_of(ask), self._used(way, spot)
+        bar = bar_reached(self._view, test, 0, test.at_least, pieces_for(way.buys, paid) - used)
         top = max(bar, way.stock or 0) if bar == test.at_least else bar
-        return bar_reached(self._view, test, bar, top, self._spare(gold) // unit - used)
+        return bar_reached(self._view, test, bar, top, pieces_for(way.buys, self._spare(gold)) - used)
 
     def _beside(self, way: Way, gold: int) -> list[list]:
         """What else the shop sells to stock, each with the bar it buys up to
@@ -586,11 +586,11 @@ class Planner:
         gold, also = self._spare(gold), []
         for other in self.tree.ways.values() if way.spot and not self._served else ():
             if other.stock and other.spot == way.spot and other is not way:
-                test, unit = self.tree.test_of(Ask(other.yields[0])), self.costs.price(other.buys)
-                test = replace(test, at_least=bar_reached(self._view, test, 0, other.stock, max(0, gold) // unit))
+                test = self.tree.test_of(Ask(other.yields[0]))
+                test = replace(test, at_least=bar_reached(self._view, test, 0, other.stock, pieces_for(other.buys, max(0, gold))))
                 if short := shortfall(self._view, test):
                     also.append([other.yields[0], test.at_least])
-                    gold -= short * unit
+                    gold -= bill(other.buys, short, 0)
         return also
 
     def _used(self, way: Way, spot: Spot | None) -> int:  # of what it sells, till the party holds what it bought

@@ -8,6 +8,7 @@ from functools import cache
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import MARK_LEVEL, SOSARIA, TOP_LEVEL
+from py_exodus.entities.upkeep import bill
 from py_exodus.quest import fill, sim
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
@@ -137,9 +138,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
     if way.buys:
-        price = costs.price(way.buys)
-        units = sim.units(v, tree.test_of(Ask(e.need, e.amount)), price)
-        v = replace(v, gold=v.gold - units * price)
+        units = sim.units(v, tree.test_of(Ask(e.need, e.amount)), way.buys)
+        v = replace(v, gold=v.gold - bill(way.buys, units, 0))
         if e.need in ("armed", "armoured"):
             return everyone(v, **{e.need: True})
         if way.buys != "food":

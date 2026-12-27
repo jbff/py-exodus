@@ -75,24 +75,35 @@ def lines_sold(seller: str) -> dict[int, str]:
 
 
 @cache
-def piece_prices() -> dict[str, int]:
-    """Gold for one of what is bought by the piece: food, torch, key, gem,
-    powder, and the cheapest weapon and armour (dagger, cloth)."""
+def lots_sold() -> dict[str, tuple[int, int]]:
+    """What is counted by the piece, as a shop sells it: how many at a time,
+    at what price. Food, torch, key, gem, powder, and the cheapest weapon
+    and armour (dagger, cloth)."""
     from py_exodus.constants import ArmorType, WeaponType
     from py_exodus.entities.gear import smith_prices
 
     food = {price // quantity for shop in _shops("FOOD") for quantity, price in shop.values()}
     if len(food) != 1:
         raise ValueError(f"the grocers differ: {sorted(food)}")
-    each = {}
     for name, (quantity, price) in guild_lots().items():
         if price % quantity:
             raise ValueError(f"{name}: {price} gold for {quantity} does not divide")
-        each[name] = price // quantity
     return {
-        FOOD: food.pop(), **each,
-        "dagger": smith_prices("weapons")[WeaponType.DAGGER], "cloth": smith_prices("armour")[ArmorType.CLOTH],
+        FOOD: (1, food.pop()), **guild_lots(),
+        "dagger": (1, smith_prices("weapons")[WeaponType.DAGGER]), "cloth": (1, smith_prices("armour")[ArmorType.CLOTH]),
     }
+
+
+@cache
+def piece_prices() -> dict[str, int]:
+    """Gold for one of each of ``lots_sold``."""
+    return {item: price // quantity for item, (quantity, price) in lots_sold().items()}
+
+
+def pieces_for(item: str, gold: int) -> int:
+    """How many of ``item`` that much gold buys, in the lots it is sold in."""
+    quantity, price = lots_sold()[item]
+    return gold // price * quantity
 
 
 def fee(status: str) -> int:
@@ -121,10 +132,11 @@ def time_stops(powders: Iterable[int], casters: Iterable[bool]) -> int:
 
 
 def bill(item: str, short: int, used: int) -> int:
-    """Gold for ``short`` of ``item``, bought by the piece by a party that
-    uses up ``used`` of it before it holds what it bought: those are paid
-    for too, or it comes home short."""
-    return (short + used) * piece_prices()[item]
+    """Gold for ``short`` of ``item``, bought by a party that uses up ``used``
+    of it before it holds what it bought: those are paid for too, or it comes
+    home short. A shop sells whole lots only."""
+    quantity, price = lots_sold()[item]
+    return -(-(short + used) // quantity) * price
 
 
 def hp_at(percent: int, max_hp: int, poisoned: int = 0) -> int:

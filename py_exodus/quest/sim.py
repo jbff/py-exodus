@@ -53,7 +53,7 @@ from py_exodus.entities.party import (
 )
 from py_exodus.entities.stat_targets import BUYING_ORDER, cure_points, cure_shares
 from py_exodus.entities.upkeep import CURE, FOOD, HEAL, RAISE, RECALL, equal_share, healer_prices, hp_at, lacking
-from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold, rations_to_buy, spare_for_each, with_spare
+from py_exodus.entities.upkeep import LINE_SELLERS, bill, lines_sold, lots_sold, pieces_for, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.chart import BESIDE
 from py_exodus.quest import clues, costs, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS, Book
@@ -181,10 +181,11 @@ TIME_LORD = "WAY IS LOVE, SOL, MOONS & DEATH"
 
 
 # --- rules the tests' helpers use as well ---
-def units(view: View, test: Test, price: int) -> int:
-    """How many are bought at the counter: up to the test's bar, as far as
-    the gold goes."""
-    return min(shortfall(view, test), view.gold // price)
+def units(view: View, test: Test, item: str) -> int:
+    """How many of ``item`` are bought at the counter: up to the test's bar,
+    in the whole lots it is sold in, as far as the gold goes."""
+    size, _ = lots_sold()[item]
+    return min(-(-shortfall(view, test) // size) * size, pieces_for(item, view.gold))
 
 
 def shared_out(food: list[int], living: list[int], rations: int = 0) -> list[int]:
@@ -690,21 +691,20 @@ class Game:
         way, view = self.planner.tree.ways[e.way], self.view()
         if e.need.startswith("outfitted:"):
             return self._buy_better(way.spot)
-        price = self.costs.price(way.buys)
-        n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), price)
+        n = units(view, self.planner.tree.test_of(Ask(e.need, e.amount)), way.buys)
         if way.buys == FOOD:
-            n = self._buy_food(e, price) if n else 0
+            n = self._buy_food(e, self.costs.price(FOOD)) if n else 0
         elif e.need in ("armed", "armoured"):
             self._put_on(e.need, n)
         else:
             has = "powder" if e.need == "time_stops" else e.need
             setattr(self.party, has, getattr(self.party, has) + n)
-        self.party.gold -= n * price
+        self.party.gold -= bill(way.buys, n, 0)
         for need, bar in e.also:
             other = self.planner.tree.ways[self.planner.tree.needs[need].ways[0]]
-            more = units(self.view(), self.planner.tree.test_of(Ask(need, bar)), self.costs.price(other.buys))
+            more = units(self.view(), self.planner.tree.test_of(Ask(need, bar)), other.buys)
             self.party.powder += more
-            self.party.gold -= more * self.costs.price(other.buys)
+            self.party.gold -= bill(other.buys, more, 0)
         self.notes.append(f"bought {n} {way.buys if n == 1 or way.buys == FOOD else e.need}")
         return n > 0
 

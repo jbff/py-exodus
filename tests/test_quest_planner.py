@@ -16,7 +16,7 @@ from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, HEAL_EVERY
 from py_exodus.entities.upkeep import (
     LINE_SELLERS,
-    CURE, HEAL, RAISE, RECALL, chest_gold_hand, healer_prices, piece_prices, rations_eaten, rations_to_buy,
+    CURE, HEAL, RAISE, RECALL, bill, chest_gold_hand, guild_lots, healer_prices, piece_prices, rations_eaten, rations_to_buy,
 )
 from py_exodus.hands.shops import hurt
 from py_exodus.quest import costs, fill, tree
@@ -2416,7 +2416,7 @@ def test_the_price_of_finding_the_shop_is_on_the_list(p, full):
     p.tree = replace(p.tree, needs={**p.tree.needs, "learn": replace(p.tree.needs["learn"], ways=("pub_line",))})
     e = p.now(v, book)
     extra = grocers_extra(p, v, book)
-    torches = p.tree.top_torches * piece_prices()["torch"]
+    torches = bill("torch", p.tree.top_torches, 0)
     assert (e.need, e.amount, ways(p)[0]) == ("gold", 50 + torches + extra, "touch_kings")
     p.errands.clear()
     p.now(replace(v, gold=50 + torches + extra), book)
@@ -2577,7 +2577,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
                 living = sum(m.alive for m in v.members)
                 nearest = min(spots, key=lambda spot: p.costs.travel(v.at, spot), default=None)
                 used = p.costs.used(way.cost, way.buys, level, living, v.at, nearest)
-                units = a.at_least is None and (shortfall(v, p.tree.test_of(ask)) + used) * p.costs.price(way.buys)
+                units = a.at_least is None and bill(way.buys, shortfall(v, p.tree.test_of(ask)), used)
                 price += units or a.at_least or 0
         found = []
         for a in short:  # one that is closed closes the way: look no further
@@ -2996,6 +2996,25 @@ def test_a_starving_party_buys_what_its_gold_reaches(p, full, gold, food, way):
         assert all(m.food >= e.amount for m in after.members) and after.gold >= 0
 
 
+def test_torches_are_paid_for_in_the_lots_the_guild_sells(p, full):
+    """Five for 30 gold. Priced singly, a party with 14 gold set out for one,
+    was sent away by every guild in the same turn, and took the dearest way
+    of all, as nothing else was open (822 of the tournament's 5,850 games)."""
+    lot, price = guild_lots()["torch"]
+    way, spot = p.tree.ways["buy_torches"], full.spots("guild")[0]
+    assert (lot, price) == (5, 30)
+    for short, lots in ((1, 1), (4, 1), (5, 1), (6, 2)):
+        v = grown(torches=0, gold=4 * price)
+        p.now(v, full)
+        plan = p._plan(way, Ask("torches", short), frozenset(), v.gold, None)
+        assert plan.spends == lots * price
+    v = grown(torches=0, gold=price - 1)
+    p.now(v, full)
+    plan = p._plan(way, Ask("torches", 1), frozenset(), v.gold, None)
+    assert plan is None or [lack.need for lack, _ in plan.shop] == ["gold"]  # it earns the rest first
+    assert p._stocked(way, Ask("torches", 4), spot, 2 * price + price // 2, price) == 2 * lot  # no part of a lot
+
+
 def test_the_grocers_bill_counts_what_is_eaten_till_the_purchase(p, full):
     """Seed 9, turn 1,701: with 179 gold for the 176 rations it was short of
     it walked to the grocer, ate 16 on the way, and failed, as the hands now
@@ -3170,7 +3189,7 @@ def at_the_guild(p, full, gold, need="torches", waits=(), **kw):
 
 
 @pytest.mark.parametrize("spare, powders, bought", [
-    (5, 0, []), (89, 0, [["torches", 14]]), (90, 0, [["time_stops", 1]]), (180, 0, [["time_stops", 2]]),
+    (5, 0, []), (89, 0, [["torches", 10]]), (90, 0, [["time_stops", 1]]), (180, 0, [["time_stops", 2]]),
     (240, 0, [["time_stops", 2], ["torches", 10]]), (900, 0, [["time_stops", 2], ["torches", 30]]),
     (900, 1, [["time_stops", 2], ["torches", 30]]), (900, 2, [["torches", 30]]), (900, 3, [["torches", 30]]),
 ])
