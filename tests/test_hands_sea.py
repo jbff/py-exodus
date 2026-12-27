@@ -531,6 +531,16 @@ def test_held_by_the_wind_it_waits_with_the_whirlpool_in_sight_only_when_no_way_
     assert trip((53, 12), ()).step(look(play.sm), full) == Press("space")  # in a calm there is none
 
 
+@pytest.mark.parametrize("wind, whirl", [(None, (3, 0)), (Direction.EAST, (1, 0))])
+def test_kept_from_the_only_ship_by_the_whirlpool_it_waits(bay, full, wind, whirl):  # noqa: F811
+    """Ashore on an isle every errand would have no way, and no turn would be
+    passed: as aboard, it waits for the wind (the user, 2026-12-27)."""
+    bay.party.wind_direction = wind
+    bay.screen.whirlpool.x, bay.screen.whirlpool.y = BAY[0] + whirl[0], BAY[1] + whirl[1]
+    assert trip(FAWN, {BAY}).step(look(bay.sm), full) == Press("space")
+    assert trip(FAWN, ()).step(look(bay.sm), full) == Failed("no way")
+
+
 def test_it_keeps_off_the_whirlpool_and_the_squares_round_it(play, full):  # noqa: F811
     aboard(play, (50, 12))
     play.party.wind_direction = Direction.SOUTH

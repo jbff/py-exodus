@@ -188,6 +188,10 @@ class Go:
         if off or self._route[0] in people or self._route[0] in opened and not self._hop(here):
             found = way()
             if not found:
+                # Only the calm or the whirlpool keeps it from the ship: it waits, as aboard for the wind.
+                if ships != self.ships and here not in hit and self._way(sight, chart, here, opened, people, {**terms, "ships": frozenset(self.ships)}, closed):
+                    self._since += 1
+                    return Press("space")
                 return Failed("no way")
             next_ = self._route[0] if self._route else None
             shut = next_ if next_ in people | opened or next_ and self._locked(chart) else None
