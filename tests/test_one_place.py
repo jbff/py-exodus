@@ -198,9 +198,11 @@ def _tree_bars(data: dict) -> dict[tuple[str, int], set[str]]:
     bars = defaultdict(set)
     for node, fields in nodes:
         tests = [fields.get(k) for k in ("test", "off", "fill")] + fields.get("needs", []) + fields.get("pack", [])
-        for test in tests:
-            if test and len(test) > 1 and type(test[1]) is int and test[1] != YES:
-                bars[test[0], test[1]].add(node)
+        for test in filter(None, tests):
+            name, _, bar = test.partition(" at least ")
+            bar = bar.split(" ")[0]
+            if bar.isdecimal() and int(bar) != YES:
+                bars[name, int(bar)].add(node)
         for field in ("near", "piece", "stock", "spare"):
             if type(fields.get(field)) is int:
                 bars[field, fields[field]].add(node)
@@ -227,6 +229,6 @@ def test_a_bar_written_in_two_nodes_is_a_named_line():
 
 
 def test_a_bar_written_twice_is_caught():
-    data = {"needs": {"a": {"test": ["food", 50, "living"]}}, "ways": {"b": {"pack": [["food", 50, "living"]]}}}
-    data["emergencies"] = [{"id": "c", "fill": ["food", 1]}, {"id": "d", "fill": ["food", 1]}]
+    data = {"needs": {"a": {"test": "food at least 50 for the living"}}, "ways": {"b": {"pack": ["food at least 50 for everyone"]}}}
+    data["emergencies"] = [{"id": "c", "fill": "food at least 1"}, {"id": "d", "fill": "food at least 1"}]
     assert _tree_bars(data) == {("food", 50): {"a", "b"}}

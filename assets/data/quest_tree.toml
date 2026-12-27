@@ -6,15 +6,120 @@
 # needs of their own, so together they make a tree. In this file each need stands beside the ways
 # that meet it. The EMERGENCIES are at the end.
 #
-# A test is [measure, how much, who]. An entry of a way's "needs" or "pack" is [need, how much,
-# who]; what is left out is the need's own test. "needs" are gates, met in the order they are
-# written. "pack" is what to have in hand, checked once, as the errand sets out.
+# A way's "needs" are gates, met in the order they are written. Its "pack" is what to have in hand,
+# checked once, as the errand sets out.
 #
 # A need with no ways can't be worked on: while it is unmet, it closes the ways that ask for it.
 #
 # The labels are put together in the game's panel: way, need, need of the quest, as in "Walking to
 # the fountain, to heal, for the Mark of Fire". So a need is "to do something", or a thing that
 # goes after "for".
+
+
+# ================================================================================================
+# How a condition is written
+# ================================================================================================
+# In one form, wherever one stands:
+#
+#     NAME                                 kitted
+#     NAME at least AMOUNT                 torches at least 20
+#     NAME for WHO                         cured for the living
+#     NAME at least AMOUNT for WHO         level at least mark_level for all but one
+#
+# A slip in one stops the program, which names the entry and the condition.
+#
+# WHO is one of: the living, everyone, anyone, all but one, all but two. "everyone" counts the
+# dead too.
+#
+# NAME, in a way's or an emergency's "needs" and in a "pack", is a need of this file: look for
+# [needs.NAME]. What the condition leaves out is as in that need's own test, so "food" alone
+# means "food at least 100 for the living".
+#
+# NAME, in a need's "test" and in an emergency's "off" and "fill", is something the program
+# measures. Without an amount, it is "at least 1", which for a yes or no is yes.
+#
+#   Of each member, so say for WHO:
+#     level, max_hp, hp, mp, food    as on the panel
+#     hp_pct, mp_pct                 HP and magic, in percent of their most
+#     heal_pct                       hp_pct, but the poisoned may be 10 short: poison takes HP again
+#     lasts                          the same for the poisoned; 100 for all others
+#     full_mp                        magic; a member whose most is less need only be full
+#     purse                          the gold in their own purse
+#     rise_seen                      the levels Lord British would raise them now
+#     alive, cured                   not dead; not poisoned
+#     body                           dead, but not ashes
+#     armed, armoured                has a weapon; has armour
+#     stats                          has the stats the party wants for them
+#     risen                          Lord British has no level for them now
+#     held_back                      has earned a level, but wants the Mark of Kings for it
+#     can_heal, can_cure             is alive, and has the spell once rested: a heal, the cure
+#     can_raise, can_open            the same: raising the dead, opening a chest
+#     heal_mp, cure_mp, raise_mp,    the magic in hand of those who have that spell
+#     open_mp
+#     mark:kings, mark:fire,         has that Mark
+#     mark:force, mark:snake
+#     exotic:weapon, exotic:armour   has that Exotic
+#
+#   Of the party as a whole, so leave WHO out:
+#     gold, torches, keys, gems      what it carries in all
+#     rations                        the food of all, the dead's too
+#     time_stops                     how often it can stop time: each powder, and once by the spell
+#     ship                           it has a ship to go back to
+#     kitted                         nobody could use a better piece of the gear it carries
+#     outfitted:weapons,             its gold buys nobody a better piece at that smith's
+#     outfitted:armour
+#     spares:weapons, spares:armour  it has gear to sell to that smith, which nobody wants
+#     sold_out                       it has none for either
+#     card:love, card:sol,           it has that Card
+#     card:moons, card:death
+#     uneven_food                    the food an equal share would bring the hungriest
+#     shared                         an equal share would bring the hungriest less than AMOUNT
+#     near_death                     somebody living has less than AMOUNT percent of their HP
+#     too_poor                       somebody is dead, and there is no gold to raise any of them
+#     no_heal                        nobody has the magic in hand for a heal
+#     by_hand                        a chest may be opened by hand; AMOUNT is the starving line
+#     chest_seen, opened             a chest is in sight; none is
+#     out_of_reach                   no shooter can hit it where it stands
+#     ashore                         it is in a town, or not on an isle
+#     in_town                        it is in a town, or in Lord British's castle
+#     dungeon_open                   nobody is dead, or it is in a dungeon already
+#     held_in, free_to_go            it is in Dawn or the Castle of Death; it is in neither
+#     free_to_raise                  free_to_go, or in the Castle of Death without its plan
+#     poison_waits                   it is in a dungeon, with somebody who can cast the cure
+#     free_to_cure                   free_to_go, and not poison_waits
+#     fed_for_gate                   it has food for a moongate, and for the way home after it
+#     done:NEED                      that need of this file, such as done:win, is over with
+#
+# AMOUNT is a whole number, or one of these names:
+#
+#   A line, from the list below; and starving_all, the starving line for each of a full party.
+#
+#   A figure the game has already, which can't be changed here:
+#     cure, heal, raise, recall      a healer's prices
+#     sanctu, alcort, surmandum,     the magic a spell takes
+#     appar_unem
+#     most_magic                     the most magic a member can have
+#     bribe, two_bribes, six_bribes  what guards take
+#     mark_level                     Lord British raises nobody past it without the Mark of Kings
+#     top_level                      nor anybody past this one
+#     exp_a_level                    the experience a level takes
+#     chest_gold_spell,              the gold a chest brings, opened by the spell or by hand
+#     chest_gold_hand
+#     two_shots                      the HP that two shots of a ship or a dragon can't take
+#     lost_game                      what losing the game counts for, in gold
+#
+#   Only in a "pack", something worked out for the trip:
+#     steps                          food for the steps of an outing on Sosaria, and starving on top
+#     trip                           the same for one into a place, where one turn in four counts
+#     rest                           food for the turns a rest takes, and starving on top
+#     robbed                         the need's own food, and what gremlins may steal
+#     full                           the magic to set out with, to be full of it on arrival
+#     heals                          the magic of the healing asked for
+#     poison                         the HP, in percent, to live until the cure
+#     unmapped                       a gem for each level of the dungeon whose plan is unknown
+#     line                           the price of the cheapest line unheard at a pub or an oracle
+#     raising, recalling             the healer's fee for one who is dead, or ashes
+
 
 # What everything serves.
 root = "win"
@@ -24,14 +129,7 @@ root = "win"
 # Lines
 # ================================================================================================
 # Limits that several places share. Each is written once, here. Its name can stand wherever a
-# number goes ("starving_all" is the starving line for each of a full party).
-#
-# So can the name of a figure the game has already. The healer's prices: cure, heal, raise,
-# recall. The magic a spell takes: sanctu, alcort, surmandum, appar_unem; and most_magic, the most
-# a member can have. What guards take: bribe, two_bribes, six_bribes. Lord British's levels:
-# mark_level, past which he raises nobody without the Mark of Kings, and top_level, past which he
-# raises nobody. And exp_a_level, chest_gold_spell, chest_gold_hand, two_shots and lost_game
-# (tree.py, game_bars).
+# number goes, and so can those of the game's own figures (above, under AMOUNT).
 
 # Food each, under which the living starve.
 starving = 25
@@ -77,7 +175,7 @@ region = 16
 [needs.win]
 label = "the fall of Exodus"
 sort = "earned"
-test = ["done:win"]
+test = "done:win"
 ways = ["enter_castle"]
 
 # It packs nothing: that would send the party out again. set_out packs the magic and the HP for
@@ -89,35 +187,35 @@ cost = "castle"
 spot = "castle"
 knows = ["insert", "card_order"]
 needs = [
-    ["kitted"],
-    ["risen"],
-    ["armed"],
-    ["armoured"],
-    ["outfitted:weapons"],
-    ["outfitted:armour"],
-    ["exotic:weapon"],
-    ["exotic:armour"],
-    ["level", "mark_level", "all_but_one"],
-    ["mark:kings"],
-    ["cure_learnt"],
-    ["mark:fire"],
-    ["mark:force"],
-    ["mark:snake"],
-    ["stats"],
-    ["top_level"],
-    ["card:love"],
-    ["card:sol"],
-    ["card:moons"],
-    ["card:death"],
-    ["at_castle"],
-    ["castle_plan"],
+    "kitted",
+    "risen",
+    "armed",
+    "armoured",
+    "outfitted:weapons",
+    "outfitted:armour",
+    "exotic:weapon",
+    "exotic:armour",
+    "level at least mark_level for all but one",
+    "mark:kings",
+    "cure_learnt",
+    "mark:fire",
+    "mark:force",
+    "mark:snake",
+    "stats",
+    "top_level",
+    "card:love",
+    "card:sol",
+    "card:moons",
+    "card:death",
+    "at_castle",
+    "castle_plan",
 ]
 yields = ["win"]
 
 [needs.at_castle]
 label = "the way to the Castle of Death"
 sort = "earned"
-test = ["done:at_castle"]
+test = "done:at_castle"
 ways = ["set_out"]
 
 # The magic and the HP for the Castle of Death are packed before the party sails: a rest inside
@@ -129,22 +227,22 @@ cost = "set_out"
 spot = "castle"
 knows = ["snake", "invoke", "evocare", "insert", "card_order"]
 needs = [
-    ["exotic:weapon"],
-    ["exotic:armour"],
-    ["mark:kings"],
-    ["cure_learnt"],
-    ["mark:fire"],
-    ["mark:force"],
-    ["mark:snake"],
-    ["stats"],
-    ["top_level"],
-    ["card:love"],
-    ["card:sol"],
-    ["card:moons"],
-    ["card:death"],
-    ["ship"],
+    "exotic:weapon",
+    "exotic:armour",
+    "mark:kings",
+    "cure_learnt",
+    "mark:fire",
+    "mark:force",
+    "mark:snake",
+    "stats",
+    "top_level",
+    "card:love",
+    "card:sol",
+    "card:moons",
+    "card:death",
+    "ship",
 ]
-pack = [["alive"], ["hp"], ["mp_pct"], ["food", 200, "living"]]
+pack = ["alive", "hp", "mp_pct", "food at least 200 for the living"]
 yields = ["at_castle"]
 
 # Asked for last. The party looks the castle over until it knows the plan.
@@ -152,7 +250,7 @@ yields = ["at_castle"]
 label = "the plan of the Castle of Death"
 short = "Castle's plan"
 sort = "earned"
-test = ["done:castle_plan"]
+test = "done:castle_plan"
 ways = ["explore_castle"]
 
 [ways.explore_castle]
@@ -162,7 +260,7 @@ does = "explore_castle"
 cost = "castle"
 spot = "castle"
 knows = ["insert", "card_order"]
-needs = [["at_castle"]]
+needs = ["at_castle"]
 yields = ["castle_plan"]
 
 
@@ -173,7 +271,7 @@ yields = ["castle_plan"]
 [needs.kitted]
 label = "the best gear in use"
 sort = "earned"
-test = ["kitted"]
+test = "kitted"
 ways = ["ready"]
 
 [ways.ready]
@@ -185,39 +283,39 @@ yields = ["kitted"]
 [needs.armed]
 label = "a weapon for everyone"
 sort = "earned"
-test = ["armed", 1, "living"]
+test = "armed for the living"
 ways = ["buy_weapons"]
 
 [needs."outfitted:weapons"]
 label = "better weapons"
 short = "Weapons"
 sort = "earned"
-test = ["outfitted:weapons"]
+test = "outfitted:weapons"
 ways = ["buy_weapons"]
 
-# A bare ["gold"] in a pack is the price of what is short, of the thing the way "buys" (its name
+# A bare "gold" in a pack is the price of what is short, of the thing the way "buys" (its name
 # in entities/upkeep.piece_prices).
 [ways.buy_weapons]
 label = "Buying weapons"
 does = "buy"
 cost = "town"
 spot = "weapons"
-needs = [["kitted"]]
-pack = [["gold"]]
+needs = ["kitted"]
+pack = ["gold"]
 buys = "dagger"
 yields = ["armed", "outfitted:weapons"]
 
 [needs.armoured]
 label = "armour for everyone"
 sort = "earned"
-test = ["armoured", 1, "living"]
+test = "armoured for the living"
 ways = ["buy_armour"]
 
 [needs."outfitted:armour"]
 label = "better armour"
 short = "Armour"
 sort = "earned"
-test = ["outfitted:armour"]
+test = "outfitted:armour"
 ways = ["buy_armour"]
 
 [ways.buy_armour]
@@ -225,8 +323,8 @@ label = "Buying armour"
 does = "buy"
 cost = "town"
 spot = "armour"
-needs = [["kitted"]]
-pack = [["gold"]]
+needs = ["kitted"]
+pack = ["gold"]
 buys = "cloth"
 yields = ["armoured", "outfitted:armour"]
 
@@ -238,13 +336,13 @@ yields = ["armoured", "outfitted:armour"]
 [needs.level]
 label = "a higher level"
 sort = "earned"
-test = ["level", "top_level", "everyone"]
+test = "level at least top_level for everyone"
 ways = ["see_lord_british"]
 
 [needs.max_hp]
 label = "the strength for sea fights"
 sort = "earned"
-test = ["max_hp", 450, "living"]
+test = "max_hp at least 450 for the living"
 ways = ["see_lord_british"]
 
 [ways.see_lord_british]
@@ -252,13 +350,13 @@ label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
-needs = [["experience"]]
+needs = ["experience"]
 yields = ["level", "max_hp"]
 
 [needs.risen]
 label = "the levels it has earned"
 sort = "earned"
-test = ["risen", 1, "everyone"]
+test = "risen for everyone"
 ways = ["rise_early"]
 
 [ways.rise_early]
@@ -266,14 +364,14 @@ label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
-needs = [["experience"]]
+needs = ["experience"]
 gain_steps = 10
 yields = ["risen"]
 
 [needs.top_level]
 label = "the highest level"
 sort = "earned"
-test = ["level", "top_level", "everyone"]
+test = "level at least top_level for everyone"
 ways = ["rise"]
 
 [ways.rise]
@@ -281,7 +379,7 @@ label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
-needs = [["mark:kings"], ["experience"]]
+needs = ["mark:kings", "experience"]
 yields = ["top_level"]
 
 # A need met over several outings is "counted" by a column of the outcomes in quest_costs.json.
@@ -289,7 +387,7 @@ yields = ["top_level"]
 [needs.experience]
 label = "experience"
 sort = "earned"
-test = ["rise_seen", 1, "any"]
+test = "rise_seen for anyone"
 counted = "exp"
 piece = "exp_a_level"
 ways = ["raid", "raid_short", "hunt"]
@@ -297,7 +395,7 @@ ways = ["raid", "raid_short", "hunt"]
 [needs.held_back]
 label = "experience"
 sort = "earned"
-test = ["held_back", 1, "any"]
+test = "held_back for anyone"
 ways = ["hunt"]
 
 
@@ -308,7 +406,7 @@ ways = ["hunt"]
 [needs."mark:kings"]
 label = "the Mark of Kings"
 sort = "earned"
-test = ["mark:kings", 1, "everyone"]
+test = "mark:kings for everyone"
 ways = ["touch_kings"]
 
 # "fit" is for the fights of the walk there. It also leaves every member more HP than the rod
@@ -319,20 +417,20 @@ does = "touch"
 cost = "mark_kings"
 spot = "rod:kings"
 knows = ["mark_kings"]
-needs = [["armed"], ["armoured"], ["level", "mark_level", "all_but_one"]]
+needs = ["armed", "armoured", "level at least mark_level for all but one"]
 pack = [
-    ["alive"],
-    ["torches", "top_torches"],
-    ["hp", "fit", "living"],
-    ["full_mp", "full"],
-    ["food"],
+    "alive",
+    "torches at least top_torches",
+    "hp at least fit for the living",
+    "full_mp at least full",
+    "food",
 ]
 yields = ["mark:kings"]
 
 [needs."mark:fire"]
 label = "the Mark of Fire"
 sort = "earned"
-test = ["mark:fire", 1, "everyone"]
+test = "mark:fire for everyone"
 ways = ["touch_fire"]
 
 [ways.touch_fire]
@@ -341,14 +439,14 @@ does = "touch"
 cost = "mark"
 spot = "rod:fire"
 knows = ["marks_dungeons"]
-needs = [["mark:kings"], ["level", "depths_level", "living"]]
-pack = [["alive"], ["torches", "depths_torches"], ["hp"], ["full_mp", "full"], ["food"]]
+needs = ["mark:kings", "level at least depths_level for the living"]
+pack = ["alive", "torches at least depths_torches", "hp", "full_mp at least full", "food"]
 yields = ["mark:fire"]
 
 [needs."mark:force"]
 label = "the Mark of Force"
 sort = "earned"
-test = ["mark:force", 1, "everyone"]
+test = "mark:force for everyone"
 ways = ["touch_force"]
 
 [ways.touch_force]
@@ -357,14 +455,14 @@ does = "touch"
 cost = "mark"
 spot = "rod:force"
 knows = ["marks_dungeons"]
-needs = [["mark:kings"], ["level", "depths_level", "living"]]
-pack = [["alive"], ["torches", "depths_torches"], ["hp"], ["full_mp", "full"], ["food"]]
+needs = ["mark:kings", "level at least depths_level for the living"]
+pack = ["alive", "torches at least depths_torches", "hp", "full_mp at least full", "food"]
 yields = ["mark:force"]
 
 [needs."mark:snake"]
 label = "the Mark of the Snake"
 sort = "earned"
-test = ["mark:snake", 1, "everyone"]
+test = "mark:snake for everyone"
 ways = ["touch_snake"]
 
 [ways.touch_snake]
@@ -373,8 +471,8 @@ does = "touch"
 cost = "mark"
 spot = "rod:snake"
 knows = ["marks_dungeons"]
-needs = [["mark:kings"], ["level", "depths_level", "living"]]
-pack = [["alive"], ["torches", "depths_torches"], ["hp"], ["full_mp", "full"], ["food"]]
+needs = ["mark:kings", "level at least depths_level for the living"]
+pack = ["alive", "torches at least depths_torches", "hp", "full_mp at least full", "food"]
 yields = ["mark:snake"]
 
 
@@ -387,13 +485,13 @@ yields = ["mark:snake"]
 [needs.ship_at_hand]
 label = "a ship the party has already"
 sort = "earned"
-test = ["ship"]
+test = "ship"
 ways = []
 
 [needs."exotic:weapon"]
 label = "the Exotic weapons"
 sort = "earned"
-test = ["exotic:weapon", 1, "everyone"]
+test = "exotic:weapon for everyone"
 ways = ["dig_weapon"]
 
 [ways.dig_weapon]
@@ -403,14 +501,14 @@ does = "dig"
 cost = "dig"
 spot = "dig:weapon"
 knows = ["exotics", "dig", "dig_isles"]
-needs = [["ship_at_hand"]]
-pack = [["alive"], ["food"]]
+needs = ["ship_at_hand"]
+pack = ["alive", "food"]
 yields = ["exotic:weapon"]
 
 [needs."exotic:armour"]
 label = "the Exotic armour"
 sort = "earned"
-test = ["exotic:armour", 1, "everyone"]
+test = "exotic:armour for everyone"
 ways = ["dig_armour"]
 
 [ways.dig_armour]
@@ -420,8 +518,8 @@ does = "dig"
 cost = "dig"
 spot = "dig:armour"
 knows = ["exotics", "dig", "dig_isles"]
-needs = [["ship_at_hand"]]
-pack = [["alive"], ["food"]]
+needs = ["ship_at_hand"]
+pack = ["alive", "food"]
 yields = ["exotic:armour"]
 
 
@@ -436,7 +534,7 @@ yields = ["exotic:armour"]
 [needs.ship]
 label = "a ship"
 sort = "earned"
-test = ["ship"]
+test = "ship"
 counted = "ship"
 piece = 1000
 ways = ["hunt"]
@@ -449,13 +547,13 @@ ways = ["hunt"]
 label = "the magic to cure poison"
 short = "ALCORT"
 sort = "earned"
-test = ["done:cure_learnt"]
+test = "done:cure_learnt"
 ways = ["ambrosia_stats"]
 
 [needs.stats]
 label = "better stats"
 sort = "earned"
-test = ["stats", 1, "everyone"]
+test = "stats for everyone"
 ways = ["ambrosia_stats"]
 
 [ways.ambrosia_stats]
@@ -464,32 +562,38 @@ does = "ambrosia"
 cost = "ambrosia"
 spot = "whirlpool"
 knows = ["ambrosia", "whirlpool", "shrines", "search"]
-needs = [["mark:kings"], ["max_hp"], ["ship"]]
-pack = [["alive"], ["gold", 4500], ["keys"], ["hp", "fit", "living"], ["food", "trip", "living"]]
+needs = ["mark:kings", "max_hp", "ship"]
+pack = [
+    "alive",
+    "gold at least 4500",
+    "keys",
+    "hp at least fit for the living",
+    "food at least trip for the living",
+]
 yields = ["cure_learnt", "stats", "card:love", "card:sol", "card:moons", "card:death"]
 
 [needs."card:love"]
 label = "the Card of Love"
 sort = "earned"
-test = ["card:love"]
+test = "card:love"
 ways = ["ambrosia_cards"]
 
 [needs."card:sol"]
 label = "the Card of Sol"
 sort = "earned"
-test = ["card:sol"]
+test = "card:sol"
 ways = ["ambrosia_cards"]
 
 [needs."card:moons"]
 label = "the Card of Moons"
 sort = "earned"
-test = ["card:moons"]
+test = "card:moons"
 ways = ["ambrosia_cards"]
 
 [needs."card:death"]
 label = "the Card of Death"
 sort = "earned"
-test = ["card:death"]
+test = "card:death"
 ways = ["ambrosia_cards"]
 
 [ways.ambrosia_cards]
@@ -498,8 +602,8 @@ does = "ambrosia"
 cost = "ambrosia"
 spot = "whirlpool"
 knows = ["ambrosia", "whirlpool", "shrines", "search"]
-needs = [["mark:kings"], ["max_hp"], ["ship"]]
-pack = [["alive"], ["keys"], ["hp", "fit", "living"], ["food", "trip", "living"]]
+needs = ["mark:kings", "max_hp", "ship"]
+pack = ["alive", "keys", "hp at least fit for the living", "food at least trip for the living"]
 yields = ["card:love", "card:sol", "card:moons", "card:death"]
 
 
@@ -541,8 +645,8 @@ label = "Talking to those behind locked doors"
 does = "talk"
 cost = "talk_locked"
 spot = "locked"
-needs = [["level", "mark_level", "all_but_two"]]
-pack = [["gold", "six_bribes"], ["keys"], ["food", "trip", "living"]]
+needs = ["level at least mark_level for all but two"]
+pack = ["gold at least six_bribes", "keys", "food at least trip for the living"]
 yields = ["learn"]
 
 # A pack's "line" is the price of the cheapest line the party has not heard.
@@ -551,7 +655,7 @@ label = "Buying a line at a pub"
 does = "pub_line"
 cost = "town"
 spot = "pub"
-pack = [["gold", "line"]]
+pack = ["gold at least line"]
 yields = ["learn"]
 
 [ways.oracle_line]
@@ -559,7 +663,7 @@ label = "Buying a line from an oracle"
 does = "oracle_line"
 cost = "town"
 spot = "oracle"
-pack = [["gold", "line"], ["keys", 1]]
+pack = ["gold at least line", "keys at least 1"]
 yields = ["learn"]
 
 [ways.ask_lord_british]
@@ -567,7 +671,7 @@ label = "Asking Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "unasked"
-needs = [["level", "mark_level", "any"], ["held_back"]]
+needs = ["level at least mark_level for anyone", "held_back"]
 yields = ["learn"]
 
 [ways.pray]
@@ -583,8 +687,8 @@ label = "Exploring"
 does = "explore"
 cost = "explore"
 spot = "unseen"
-needs = [["level", 3, "all_but_two"]]
-pack = [["alive"], ["hp", "fit", "living"], ["food", "steps", "living"]]
+needs = ["level at least 3 for all but two"]
+pack = ["alive", "hp at least fit for the living", "food at least steps for the living"]
 yields = ["learn"]
 
 [ways.explore_sea]
@@ -592,8 +696,8 @@ label = "Exploring by ship"
 does = "explore"
 cost = "explore"
 spot = "unseen_sea"
-needs = [["ship"]]
-pack = [["alive"], ["food"]]
+needs = ["ship"]
+pack = ["alive", "food"]
 yields = ["learn"]
 
 # "depth" is how many of a dungeon's levels the visit walks, from the top. Without it, all of
@@ -608,14 +712,14 @@ does = "explore_dungeon"
 cost = "explore_dungeon"
 spot = "unexplored"
 depth = "top_levels"
-needs = [["level", 3, "all_but_two"]]
+needs = ["level at least 3 for all but two"]
 pack = [
-    ["alive"],
-    ["hp", "fit", "living"],
-    ["torches", "top_torches"],
-    ["full_mp", "full"],
-    ["gems", "unmapped"],
-    ["food", "robbed"],
+    "alive",
+    "hp at least fit for the living",
+    "torches at least top_torches",
+    "full_mp at least full",
+    "gems at least unmapped",
+    "food at least robbed",
 ]
 yields = ["learn", "gold", "experience"]
 
@@ -624,14 +728,14 @@ label = "Exploring the depths of a dungeon"
 does = "explore_dungeon"
 cost = "explore_depths"
 spot = "undelved"
-needs = [["mark:kings"], ["level", "depths_level", "living"]]
+needs = ["mark:kings", "level at least depths_level for the living"]
 pack = [
-    ["alive"],
-    ["torches", "depths_torches"],
-    ["hp"],
-    ["full_mp", "full"],
-    ["gems", "unmapped"],
-    ["food", "robbed"],
+    "alive",
+    "torches at least depths_torches",
+    "hp",
+    "full_mp at least full",
+    "gems at least unmapped",
+    "food at least robbed",
 ]
 yields = ["learn", "gold", "experience"]
 
@@ -644,8 +748,13 @@ does = "dawn_wizard"
 cost = "dawn"
 spot = "dawn"
 knows = ["dawn"]
-needs = [["mark:kings"], ["level", 12, "all_but_two"]]
-pack = [["alive"], ["time_stops", 3], ["gold", "two_bribes"], ["food", "trip", "living"]]
+needs = ["mark:kings", "level at least 12 for all but two"]
+pack = [
+    "alive",
+    "time_stops at least 3",
+    "gold at least two_bribes",
+    "food at least trip for the living",
+]
 yields = ["learn"]
 
 # Through a gate at a site whose numbers are not all known ("unstepped"), to learn where it leads.
@@ -655,7 +764,7 @@ short = "Moongate"
 does = "step_through"
 cost = "explore_gate"
 spot = "unstepped"
-pack = [["alive"], ["hp", "fit", "living"], ["fed_for_gate"]]
+pack = ["alive", "hp at least fit for the living", "fed_for_gate"]
 yields = ["learn"]
 
 # On the squares of an isle seen whole ("isle"), once "dig on isles" is heard.
@@ -666,8 +775,8 @@ does = "dig_isle"
 cost = "dig"
 spot = "isle"
 knows = ["exotics", "dig", "dig_isles"]
-needs = [["ship_at_hand"]]
-pack = [["alive"], ["food"]]
+needs = ["ship_at_hand"]
+pack = ["alive", "food"]
 yields = ["learn"]
 
 
@@ -679,7 +788,7 @@ yields = ["learn"]
 label = "to earn gold"
 short = "Gold"
 sort = "packed"
-test = ["gold", 1]
+test = "gold at least 1"
 counted = "gold"
 ways = [
     "raid",
@@ -709,8 +818,8 @@ does = "hunt"
 cost = "hunt"
 spot = "ground"
 where = { ship = "coast" }
-needs = [["not_dying"]]
-pack = [["hp", "fit", "living"], ["food", "steps", "living"]]
+needs = ["not_dying"]
+pack = ["hp at least fit for the living", "food at least steps for the living"]
 prey = "chest_gold_spell"
 yields = ["gold", "experience", "held_back", "ship"]
 
@@ -722,7 +831,7 @@ label = "Hunting though near death"
 does = "hunt"
 cost = "hunt"
 spot = "ground"
-needs = [["no_heal"], ["shared"], ["sold_out"]]
+needs = ["no_heal", "shared", "sold_out"]
 stakes = "lost_game"
 prey = "chest_gold_spell"
 yields = ["gold"]
@@ -730,7 +839,7 @@ yields = ["gold"]
 [needs.sold_out]
 label = "no spare gear left"
 sort = "earned"
-test = ["sold_out"]
+test = "sold_out"
 ways = []
 
 [ways.raid]
@@ -738,8 +847,8 @@ label = "Raiding a dungeon"
 does = "raid"
 cost = "raid"
 spot = "dungeon"
-needs = [["level", "depths_level", "living"]]
-pack = [["alive"], ["torches"], ["hp", "fit", "living"], ["full_mp", "full"], ["food"]]
+needs = ["level at least depths_level for the living"]
+pack = ["alive", "torches", "hp at least fit for the living", "full_mp at least full", "food"]
 yields = ["gold", "experience"]
 
 [ways.raid_short]
@@ -748,20 +857,20 @@ does = "raid"
 cost = "raid_short"
 spot = "dungeon"
 depth = "top_levels"
-needs = [["level", "mark_level", "all_but_one"]]
+needs = ["level at least mark_level for all but one"]
 pack = [
-    ["alive"],
-    ["torches", "top_torches"],
-    ["hp", "fit", "living"],
-    ["full_mp", "full"],
-    ["food", "trip", "living"],
+    "alive",
+    "torches at least top_torches",
+    "hp at least fit for the living",
+    "full_mp at least full",
+    "food at least trip for the living",
 ]
 yields = ["gold", "experience"]
 
 [needs.spare_weapons]
 label = "spare weapons to sell"
 sort = "earned"
-test = ["spares:weapons"]
+test = "spares:weapons"
 ways = []
 
 [ways.sell_weapons]
@@ -769,13 +878,13 @@ label = "Selling spare weapons"
 does = "sell"
 cost = "sell"
 spot = "weapons"
-needs = [["kitted"], ["spare_weapons"]]
+needs = ["kitted", "spare_weapons"]
 yields = ["gold"]
 
 [needs.spare_armour]
 label = "spare armour to sell"
 sort = "earned"
-test = ["spares:armour"]
+test = "spares:armour"
 ways = []
 
 [ways.sell_armour]
@@ -783,7 +892,7 @@ label = "Selling spare armour"
 does = "sell"
 cost = "sell"
 spot = "armour"
-needs = [["kitted"], ["spare_armour"]]
+needs = ["kitted", "spare_armour"]
 yields = ["gold"]
 
 
@@ -795,19 +904,19 @@ yields = ["gold"]
 label = "the chest in sight opened"
 short = "Chest"
 sort = "earned"
-test = ["opened"]
+test = "opened"
 ways = ["cast_open", "open_by_hand"]
 
 [needs.chest_seen]
 label = "a chest in sight"
 sort = "earned"
-test = ["chest_seen"]
+test = "chest_seen"
 ways = []
 
 [needs.can_open]
 label = "a member who can cast the chest spell"
 sort = "earned"
-test = ["can_open", 1, "any"]
+test = "can_open for anyone"
 ways = []
 
 # "brings" is what one outing brings of a counted need, where the game says it: here, the gold of
@@ -817,8 +926,8 @@ label = "Casting the chest spell"
 short = "Chest spell"
 does = "open_cast"
 cost = "open_cast"
-needs = [["chest_seen"], ["can_open"]]
-pack = [["open_mp"]]
+needs = ["chest_seen", "can_open"]
+pack = ["open_mp"]
 brings = { gold = "chest_gold_spell" }
 risks = ["chest_walk"]
 yields = ["opened", "gold"]
@@ -826,7 +935,7 @@ yields = ["opened", "gold"]
 [needs.by_hand]
 label = "a chest below ground, or nobody living who can cast the chest spell, now or after a rest it has the time for"
 sort = "earned"
-test = ["by_hand", "starving"]
+test = "by_hand at least starving"
 ways = []
 
 [ways.open_by_hand]
@@ -834,7 +943,7 @@ label = "Opening a chest by hand"
 short = "Opening a chest"
 does = "open_hand"
 cost = "open_hand"
-needs = [["chest_seen"], ["by_hand"]]
+needs = ["chest_seen", "by_hand"]
 brings = { gold = "chest_gold_hand" }
 risks = ["chest_walk", "chest_trap"]
 yields = ["opened", "gold"]
@@ -857,14 +966,14 @@ yields = ["opened", "gold"]
 label = "to stock up on food"
 short = "Food"
 sort = "packed"
-test = ["food", 100, "living"]
+test = "food at least 100 for the living"
 ways = ["share_food", "grocer"]
 
 [ways.share_food]
 label = "Sharing out the food"
 does = "share_food"
 cost = "step"
-needs = [["uneven_food"]]
+needs = ["uneven_food"]
 shares = "food"
 yields = ["food", "shared"]
 
@@ -876,7 +985,7 @@ label = "Visiting a grocer"
 does = "buy"
 cost = "town"
 spot = "grocer"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "food"
 stock = 400
 yields = ["food", "rations"]
@@ -884,13 +993,13 @@ yields = ["food", "rations"]
 [needs.uneven_food]
 label = "food to share out"
 sort = "earned"
-test = ["uneven_food", "share_gain"]
+test = "uneven_food at least share_gain"
 ways = []
 
 [needs.shared]
 label = "to feed the hungriest"
 sort = "earned"
-test = ["shared", "share_gain"]
+test = "shared at least share_gain"
 ways = ["share_food"]
 
 # "spare" is the percent bought beyond the bar, to be eaten on the way.
@@ -898,7 +1007,7 @@ ways = ["share_food"]
 label = "food to share with the dead"
 short = "Food"
 sort = "packed"
-test = ["rations", "starving_all"]
+test = "rations at least starving_all"
 spare = 10
 ways = ["grocer"]
 
@@ -911,7 +1020,7 @@ ways = ["grocer"]
 label = "to heal"
 short = "Healing"
 sort = "packed"
-test = ["heal_pct", 100, "living"]
+test = "heal_pct at least 100 for the living"
 counted = "healed"
 ways = ["fountain", "cast_heal", "rest_heal", "rest_near_death", "pay_heal", "pay_heal_poor"]
 
@@ -922,13 +1031,13 @@ does = "drink"
 cost = "fountain"
 spot = "fountain:heal"
 near = "fountain_near"
-needs = [["dungeon_open"], ["shared"], ["torch"]]
+needs = ["dungeon_open", "shared", "torch"]
 yields = ["hp"]
 
 [needs.can_heal]
 label = "a member who can heal"
 sort = "earned"
-test = ["can_heal", 1, "any"]
+test = "can_heal for anyone"
 ways = []
 
 # "heals" is the magic of the healing it is asked for, in small heals, as many as the best healer
@@ -937,8 +1046,8 @@ ways = []
 label = "Casting healing spells"
 does = "cast"
 cost = "cast_heal"
-needs = [["can_heal"]]
-pack = [["heal_mp", "heals"], ["out_of_reach"]]
+needs = ["can_heal"]
+pack = ["heal_mp at least heals", "out_of_reach"]
 yields = ["hp"]
 
 [ways.rest_heal]
@@ -946,18 +1055,18 @@ label = "Resting until healed"
 does = "rest"
 cost = "rest_heal"
 pack = [
-    ["cured"],
-    ["ashore"],
-    ["out_of_reach"],
-    ["food", "starving", "living"],
-    ["food", "rest", "living"],
+    "cured",
+    "ashore",
+    "out_of_reach",
+    "food at least starving for the living",
+    "food at least rest for the living",
 ]
 yields = ["hp"]
 
 [needs.near_death]
 label = "someone near death"
 sort = "earned"
-test = ["near_death", "near_death"]
+test = "near_death at least near_death"
 ways = []
 
 # With no food for a whole rest, the party rests until nobody is near death. "up_to" is the bar
@@ -966,13 +1075,13 @@ ways = []
 label = "Resting until nobody is near death"
 does = "rest_safe"
 cost = "rest_heal"
-needs = [["near_death"]]
+needs = ["near_death"]
 pack = [
-    ["cured"],
-    ["ashore"],
-    ["out_of_reach"],
-    ["food", "starving", "living"],
-    ["food", "rest", "living"],
+    "cured",
+    "ashore",
+    "out_of_reach",
+    "food at least starving for the living",
+    "food at least rest for the living",
 ]
 up_to = "near_death"
 yields = ["hp"]
@@ -983,15 +1092,15 @@ label = "Paying a healer"
 does = "pay_healer"
 cost = "town"
 spot = "healer"
-needs = [["alive"], ["shared"], ["cured"]]
-pack = [["gold", "heal"]]
+needs = ["alive", "shared", "cured"]
+pack = ["gold at least heal"]
 each = true
 yields = ["hp"]
 
 [needs.too_poor]
 label = "too little gold to raise anyone"
 sort = "earned"
-test = ["too_poor"]
+test = "too_poor"
 ways = []
 
 # A party with someone dead, and too little gold to raise anyone, saves it for the raising. It
@@ -1001,8 +1110,8 @@ label = "Paying a healer before the dead can be raised"
 does = "pay_healer"
 cost = "town"
 spot = "healer"
-needs = [["too_poor"], ["near_death"], ["shared"], ["cured"]]
-pack = [["gold", "heal"]]
+needs = ["too_poor", "near_death", "shared", "cured"]
+pack = ["gold at least heal"]
 each = true
 up_to = "near_death"
 yields = ["hp"]
@@ -1010,13 +1119,13 @@ yields = ["hp"]
 [needs.no_heal]
 label = "no magic in hand for a heal"
 sort = "earned"
-test = ["no_heal"]
+test = "no_heal"
 ways = []
 
 [needs.not_dying]
 label = "a party not near death"
 sort = "earned"
-test = ["hp_pct", "near_death", "living"]
+test = "hp_pct at least near_death for the living"
 ways = []
 
 
@@ -1028,7 +1137,7 @@ ways = []
 label = "to cure poison"
 short = "Cure"
 sort = "packed"
-test = ["cured", 1, "living"]
+test = "cured for the living"
 ways = ["cure_fountain", "cast_cure", "pay_cure"]
 
 [ways.cure_fountain]
@@ -1037,22 +1146,22 @@ does = "drink"
 cost = "fountain"
 spot = "fountain:cure"
 near = "fountain_near"
-needs = [["dungeon_open"], ["torch"]]
-pack = [["lasting", "poison"]]
+needs = ["dungeon_open", "torch"]
+pack = ["lasting at least poison"]
 yields = ["cured"]
 
 [needs.can_cure]
 label = "a member who can cure poison"
 sort = "earned"
-test = ["can_cure", 1, "any"]
+test = "can_cure for anyone"
 ways = []
 
 [ways.cast_cure]
 label = "Casting a cure"
 does = "cast"
 cost = "cast"
-needs = [["can_cure"]]
-pack = [["cure_mp"], ["out_of_reach"]]
+needs = ["can_cure"]
+pack = ["cure_mp", "out_of_reach"]
 yields = ["cured"]
 
 [ways.pay_cure]
@@ -1060,7 +1169,7 @@ label = "Paying a healer"
 does = "pay_healer"
 cost = "town"
 spot = "healer"
-pack = [["lasting", "poison"], ["gold", "cure"]]
+pack = ["lasting at least poison", "gold at least cure"]
 yields = ["cured"]
 
 # A pack's "poison" is the HP a poisoned member needs to live until the cure, over the line of
@@ -1070,33 +1179,33 @@ yields = ["cured"]
 label = "to live till the cure"
 short = "Healing"
 sort = "earned"
-test = ["lasts", 100, "living"]
+test = "lasts at least 100 for the living"
 ways = ["heal_to_last"]
 
 [needs.heal_ready]
 label = "the magic in hand for a heal"
 sort = "earned"
-test = ["heal_mp", "sanctu", "any"]
+test = "heal_mp at least sanctu for anyone"
 ways = []
 
 [ways.heal_to_last]
 label = "Casting healing spells"
 does = "cast"
 cost = "cast_heal"
-needs = [["heal_ready"]]
-pack = [["out_of_reach"]]
+needs = ["heal_ready"]
+pack = ["out_of_reach"]
 yields = ["lasting"]
 
 [needs.poison_waits]
 label = "a party in a dungeon that can cast the cure on the way out"
 sort = "earned"
-test = ["poison_waits"]
+test = "poison_waits"
 ways = []
 
 [needs.free_to_cure]
 label = "a party free to walk off, and with no better time to cure"
 sort = "earned"
-test = ["free_to_cure"]
+test = "free_to_cure"
 ways = []
 
 
@@ -1108,27 +1217,27 @@ ways = []
 label = "to raise the dead"
 short = "Raising"
 sort = "packed"
-test = ["alive", 1, "everyone"]
+test = "alive for everyone"
 ways = ["cast_raise", "pay_raise", "pay_recall"]
 
 [needs.body]
 label = "someone a resurrection can raise"
 sort = "earned"
-test = ["body", 1, "any"]
+test = "body for anyone"
 ways = []
 
 [needs.can_raise]
 label = "a member who can raise the dead"
 sort = "earned"
-test = ["can_raise", 1, "any"]
+test = "can_raise for anyone"
 ways = []
 
 [ways.cast_raise]
 label = "Casting a resurrection"
 does = "cast"
 cost = "cast"
-needs = [["can_raise"], ["body"]]
-pack = [["raise_mp"], ["rations"], ["out_of_reach"]]
+needs = ["can_raise", "body"]
+pack = ["raise_mp", "rations", "out_of_reach"]
 yields = ["alive"]
 
 # "raising", and "recalling" below, are the healer's fee.
@@ -1137,8 +1246,8 @@ label = "Paying a healer"
 does = "pay_healer"
 cost = "town"
 spot = "healer"
-needs = [["body"]]
-pack = [["gold", "raising"], ["rations"]]
+needs = ["body"]
+pack = ["gold at least raising", "rations"]
 yields = ["alive"]
 
 [ways.pay_recall]
@@ -1146,7 +1255,7 @@ label = "Paying a healer for a recall from ashes"
 does = "pay_healer"
 cost = "town"
 spot = "healer"
-pack = [["gold", "recalling"], ["rations"]]
+pack = ["gold at least recalling", "rations"]
 yields = ["alive"]
 
 # With someone dead a party leaves the Castle of Death to raise them while it does not know the
@@ -1154,7 +1263,7 @@ yields = ["alive"]
 [needs.free_to_raise]
 label = "a party free to walk off to raise its dead"
 sort = "earned"
-test = ["free_to_raise"]
+test = "free_to_raise"
 ways = []
 
 
@@ -1173,14 +1282,14 @@ ways = []
 label = "to have the magic to heal"
 short = "Magic"
 sort = "packed"
-test = ["heal_mp", "sanctu", "any"]
+test = "heal_mp at least sanctu for anyone"
 ways = ["rest"]
 
 [needs.raise_mp]
 label = "to have the magic to raise the dead"
 short = "Magic"
 sort = "packed"
-test = ["raise_mp", "surmandum", "any"]
+test = "raise_mp at least surmandum for anyone"
 ways = ["rest"]
 
 # A pack's "full" is the magic to set out with so as to be full of it at a dungeon's door.
@@ -1188,14 +1297,14 @@ ways = ["rest"]
 label = "to go down with full magic"
 short = "Magic"
 sort = "packed"
-test = ["full_mp", "most_magic", "living"]
+test = "full_mp at least most_magic for the living"
 ways = ["rest"]
 
 [needs.mp_pct]
 label = "to get all magic back"
 short = "Magic"
 sort = "packed"
-test = ["mp_pct", 100, "living"]
+test = "mp_pct at least 100 for the living"
 ways = ["rest"]
 
 [ways.rest]
@@ -1203,11 +1312,11 @@ label = "Resting"
 does = "rest"
 cost = "rest"
 pack = [
-    ["cured"],
-    ["ashore"],
-    ["out_of_reach"],
-    ["food", "starving", "living"],
-    ["food", "rest", "living"],
+    "cured",
+    "ashore",
+    "out_of_reach",
+    "food at least starving for the living",
+    "food at least rest for the living",
 ]
 yields = ["heal_mp", "raise_mp", "full_mp", "mp_pct"]
 
@@ -1215,21 +1324,26 @@ yields = ["heal_mp", "raise_mp", "full_mp", "mp_pct"]
 label = "to have the magic to cure"
 short = "Magic"
 sort = "packed"
-test = ["cure_mp", "alcort", "any"]
+test = "cure_mp at least alcort for anyone"
 ways = ["rest_to_cure"]
 
 [ways.rest_to_cure]
 label = "Resting to cure"
 does = "rest"
 cost = "rest"
-pack = [["ashore"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]]
+pack = [
+    "ashore",
+    "out_of_reach",
+    "food at least starving for the living",
+    "food at least rest for the living",
+]
 yields = ["cure_mp"]
 
 [needs.open_mp]
 label = "to have the magic to open a chest"
 short = "Magic"
 sort = "packed"
-test = ["open_mp", "appar_unem", "any"]
+test = "open_mp at least appar_unem for anyone"
 ways = ["rest_by_chest"]
 
 # Taken where the party stands, below ground too: no fight starts on a chest's square, and the
@@ -1238,13 +1352,18 @@ ways = ["rest_by_chest"]
 label = "Resting by the chest"
 does = "rest_here"
 cost = "rest"
-pack = [["cured"], ["out_of_reach"], ["food", "starving", "living"], ["food", "rest", "living"]]
+pack = [
+    "cured",
+    "out_of_reach",
+    "food at least starving for the living",
+    "food at least rest for the living",
+]
 yields = ["open_mp"]
 
 [needs.out_of_reach]
 label = "a party out of every shot's reach, where a rest may pass turns"
 sort = "packed"
-test = ["out_of_reach"]
+test = "out_of_reach"
 ways = ["step_out"]
 
 [ways.step_out]
@@ -1257,7 +1376,7 @@ yields = ["out_of_reach"]
 [needs.ashore]
 label = "a party on the mainland or in a town, where a rest cannot cost it the ship it needs"
 sort = "packed"
-test = ["ashore"]
+test = "ashore"
 ways = ["go_home"]
 
 [ways.go_home]
@@ -1278,7 +1397,7 @@ yields = ["ashore"]
 [needs.time_stops]
 label = "to be able to stop time"
 sort = "packed"
-test = ["time_stops", 1]
+test = "time_stops at least 1"
 ways = ["buy_powders"]
 
 [ways.buy_powders]
@@ -1286,7 +1405,7 @@ label = "Buying powders"
 does = "buy"
 cost = "town"
 spot = "guild"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "powder"
 stock = 2
 yields = ["time_stops"]
@@ -1294,7 +1413,7 @@ yields = ["time_stops"]
 [needs.torches]
 label = "to have torches"
 sort = "packed"
-test = ["torches", 20]
+test = "torches at least 20"
 ways = ["buy_torches"]
 
 [ways.buy_torches]
@@ -1302,7 +1421,7 @@ label = "Buying torches"
 does = "buy"
 cost = "town"
 spot = "guild"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "torch"
 stock = 30
 yields = ["torches"]
@@ -1310,19 +1429,19 @@ yields = ["torches"]
 [needs.torch]
 label = "a torch to light"
 sort = "earned"
-test = ["torches", 1]
+test = "torches at least 1"
 ways = []
 
 [needs.dungeon_open]
 label = "a party fit for a dungeon"
 sort = "earned"
-test = ["dungeon_open"]
+test = "dungeon_open"
 ways = []
 
 [needs.gems]
 label = "to have gems"
 sort = "packed"
-test = ["gems", 1]
+test = "gems at least 1"
 ways = ["buy_gems"]
 
 # The gems a dungeon's plan is seen by.
@@ -1331,14 +1450,14 @@ label = "Buying gems"
 does = "buy"
 cost = "town"
 spot = "guild"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "gem"
 yields = ["gems"]
 
 [needs.keys]
 label = "to have keys"
 sort = "packed"
-test = ["keys", 8]
+test = "keys at least 8"
 ways = ["buy_keys"]
 
 [ways.buy_keys]
@@ -1346,7 +1465,7 @@ label = "Buying keys"
 does = "buy"
 cost = "town"
 spot = "guild"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "key"
 yields = ["keys"]
 
@@ -1360,14 +1479,14 @@ yields = ["keys"]
 [needs.held_in]
 label = "a party in a place it can't just walk out of"
 sort = "earned"
-test = ["held_in"]
+test = "held_in"
 ways = []
 
 # Anywhere else.
 [needs.free_to_go]
 label = "a party free to walk off from where it is"
 sort = "earned"
-test = ["free_to_go"]
+test = "free_to_go"
 ways = []
 
 # The hands have no job for this yet, so it is always closed (player/orders.py, CLOSED).
@@ -1379,7 +1498,7 @@ cost = "wait"
 [needs.purse]
 label = "a member with a bribe in their own purse"
 sort = "earned"
-test = ["purse", "bribe", "any"]
+test = "purse at least bribe for anyone"
 ways = []
 
 [ways.bribe]
@@ -1387,15 +1506,15 @@ label = "Bribing a guard"
 does = "bribe"
 cost = "step"
 knows = ["bribe"]
-needs = [["purse"]]
-pack = [["gold", "bribe"]]
+needs = ["purse"]
+pack = ["gold at least bribe"]
 
 # Always closed too, like wait.
 [ways.fight]
 label = "Fighting a way out"
 does = "fight"
 cost = "fight"
-pack = [["hp", 50, "living"]]
+pack = ["hp at least 50 for the living"]
 
 [ways.leave]
 label = "Walking out"
@@ -1406,14 +1525,19 @@ cost = "leave"
 label = "Lighting a torch"
 does = "ignite"
 cost = "light_torch"
-needs = [["torch"]]
+needs = ["torch"]
 
 [ways.end_shooting]
 label = "Ending the shooting: a fight, a rest in town, or out of reach"
 short = "Ending the shooting"
 does = "end_shooting"
 cost = "rest_heal"
-pack = [["cured"], ["ashore"], ["food", "starving", "living"], ["food", "rest", "living"]]
+pack = [
+    "cured",
+    "ashore",
+    "food at least starving for the living",
+    "food at least rest for the living",
+]
 up_to = "near_death"
 ends_in_rest = true
 yields = ["hp"]
@@ -1421,7 +1545,7 @@ yields = ["hp"]
 [needs.shot_proof]
 label = "a party two shots can't kill"
 sort = "earned"
-test = ["hp", "two_shots", "living"]
+test = "hp at least two_shots for the living"
 ways = []
 
 [ways.engage]
@@ -1435,7 +1559,7 @@ yields = []
 [needs.fed_for_gate]
 label = "food for the way home through the moongates"
 sort = "earned"
-test = ["fed_for_gate"]
+test = "fed_for_gate"
 ways = []
 
 # Only for a party fit to fight and fed for the way home. So nobody is sent to heal or shop for a
@@ -1445,7 +1569,7 @@ label = "Stepping through the moongate"
 short = "Moongate"
 does = "step_through"
 cost = "gate"
-needs = [["hp", "fit", "living"], ["fed_for_gate"]]
+needs = ["hp at least fit for the living", "fed_for_gate"]
 
 
 # ================================================================================================
@@ -1472,7 +1596,7 @@ label = "to get away from the guards"
 state = "Hunted by guards"
 short = "Way out"
 signal = "hunted"
-needs = [["free_to_go"]]
+needs = ["free_to_go"]
 ways = ["leave"]
 
 [[emergencies]]
@@ -1489,7 +1613,7 @@ label = "to end the shooting"
 state = "Under fire"
 short = "Under fire"
 signal = "under_fire"
-needs = [["near_death"]]
+needs = ["near_death"]
 need = "hp"
 ways = ["end_shooting"]
 
@@ -1498,8 +1622,8 @@ id = "poisoned"
 label = "to stop the poison"
 state = "Poisoned"
 short = "Cure"
-off = ["cured", 1, "living"]
-needs = [["free_to_cure"]]
+off = "cured for the living"
+needs = ["free_to_cure"]
 need = "cured"
 
 # "best": met by this way only, and only while no other costs less.
@@ -1508,8 +1632,8 @@ id = "poisoned_by_fountain"
 label = "to stop the poison"
 state = "Poisoned"
 short = "Cure"
-off = ["cured", 1, "living"]
-needs = [["poison_waits"]]
+off = "cured for the living"
+needs = ["poison_waits"]
 need = "cured"
 best = "cure_fountain"
 
@@ -1518,8 +1642,8 @@ id = "poisoned_held_in"
 label = "to stop the poison"
 state = "Poisoned"
 short = "Cure"
-off = ["cured", 1, "living"]
-needs = [["held_in"]]
+off = "cured for the living"
+needs = ["held_in"]
 need = "cured"
 ways = ["cast_cure"]
 
@@ -1537,7 +1661,7 @@ label = "to get rid of the shooter in sight"
 state = "Shooter in sight"
 short = "Shooter"
 signal = "shooter"
-needs = [["not_dying"], ["shot_proof"], ["cured"], ["alive"]]
+needs = ["not_dying", "shot_proof", "cured", "alive"]
 ways = ["engage"]
 
 [[emergencies]]
@@ -1545,9 +1669,9 @@ id = "starving"
 label = "to keep from starving"
 state = "Starving"
 short = "Food"
-off = ["food", "starving", "living"]
-fill = ["food", "fed", "living"]
-needs = [["free_to_go"]]
+off = "food at least starving for the living"
+fill = "food at least fed for the living"
+needs = ["free_to_go"]
 need = "food"
 
 # Its "off" is worded as the need not_dying is, on purpose: see the way hunt.
@@ -1556,9 +1680,9 @@ id = "dying"
 label = "to keep someone alive"
 state = "Someone dying"
 short = "Healing"
-off = ["hp_pct", "near_death", "living"]
-fill = ["heal_pct", "fit", "living"]
-needs = [["free_to_go"]]
+off = "hp_pct at least near_death for the living"
+fill = "heal_pct at least fit for the living"
+needs = ["free_to_go"]
 need = "hp"
 
 [[emergencies]]
@@ -1566,9 +1690,9 @@ id = "dying_held_in"
 label = "to keep someone alive"
 state = "Someone dying"
 short = "Healing"
-off = ["hp_pct", "near_death", "living"]
-fill = ["heal_pct", "fit", "living"]
-needs = [["held_in"]]
+off = "hp_pct at least near_death for the living"
+fill = "heal_pct at least fit for the living"
+needs = ["held_in"]
 need = "hp"
 ways = ["cast_heal"]
 
@@ -1585,8 +1709,8 @@ id = "death"
 label = "to raise the dead"
 state = "Someone dead"
 short = "Raising"
-off = ["alive", 1, "everyone"]
-needs = [["free_to_raise"]]
+off = "alive for everyone"
+needs = ["free_to_raise"]
 need = "alive"
 
 [[emergencies]]

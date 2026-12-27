@@ -43,15 +43,16 @@ def _known(node: str, what: str, names: Iterable[str], known: Iterable[str]) -> 
             raise ValueError(f"{node}: unknown {what} {name!r}")
 
 
-def _check_test(tree: Tree, node: str, test: Test) -> None:
-    if type(test.at_least) is not int:
-        raise ValueError(f"{node}: {test.at_least!r} is not a whole number")
+def _check_test(tree: Tree, node: str, test: Test, said: str) -> None:
+    """``said``: the condition as the file has it, to name in the error."""
+    if type(test.at_least) is not int:  # a line's
+        raise ValueError(f"{node}: {test.at_least!r} is not a whole number, in {said!r}")
     try:
         check(test)
     except KeyError as e:
-        raise ValueError(f"{node}: unknown measure {test.measure!r}") from e
+        raise ValueError(f"{node}: unknown measure {test.measure!r} in {said!r}") from e
     except ValueError as e:
-        raise ValueError(f"{node}: {e}") from e
+        raise ValueError(f"{node}: {e}, in {said!r}") from e
     head, _, done = test.measure.partition(":")
     if head == "done":
         _known(node, "need", [done], tree.needs)
@@ -63,7 +64,7 @@ def _check_need(tree: Tree, need: Need) -> None:
     if (need.test is None) != (need.sort == "learned"):
         raise ValueError(f"{need.id}: only a learned need has no test")
     if need.test:
-        _check_test(tree, need.id, need.test)
+        _check_test(tree, need.id, need.test, need.test.said)
     if type(need.spare) is not int:
         raise ValueError(f"{need.id}: 'spare' is a whole number")
     if type(need.piece) is not int:
@@ -72,12 +73,13 @@ def _check_need(tree: Tree, need: Need) -> None:
 
 def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
     for ask in asks:
-        _known(node, "need", [ask.need], tree.needs)
+        if ask.need not in tree.needs:
+            raise ValueError(f"{node}: unknown need {ask.need!r} in {ask.said!r}")
         test = tree.test_of(ask)
         if test:
-            _check_test(tree, node, test)
+            _check_test(tree, node, test, ask.said)
         elif ask != Ask(ask.need):
-            raise ValueError(f"{node}: {ask.need!r} has no test to change")
+            raise ValueError(f"{node}: {ask.need!r} has no test to change, in {ask.said!r}")
 
 
 def _check_way(tree: Tree, way: Way) -> None:
@@ -134,7 +136,7 @@ def _check_emergency(tree: Tree, e: Emergency) -> None:
     _check_asks(tree, e.id, e.needs)
     for test in (e.off, e.fill):
         if test:
-            _check_test(tree, e.id, test)
+            _check_test(tree, e.id, test, test.said)
 
 
 def _sound(tree: Tree, need: Need, asked: tuple[str, ...] = ()) -> bool:

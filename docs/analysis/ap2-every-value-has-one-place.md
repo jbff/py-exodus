@@ -128,7 +128,7 @@
 | The most errands a game on paper may take | `quest/sim.MOST_ERRANDS` | sim.play, scripts/quest_paper, tests/test_quest_sim |
 | The cost table's level bands, and the band a level is in | quest_costs.json "bands"; `quest/costs.band` | quest/costs (Costs.uppers, Costs._band), scripts/opening_figures (TOP, the first band's top; the rows below ground by band), scripts/costs_recordings (band_of); scripts/costs_recordings BANDS writes the file |
 | The cost table's keys for a visit to a town and for a party already in the town (its counter alone), and when the counter alone is what it costs | `quest/costs.VISIT`, `HERE` ("town", "here", the keys in quest_costs.json), `at_the_counter` | quest/costs (`used`), quest/planner (`_steps`), tests/test_quest_costs |
-| A need's own test | the need, in quest_tree.toml. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
+| A need's own test | the need, in quest_tree.toml. A way's entry that names only the need ("food") is that test | quest/tree, the planner |
 | Who uses which piece, and which gift helps most | `entities/gear.best_held`, `gift`, `settled` | hands/gear (best_of, hand_on), quest/from_game (kitted, spares and buys), quest/sim (`_ready`) |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 | The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear, quest/sim |

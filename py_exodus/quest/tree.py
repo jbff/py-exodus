@@ -6,8 +6,9 @@ and refuses a slip, naming the node it is in.
 from __future__ import annotations
 
 import math
+import re
 import tomllib
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -69,6 +70,7 @@ class Ask:
     at_least: int | None = None
     who: str | None = None
     outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, BACK (packed), REST or HEALS (rested)
+    said: str = field(default="", compare=False, repr=False)  # as the file has it, for a slip
 
     @property
     def may_lack(self) -> bool:
@@ -342,32 +344,52 @@ def build(data: dict[str, Any]) -> Tree:
     return tree
 
 
-def _packed(entry: list) -> Ask:
-    """A pack's entry. Its bar may be the word for an outing's food; the lines'
-    names are numbers by now, so any other word is misspelt."""
-    bar = entry[1] if len(entry) > 1 else None
-    if not isinstance(bar, str):
-        return Ask(*entry)
-    if bar not in (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, *BACK, *PER_ASK):
-        raise TypeError(f"unknown bar {bar!r} in the pack")
-    return Ask(entry[0], None, *entry[2:], outing=bar)
+#: Who a condition is for, as the file says it.
+WHO = {"the living": "living", "everyone": "everyone", "anyone": "any", "all but one": "all_but_one", "all but two": "all_but_two"}
+_CONDITION = re.compile(rf"(\S+)(?: at least (\S+))?(?: for ({'|'.join(WHO)}))?")
+#: The bars a pack may have beside numbers: each worked out for its trip.
+WORDS = (STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, *BACK, *PER_ASK)
+
+
+def _condition(said: str, bars: dict[str, int], words: tuple[str, ...] = ()) -> tuple[str, int | str | None, str | None]:
+    """The name, the bar and the who of a condition (the form is explained at
+    the top of the file); None: it leaves that out. One of ``words`` stays a word."""
+    read = _CONDITION.fullmatch(str(said))
+    if read is None:
+        raise TypeError(f"can't read {said!r}: write NAME, NAME at least AMOUNT, or either and for {', '.join(WHO)}")
+    name, bar, who = read.groups()
+    if bar is not None and bar not in words:
+        if not bar.isdecimal() and bar not in bars:
+            raise TypeError(f"unknown amount {bar!r} in {said!r}")
+        bar = int(bar) if bar.isdecimal() else bars[bar]
+    return name, bar, WHO.get(who)
+
+
+def _test(said: str, bars: dict[str, int]) -> Test:
+    name, bar, who = _condition(said, bars)
+    return Test(name, 1 if bar is None else bar, who or "party", said)
+
+
+def _ask(said: str, bars: dict[str, int], words: tuple[str, ...] = ()) -> Ask:
+    name, bar, who = _condition(said, bars, words)
+    return Ask(name, None, who, bar, said) if isinstance(bar, str) else Ask(name, bar, who, said=said)
+
+
+def _number(v: Any, bars: dict[str, int]) -> Any:
+    return bars.get(v, v) if isinstance(v, str) else v
 
 
 # How a field is read, where the file's own value will not do.
 _READ = {
-    "test": lambda v: v and Test(*v),
-    "off": lambda v: v and Test(*v),
-    "fill": lambda v: v and Test(*v),
-    "needs": lambda v: tuple(Ask(*a) for a in v),
-    "pack": lambda v: tuple(map(_packed, v)),
-    "ways": tuple,
-    "knows": tuple,
-    "risks": tuple,
-    "yields": tuple,
+    **dict.fromkeys(("test", "off", "fill"), _test),
+    "needs": lambda v, bars: tuple(_ask(a, bars) for a in v),
+    "pack": lambda v, bars: tuple(_ask(a, bars, WORDS) for a in v),
+    "brings": lambda v, bars: {need: _number(n, bars) for need, n in v.items()},
+    **dict.fromkeys(("piece", "near", "depth", "up_to", "stakes", "prey"), _number),
+    **dict.fromkeys(("ways", "knows", "risks", "yields"), lambda v, bars: tuple(v)),
 }
 
 
-_BARRED = ("test", "off", "fill", "needs", "pack", "brings", "piece", "near", "depth", "up_to", "stakes", "prey")  # the fields with bars
 #: Bars the tree names once.
 LINES = (
     "starving", "near_death", "fit", "fed", "depths_level", "depths_torches", "top_torches", "top_levels",
@@ -400,24 +422,9 @@ def game_bars() -> dict[str, int]:
     }
 
 
-def _bars(v: Any, lines: dict[str, int]) -> Any:
-    """A test, or a list of asks, with each bar written with a line's name
-    made that number; or what a way brings, by need."""
-    if isinstance(v, str):  # a need's piece, a way's near, depth, stakes or prey
-        return lines.get(v, v)
-    if isinstance(v, dict):
-        return {need: lines.get(x, x) for need, x in v.items()}
-    if not isinstance(v, list):
-        return v
-    if v and isinstance(v[0], list):
-        return [_bars(a, lines) for a in v]
-    return [lines.get(x, x) if i == 1 and isinstance(x, str) else x for i, x in enumerate(v)]
-
-
-def _node(cls: type, node: str, fields: dict[str, Any], lines: dict[str, int] | None = None) -> Any:
+def _node(cls: type, node: str, fields: dict[str, Any], bars: dict[str, int]) -> Any:
     try:
-        fields = {k: _bars(v, lines or {}) if k in _BARRED else v for k, v in fields.items()}
-        read = {k: _READ[k](v) if k in _READ else v for k, v in fields.items()}
+        read = {k: _READ[k](v, bars) if k in _READ else v for k, v in fields.items()}
         return cls(**{**read, "id": node})
     except TypeError as e:  # a field unknown, missing or of the wrong shape
         raise ValueError(f"{node}: {e}") from e

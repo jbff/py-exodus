@@ -147,6 +147,7 @@ class Test:
     measure: str
     at_least: int = 1
     who: str = "party"
+    said: str = field(default="", compare=False, repr=False)  # as the tree's file has it, for a slip
 
 
 def _pct(part: int, whole: int) -> int:

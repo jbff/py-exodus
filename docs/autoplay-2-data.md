@@ -15,7 +15,7 @@ It also reads the game's own files, such as the maps and the shops' prices: see 
 
 - [How it decides](#how-it-decides)
 - [Change something and see](#change-something-and-see)
-- [`quest_tree.toml`](#quest_treetoml): [the quest](#the-quest), [lines](#lines), [bars](#bars), [needs](#needs), [ways](#ways), [emergencies](#emergencies)
+- [`quest_tree.toml`](#quest_treetoml): [the quest](#the-quest), [lines](#lines), [conditions](#conditions), [needs](#needs), [ways](#ways), [emergencies](#emergencies)
 - [`quest_costs.json`](#quest_costsjson)
 - [`clues.json`](#cluesjson)
 - [`hunting_circuits.json`](#hunting_circuitsjson)
@@ -62,7 +62,7 @@ Three changes to try, each on its own:
 
 | Change | What you see |
 |---|---|
-| In `quest_tree.toml`, in the needs of `enter_castle`, move `["outfitted:weapons"]` and `["outfitted:armour"]` to just before `["mark:kings"]` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
+| In `quest_tree.toml`, in the needs of `enter_castle`, move `"outfitted:weapons"` and `"outfitted:armour"` to just before `"mark:kings"` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
 | In `quest_tree.toml`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
 | In `quest_costs.json`, multiply every `turns` under `do` for `raid` and `raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
@@ -118,40 +118,22 @@ Limits that several places share. Each has one home here, and its name can stand
 | `taster_pct` | 60 | Percent of HP a member must be over to taste an unknown fountain |
 | `region` | 16 | Exploring Sosaria: the side, in squares, of each part looked over as one |
 
-### Bars
+### Conditions
 
-A **bar** is how much of something is enough. It can be:
+A condition says what must be true. It is written the same way everywhere:
 
-- **a number**, such as `8`;
-- **a line**, such as `"fit"`. `"starving_all"` is `starving` for all four;
-- **a figure of the game's**, which the program works out, so you can't change it here:
+| Form | Example |
+|---|---|
+| NAME | `"kitted"` |
+| NAME at least AMOUNT | `"torches at least 20"` |
+| NAME for WHO | `"cured for the living"` |
+| NAME at least AMOUNT for WHO | `"level at least mark_level for all but one"` |
 
-  | Name | Figure |
-  |---|---|
-  | `cure`, `heal`, `raise`, `recall` | A healer's prices |
-  | `sanctu`, `alcort`, `surmandum`, `appar_unem` | The magic those spells take |
-  | `most_magic` | The most magic a member can have |
-  | `bribe`, `two_bribes`, `six_bribes` | What guards take |
-  | `mark_level`, `top_level` | The levels past which Lord British wants the Mark of Kings (5), and raises nobody (25) |
-  | `exp_a_level` | The experience a level takes (100) |
-  | `chest_gold_spell`, `chest_gold_hand` | The gold a chest brings, opened by the spell or by hand |
-  | `two_shots` | The HP that survives two shots |
-  | `lost_game` | The price put on losing the game, as gold: ten raisings |
+- **WHO** is `the living`, `everyone`, `anyone`, `all but one` or `all but two`.
+- **AMOUNT** is a whole number, one of the [lines](#lines), or a name for a figure, such as `two_bribes`. In a way's `pack` it can also be a word for something worked out for the trip: `trip` is the food the trip eats.
+- **NAME** is a need of the file, in `needs` and `pack`. What the condition leaves out is then as in that need's own `test`. In a `test`, `off` or `fill`, it is something the program measures, such as `food` or `mark:kings`.
 
-- **in a way's `pack`, a word for something worked out for the trip:**
-
-  | Word | What it packs |
-  |---|---|
-  | `steps` | Food for the steps of an outing on Sosaria, and `starving` on top |
-  | `trip` | The same for an outing into a place, where the game counts one turn in four. Both go by `packed` in the cost table, where the row has it |
-  | `rest` | Food for the turns the rest takes, and `starving` on top |
-  | `robbed` | The usual food, and what gremlins may steal |
-  | `full` | The magic to set out with so as to arrive with full magic |
-  | `heals` | Magic for the healing asked for |
-  | `poison` | HP to live until the cure |
-  | `unmapped` | A gem for each dungeon level whose plan is unknown |
-  | `line` | The price of the cheapest line not yet heard at a pub or an oracle |
-  | `raising`, `recalling` | The healer's fee |
+The top of the file lists every name and amount, and what each means. A new one needs code. A misspelt one stops the program with an error that names the entry and the condition.
 
 ### Needs
 
@@ -159,7 +141,7 @@ A **bar** is how much of something is enough. It can be:
 [needs.torches]
 label = "to have torches"
 sort = "packed"
-test = ["torches", 20]
+test = "torches at least 20"
 ways = ["buy_torches"]
 ```
 
@@ -169,16 +151,12 @@ A name with a colon goes in quotes: `[needs."mark:fire"]`.
 |---|---|
 | `label` | Its words in the chain on the panel |
 | `short` | Shorter words for the panel |
-| `test` | When it is met: `[measure, bar, who]`. Without a bar it is 1, without `who` it is the party. |
+| `test` | When it is met: a [condition](#conditions) |
 | `sort` | `earned`: a state to reach. `packed`: supplies, gold or health to have in hand when a trip sets out. `learned`: something to find out, with no test. |
 | `ways` | The ways to meet it. Cost chooses among them; the order only settles a tie. With no ways, nothing is done about it: it just closes the ways that ask for it while it is unmet. |
 | `counted` | For a need met over several outings: the column of the cost table that says how much one outing brings |
 | `piece` | How much of that column makes one unit of the test |
-| `spare` | Percent to buy beyond the bar |
-
-**Who** is `party` (one figure for all), `living`, `everyone`, `any`, `all_but_one` or `all_but_two`.
-
-**Measures** are what the planner can see of the party, such as `gold`, `torches`, `food`, `level` or `mark:kings`. The names are listed in `py_exodus/quest/view.py`. A new measure needs code there.
+| `spare` | Percent to buy beyond the amount in the test |
 
 ### Ways
 
@@ -188,7 +166,7 @@ label = "Visiting a grocer"
 does = "buy"
 cost = "town"
 spot = "grocer"
-pack = [["gold"]]
+pack = ["gold"]
 buys = "food"
 stock = 400
 yields = ["food", "rations"]
@@ -217,17 +195,17 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `knows` | Facts of [`clues.json`](#cluesjson) the party must have. Without them it goes to find out first, which matters in Discovery. |
-| `needs` | What must be true, in order: `[need, bar, who]`. What is left out is the need's own test. |
-| `pack` | What to have in hand, written the same way. It is checked once, as the errand sets out. |
+| `needs` | What must be true, in order: a list of [conditions](#conditions) |
+| `pack` | What to have in hand, a list of conditions too. It is checked once, as the errand sets out. |
 
 **What it buys, brings and risks:**
 
 | Field | Meaning |
 |---|---|
-| `buys` | The thing bought, priced from the shops. It goes with a bare `["gold"]` in `pack`, which is then the price of what is short. |
+| `buys` | The thing bought, priced from the shops. It goes with a bare `"gold"` in `pack`, which is then the price of what is short. |
 | `stock` | With gold to spare, buy on up to this much |
 | `each` | The fee is paid for each member who needs it |
-| `up_to` | How far it helps. Past this bar it does not meet the need. |
+| `up_to` | How far it helps. Past this amount it does not meet the need. |
 | `brings` | What one outing brings, where the game itself says so. It replaces the cost table's figure. |
 | `stakes` | Gold it puts at risk, added to its price. It keeps a desperate way for when no cheaper one is open. |
 | `risks` | Dangers it must be worth: `chest_walk` and `chest_trap` |

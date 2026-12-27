@@ -1,5 +1,6 @@
 """The quest tree file: what it holds, and what the loader refuses."""
 import math
+import re
 import tomllib
 from dataclasses import replace
 from pathlib import Path
@@ -11,6 +12,7 @@ from py_exodus.autoplay import discovery
 from py_exodus.constants import MARK_LEVEL, STAT_MOST, TOP_LEVEL, Profession, Spell
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
+from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.quest import costs, fill, sim, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
@@ -18,7 +20,9 @@ from py_exodus.quest.tree import REST, Ask
 from py_exodus.entities.upkeep import (
     CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
-from py_exodus.quest.view import CARDS, Member, Spot, Test, kept, measure, too_poor
+from py_exodus.quest.view import (
+    _MEMBER, _PARTY, CARDS, EXOTIC_KINDS, MARKS, Member, Spot, Test, kept, measure, too_poor,
+)  # fmt: skip
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
 from py_exodus.world.shots import SURFACE_MOST
@@ -290,7 +294,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     magic = {n: t.needs[n].test.at_least for n in ("heal_mp", "cure_mp", "raise_mp")}
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
     raw = _file()
-    assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raising"]  # by name, not a copy of the number
+    assert raw["ways"]["pay_raise"]["pack"][0] == "gold at least raising"  # by name, not a copy of the number
     assert t.needs["full_mp"].test.at_least == STAT_MOST
     bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
     assert t.needs["purse"].test.at_least == bribe == BRIBE
@@ -771,9 +775,31 @@ def test_a_guild_sells_powders_to_stock_before_torches(t):
     assert [w.id for w in t.ways.values() if w.stock and w.spot == "guild"] == ["buy_powders", "buy_torches"]
 
 
+@pytest.mark.parametrize("said, ask", [
+    ("level", Ask("level")),
+    ("keys at least 1", Ask("keys", 1)),
+    ("cured for anyone", Ask("cured", None, "any")),
+    ("level at least mark_level for all but one", Ask("level", MARK_LEVEL, "all_but_one")),
+    ("food at least trip for the living", TRIP_FOOD),
+])
+def test_a_condition_is_a_sentence(slip, said, ask):
+    pack = slip(lambda d: d["ways"]["set_out"]["pack"].insert(0, said)).ways["set_out"].pack
+    assert pack[0] == ask and pack[0].said == said
+
+
+def test_the_file_explains_every_name_a_condition_may_use():
+    """At its top: whoever edits it need not read the code."""
+    text = FILE.read_text(encoding="utf-8")
+    top = text[text.index("# How a condition is written"):text.index("# Lines\n")]
+    names = [*_MEMBER, *_PARTY, *tree.game_bars(), "starving_all", *tree.WORDS, *tree.WHO]
+    names += [f"mark:{m}" for m in MARKS] + [f"exotic:{k}" for k in EXOTIC_KINDS] + [f"card:{c}" for c in CARDS]
+    names += [f"{head}:{kind}" for head in ("outfitted", "spares") for kind in SMITH_KINDS] + ["done:NEED"]
+    assert [n for n in names if not re.search(rf"(?<![\w:]){re.escape(n)}(?![\w:])", top)] == []
+
+
 def test_a_typing_slip_names_the_node(slip):
-    with pytest.raises(ValueError, match="raid.*levle"):
-        slip(lambda d: d["ways"]["raid"]["needs"].append(["levle", 5]))
+    with pytest.raises(ValueError, match="raid: unknown need 'levle' in 'levle at least 5'"):
+        slip(lambda d: d["ways"]["raid"]["needs"].append("levle at least 5"))
 
 
 def _set(*keys, value):
@@ -788,12 +814,12 @@ def _set(*keys, value):
 @pytest.mark.parametrize(
     "change, names",
     [
-        (_set("ways", "raid", "pack", value=[["tarches", 10]]), "raid.*tarches"),
+        (_set("ways", "raid", "pack", value=["tarches at least 10"]), "raid.*tarches"),
         (_set("ways", "raid", "yields", value=["glod"]), "raid.*glod"),
         (_set("ways", "raid", "spot", value="dungoen"), "raid.*dungoen"),
         (_set("ways", "dig_weapon", "knows", value=["digg"]), "dig_weapon.*digg"),
-        (_set("ways", "raid", "needs", value=[["level", 5, "evryone"]]), "raid.*evryone"),
-        (_set("ways", "raid", "needs", value=[["learn", 5]]), "raid.*learn"),
+        (_set("ways", "raid", "needs", value=["level at least 5 for evryone"]), "raid.*evryone"),
+        (_set("ways", "raid", "needs", value=["learn at least 5"]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
         (_set("ways", "raid", "cost", value="riad"), "raid.*riad"),
         (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
@@ -807,28 +833,28 @@ def _set(*keys, value):
         (_set("ways", "grocer", "stock", value="150"), "grocer.*stock"),
         (_set("ways", "grocer", "reserve", value="500"), "grocer.*reserve"),
         (_set("ways", "buy_keys", "reserve", value=500), "buy_keys.*reserve"),
-        (_set("ways", "raid", "pack", value=[["torches", "10"]]), "raid.*'10'"),
-        (_set("ways", "raid", "needs", value=[["level", "5", "all_but_one"]]), "raid.*'5'"),
-        (_set("needs", "food", "test", value=["food", "100", "living"]), "food.*'100'"),
-        (_set("emergencies", 10, "off", value=["hp_pct", "25", "living"]), "dying.*'25'"),
+        (_set("ways", "raid", "pack", value=["torches at least ten"]), "raid.*'ten' in 'torches at least ten'"),
+        (_set("ways", "raid", "needs", value=["level atleast 5 for all but one"]), "raid.*'level atleast 5 for all but one'"),
+        (_set("needs", "food", "test", value="food at least 1.5 for the living"), "food.*'1.5'"),
+        (_set("emergencies", 10, "off", value="hp_pct at least -25 for the living"), "dying.*'-25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
         (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
-        (_set("needs", "food", "test", value=["fodo", 1, "living"]), "food.*fodo"),
-        (_set("needs", "food", "test", value=["food", 1]), "food.*who"),
-        (_set("needs", "food", "test", value=None), "food.*test"),
+        (_set("needs", "food", "test", value="fodo for the living"), "food: unknown measure 'fodo' in 'fodo for the living'"),
+        (_set("needs", "food", "test", value="food at least 1"), "food.*who, in 'food at least 1'"),
+        (_set("needs", "food", "test", value=["food", 100, "living"]), "food: can't read"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
-        (_set("needs", "win", "test", value=["done:wni"]), "win.*wni"),
+        (_set("needs", "win", "test", value="done:wni"), "win.*wni"),
         (_set("emergencies", 10, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 10, "off", value=["hp_ptc", 25, "living"]), "dying.*hp_ptc"),
-        (_set("emergencies", 10, "fill", value=["hp_ptc", 70, "living"]), "dying.*hp_ptc"),
+        (_set("emergencies", 10, "off", value="hp_ptc at least 25 for the living"), "dying.*hp_ptc"),
+        (_set("emergencies", 10, "fill", value="hp_ptc at least 70 for the living"), "dying.*hp_ptc"),
         (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
         (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
         (_set("emergencies", 9, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
-        (_set("ways", "talk_locked", "pack", value=[["gold", "line"]]), "talk_locked: only a pub or an oracle"),
+        (_set("ways", "talk_locked", "pack", value=["gold at least line"]), "talk_locked: only a pub or an oracle"),
     ],
 )
 def test_other_slips_name_the_node_too(slip, change, names):
@@ -860,8 +886,8 @@ def test_gold_has_a_free_way_only_in_the_last_resort(slip):
 def test_packed_needs_that_go_round_in_a_circle_are_refused(slip):
     """Keys want torches, and torches keys."""
     def circle(d):
-        d["ways"]["buy_keys"]["pack"] = [["torches", 1], ["gold"]]
-        d["ways"]["buy_torches"]["pack"] = [["keys", 1], ["gold"]]
+        d["ways"]["buy_keys"]["pack"] = ["torches at least 1", "gold"]
+        d["ways"]["buy_torches"]["pack"] = ["keys at least 1", "gold"]
 
     with pytest.raises(ValueError, match="a packed need"):
         slip(circle)
@@ -873,7 +899,7 @@ def test_the_last_resort_settles_a_circle(slip):
     open), as the planner takes it."""
     def circle(d):
         d["needs"]["gold"]["ways"] = ["hunt"]
-        d["ways"]["hunt"]["pack"] = [["food", "starving", "living"]]
+        d["ways"]["hunt"]["pack"] = ["food at least starving for the living"]
 
     assert slip(circle).ways["hunt"].pack == (Ask("food", slip(circle).starving, "living"),)
 
@@ -919,17 +945,17 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     assert t.packed(TRIP_FOOD, 41, 400, view(), slow=400).at_least == t.starving + 25
     assert not any(a.outing for w in t.ways.values() for a in w.needs)
     with pytest.raises(ValueError, match="hunt"):
-        slip(_set("ways", "hunt", "needs", value=[["food", "steps", "living"]]))
+        slip(_set("ways", "hunt", "needs", value=["food at least steps for the living"]))
     # A hunt with no way to that food goes with what it has; a raid does not.
     assert STEPS_FOOD.may_lack and t.packed(STEPS_FOOD, 5, 48, view()).may_lack
     assert not TRIP_FOOD.may_lack and not Ask("food").may_lack
-    with pytest.raises(ValueError, match="hunt: unknown bar 'stps'"):
-        slip(_set("ways", "hunt", "pack", value=[["food", "stps", "living"]]))
+    with pytest.raises(ValueError, match="hunt: unknown amount 'stps'"):
+        slip(_set("ways", "hunt", "pack", value=["food at least stps for the living"]))
 
 
 def test_a_packed_need_may_come_down_through_several_others(slip):
     """Keys want torches, torches want gold, gold has a free way."""
-    t = slip(_set("ways", "buy_keys", "pack", value=[["torches", 1], ["gold"]]))
+    t = slip(_set("ways", "buy_keys", "pack", value=["torches at least 1", "gold"]))
     assert t.ways["buy_keys"].pack == (Ask("torches", 1), Ask("gold"))
 
 
@@ -970,9 +996,9 @@ def test_an_emergencys_own_ways_are_ways_to_its_need(slip):
     with pytest.raises(ValueError, match="dying_held_in.*cast_cure"):
         slip(_set("emergencies", i, "ways", value=["cast_cure"]))
     with pytest.raises(ValueError, match="dying_held_in.*nowhere"):
-        slip(_set("emergencies", i, "needs", value=[["nowhere"]]))
+        slip(_set("emergencies", i, "needs", value=["nowhere"]))
     with pytest.raises(ValueError, match="held_in.*held_out"):
-        slip(_set("needs", "held_in", "test", value=["held_out"]))
+        slip(_set("needs", "held_in", "test", value="held_out"))
 
 
 def test_a_ship_comes_from_a_hunt_alone(t):
@@ -1006,8 +1032,8 @@ def test_the_starving_line_is_written_once(slip):
 
 
 def test_a_bar_must_be_a_number_or_the_line(slip):
-    with pytest.raises(ValueError, match="hunt: 'hungry' is not a whole number"):
-        slip(_set("ways", "hunt", "needs", value=[["not_dying", "hungry"]]))
+    with pytest.raises(ValueError, match="hunt: unknown amount 'hungry' in 'not_dying at least hungry'"):
+        slip(_set("ways", "hunt", "needs", value=["not_dying at least hungry"]))
 
 
 def test_the_spare_is_a_whole_number(t, slip):
