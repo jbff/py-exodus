@@ -438,12 +438,55 @@ def _swims(monster: CombatMonster) -> bool:
     return bool(getattr(getattr(monster, "definition", None), "swims", False))
 
 
+def _on_deck(arena: CombatArena, x: int, y: int) -> bool:
+    if not (0 <= x < arena.combat_map.width and 0 <= y < arena.combat_map.height):
+        return False
+    tile = arena.combat_map.get_tile(x, y)
+    return tile is not None and tile.name != "water" and not (tile.attribs & TileAttrib.UNWALKABLE)
+
+
+def _beside_water(arena: CombatArena, x: int, y: int) -> bool:
+    return any(
+        (tile := arena.combat_map.get_tile(x + d.dx, y + d.dy)) is not None and tile.name == "water"
+        for d in _CARDINAL_DIRS
+        if 0 <= x + d.dx < arena.combat_map.width and 0 <= y + d.dy < arena.combat_map.height
+    )
+
+
+def _behind_a_gap(arena: CombatArena, x: int, y: int) -> bool:
+    """A deck square inside the rail, next to a gap in it: the deck squares
+    with water on a side, the only ones a blade strikes a swimmer from."""
+    return not _beside_water(arena, x, y) and any(
+        _on_deck(arena, x + d.dx, y + d.dy) and _beside_water(arena, x + d.dx, y + d.dy) for d in _CARDINAL_DIRS
+    )
+
+
+def _step_behind_a_gap(arena: CombatArena, member_idx: int, px: int, py: int) -> Direction | None:
+    """First step to the nearest free square behind a gap, along squares
+    inside the rail; ``None`` on one already, or with none to be had."""
+    if _behind_a_gap(arena, px, py):
+        return None
+    seen = {(px, py)}
+    queue: deque[tuple[int, int, Direction | None]] = deque([(px, py, None)])
+    while queue:
+        x, y, first = queue.popleft()
+        if first is not None and _behind_a_gap(arena, x, y):
+            return first
+        for d in _CARDINAL_DIRS:
+            nx, ny = x + d.dx, y + d.dy
+            if (nx, ny) in seen or not _is_walkable_unoccupied(arena, member_idx, nx, ny) or _beside_water(arena, nx, ny):
+                continue
+            seen.add((nx, ny))
+            queue.append((nx, ny, first or d))
+    return None
+
+
 def _sea_stand_off(arena: CombatArena, member_idx: int, px: int, py: int) -> Action | None:
     """A hand-weapon member in a ship battle against sea monsters (serpent,
     Man-O-War) when none is next to a deck square it can walk to: it keeps
     off the squares a monster can strike (its 8 neighbours, LW
-    FigureNewMonPosition) and waits, stepping off such a square if it
-    stands on one. ``None`` otherwise (a monster within reach, or not a
+    FigureNewMonPosition), stepping off such a square if it stands on one,
+    and waits behind a gap in the rail (user 2026-12-27). ``None`` otherwise (a monster within reach, or not a
     sea fight): the moves as before.
 
     A swimmer strikes a deck gap from a diagonal square no blade reaches
@@ -453,7 +496,13 @@ def _sea_stand_off(arena: CombatArena, member_idx: int, px: int, py: int) -> Act
     (6, 7) beside a Man-O-War at (5, 8) and stood there 200 rounds until it
     died, the others idle. Kept off, the swimmer moves about the hull, and
     when it comes up beside a gap (a cardinal side) the member steps in
-    and fights it."""
+    and fights it.
+
+    It comes up there because the members wait there: a swimmer makes for
+    the nearest member it can get closer to. Waiting wherever they stood,
+    they drew it to and fro between two squares by the hull, never beside a
+    gap, and the fight never ended (three games of the party tournament,
+    docs/analysis/open-questions.md section 25)."""
     if not getattr(arena, "ship_battle", False):
         return None
     living = [m for m in arena.monsters if not m.is_dead]
@@ -474,7 +523,8 @@ def _sea_stand_off(arena: CombatArena, member_idx: int, px: int, py: int) -> Act
             nx, ny = px + d.dx, py + d.dy
             if _is_walkable_unoccupied(arena, member_idx, nx, ny) and not _monster_can_attack(living, nx, ny):
                 return Action.move(d)
-    return Action.pass_turn()
+    to_gap = _step_behind_a_gap(arena, member_idx, px, py)
+    return Action.pass_turn() if to_gap is None else Action.move(to_gap)
 
 
 def _holds_spare_bow(member: Any) -> bool:
