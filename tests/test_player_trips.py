@@ -140,10 +140,21 @@ def test_a_rod_with_no_way_to_it_is_no_way(play, chart, t):
 
 
 def test_nothing_is_known_against_a_dungeon_never_seen(play, assets, chart, t):
-    """Discovery: with no level in the head there is nothing to weigh."""
+    """Discovery: with no level in the head there is nothing to weigh. But no
+    chest is known there to raid for: such raids were over after one turn, up
+    to seven in a row (the tournament; the user, 2026-12-27)."""
     blank, sight = Trips(Chart.blank(assets), t), look(play.sm)
-    assert blank.toll(sight, "raid_short", door(chart, DARDIN)) == 0
+    assert blank.toll(sight, "explore_dungeon", door(chart, DARDIN)) == 0
     assert blank.toll(sight, "touch_kings", DEEP_ROD) == 0
+    assert blank.toll(sight, "raid_short", door(chart, DARDIN)) == NO_WAY
+    assert blank.toll(sight, "raid", door(chart, DARDIN)) == NO_WAY
+
+
+def test_a_chest_seen_with_a_way_to_it_opens_the_raid(play, assets, chart, t):
+    seen = Chart.full(assets)
+    seen.levels = Levels.from_dict({"tiles": [[PERINIAN, 0, 1, 1, "LADDER_UP"], [PERINIAN, 0, 2, 1, "CHEST"]],
+                                    "plans": [], "words": []}, assets)  # fmt: skip
+    assert Trips(seen, t).toll(look(play.sm), "raid_short", door(chart, PERINIAN)) < NO_WAY
 
 
 def test_only_trips_below_ground_are_priced(play, chart, t):

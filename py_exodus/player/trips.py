@@ -23,7 +23,8 @@ A trip none of whose goals the party knows a way to costs no end of gold:
 it is no way there. A visit the party is in the middle of, with nothing
 left to walk to, is the walk out: it costs what lies on the hands' way
 out from where the party stands, as ``leave`` would. A trip into a dungeon
-whose way in is not known yet costs nothing: nothing is known against it.
+whose way in is not known yet costs nothing: nothing is known against it;
+but a raid goes to chests the party knows, and there it knows none: no way.
 
 A visit to explore a dungeon packs a gem for each of its levels whose plan
 is not known (``unmapped``), and the food that the gremlins it knows on its
@@ -368,13 +369,14 @@ class Trips:
     ) -> list[tuple[DungeonTile, int]] | None:
         """The traps and gremlins, each with its level, on the hands' ways to
         all the goals of a visit that ``does`` that, or to ``goals``. None:
-        no way to any is known; empty too where the way in is not known."""
+        no way to any is known; empty too where the way in is not known, but
+        for a raid, which goes to chests the party has seen."""
         levels, inside = self._chart.levels, self._inside(sight, dungeon)
         levels = levels if inside else levels.anew()
         crossed = self._from_here if inside else self._from_the_door
         crossed = crossed(sight, levels, dungeon, depth)
         if crossed is None:
-            return []
+            return None if does == RAID else []
         goals = VISITS[does](levels, dungeon, depth, sight.members) if does else goals
         met = [way.dangers for way in map(crossed.get, goals) if way]
         if not met and does and inside:  # nothing left of the visit but the walk out, as the hands walk it

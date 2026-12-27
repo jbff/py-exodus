@@ -410,7 +410,10 @@ As built (stage 4b, Task 6):
 - **No way, no trip.** A trip none of whose goals has a way (a raid whose depth holds
   no chest the party can walk to, a rod walled in) costs no end of gold, and the
   planner leaves that spot out. It is read from the levels in the head. A dungeon
-  never seen costs nothing: nothing is known against it.
+  never seen costs nothing: nothing is known against it. But it is no raid: a raid
+  goes to chests the party has seen, and there it has seen none (user, 2026-12-27: in
+  the tournament 3,350 of 5,850 games made such visits, 11,211 in all, each over after
+  one turn). Exploring it is open, and shows them.
 - **Rest below ground.** `rest` walks out first, as out of a town; the wait for the
   chest spell's magic is a way of its own, `rest_by_chest` (does `rest_here`), taken
   where the party stands.
