@@ -279,6 +279,27 @@ def test_it_waits_for_a_gate_out_of_a_shots_reach(play, full, phase):
     assert len(waited) >= 20 and sum(waited) <= 10  # out of it, and back when the gate is due
 
 
+@pytest.mark.parametrize("phase", PHASES)
+@pytest.mark.parametrize("start", [(8, 6), MAINLAND])
+def test_it_waits_beside_the_site_until_the_gate_is_nearly_due(play, full, start, phase):
+    """Whether it walks up to the site or stands on it already (the user,
+    2026-12-27): on it for a phase of the moons and the turn that carries it."""
+    stand(play, start, phase)
+    end, _, squares = walk(play, trip(full, SNAKE_DOOR), full)
+    assert end == Done() and squares[1:].count(MAINLAND) <= moons.TURNS_PER_PHASE + 1
+
+
+def test_a_shooter_not_seen_from_beside_the_site_does_not_draw_it_back(play, full):
+    """The tournament (2026-12-27): on the Snake's isle the square beside the
+    site is out of a pirate's reach and out of his sight. The party forgot
+    him there, stepped back on, was shot at, stepped off: 18 parties died so."""
+    stand(play, SITES[1], 8)
+    monsters(play, ("pirate", 52, 44))
+    play.screen._update_creatures = lambda: None  # it stays
+    end, _, squares = walk(play, trip(full, (40, 57)), full)
+    assert end == Done() and squares[1:].count(SITES[1]) <= moons.TURNS_PER_PHASE + 1
+
+
 def test_with_nowhere_out_of_reach_it_waits_for_the_gate_all_the_same(play, full, monkeypatch):
     stand(play, MAINLAND, 20)
     monsters(play, ("dragon", 8, 5))
@@ -410,7 +431,7 @@ def test_from_a_ship_in_a_closed_lake_it_goes_ashore_to_the_gate(play, full, cra
     go = trip(full, goal)
     go.ships = ships
     end, _, squares = walk(play, go, full)
-    assert end == Done() and SITES[5] in squares
+    assert end == Done() and SITES[3] in squares  # where the gate by the lake led
 
 
 @pytest.mark.parametrize("start", [(8, 54), (9, 55)])
@@ -425,7 +446,7 @@ def test_with_a_ship_across_the_water_and_then_the_gate(play, full, start):
     go = trip(full, goal)
     go.ships = {ship}
     end, _, squares = walk(play, go, full)
-    assert end == Done() and ship in squares and SITES[5] in squares
+    assert end == Done() and ship in squares and SITES[3] in squares  # where the gate led
 
 
 def test_a_ship_is_gone_to_for_a_gate_only_with_no_other_way(play, full):

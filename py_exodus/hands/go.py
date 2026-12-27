@@ -61,9 +61,10 @@ class Go:
     It goes by land if any way by land is known. Only with none does it take
     the moongates of ``sites`` (gates.py) or a ship, whichever is cheaper, the
     waits for the gates counted. Of a site known only by its number it learns
-    the square as it lands there, and takes the way anew from it. Where it
-    waits for a gate is gates.py's to say; the moons end that wait, so its
-    turns do not count against its headway.
+    the square as it lands there, and takes the way anew from it. It waits
+    for a gate beside its site until the gate is nearly due (gates.early),
+    out of a shot's reach where it can, and only then steps on; the moons end
+    that wait, so its turns do not count against its headway.
 
     The ship is one of ``ships``, or the one it is aboard; then it lands where
     the whole way left is cheapest. Its route says where to go aboard and
@@ -201,14 +202,17 @@ class Go:
             self._since += 1
             self._route = (*out, *self._route)
             return Press(self._key(chart, here))
-        if here not in hit and self._route[0] in hit and early():
+        hop = self._hop(here)
+        beside = hop and hop[0] != here and self._route[0] not in people
+        if here not in hit and (beside or self._route[0] in hit) and early():
             self._since += 1
             return Press("space")
-        hop = self._hop(here)
         stand = hop and gates.may_stand(self.sites, hop, phase)
         if hop and (hop[0] == here or not stand):  # on the gate's site; or beside it, and not to step on yet
             self._since += 1  # the moons' turns are not the party's
-            return Press("space" if stand or hop[0] != here else self._aside(chart, here, people | self.off))
+            if hop[0] != here or stand and not early(1):
+                return Press("space")
+            return Press(self._aside(chart, here, people | self.off | (hit if stand else frozenset())))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
             if found and (found.steps <= cost(self._route) or here in hit or dear):  # never a wait with the whirlpool in sight

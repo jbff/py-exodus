@@ -6,9 +6,8 @@ What the moons say. The two moons on the panel fix the phase (world/moons).
 They do not show how many turns of it have gone, so after the next turn it
 is this phase or the one that follows. The party stands on a site only while
 neither of the two would carry it anywhere but where it is going
-(``may_stand``), and beside it else. So a gate is waited for on its site,
-and a party that finds the site's gate open on a wrong moon waits beside it
-until that has passed. A gate that is neither the first nor the last of its
+(``may_stand``), and beside it else; and beside it too until the gate is
+nearly due (``early``; user, 2026-12-27). A gate that is neither the first nor the last of its
 site's in a round of the moons can't be told from its neighbours in time,
 and is no way (``carried``).
 

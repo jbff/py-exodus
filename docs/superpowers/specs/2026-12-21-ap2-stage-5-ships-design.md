@@ -77,7 +77,7 @@ Sizes are my estimates, in lines.
 ### 3.4 Moongates
 
 - **The planner is told:** nothing new. A place reached by gate gets its own surcharge in the cost table, apart from the ship's.
-- **The hands** read the two moons, know which gate opens when and where it leads, and walk there. They wait **on** it: at both sites used here, the first moon that moves the party is the right one. Only a party that arrives while the gate stands open on a wrong moon waits beside it until that has passed.
+- **The hands** read the two moons, know which gate opens when and where it leads, and walk there. They wait **beside** it until the gate is nearly due, and only then step on (user, 2026-12-27; it was on it before). So a wrong moon carries nobody off, and a party that has stepped out of a pirate's fire has no reason to step back into it: in the tournament 18 parties died stepping on and off one site, as the pirate was out of sight from the square beside it.
 - **The wait** has a name, the moongate: at most about 95 turns, about 45 on average. The moons say how long it is, so the wait is its own step with that known end, not a walk without headway.
 - **The Snake by gate:** (8,8) at phase 1 lands 3 steps from the dungeon's door. The moons stand still below ground, so the gate home, (57,46) at phase 3, opens within 8 turns of coming out. By ship the island is 70 to 72 squares from Britain's bay, and 24 from the armour's islet.
 - **Exists:** Go walks round open gates. **New:** taking one.
