@@ -1214,14 +1214,19 @@ def test_cure_poisoned_member_by_spell_or_healer(pygame_setup):
     assert ts.text_log.is_waiting_for_input is False
 
 
-def test_stats_panel_autoplay_autocombat_and_turn_count(pygame_setup):
+def test_stats_panel_autoplay_autocombat_and_turn_count(pygame_setup, monkeypatch):
     """The panel's last block: location, turn, Autoplay ON/OFF (with its
     speed and goal), Autocombat ON/OFF (forced ON while Autoplay is ON); the
     party and quest blocks above it."""
     from py_exodus.assets import AssetManager
     from py_exodus.screens.overworld import OverworldScreen
+    from py_exodus.ui import party_panel, text_log
     from py_exodus.ui.party_panel import MARK_ON
     from py_exodus.ui.stats_panel import StatsPanel
+
+    # The font below catches every word as it is drawn: here none is kept from an earlier drawing.
+    for module in (party_panel, text_log):
+        monkeypatch.setattr(module, "drawn", lambda font, text, color: font.render(text, True, color))
 
     party = Party(moves=42)
     party.add_member(Character("GRUMM", "O", Race.DWARF, Profession.FIGHTER))

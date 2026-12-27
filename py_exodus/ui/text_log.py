@@ -169,6 +169,16 @@ def shared_history(party: Any) -> LogHistory:
     return hist
 
 
+@lru_cache(maxsize=2048)
+def drawn(font: pygame.font.Font, text: str, color: tuple[int, ...]) -> pygame.Surface:
+    """``text`` as ``font`` draws it, smoothed, in ``color``. The panels
+    draw the same words at every frame, sixty times a second, and drawing
+    them was most of a frame's work; the same words in the same font and
+    colour are the same picture, so each is drawn once. For blitting only:
+    never drawn on."""
+    return font.render(text, True, color)
+
+
 @lru_cache(maxsize=4096)
 def _fitted(font: pygame.font.Font, raw: str, width: int) -> tuple[str, ...]:
     """``raw`` word-wrapped to ``width`` pixels in ``font``. The same words
@@ -798,7 +808,7 @@ class TextLog:
         draw_x = target_rect.x + margin
         draw_y = target_rect.y + 2
         for idx, (text, col) in enumerate(lines_to_draw):
-            line_surf = f.render(text, True, col)
+            line_surf = drawn(f, text, col)
             surface.blit(line_surf, (draw_x, draw_y + idx * line_height))
         if self.is_waiting_for_input or ready:
             last = lines_to_draw[-1][0]

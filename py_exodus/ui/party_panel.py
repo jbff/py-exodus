@@ -12,13 +12,14 @@ and location / turn / autoplay (with its goal) / autocombat.
 """
 from __future__ import annotations
 
+from functools import lru_cache
 from types import SimpleNamespace
 
 import pygame
 
 from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.entities.character import MARK_SLOTS
-from py_exodus.ui.text_log import get_hud_font
+from py_exodus.ui.text_log import drawn, get_hud_font
 
 BOLD_FONT = "BarlowSemiCondensed-SemiBold.ttf"
 
@@ -133,7 +134,9 @@ def _ready_to_level(m) -> bool:
     return callable(refusal) and not m.is_disabled() and refusal() is None
 
 
+@lru_cache(maxsize=4096)
 def _text_w(font, text) -> int:
+    """The width of ``text`` in ``font``: asked many times a frame for the same words."""
     size = getattr(font, "size", None)
     return size(text)[0] if size else font.render(text, True, INK).get_width()
 
@@ -165,7 +168,7 @@ class _Flow:
         return pos
 
     def text(self, font, text, color, tight=False):
-        img = font.render(text, True, color)
+        img = drawn(font, text, color)
         x, y = self._place(img.get_width())
         self.s.blit(img, (x, y + (self.line_h - img.get_height()) // 2))
         if tight:
@@ -181,7 +184,7 @@ class _Flow:
             pygame.draw.rect(self.s, color, (x, top, fill, h), border_radius=2)
 
     def chip(self, font, text, lit_color):
-        img = font.render(text, True, (0, 0, 0) if lit_color else FAINT)
+        img = drawn(font, text, (0, 0, 0) if lit_color else FAINT)
         w = img.get_width() + 12
         x, y = self._place(w)
         r = pygame.Rect(x, y + 1, w, self.line_h - 2)
@@ -195,7 +198,7 @@ class _Flow:
         """A route step: "done" (faint), "now" (lit) or "next" (outlined)."""
         lit = state == "now"
         ink = (0, 0, 0) if lit else FAINT if state == "done" else ROUTE_TEXT
-        img = font.render(text, True, ink)
+        img = drawn(font, text, ink)
         w = img.get_width() + 12
         x, y = self._place(w)
         r = pygame.Rect(x, y + 1, w, self.line_h - 2)
@@ -207,7 +210,7 @@ class _Flow:
 
     def key_hint(self, f_key, f_text, key, text):
         """A key cap and what it does."""
-        img = f_key.render(key, True, HEADER)
+        img = drawn(f_key, key, HEADER)
         w = img.get_width() + 10
         x, y = self._place(w)
         r = pygame.Rect(x, y + 2, w, self.line_h - 4)
@@ -232,7 +235,7 @@ class _Flow:
             while text and _text_w(font, text.rstrip() + "…") > room:
                 text = text[:-1]
             text = text.rstrip() + "…"
-        img = font.render(text, True, color)
+        img = drawn(font, text, color)
         self.s.blit(img, (self.x, self.y + (self.line_h - img.get_height()) // 2))
         self.x += img.get_width() + (self.gap - self.gap // 2 if tight else self.gap)
         return img.get_width()
@@ -570,11 +573,11 @@ class PartyPanel:
         top = y
         y += self._px(5, 3)
         # line 1: name (+ tag) ... who, then the level in its own column
-        name_img = f_name.render(m.name.upper(), True, GOLDEN if active else WHITE)
+        name_img = drawn(f_name, m.name.upper(), GOLDEN if active else WHITE)
         s.blit(name_img, (x, y))
         nx = x + name_img.get_width() + 6
         if look:
-            tag = f_small.render(look[1], True, look[3])
+            tag = drawn(f_small, look[1], look[3])
             tr = pygame.Rect(nx, y + (name_img.get_height() - tag.get_height()) // 2,
                              tag.get_width() + 8, tag.get_height())
             pygame.draw.rect(s, look[2], tr, border_radius=2)
@@ -582,12 +585,12 @@ class PartyPanel:
         sex = getattr(getattr(m, "sex", None), "value", getattr(m, "sex", ""))
         base = y + name_img.get_height()
         lv_x = x + w - _text_w(f_body, "25") - _text_w(f_body, " ") - _text_w(f_body, "Lv")
-        who = f_body.render(f"{_title(m.race)} {_title(m.profession)} · {sex} · ", True, WHO)
+        who = drawn(f_body, f"{_title(m.race)} {_title(m.profession)} · {sex} · ", WHO)
         s.blit(who, (lv_x - who.get_width(), base - who.get_height()))
-        lv_img = f_body.render("Lv", True, LABEL)
+        lv_img = drawn(f_body, "Lv", LABEL)
         s.blit(lv_img, (lv_x, base - lv_img.get_height()))
         # Green while Lord British would raise it (user 2026-12-09).
-        lv_num = f_body.render(str(m.level), True, LEVEL_READY if _ready_to_level(m) else WHITE)
+        lv_num = drawn(f_body, str(m.level), LEVEL_READY if _ready_to_level(m) else WHITE)
         s.blit(lv_num, (x + w - lv_num.get_width(), base - lv_num.get_height()))
         y = base
         # line 2: HP, MP, food, gold, each in its column
@@ -636,7 +639,7 @@ class PartyPanel:
         x, w = inner.x + 7, inner.width - 14
         y += self._px(5, 3)
         if title:
-            img = f_small.render(title, True, HEADER)
+            img = drawn(f_small, title, HEADER)
             s.blit(img, (x, y))
             y += img.get_height()
         fl = _Flow(s, x, y, w, line_h, self._px(gap, 5))
