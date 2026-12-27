@@ -136,10 +136,10 @@ class Outings:
             return
         if self._now is None:
             self._now = out, now
-            sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
-            planner, e = self.player.planner, out.errand
-            walk = planner._travel(e.spot, planner.tree.ways[e.way].spot)  # as the planner has just counted it
             if id(out) not in self._kept:
+                sums = dict.fromkeys(("poisoned", "died", "turns", "gold", "food", "hp", "healed", "exp"), 0)
+                planner, e = self.player.planner, out.errand
+                walk = planner._travel(e.spot, planner.tree.ways[e.way].spot)  # as the planner has just counted it
                 held = _held(self.party)
                 self._kept[id(out)] = (out, {**sums, "level": now["level"], "least": 101, "set_out": _least(now), "walk": walk,
                                 "turn": out.turn, "need": e.need, "emergency": e.emergency, "estimate": e.steps,
