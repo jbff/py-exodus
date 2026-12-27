@@ -19,6 +19,7 @@ standing in forest does not block. Callers pass those cells as ``occupied``.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from functools import cache
 from typing import TYPE_CHECKING, Any
 
 from py_exodus.constants import VIEWPORT_TILES
@@ -39,31 +40,41 @@ def sight_mask(blocks: list[bool], half: int = VIEWPORT_TILES // 2) -> list[bool
     """Return which view cells are hidden, given which cells block.
 
     ``blocks`` is the view row-major (index = vy * size + vx, size =
-    2 * half + 1, party at the middle cell). A straight transcription of
-    LairWare DrawMap's hiding loop (UltimaGraphics.c:599-632): cells run
-    from the last index down to 0, and a cell hidden earlier blocks the
-    rays that pass through it afterwards.
+    2 * half + 1, party at the middle cell). LairWare DrawMap's hiding loop
+    (UltimaGraphics.c:599-632): cells run from the last index down to 0,
+    and a cell hidden earlier blocks the rays that pass through it
+    afterwards.
     """
+    walks = _walks(half)
+    hidden = [False] * len(walks)
+    for offset in range(len(walks) - 1, -1, -1):
+        for cell in walks[offset]:
+            if blocks[cell] or hidden[cell]:
+                hidden[offset] = True
+                break
+    return hidden
+
+
+@cache
+def _walks(half: int) -> tuple[tuple[int, ...], ...]:
+    """For each cell of the view, the cells its walk toward the party passes,
+    in order, the party's own left out: a straight transcription of
+    DrawMap's walk. It hangs on the view's size alone."""
     size = 2 * half + 1
     centre = half * size + half
     xhide = [1] * half + [0] + [-1] * half
     yhide = [size] * half + [0] + [-size] * half
-    hidden = [False] * (size * size)
-    for offset in range(size * size - 1, -1, -1):
+    walks = []
+    for offset in range(size * size):
         xt, yt = offset % size, offset // size
-        o2 = offset
-        while True:
-            value = o2 + xhide[xt] + yhide[yt]
-            if value == centre:
-                break
-            o2 = value
-            if blocks[o2] or hidden[o2]:
-                hidden[offset] = True
-                break
+        o2, walk = offset, []
+        while (o2 := o2 + xhide[xt] + yhide[yt]) != centre:
+            walk.append(o2)
             xt += xhide[xt]
             # DrawMap steps the row with xhide[yt] (one row toward the party).
             yt += xhide[yt]
-    return hidden
+        walks.append(tuple(walk))
+    return tuple(walks)
 
 
 def compute_fov(
