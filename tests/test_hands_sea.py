@@ -466,6 +466,7 @@ def test_nor_for_prey_on_an_isle(play, full):  # noqa: F811
     for grounds, answer in ((fill.everything().grounds(), Failed("by the whirlpool")), (frozenset(), Press("x"))):
         way.grounds = grounds
         assert way.step(look(play.sm), full) == answer
+    assert "by the whirlpool" in STANDING  # about this square, not the place it goes to
 
 
 def test_nor_is_a_chest_on_an_isle_chosen_then(play, full):  # noqa: F811
@@ -515,19 +516,19 @@ def test_with_no_ship_it_rests_on_the_isle(play, full):  # noqa: F811
 # --- the whirlpool ------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("whirl, waits", [((OPEN_SEA[0] - 1, OPEN_SEA[1]), False), ((OPEN_SEA[0] - 2, OPEN_SEA[1]), True)])
-def test_held_by_the_wind_it_does_not_wait_with_the_whirlpool_in_sight(play, full, whirl, waits):  # noqa: F811
+@pytest.mark.parametrize("whirl", [(OPEN_SEA[0] - 1, OPEN_SEA[1]), (OPEN_SEA[0] - 2, OPEN_SEA[1])])
+def test_held_by_the_wind_it_waits_with_the_whirlpool_in_sight_only_when_no_way_is_left(play, full, whirl):  # noqa: F811
     """Discovery seed 1005, level 1: aboard beside it, nine turns passed for
     the wind, until it drifted onto the ship. Randomish 82: three turns
-    passed two squares from it."""
+    passed two squares from it. TFCW 3203: in a calm every errand failed
+    there, and no turn was ever passed (the user, 2026-12-27)."""
     aboard(play, OPEN_SEA)
     play.party.wind_direction = Direction.EAST
     play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
     answer = trip((53, 12), ()).step(look(play.sm), full)
     assert isinstance(answer, Press) and answer.key != "space"  # another way round, however long
     play.party.wind_direction = None
-    answer = trip((53, 12), ()).step(look(play.sm), full)  # in a calm there is none: the failure is about this square
-    assert answer == (Press("space") if waits else Failed("by the whirlpool")) and "by the whirlpool" in STANDING
+    assert trip((53, 12), ()).step(look(play.sm), full) == Press("space")  # in a calm there is none
 
 
 def test_it_keeps_off_the_whirlpool_and_the_squares_round_it(play, full):  # noqa: F811

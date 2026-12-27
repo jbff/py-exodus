@@ -75,7 +75,7 @@ class Go:
     That drifts about, so where it is now says nothing of the squares further
     on; the ship sails round it where it can, unless it is the goal. When the wind is against its next step it
     takes another way as short, or in a shot's reach any other but by a
-    pirate; with none, or in a calm, it waits for the wind, which always turns: those turns do not
+    pirate; with none, or in a calm, it waits for the wind, which always turns, by the whirlpool too: those turns do not
     count against its headway. In a calm nothing else can be done with the
     turn, so it fires at a monster its cannon can reach; and so it does
     aboard when someone stands on its next square and there is no way round. Past the Great Earth
@@ -215,7 +215,7 @@ class Go:
             return Press(self._aside(chart, here, people | self.off | (hit if stand else frozenset())))
         if self._windbound(sight, chart, here) and sight.wind:
             found = way(shut={self._route[0]})
-            if found and (found.steps <= cost(self._route) or here in hit or dear):  # never a wait with the whirlpool in sight
+            if found and (found.steps <= cost(self._route) or here in hit or dear):  # no wait with the whirlpool in sight while there is another way
                 self._route = found.squares
         prey = self._quarry()
         if here in hit and self._map_id == SOSARIA and not aboard:  # a monster in the only lane, where it can't wait
@@ -227,8 +227,6 @@ class Go:
         if self._route[0] in people and here in hit:  # never a wait in a shot's reach
             return Failed("in the way")
         if self._windbound(sight, chart, here):  # the wind's turns are not the party's
-            if here in dear:  # a calm, or no other way: never a wait where the whirlpool may drift onto the ship
-                return Failed("by the whirlpool")
             self._since += 1
             shot = "" if sight.wind else in_line(sight)
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
@@ -475,8 +473,8 @@ def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:
 def adrift(sight: Sight) -> bool:
     """Aboard with the whirlpool in sight: it drifts a square any way every
     few turns, and takes the ship it comes to. So no turn is passed there,
-    for a rest or a wind: the ship sails out of its sight first (the user,
-    2026-12-25)."""
+    for a rest, nor for a wind while there is any way to sail: the ship
+    leaves its sight first (the user, 2026-12-25)."""
     return sight.place == "surface" and sight.craft == Transport.SHIP and any(f.name == "whirlpool" for f in sight.figures)
 
 

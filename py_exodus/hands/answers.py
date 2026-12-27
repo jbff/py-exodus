@@ -28,7 +28,7 @@ class Failed:
       "no way"        no way there is known
       "in the way"    someone is, with no way around, in a shot's reach
       "no headway"    the party got no closer for too long
-      "by the whirlpool"  aboard beside it, with no wind to sail on or no other way round
+      "by the whirlpool"  aboard with it in sight: no rest there, and no landing on an isle
       "elsewhere"     it was taken to another map
     A command:
       "interrupted"   the place changed under it, as when a fight begins
