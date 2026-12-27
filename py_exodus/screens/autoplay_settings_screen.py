@@ -4,13 +4,15 @@ party play.
 Setting rows for ``settings.AUTOPLAY_OPTIONS`` (which autoplay plays, Stop
 Before Castle of Death, the autoplay mode), kept in ``settings.json`` and put into effect at once.
 
-Then four Watch actions (user 2026-12-09: one press from the menu to a
+Then the Watch actions (user 2026-12-09: one press from the menu to a
 watched game). Each starts the game on Sosaria with Full Autoplay on:
 
 - Watch the current party: Journey Onward, with autoplay.
 - Watch a standard party (that of the autoplay that will play it), a
-  randomish party (a Wizard-book caster and an ALCORT caster, good stats)
-  or a truly random party (any race, class, sex and 50-point split): four
+  reference party (1.0's standard one, with random names, for either
+  autoplay), a randomish party (a Wizard-book caster and an ALCORT caster,
+  good stats) or a truly random party (any race, class, sex and 50-point
+  split), or one of those with somebody who can cast Sanctu: four
   new Level 1 characters join the roster and become the party, the party
   in use going back to the roster first, so nobody is lost
   (``party_gen.install_new_party``). With a game in progress it asks
@@ -59,6 +61,11 @@ _PARTY_ACTIONS: tuple[tuple[str, str, str], ...] = (
         "A new game: a new Level 1 {standard}, with Full Autoplay on",
     ),
     (
+        "watch_reference",
+        "Watch a reference party",
+        "A new game: a new Level 1 Thief, Fighter, Cleric and Wizard with random names, with Full Autoplay on",
+    ),
+    (
         "watch_randomish",
         "Watch a randomish party",
         "A new game: four random characters (a Wizard-book caster, an ALCORT caster), with Full Autoplay on",
@@ -68,6 +75,11 @@ _PARTY_ACTIONS: tuple[tuple[str, str, str], ...] = (
         "Watch a truly random party",
         "A new game: four fully random Level 1 characters, with Full Autoplay on",
     ),
+    (
+        "watch_truly_random_healer",
+        "Watch a truly random party with a healer",
+        "A new game: four fully random Level 1 characters, at least one able to cast Sanctu, with Full Autoplay on",
+    ),
 )
 
 #: The bar and the words of a greyed row that is selected.
@@ -75,8 +87,10 @@ GREYED_BAR, GREYED_SELECTED = (45, 45, 45), (140, 140, 140)
 
 _KIND_LABELS = {
     "standard": "standard party",
+    "reference": "reference party",
     "randomish": "randomish party",
     "truly_random": "truly random party",
+    "truly_random_healer": "truly random party with a healer",
 }
 
 
@@ -276,25 +290,31 @@ class AutoplaySettingsScreen(BaseScreen):
         return True
 
     def create_party(self, kind: str, rng: random.Random | None = None) -> list[Any]:
-        """Four new Level 1 characters of ``kind`` ("standard",
-        "randomish", "truly_random") join the roster and become the party.
+        """Four new Level 1 characters of ``kind`` (a key of
+        ``_KIND_LABELS``) join the roster and become the party.
         Returns them, or [] when the roster has no room (nothing is changed;
         the status line says why)."""
         from py_exodus.autoplay.party_gen import (
             RosterFull,
             install_new_party,
             generate_random_party,
+            generate_reference_party,
             generate_standard_party,
             generate_truly_random_party,
+            generate_truly_random_party_with_healer,
         )
 
         gen_rng = rng if rng is not None else random.Random()
         if kind == "standard":
             roster = generate_standard_party(self.values["autoplay_version"])
+        elif kind == "reference":
+            roster = generate_reference_party(gen_rng)
         elif kind == "randomish":
             roster = generate_random_party(gen_rng)
         elif kind == "truly_random":
             roster = generate_truly_random_party(gen_rng)
+        elif kind == "truly_random_healer":
+            roster = generate_truly_random_party_with_healer(gen_rng)
         else:
             raise ValueError(f"Unknown party kind: {kind!r}")
         kind_label = _KIND_LABELS[kind]

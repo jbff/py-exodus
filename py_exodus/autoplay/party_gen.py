@@ -221,6 +221,16 @@ def generate_standard_party(autoplay: str) -> list[Character]:
     return roster
 
 
+def generate_reference_party(rng: random.Random) -> list[Character]:
+    """Autoplay 1.0's standard party, a Thief, a Fighter, a Cleric and a
+    Wizard, for either autoplay to play, with names drawn as the random
+    parties' are (user 2026-12-27)."""
+    roster = generate_standard_party("1.0")
+    for c, name in zip(roster, rng.sample(_NAMES, len(roster))):
+        c.name = name
+    return roster
+
+
 def random_stats(rng: random.Random) -> tuple[int, int, int, int]:
     """Random (str, dex, int, wis), each 5..25, summing to 50: every such
     set of four is as likely as any other.
@@ -247,7 +257,8 @@ def can_cast_sanctu(c: Character) -> bool:
 
 def generate_truly_random_party_with_healer(rng: random.Random) -> list[Character]:
     """A truly random party, dealt again until someone in it can cast
-    Sanctu (user 2026-12-15). What the batches play: a party with nobody who
+    Sanctu (user 2026-12-15). What the batches play, and a choice on the
+    Autoplay screen: a party with nobody who
     can won 3 of 63 discovery games, so it measured the deal. A seed whose
     first deal has a healer keeps that party."""
     while True:

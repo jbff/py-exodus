@@ -13,6 +13,7 @@ import pytest
 
 from py_exodus import settings as cfg
 from py_exodus.__main__ import GameApp, parse_args
+from py_exodus.autoplay import party_gen
 from py_exodus.autoplay.party_gen import STANDARD_PARTIES
 from py_exodus.autoplay.party_gen import can_reach_alcort
 from py_exodus.combat.magic import get_castable_spell_types
@@ -353,7 +354,8 @@ def test_the_screen_is_called_autoplay(pygame_setup):
     app, sm, screen = _menu_app()
     assert [a[1] for a in screen.actions] == [
         "Watch the current party", "Watch a standard party",
-        "Watch a randomish party", "Watch a truly random party",
+        "Watch a reference party", "Watch a randomish party",
+        "Watch a truly random party", "Watch a truly random party with a healer",
     ]
     assert screen.options[1].label == "Stop Before Castle of Death"
 
@@ -372,6 +374,29 @@ def test_a_standard_party_is_that_of_the_autoplay_that_will_play_it(pygame_setup
     party = sm.current_screen.party
     assert [m.profession.name for m in party.members] == classes
     assert sm.autoplay_for(party) == version
+
+
+@pytest.mark.parametrize("version", ["2.0", "1.0"])
+def test_a_reference_party_is_the_old_four_under_new_names(pygame_setup, version):
+    """User 2026-12-27: whichever autoplay plays it; names as the random parties get them."""
+    app, sm, screen = _menu_app()
+    screen.set_value("autoplay_version", version)
+    assert screen.trigger_action("watch_reference", rng=random.Random(7))
+    party = sm.current_screen.party
+    told = [(m.sex.value, m.race.name, m.profession.name, m.str, m.dex, m.int, m.wis) for m in party.members]
+    assert told == [row[1:] for row in STANDARD_PARTIES["1.0"]]
+    assert [m.name for m in party.members] == random.Random(7).sample(party_gen._NAMES, 4)
+    assert sm.autoplay_for(party) == version
+
+
+def test_the_healer_choice_deals_until_somebody_can_heal(pygame_setup, asset_mgr):
+    """User 2026-12-27. The plain choice still deals whoever comes."""
+    seed = next(s for s in range(100) if not any(
+        party_gen.can_cast_sanctu(c) for c in party_gen.generate_truly_random_party(random.Random(s))))
+    screen = AutoplaySettingsScreen(asset_mgr=asset_mgr)
+    assert not any(map(party_gen.can_cast_sanctu, screen.create_party("truly_random", rng=random.Random(seed))))
+    assert any(map(party_gen.can_cast_sanctu, screen.create_party("truly_random_healer", rng=random.Random(seed))))
+    assert "truly random party with a healer" in screen.status_message
 
 
 def test_watch_a_new_party_starts_the_game_with_autoplay_on(pygame_setup):
