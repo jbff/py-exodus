@@ -292,7 +292,7 @@ def test_healer_and_dig_site(p, full, well, hp):
         p.tick(1)
         e = p.now(v, full)
         assert e.way in ("pay_cure", "pay_heal") and e.spot == first.spot
-    log = run(p, v, full, well)
+    log = run(p, v, full, well, 2 * ERRANDS)  # three raisings, at a hunt's gold
     cured = ways(log).index("pay_cure")
     assert set(ways(log)[:cured]) <= {"pay_heal"}
     # Then it hunts on the ground nearest a healer for what the dead cost, one by one.

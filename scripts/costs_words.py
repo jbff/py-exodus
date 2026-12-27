@@ -177,10 +177,10 @@ maps. Ambrosia's is where the whirlpool is first looked for.
 TRAVEL = {
     "": "What is added to the walk on the map.\n",
     "sea": "Turns for a place by sea. A guess: the wind, and healing after the fights.",
-    "whirlpool": "Turns to find the whirlpool, on a trip to Ambrosia. Measured in 400 searches: some 85 to\n90 in 100 took no longer, and the median was 170.",
+    "whirlpool": "Turns to find the whirlpool, on a trip to Ambrosia. Measured in 47,918 searches: some 85\nto 90 in 100 took no longer, and the median was 170.",
     "way_out": "Turns from inside Ambrosia to Sosaria, while no way out is known. Measured: the middle\nof 8 such visits in 200 games of Discovery.",
     "level": "Turns for each dungeon level, where the way down is not known. A guess.",
-    "fight_hp": "Hit points a fight takes from the party, on dungeon levels 1 to 8. Measured: 100 fights on\neach, at level 9 (scripts/fights_below.py).",
+    "fight_hp": "Hit points a fight takes from the party, on dungeon levels 1 to 8. Measured: 100 fights on\neach, at level 9 (scripts/fights_below.py), and for levels 6 to 8 whole games.",
 }
 PAPER = {
     "": """\

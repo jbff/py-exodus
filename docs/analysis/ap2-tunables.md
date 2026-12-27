@@ -90,7 +90,7 @@ games did, in turns and in gold, food, HP, experience, poison and deaths.
 | travel: sea | 100, guess | new |
 | travel: way_out, from inside Ambrosia with no way home known | 1,800, measured: the middle of 8 visits in 200 discovery games | new |
 | travel: level, only where the way below is not known | 20, guess | *play* |
-| travel: whirlpool | 500, measured: 400 searches; the user asked for the 85th to 90th percentile | new |
+| travel: whirlpool | 400, measured: 47,918 searches; the user asked for the 85th to 90th percentile | new |
 | travel: fight_hp, by dungeon level | measured: 100 staged fights a level, at level 9 | new |
 
 `paper` in the same file is read by the game on paper alone, and is left out.

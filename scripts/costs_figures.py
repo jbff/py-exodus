@@ -18,8 +18,11 @@ MIN_SAMPLES = 10
 #: ``fight_hp``: by dungeon level, what a fight there takes from the party in
 #: hit points: 100 fights on each, a party of level 9 at full health
 #: (scripts/fights_below.py, 2026-12-21). At levels 5 to 20 the same within a half.
+#: Levels 6 to 8, which only strong parties come to, are the means of 726,000
+#: fights in the tournament (2026-12-27): the trials had 150, 145 and 157.
 #: ``whirlpool``: turns of searching the sea for it. Not the median, 170, but
-#: what some 85 to 90 in 100 of 400 searches keep within (user, 2026-12-22). The
+#: what some 85 to 90 in 100 searches keep within (user, 2026-12-22): 370 to
+#: 457 in 47,918 of the tournament's (2026-12-27; 500 in the first 400). The
 #: figures are written in the table alone: change them there.
 TRAVEL = costs.read()["travel"]
 
