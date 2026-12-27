@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 
 from py_exodus.assets import AssetManager
 
@@ -32,5 +33,12 @@ _READ = tuple((_plain(frag), frag, facts) for frag, facts in CLUES)
 def read(text: str) -> list[tuple[str, tuple[str, ...]]]:
     """Each fragment of the table found in ``text``, with its facts, in the
     table's order."""
+    return list(_read(text))
+
+
+@lru_cache(maxsize=64)
+def _read(text: str) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """The same text is read at every look until the next key, so what it
+    says is kept: it hangs on the text and the table alone."""
     plain = _plain(text)
-    return [(frag, facts) for norm, frag, facts in _READ if norm in plain]
+    return tuple((frag, facts) for norm, frag, facts in _READ if norm in plain)
