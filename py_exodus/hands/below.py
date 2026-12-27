@@ -99,8 +99,8 @@ def spread(
                 to_all = (to for _, to in steps(levels, map_id, at, depth))
                 nexts = led[at] = tuple((to, _toll(levels, map_id, at, to, members)) for to in to_all)
             for to, toll in nexts:
-                total = cost + toll
-                if to not in best or total < best[to]:
+                total, known = cost + toll, best.get(to)
+                if known is None or total < known:
                     best[to], came[to] = total, at
                     queue[total].append(to)
 

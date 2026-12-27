@@ -103,37 +103,43 @@ class Ways:
     def _go_on(self, ends: Set[Square]) -> tuple[int, _Node] | None:
         """Further out, to the first of ``ends``; None: there is no way to any."""
         best, came, queue, ships, keys = self._best, self._came, self._queue, self._terms[-1], self._keys
-        dearer = frozenset().union(*self._terms)  # where it is not the ground alone that counts
+        terms, blocked, last, start, yells = self._terms, self._blocked, self._last, self._start, self._yells
+        reached, changes, ship = self._reached, self._changes, Transport.SHIP
+        dearer = frozenset().union(*terms)  # where it is not the ground alone that counts
         goes_round = self._chart.wraps(self._map_id)
-        beside = {craft: _beside(goes_round, craft) for craft in self._grounds}
+        # By craft: the ground, its three tables, and what each square leads to (read once: this is the inner loop).
+        lay = {craft: (g, g.steps, g.away, g.doors, _beside(goes_round, craft)) for craft, g in self._grounds.items()}
         there: list[tuple[int, _Node]] = []  # the ends as near as each other
+        in_hand, steps = self._in_hand, self._steps
         while True:
-            at = next(self._in_hand, None)
+            at = next(in_hand, None)
             if at is None:
                 if there or not queue:
                     return self._nearest(there)
-                self._steps = min(queue)
-                self._in_hand = iter(sorted(queue.pop(self._steps), key=self._order))
+                steps = self._steps = min(queue)
+                in_hand = self._in_hand = iter(sorted(queue.pop(steps), key=self._order))
                 continue
-            steps = self._steps
             if steps > best[at]:
                 continue
             x, y, craft = at
-            square, ground = (x, y), self._grounds[craft]
-            self._reached.setdefault(square, (steps, at))
-            on = (square not in ground.away or square in ships) and square not in self._last or at == self._start
-            leads = beside[craft][square] if on else ()
-            if craft == Transport.SHIP and square in self._yells:
-                leads = (*leads, (self._yells[square], (*self._yells[square], craft), 0))
+            square = (x, y)
+            ground, ground_steps, away, doors, beside = lay[craft]
+            if square not in reached:
+                reached[square] = (steps, at)
+            on = (square not in away or square in ships) and square not in last or at == start
+            leads = beside[square] if on else ()
+            if craft == ship and square in yells:
+                leads = (*leads, (yells[square], (*yells[square], craft), 0))
             for next_, to, dx in leads:
-                if next_ in self._blocked or (to in best and best[to] <= steps + 1):
+                known = best.get(to)
+                if next_ in blocked or (known is not None and known <= steps + 1):
                     continue
-                door = bool(keys and dx and next_ in ground.doors)
-                toll = _toll(ground, next_, craft, *self._terms, door) if door or next_ in dearer else ground.steps.get(next_)
-                if toll is not None and (to not in best or steps + toll < best[to]):
+                door = bool(keys and dx and next_ in doors)
+                toll = _toll(ground, next_, craft, *terms, door) if door or next_ in dearer else ground_steps.get(next_)
+                if toll is not None and (known is None or steps + toll < known):
                     best[to], came[to] = steps + toll, at
                     queue[steps + toll].append(to)
-            if self._changes and (craft == Transport.SHIP or square in ships):
+            if changes and (craft == ship or square in ships):
                 to = (x, y, _OTHER[craft])
                 if to not in best or steps + 1 < best[to]:
                     best[to], came[to] = steps + 1, at
