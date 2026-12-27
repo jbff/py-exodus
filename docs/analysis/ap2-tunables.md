@@ -22,7 +22,7 @@ The values are not kept up to date here: the script reads them where they live
 *new* (written down from this change on) ·
 *play* (no log can say: only the same seeds at two or more values).
 
-## Lines of the tree (`assets/data/quest_tree.json`)
+## Lines of the tree (`assets/data/quest_tree.toml`)
 
 | setting | now | from | what tells whether it is right | logged |
 |---|---|---|---|---|

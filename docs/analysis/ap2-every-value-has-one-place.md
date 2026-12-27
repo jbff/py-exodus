@@ -24,26 +24,26 @@
 | How fast the party eats: the turns a ration lasts on Sosaria (10 tenths, one a turn), and off Sosaria only every 4th turn counts | `entities/party.FOOD_TENTHS_PER_RATION`, `AGE_EVERY_OFF_SOSARIA` | entities/party (age_chars), entities/upkeep (`rations_eaten`: what an outing's steps eat), quest/tree (how long a rest off Sosaria is), hands/levels (step_cost), quest/sim (`_age`, `_eat`) |
 | How fast the party heals at rest: a point of HP every 10th turn of aging | `entities/party.HEAL_EVERY` | entities/party (age_chars), quest/view (`rest_turns`: a rest's length, and so its food, budget and planner cost), quest/sim |
 | The levels a member has earned and not yet got from Lord British | `entities/character.Character` (levels_due) | quest/from_game, and through the view the planner |
-| The steps to Lord British a percent more of greatest HP is worth | quest_tree.json `rise_early` "gain_steps" | quest/planner |
+| The steps to Lord British a percent more of greatest HP is worth | quest_tree.toml `rise_early` "gain_steps" | quest/planner |
 | What one member lacks of a bar of their own ("this member has the food"): each eats and starves on what they hold | `entities/upkeep.lacking` | quest/view (`gap`, summed by `shortfall`), hands/town_jobs (the grocer buys it for each who is short) |
 | Magic a member regains a turn of aging: two for a Druid, one for the rest | `entities/party.mana_a_tick` | entities/party (age_chars), quest/from_game (`Member.mp_a_turn`), quest/view (`rest_turns`), quest/sim (`_age`), scripts/costs_figures (what cast_heal waits for) |
-| The food an outing packs: what its steps eat and the starving line, to come back over it; by a party under the line already, what the steps of a hunt eat | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.json; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
-| The starving line | quest_tree.json "starving" | the tree's bars, Order.starving (hands), quest/sim |
-| The near-death line | quest_tree.json "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
-| The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.json "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_held_in) |
-| The fed line: the food each that ends starving | quest_tree.json "fed" | the tree's bars (the fill of starving) |
-| The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.json "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
-| The torches a trip to the top of a dungeon wants | quest_tree.json "top_torches" | the tree's bars (raid_short, explore_dungeon, touch_kings) |
-| How many levels the top of a dungeon is (3) | quest_tree.json "top_levels" (Tree.top_levels) | the tree's ways raid_short and explore_dungeon (their "depth", which player/orders puts in the order and player/trips prices), quest/sim (the short raid, the exploration of the top). scripts/costs_recordings SHORT is not a reader: it is the old autoplay's words in its recordings, its own 3 |
-| The levels a visit to a dungeon keeps to | a way's "depth" in quest_tree.json; with none, every level (`hands/order.Order` depth, from DungeonMap.levels) | player/orders (the order), hands/dungeon_jobs (the goals of a raid and an exploration, and their walk: `Walk.depth`), hands/go and hands/below (no ladder taken below it), player/trips |
+| The food an outing packs: what its steps eat and the starving line, to come back over it; by a party under the line already, what the steps of a hunt eat | `quest/tree.STEPS`, `TRIP` (the bars "steps" and "trip" in quest_tree.toml; Tree.packed makes them a number), from `entities/upkeep.rations_eaten` | the planner (the packs of hunt; of raid and raid_short) |
+| The starving line | quest_tree.toml "starving" | the tree's bars, Order.starving (hands), quest/sim |
+| The near-death line | quest_tree.toml "near_death" | the tree's bars (among them pay_heal_poor's "up_to": the healer of a party that saves for its dead serves only the nearly dead), scripts/watch_ap2 |
+| The fit line: the health a party heals up to before it hunts or raids, and once it was near death | quest_tree.toml "fit" | the tree's bars (the packs of hunt, raid and raid_short, the fills of dying and dying_held_in) |
+| The fed line: the food each that ends starving | quest_tree.toml "fed" | the tree's bars (the fill of starving) |
+| The depths: the level and the torches a trip into a dungeon's depths wants | quest_tree.toml "depths_level", "depths_torches" | the tree's bars (touch_fire, touch_force, touch_snake, explore_depths) |
+| The torches a trip to the top of a dungeon wants | quest_tree.toml "top_torches" | the tree's bars (raid_short, explore_dungeon, touch_kings) |
+| How many levels the top of a dungeon is (3) | quest_tree.toml "top_levels" (Tree.top_levels) | the tree's ways raid_short and explore_dungeon (their "depth", which player/orders puts in the order and player/trips prices), quest/sim (the short raid, the exploration of the top). scripts/costs_recordings SHORT is not a reader: it is the old autoplay's words in its recordings, its own 3 |
+| The levels a visit to a dungeon keeps to | a way's "depth" in quest_tree.toml; with none, every level (`hands/order.Order` depth, from DungeonMap.levels) | player/orders (the order), hands/dungeon_jobs (the goals of a raid and an exploration, and their walk: `Walk.depth`), hands/go and hands/below (no ladder taken below it), player/trips |
 | What a visit to a dungeon walks to, by job: the chests (raid), what is to be seen (explore_dungeon) | `hands/dungeon_jobs.VISITS` | hands/dungeon_jobs (the visit), player/trips (what a visit's trip is priced to) |
-| The rest taken where the party stands, below ground too: the one for the chest spell's magic | quest_tree.json: the way rest_by_chest (does "rest_here") | player/orders (the order's job), hands/field_jobs (`rest_here`), quest/sim |
+| The rest taken where the party stands, below ground too: the one for the chest spell's magic | quest_tree.toml: the way rest_by_chest (does "rest_here") | player/orders (the order's job), hands/field_jobs (`rest_here`), quest/sim |
 | How well a dungeon is known, for whoever keeps something worked out from it: a count that goes up when what a visit begins with is known better | `hands/levels.Levels` (changes) | player/trips |
 | The levels as the next visit will find them | `hands/levels.Levels` (anew) | player/trips (a trip priced from outside) |
 | What a trip below ground may cost: the traps and gremlins on the hands' way to its goals, by the risk rule; no end of gold where no goal has a way | `player/trips.Trips` (toll), `NO_WAY`; from `entities/risk.crossing` over `hands/below.spread` | the planner, through `quest/view.View` (trips): a way's cost and the choice of its spot (`Planner._risk`) |
 | Whether the party is in a town or a castle: off Sosaria and Ambrosia, and not below ground | quest/view's measure "in_town" | the tree's need ashore; quest/tree `slowed` |
-| The most steps a fountain is walked to | quest_tree.json "fountain_near" | the tree's ways fountain and cure_fountain (near) |
-| The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.json "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
+| The most steps a fountain is walked to | quest_tree.toml "fountain_near" | the tree's ways fountain and cure_fountain (near) |
+| The share gain: the food an equal share must bring the hungriest for the food to be uneven | quest_tree.toml "share_gain" | the tree's bars (uneven_food, shared), read by quest/view's measures |
 | Food for a full party at the starving line | `quest/tree.load`: the bar "starving_all", starving × MAX_PARTY_MEMBERS | the tree's rations need |
 | Members in a party | `constants.MAX_PARTY_MEMBERS` | entities/party, quest/tree, quest/sim, scripts/costs_figures (HEALED: a fountain heals every member) |
 | A spell's magic, and who may cast it with what magic | `constants.Spell` (cost, castable_with) | quest/tree (bars sanctu, alcort, surmandum, appar_unem), quest/from_game (can_heal and the like), quest/sim, scripts/costs_figures (cast_heal); the hands through hands/field_jobs `Prayer` (castable_by: the letters a member's class may cast, which hands/eyes reads from Spell.can_cast) |
@@ -105,10 +105,10 @@
 | How well a member dodges a chest's trap | `world/chests.disarm_factor` | the game, hands/eyes (Member.disarm: who opens a chest by hand, `hands/field_jobs.opener_of`), player/view (the trap's toll for that opener) |
 | A chest's gold roll, and its trap odds: one in TRAPPED, of kind trap_kind (the bomb leaves no booty), and what the acid takes, roll by roll | `world/chests.booty_gold`, `TRAPPED`, `TRAPS`, `TRAP_ACID`, `TRAP_POISON`, `BOMB`, `TRAP_GAS`, `trap_kind`, `trap_odds`, `acid` | the game (chest_booty, _chest_trap), entities/upkeep (chest_gold_spell, chest_gold_hand: `trap_odds`), entities/risk (the trap's toll: `trap_odds`) |
 | The risk rule: what a danger may cost, in gold (each thing it may do, by its chance: a raising for a death, a cure for a poisoning, the game for a wipe), and that it is worth taking for what brings more gold | `entities/risk.shots`, `trap`, `crossing`, `worth`, `sure` | hands/fire (`toll`: a walk's shots), hands/field_jobs (the hunt's walk to prey), player/view (the tolls of the chest in sight, its trap by the level it lies on), player/trips (what a trip below ground crosses), quest/view (`worth`, and `unmet`: what a danger costs if nothing is done), and through it quest/planner (a way's `risks`, against the gold it brings, or in an emergency that needs that gold against the emergency unmet) |
-| What a walk up to prey is worth: the chest a fight leaves | quest_tree.json: a hunt's "prey" (the bar "chest_gold_spell", `entities/upkeep.chest_gold_spell`) | player/orders (Order.prey), hands/field_jobs (the hunt) |
+| What a walk up to prey is worth: the chest a fight leaves | quest_tree.toml: a hunt's "prey" (the bar "chest_gold_spell", `entities/upkeep.chest_gold_spell`) | player/orders (Order.prey), hands/field_jobs (the hunt) |
 | What a lost game counts for: so many raisings | `entities/risk.LOST_IN_RAISINGS`, in gold `lost_game` | entities/risk, quest/tree (bar lost_game: what a hunt near death stakes) |
-| What a last resort puts at risk whatever its trip may cost | a way's "stakes" in quest_tree.json ("lost_game") | quest/planner (the way's price, and whether the danger is worth it: `worth`) |
-| What a cast or a rest in a shot's reach waits for: a step out of it | quest_tree.json: the need out_of_reach and its way step_out | the planner, hands/field_jobs (`step_out`) |
+| What a last resort puts at risk whatever its trip may cost | a way's "stakes" in quest_tree.toml ("lost_game") | quest/planner (the way's price, and whether the danger is worth it: `worth`) |
+| What a cast or a rest in a shot's reach waits for: a step out of it | quest_tree.toml: the need out_of_reach and its way step_out | the planner, hands/field_jobs (`step_out`) |
 | What the party can notice, and the dangers in sight a way may name as its risks | `quest/view.SIGNALS`, `TOLLS` | quest/tree (a way's `risks`), player/view (which fills View.signals and View.tolls by these names), quest/view (`worth`) |
 | The gold a chest brings, expected: opened by the spell (45), all its booty; by hand (41), less the bomb's share | `entities/upkeep.chest_gold_spell`, `chest_gold_hand` | quest/tree (bars chest_gold_spell, what cast_open brings of gold, and chest_gold_hand, what open_by_hand brings) |
 | The walk to a chest in sight, at most half the screen across | scripts/costs_figures.py `_CHEST_WALK`, VIEWPORT_TILES // 2 | quest_costs.json, the guessed steps of open_cast and open_hand |
@@ -128,7 +128,7 @@
 | The most errands a game on paper may take | `quest/sim.MOST_ERRANDS` | sim.play, scripts/quest_paper, tests/test_quest_sim |
 | The cost table's level bands, and the band a level is in | quest_costs.json "bands"; `quest/costs.band` | quest/costs (Costs.uppers, Costs._band), scripts/opening_figures (TOP, the first band's top; the rows below ground by band), scripts/costs_recordings (band_of); scripts/costs_recordings BANDS writes the file |
 | The cost table's keys for a visit to a town and for a party already in the town (its counter alone), and when the counter alone is what it costs | `quest/costs.VISIT`, `HERE` ("town", "here", the keys in quest_costs.json), `at_the_counter` | quest/costs (`used`), quest/planner (`_steps`), tests/test_quest_costs |
-| A need's own test | the need, in quest_tree.json. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
+| A need's own test | the need, in quest_tree.toml. A way's entry that names only the need (["food"]) is that test | quest/tree, the planner |
 | Who uses which piece, and which gift helps most | `entities/gear.best_held`, `gift`, `settled` | hands/gear (best_of, hand_on), quest/from_game (kitted, spares and buys), quest/sim (`_ready`) |
 | The order of weapons and armour | `entities/gear.BEST_WEAPONS`, `BEST_ARMORS` | hands/gear, quest/from_game, quest/sim |
 | The smiths' kinds of gear ("weapons", "armour"), and by kind its pieces, their order, what the smiths deal in and its class in data/shops.json | `entities/gear.SMITH_KINDS`, `SMITH_GEAR` | quest/view, quest/from_game, hands/shops (deals_in), hands/gear, quest/sim |
@@ -226,7 +226,7 @@ of 1 is "at least one", a yes, and no line.
 |---|---|---|
 | `level` 3 | `explore`, `explore_dungeon` | a party strong enough to roam Sosaria, and one strong enough for a dungeon's top |
 
-Each value in quest_tree.json that is written once, such as a way's own
+Each value in quest_tree.toml that is written once, such as a way's own
 gate ("level 12" for Dawn) or a pub line's gold, has the tree as its home. Each value
 in the planner (how long a failed way is set aside, and its budgets) or in the sim's model of a game has
 that file as its home.
@@ -246,6 +246,6 @@ that file as its home.
   monsters' step, as pure facts the game and the hands both read.
 - **quest/sim.py**: the paper game. It reads every game value from its
   home; only its model of chance is its own.
-- **quest_tree.json**: the tree's choices: needs, ways, gates and lines. It
+- **quest_tree.toml**: the tree's choices: needs, ways, gates and lines. It
   writes a game value only by its name (`cure`, `bribe`, `top_level`,
   `starving`).

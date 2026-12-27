@@ -1,12 +1,12 @@
 """The quest tree: needs, the ways to meet them, and the emergencies.
 
-All of it is data (``assets/data/quest_tree.json``). This file only reads it
+All of it is data (``assets/data/quest_tree.toml``). This file only reads it
 and refuses a slip, naming the node it is in.
 """
 from __future__ import annotations
 
-import json
 import math
+import tomllib
 from dataclasses import dataclass, replace
 from itertools import chain
 from pathlib import Path
@@ -82,8 +82,8 @@ class Need:
     id: str
     label: str
     sort: str  # one of SORTS
-    test: Test | None  # None: learned, unmet whenever it is asked for
     ways: tuple[str, ...]  # none: nothing can be done about it
+    test: Test | None = None  # none: learned, unmet whenever it is asked for
     # Met in pieces, over several outings: the column of the cost table's
     # outcomes that says what one brings, and how many of it make up one unit
     # of the test.
@@ -320,10 +320,14 @@ class Tree:
 
 def load(path: Path | None = None) -> Tree:
     """Read and check the tree; ValueError names the node with a slip."""
+    path = path or AssetManager().resolve_path("data", "quest_tree.toml")
+    return build(tomllib.loads(path.read_text(encoding="utf-8")))
+
+
+def build(data: dict[str, Any]) -> Tree:
+    """The checked tree of the file's ``data``."""
     from py_exodus.quest.tree_check import check_tree  # it reads the tree's own kinds
 
-    path = path or AssetManager().resolve_path("data", "quest_tree.json")
-    data = json.loads(path.read_text(encoding="utf-8"))
     lines = {name: data.get(name, 0) for name in LINES}
     # The food the whole party holds when each has the starving line.
     bars = {**lines, "starving_all": lines["starving"] * MAX_PARTY_MEMBERS, **game_bars()}
@@ -349,7 +353,7 @@ def _packed(entry: list) -> Ask:
     return Ask(entry[0], None, *entry[2:], outing=bar)
 
 
-# How a field is read, where JSON's own value will not do.
+# How a field is read, where the file's own value will not do.
 _READ = {
     "test": lambda v: v and Test(*v),
     "off": lambda v: v and Test(*v),

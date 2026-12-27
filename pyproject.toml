@@ -24,7 +24,7 @@ name = "py-exodus"
 dynamic = ["version"]
 description = "Ultima III: Exodus reimplementation in Python"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = { text = "MIT" }
 dependencies = [
     "pygame-ce>=2.5.0",

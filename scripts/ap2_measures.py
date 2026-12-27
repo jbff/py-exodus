@@ -7,7 +7,7 @@ value beside the setting as it stands.
     uv run python scripts/ap2_measures.py traces/ap2-walk --seeds 0-49
 
 Reads the files of ``ap2_batch.py play`` and changes nothing. The settings
-are read where they live (quest_tree.json, quest_costs.json, the planner), so
+are read where they live (quest_tree.toml, quest_costs.json, the planner), so
 the left side is always today's. docs/analysis/ap2-tunables.md lists every
 setting, where its number came from, and which of these measures it.
 

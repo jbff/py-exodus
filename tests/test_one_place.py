@@ -14,14 +14,14 @@ the doc is the rule there.
 from __future__ import annotations
 
 import ast
-import json
 import re
+import tomllib
 from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "analysis" / "ap2-every-value-has-one-place.md"
-TREE = ROOT / "assets" / "data" / "quest_tree.json"
+TREE = ROOT / "assets" / "data" / "quest_tree.toml"
 OLD_AUTOPLAY = ROOT / "py_exodus" / "autoplay"
 SCANNED = [
     path
@@ -221,7 +221,7 @@ def test_a_bar_written_in_two_nodes_is_a_named_line():
     """A number the tree writes as the same bar in two or more nodes is one
     value: it is a line, written once at the tree's top (tree.LINES), unless
     the doc lists it as different values that are equal by chance."""
-    bars = _tree_bars(json.loads(TREE.read_text(encoding="utf-8")))
+    bars = _tree_bars(tomllib.loads(TREE.read_text(encoding="utf-8")))
     twice = {bar: nodes for bar, nodes in bars.items() if len(nodes) > 1}
     assert twice == _tree_by_chance()
 

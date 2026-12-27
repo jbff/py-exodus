@@ -2511,7 +2511,7 @@ def _small_tree():
     """C's only way goes through A. Looked at from inside A (A, w, B, x, C)
     it is closed, as A's way is already on the path; by itself it is open."""
     def need(name, *ways):
-        return Need(name, name, "earned", Test(f"done:{name}"), ways)
+        return Need(name, name, "earned", ways, Test(f"done:{name}"))
 
     def way(name, yields, *needs):
         return Way(name, name, name, "step", needs=tuple(Ask(n) for n in needs), yields=(yields,))

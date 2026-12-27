@@ -85,7 +85,7 @@ The builds aren't code-signed, so the system warns on first launch:
 
 ## Running from source
 
-Needs Python 3.10 or later. With [uv](https://docs.astral.sh/uv/):
+Needs Python 3.11 or later. With [uv](https://docs.astral.sh/uv/):
 
 ```bash
 git clone https://github.com/jbff/py-exodus.git
@@ -155,7 +155,7 @@ For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 
 
 **Play a moment:** `uv run python scripts/ap2_moment.py --seed 913 --play` plays a batch seed of 2.0 to its first death (or to `--turn N`), saves it in a folder of its own and opens the game there: choose Journey Onward and take over. Your own save is left alone. `--resume` alone goes on with the last moment played. For 1.0 it is `uv run python -m py_exodus.autoplay.moment`.
 
-The [tinkering guide](docs/tinkering.md) has the rest, and says which tools are for which autoplay. Autoplay 2.0's plans and costs are JSON files you can change: [here is what is in them](docs/autoplay-2-data.md).
+The [tinkering guide](docs/tinkering.md) has the rest, and says which tools are for which autoplay. Autoplay 2.0's plans and costs are text files you can change: [here is what is in them](docs/autoplay-2-data.md).
 
 ## Rules decisions
 

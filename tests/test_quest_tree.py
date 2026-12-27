@@ -1,6 +1,6 @@
 """The quest tree file: what it holds, and what the loader refuses."""
-import json
 import math
+import tomllib
 from dataclasses import replace
 from pathlib import Path
 
@@ -25,6 +25,12 @@ from py_exodus.world.shots import SURFACE_MOST
 from tests.quest_helpers import discovery_book, eaten, everyone, paper_game, view
 
 ROOT = Path(__file__).resolve().parents[1]
+
+FILE = AssetManager().resolve_path("data", "quest_tree.toml")
+
+
+def _file():
+    return tomllib.loads(FILE.read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
@@ -283,7 +289,7 @@ def test_the_bars_the_game_has_are_read_from_it(t):
                     "pay_recall": prices["RECALL"]}
     magic = {n: t.needs[n].test.at_least for n in ("heal_mp", "cure_mp", "raise_mp")}
     assert magic == {"heal_mp": Spell.SANCTU.cost, "cure_mp": Spell.ALCORT.cost, "raise_mp": Spell.SURMANDUM.cost}
-    raw = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
+    raw = _file()
     assert raw["ways"]["pay_raise"]["pack"][0] == ["gold", "raising"]  # by name, not a copy of the number
     assert t.needs["full_mp"].test.at_least == STAT_MOST
     bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
@@ -731,20 +737,38 @@ def test_every_way_to_learn_at_a_place_stops_when_there_is_no_more_to_learn(t):
 
 
 @pytest.fixture
-def slip(tmp_path):
-    """Load the real file after ``change`` has been made to it."""
-    def load(change):
-        data = json.loads(AssetManager().resolve_path("data", "quest_tree.json").read_text(encoding="utf-8"))
+def slip():
+    """The tree of the real file after ``change`` has been made to its data."""
+    def build(change):
+        data = _file()
         change(data)
-        path = tmp_path / "tree.json"
-        path.write_text(json.dumps(data), encoding="utf-8")
-        return tree.load(path)
+        return tree.build(data)
 
-    return load
+    return build
 
 
-def test_the_file_loads_from_a_path(slip, t):
-    assert slip(lambda d: None) == t
+def test_the_file_loads_from_a_path(tmp_path, t):
+    path = tmp_path / "tree.toml"
+    path.write_text(FILE.read_text(encoding="utf-8"), encoding="utf-8")
+    assert tree.load(path) == t
+
+
+def test_a_slip_in_the_writing_names_its_line(tmp_path):
+    path = tmp_path / "tree.toml"
+    path.write_text('root = "win"\nstarving = = 25\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2"):
+        tree.load(path)
+
+
+def test_only_what_is_learned_may_leave_out_its_test(slip, t):
+    assert "test" not in _file()["needs"]["learn"] and t.needs["learn"].test is None
+    with pytest.raises(ValueError, match="food: only a learned need has no test"):
+        slip(lambda d: d["needs"]["food"].pop("test"))
+
+
+def test_a_guild_sells_powders_to_stock_before_torches(t):
+    """The planner spends the gold to spare in the order the ways stand in."""
+    assert [w.id for w in t.ways.values() if w.stock and w.spot == "guild"] == ["buy_powders", "buy_torches"]
 
 
 def test_a_typing_slip_names_the_node(slip):
@@ -881,9 +905,9 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     back over it. The hunt stays by a town: a party under the line already
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
-    assert [w.id for w in t.ways.values() if STEPS_FOOD in w.pack] == ["hunt", "explore"]
-    trips = ["raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"]
-    assert [w.id for w in t.ways.values() if TRIP_FOOD in w.pack] == trips
+    assert {w.id for w in t.ways.values() if STEPS_FOOD in w.pack} == {"hunt", "explore"}
+    trips = {"raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"}
+    assert {w.id for w in t.ways.values() if TRIP_FOOD in w.pack} == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))
     assert t.packed(STEPS_FOOD, 5, 48, hungry) == replace(STEPS_FOOD, at_least=6)

@@ -1,12 +1,12 @@
 # Autoplay 2.0's data files
 
-Autoplay 2.0 keeps its plans, its prices and its knowledge of the world in JSON files, apart from the code. You can change what it wants, what it packs and what it thinks a trip costs with a text editor. This page explains every field.
+Autoplay 2.0 keeps its plans, its prices and its knowledge of the world in text files, apart from the code: one in TOML, which has notes beside its entries, and three in JSON. You can change what it wants, what it packs and what it thinks a trip costs with a text editor. This page explains every field.
 
 It is about Autoplay 2.0 only: Autoplay 1.0 reads none of these four files. For the tools named here, see the [tinkering guide](tinkering.md).
 
 | File in `assets/data/` | What it holds |
 |---|---|
-| [`quest_tree.json`](#quest_treejson) | What the party wants, the ways to get it, and the dangers that interrupt |
+| [`quest_tree.toml`](#quest_treetoml) | What the party wants, the ways to get it, and the dangers that interrupt |
 | [`quest_costs.json`](#quest_costsjson) | What each kind of trip costs in turns, and what it brings |
 | [`clues.json`](#cluesjson) | The facts a party can learn, and the lines of the game that tell them |
 | [`hunting_circuits.json`](#hunting_circuitsjson) | Where to walk when hunting |
@@ -15,7 +15,7 @@ It also reads the game's own files, such as the maps and the shops' prices: see 
 
 - [How it decides](#how-it-decides)
 - [Change something and see](#change-something-and-see)
-- [`quest_tree.json`](#quest_treejson): [the quest](#the-quest), [lines](#lines), [bars](#bars), [needs](#needs), [ways](#ways), [emergencies](#emergencies)
+- [`quest_tree.toml`](#quest_treetoml): [the quest](#the-quest), [lines](#lines), [bars](#bars), [needs](#needs), [ways](#ways), [emergencies](#emergencies)
 - [`quest_costs.json`](#quest_costsjson)
 - [`clues.json`](#cluesjson)
 - [`hunting_circuits.json`](#hunting_circuitsjson)
@@ -62,17 +62,19 @@ Three changes to try, each on its own:
 
 | Change | What you see |
 |---|---|
-| In `quest_tree.json`, in the needs of `enter_castle`, move `["outfitted:weapons"]` and `["outfitted:armour"]` to just before `["mark:kings"]` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
-| In `quest_tree.json`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
+| In `quest_tree.toml`, in the needs of `enter_castle`, move `["outfitted:weapons"]` and `["outfitted:armour"]` to just before `["mark:kings"]` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
+| In `quest_tree.toml`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
 | In `quest_costs.json`, multiply every `turns` under `do` for `raid` and `raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
 **The game on paper tests choices, not fights.** Its wins and losses are rolled from rough guesses. To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
 
 The test suite checks many of these numbers, so some tests fail after a change. That is expected while you try things out.
 
-## `quest_tree.json`
+## `quest_tree.toml`
 
-At the top are `note` (the authors' notes, which the program does not read), `root` (the need everything serves, `win`) and the [lines](#lines). Then come `needs`, `ways` and `emergencies`.
+At the top are `root` (the need everything serves, `win`) and the [lines](#lines). Then come the needs and the ways, by subject, with each need beside the ways that meet it: the quest, gear, levels, the Marks and so on. The emergencies are at the end. Lines that start with `#` are notes, which the program does not read.
+
+Where a need or a way stands makes no difference, with one exception: a guild's goods are stocked up on in the order of the file. The order inside `needs`, and that of the emergencies, does count.
 
 ### The quest
 
@@ -153,9 +155,15 @@ A **bar** is how much of something is enough. It can be:
 
 ### Needs
 
-```json
-"torches": {"label": "to have torches", "sort": "packed", "test": ["torches", 20], "ways": ["buy_torches"]}
+```toml
+[needs.torches]
+label = "to have torches"
+sort = "packed"
+test = ["torches", 20]
+ways = ["buy_torches"]
 ```
+
+A name with a colon goes in quotes: `[needs."mark:fire"]`.
 
 | Field | Meaning |
 |---|---|
@@ -174,8 +182,16 @@ A **bar** is how much of something is enough. It can be:
 
 ### Ways
 
-```json
-"grocer": {"label": "Visiting a grocer", "does": "buy", "cost": "town", "spot": "grocer", "pack": [["gold"]], "buys": "food", "stock": 400, "yields": ["food", "rations"]}
+```toml
+[ways.grocer]
+label = "Visiting a grocer"
+does = "buy"
+cost = "town"
+spot = "grocer"
+pack = [["gold"]]
+buys = "food"
+stock = 400
+yields = ["food", "rations"]
 ```
 
 **What it is:**
@@ -222,7 +238,7 @@ A **bar** is how much of something is enough. It can be:
 
 ### Emergencies
 
-Dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
+Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
 
 The names ending in `held_in` are for a party in Dawn or the Castle of Death, which it can't just walk out of.
 

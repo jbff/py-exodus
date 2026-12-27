@@ -439,7 +439,7 @@ uv run python -m pytest
 uv run python -m pytest tests/test_play_driver.py -q
 ```
 
-Run the tests on Python 3.15. `uv` does that by itself: the version is in the file `.python-version`. The game runs on 3.10 and later, but some of the tests fail on 3.14.
+Run the tests on Python 3.15. `uv` does that by itself: the version is in the file `.python-version`. The game runs on 3.11 and later, but some of the tests fail on 3.14.
 
 The tests run without a window and never touch your save. `tests/play_driver.py` is another way to drive the game by key, made for tests. The examples in this guide are tested too (`tests/test_tinkering_guide.py`).
 
@@ -508,7 +508,7 @@ The examples, with their options under `--help`. (`examples/watch_castle.py` is 
 
 ## File formats
 
-Everything the game reads is in `assets/`, and everything it writes is in your save folder. Nearly all of it is JSON you can open in an editor. Some rules live in the code instead, and this guide says which. Run the game from the repository's folder and it uses the `assets/` there, so a change shows the next time you start it. `git checkout assets` puts everything back.
+Everything the game reads is in `assets/`, and everything it writes is in your save folder. Nearly all of it is JSON you can open in an editor, and one file is TOML, which is as easy to read. Some rules live in the code instead, and this guide says which. Run the game from the repository's folder and it uses the `assets/` there, so a change shows the next time you start it. `git checkout assets` puts everything back.
 
 - [Saves](#saves)
 - [Settings](#settings)
@@ -779,7 +779,7 @@ A shop's `x` and `y` must be the square where its merchant starts in the town's 
 | `assets/data/ultima3.txt` | The Book of Lore, plain text. A heading starts a chapter, and `*break` is a blank line. The headings are listed in `py_exodus/screens/book.py`. |
 | `assets/data/c64_font.json` | The C64's font: 96 `glyphs` of eight rows, `#` for ink |
 | `assets/data/lairware_intro.json` | `SGNT` draws Lord British's signature, a step at a time. `DEMO` is the little play under the title: 512 squares, then the 512 tiles to put on them, then the opening scene, 19 by 6. Its tile numbers are doubled. |
-| `assets/data/quest_tree.json`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. Every field is explained in [Autoplay 2.0's data files](autoplay-2-data.md). |
+| `assets/data/quest_tree.toml`, `quest_costs.json` | Autoplay 2.0's quest tree, and what each errand costs. Every field is explained in [Autoplay 2.0's data files](autoplay-2-data.md). |
 | `assets/data/clues.json` | Autoplay 2.0's clue table: every fact a party can learn, and the lines of the game that tell it ([more](autoplay-2-data.md#cluesjson)). |
 | `assets/data/hunting_circuits.json` | Autoplay 2.0's hunting circuits: closed walks by where monsters pile up, each a list of `waypoints` with a `name`, the `towns` near and `why`. Drawn from `examples/monster_heat.py` ([more](autoplay-2-data.md#hunting_circuitsjson)). |
 | `assets/fonts/` | Barlow Semi Condensed |
