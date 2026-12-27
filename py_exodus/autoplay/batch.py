@@ -2,7 +2,7 @@
 
     uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 2 --out-dir traces/baseline
 
-Each seed starts a fresh canonical party (Thief / Fighter / Cleric / Wizard) at
+Each seed starts a fresh standard party (Thief / Fighter / Cleric / Wizard) at
 Castle British's gate and drives the REAL StateMachine through the same loop
 ``GameApp.run`` uses — ``autoplay.update(dt)`` then ``state_machine.update(dt)``
 at 60 FPS — minus rendering and the pygame event pump. Combat is the same
@@ -28,10 +28,6 @@ from typing import Any, Callable
 
 FRAME_DT = 1.0 / 60.0
 
-# The canonical party lives in party_gen (the live game reads it there:
-# importing this module points SDL at the dummy drivers, for batches only).
-from py_exodus.autoplay.party_gen import PARTY_SETUP  # noqa: E402,F401
-
 _ASSETS = None
 
 
@@ -54,7 +50,9 @@ def build_party(
     party_seed: int | None = None,
     world_seed: int = 0,
     truly_random: bool = False,
+    autoplay: str = "1.0",
 ):
+    """A new party outside Lord British's castle: ``autoplay``'s standard one, unless another kind is asked for."""
     from py_exodus.entities.party import Party
 
     party = Party()
@@ -79,7 +77,7 @@ def build_party(
 
         # The C64's kit (user ruling 2026-12-04): a Dagger and Cloth owned
         # but not readied; autoplay readies them at once (R and W).
-        for char in generate_standard_party():
+        for char in generate_standard_party(autoplay):
             party.add_member(char)
     party.x, party.y = 44, 20
     return party

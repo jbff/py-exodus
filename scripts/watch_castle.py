@@ -6,7 +6,7 @@
     uv run python scripts/watch_castle.py --seeds 0-19 --stats start --headless
     uv run python scripts/watch_castle.py --seeds 0-9 --blank --headless
 
-The standard party at the top level, aboard south of the Great Earth
+A Thief, a Fighter, a Cleric and a Wizard at the top level, aboard south of the Great Earth
 Serpent, with all four Marks and Cards, the Exotics in use, and full
 health and magic. ``--stats bought`` (the default) has all it would buy
 at the shrines, ``--stats start`` what it was made with; ``--dead N`` has

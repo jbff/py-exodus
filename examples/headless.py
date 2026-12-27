@@ -44,7 +44,7 @@ _NAMED = {
 
 class Game:
     """One game on Sosaria, outside Lord British's castle. ``party`` is the
-    standard Thief, Fighter, Cleric and Wizard unless you bring your own."""
+    Thief, Fighter, Cleric and Wizard of Autoplay 1.0 unless you bring your own."""
 
     def __init__(self, seed: int = 0, party=None, at: tuple[int, int] | None = None, window: bool = False) -> None:
         if window:

@@ -236,7 +236,7 @@ def opening(seed: int, args: argparse.Namespace, assets: AssetManager, shown: Sh
     if line_ups.is_line_up(args.party):
         party = line_ups.party(args.party)
     else:
-        party = build_party(world_seed=seed, random_party=args.party == RANDOMISH)
+        party = build_party(world_seed=seed, random_party=args.party == RANDOMISH, autoplay="2.0")
     sm = StateMachine(asset_mgr=assets, audio=None)
     sm.set_screen(OverworldScreen(party=party, asset_mgr=assets))
     player = Player.new(assets, discovery=args.discovery)
@@ -393,7 +393,7 @@ def arguments(given: Sequence[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--turns", type=int, help=f"the most turns a game has ({TURNS:,}; with --win, {WIN_TURNS:,})")
     ap.add_argument("--discovery", action="store_true", help="the party knows nothing of the map or the quest at first")
     ap.add_argument("--party", type=party_kind, default=STANDARD, help="randomish: each seed's own random party, with a "
-                    "Wizard-book caster, one who can learn ALCORT and good stats; or a line-up, such as TFCW (standard)")
+                    "Wizard-book caster, one who can learn ALCORT and good stats; or a line-up, such as TFCW, Autoplay 1.0's classes (standard)")
     ap.add_argument("--shadow", action="store_true", help="a walkthrough with a second Book, written as discovery would")
     ap.add_argument("--headless", action="store_true", help="no window")
     ap.add_argument("--workers", type=int, default=1, help="games at once, headless (1)")

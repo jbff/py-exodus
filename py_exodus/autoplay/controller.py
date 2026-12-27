@@ -922,11 +922,12 @@ class AutoPlayController:
     def _step_roster(self, state_machine: StateMachine, screen) -> int | None:
         if screen.text_log.is_waiting_for_input:
             prompt = (getattr(screen.text_log, "current_prompt", "") or "").lower()
-            # An empty roster gets the one tested party, the same four that
-            # scripts/reset_new_game.py writes (user 2026-11-22).
-            from py_exodus.autoplay.party_gen import PARTY_SETUP
+            # An empty roster gets the tested party (user 2026-11-22), of the
+            # autoplay that will play it: 2.0 goes through the menus by these steps too.
+            from py_exodus.autoplay.party_gen import STANDARD_PARTIES
 
-            name, sex, race, prof, st, dx, it, ws = PARTY_SETUP[len(screen.roster) % len(PARTY_SETUP)]
+            standard = STANDARD_PARTIES[state_machine.autoplay_version]
+            name, sex, race, prof, st, dx, it, ws = standard[len(screen.roster) % len(standard)]
             if "name" in prompt:
                 self._queue_text(name, enter=True, keep_case=True)
             elif "strength" in prompt:
@@ -942,7 +943,7 @@ class AutoPlayController:
             elif "race" in prompt:
                 self._queue_text(race[0], enter=False)  # Elf, Dwarf, Bobbit, Fuzzy
             elif "profession" in prompt or "class" in prompt:
-                self._queue_text(prof[0], enter=False)  # Thief, Fighter, Cleric, Wizard
+                self._queue_text(prof[0], enter=False)  # Thief, Barbarian, Druid...
             else:
                 return self._emit_key(state_machine, pygame.K_RETURN)
             if self._key_queue:

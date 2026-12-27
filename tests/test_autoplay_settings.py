@@ -13,7 +13,7 @@ import pytest
 
 from py_exodus import settings as cfg
 from py_exodus.__main__ import GameApp, parse_args
-from py_exodus.autoplay.batch import PARTY_SETUP
+from py_exodus.autoplay.party_gen import STANDARD_PARTIES
 from py_exodus.autoplay.party_gen import can_reach_alcort
 from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.paths import party_save_path, roster_save_path
@@ -232,9 +232,9 @@ def test_new_parties_add_to_the_roster_and_form_the_party(pygame_setup, asset_mg
     # 1. Standard party: four new records, formed into the party.
     roster = screen.create_party("standard")
     loaded = SaveSystem.load_roster(roster_save_path())
-    assert [c.name for c in loaded] == [row[0] for row in PARTY_SETUP]
+    assert [c.name for c in loaded] == [row[0] for row in STANDARD_PARTIES["2.0"]]
     assert [c.roster_slot for c in loaded] == [1, 2, 3, 4]
-    assert _saved_party_names() == [row[0] for row in PARTY_SETUP]
+    assert _saved_party_names() == [row[0] for row in STANDARD_PARTIES["2.0"]]
     assert start.party is None
     assert start.game_over is False
     assert start.won is False
@@ -245,7 +245,7 @@ def test_new_parties_add_to_the_roster_and_form_the_party(pygame_setup, asset_mg
     loaded = SaveSystem.load_roster(roster_save_path())
     assert len(loaded) == 8
     assert [c.roster_slot for c in loaded] == list(range(1, 9))
-    assert [c.name for c in loaded[:4]] == [row[0] for row in PARTY_SETUP]
+    assert [c.name for c in loaded[:4]] == [row[0] for row in STANDARD_PARTIES["2.0"]]
     assert _saved_party_names() == [c.name for c in roster]
     assert any("wizard" in get_castable_spell_types(c.profession) for c in roster)
     assert any(can_reach_alcort(c.race, c.profession) for c in roster)
@@ -266,12 +266,12 @@ def test_new_party_keeps_what_the_dispersed_party_gained(pygame_setup, asset_mgr
     """The party in use goes back to its roster records as it stands."""
     from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
 
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     party = SaveSystem.load_game(party_save_path())
     party.members[0].character.exp = 777
     SaveSystem.save_game(party, party_save_path())
 
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     loaded = SaveSystem.load_roster(roster_save_path())
     assert len(loaded) == 8
     assert loaded[0].exp == 777
@@ -285,7 +285,7 @@ def test_new_party_keeps_a_roster_written_without_slots(pygame_setup, asset_mgr)
     from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
     from py_exodus.screens.roster_screen import RosterScreen
 
-    old = generate_standard_party()
+    old = generate_standard_party("2.0")
     for i, c in enumerate(old):
         c.name = f"OLD{i}"
         c.roster_slot = 0
@@ -293,7 +293,7 @@ def test_new_party_keeps_a_roster_written_without_slots(pygame_setup, asset_mgr)
     roster_save_path().parent.mkdir(parents=True, exist_ok=True)
     SaveSystem.save_roster(old, roster_save_path())
 
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     loaded = SaveSystem.load_roster(roster_save_path())
     assert [c.roster_slot for c in loaded] == list(range(1, 9))
     assert [c.name for c in loaded[:4]] == ["OLD0", "OLD1", "OLD2", "OLD3"]
@@ -358,6 +358,22 @@ def test_the_screen_is_called_autoplay(pygame_setup):
     assert screen.options[1].label == "Stop Before Castle of Death"
 
 
+@pytest.mark.parametrize("version, told, classes", [
+    ("2.0", "Thief, Barbarian, Thief and Druid", ["THIEF", "BARBARIAN", "THIEF", "DRUID"]),
+    ("1.0", "Thief, Fighter, Cleric and Wizard", ["THIEF", "FIGHTER", "CLERIC", "WIZARD"]),
+])
+def test_a_standard_party_is_that_of_the_autoplay_that_will_play_it(pygame_setup, version, told, classes):
+    """User 2026-12-27: the tournament's winner for 2.0; 1.0 keeps the old four."""
+    app, sm, screen = _menu_app()
+    screen.set_value("autoplay_version", version)
+    screen.selected_idx = len(screen.options) + [a[0] for a in screen.actions].index("watch_standard")
+    assert told in screen.about()
+    _key(screen, pygame.K_RETURN)
+    party = sm.current_screen.party
+    assert [m.profession.name for m in party.members] == classes
+    assert sm.autoplay_for(party) == version
+
+
 def test_watch_a_new_party_starts_the_game_with_autoplay_on(pygame_setup):
     """No game in progress: one press makes the party and starts it, watched."""
     from py_exodus.screens.overworld import OverworldScreen
@@ -366,7 +382,7 @@ def test_watch_a_new_party_starts_the_game_with_autoplay_on(pygame_setup):
     _select(screen, "watch_standard")
     assert isinstance(sm.current_screen, OverworldScreen)
     assert len(sm.screen_stack) == 1
-    assert [m.name for m in sm.current_screen.party.members] == [r[0] for r in PARTY_SETUP]
+    assert [m.name for m in sm.current_screen.party.members] == [r[0] for r in STANDARD_PARTIES["2.0"]]
     assert app.autoplay.enabled and sm.autoplay_enabled and not app.autoplay.one_goal_mode
 
 
@@ -374,7 +390,7 @@ def test_watch_a_new_party_asks_first_over_a_game_in_progress(pygame_setup):
     from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
     from py_exodus.screens.overworld import OverworldScreen
 
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     before = party_save_path().read_bytes()
     app, sm, screen = _menu_app()
     _select(screen, "watch_truly_random")
@@ -387,7 +403,7 @@ def test_watch_a_new_party_asks_first_over_a_game_in_progress(pygame_setup):
     _select(screen, "watch_truly_random")
     _key(screen, pygame.K_y)
     assert isinstance(sm.current_screen, OverworldScreen) and app.autoplay.enabled
-    assert _saved_party_names() != [r[0] for r in PARTY_SETUP]
+    assert _saved_party_names() != [r[0] for r in STANDARD_PARTIES["2.0"]]
     assert len(SaveSystem.load_roster(roster_save_path())) == 8  # nobody lost
 
 
@@ -399,7 +415,7 @@ def test_watch_the_current_party(pygame_setup):
     _select(screen, "watch_current")  # nothing saved: nothing to watch
     assert sm.current_screen is screen and not app.autoplay.enabled
     assert "no party" in screen.status_message.lower()
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     _select(screen, "watch_current")
     assert isinstance(sm.current_screen, OverworldScreen) and app.autoplay.enabled
     assert len(SaveSystem.load_roster(roster_save_path())) == 4  # no new party
@@ -408,7 +424,7 @@ def test_watch_the_current_party(pygame_setup):
 def test_watch_turns_a_one_goal_run_into_full_autoplay(pygame_setup):
     from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
 
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     app, sm, screen = _menu_app()
     app.autoplay.enabled, app.autoplay.one_goal_mode = True, True
     _select(screen, "watch_current")

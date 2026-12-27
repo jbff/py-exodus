@@ -149,7 +149,7 @@ def test_a_version_this_game_does_not_have_leaves_it_to_the_setting(app):
 
 
 def _save_a_game(version):
-    install_new_party(generate_standard_party())
+    install_new_party(generate_standard_party("2.0"))
     party = SaveSystem.load_game(party_save_path())
     party.autoplay_version = version
     SaveSystem.save_game(party, party_save_path())

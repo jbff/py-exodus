@@ -9,24 +9,33 @@ from py_exodus.combat.magic import get_castable_spell_types
 from py_exodus.constants import Profession, Race, Sex, Spell
 from py_exodus.entities.character import Character
 
-#: Canonical autoplay party: (name, sex, race, profession, str, dex, int, wis).
-# The one party autoplay is tested and tuned with (README), shared with
-# scripts/reset_new_game.py so batches and live runs start alike. 50 points
-# each, LairWare's creation budget (UltimaMacIF.c:2373); the batches used
-# 60-point characters until 2026-11-22.
-PARTY_SETUP = (
-    ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
-    ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
-    ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
-    ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
-)
+#: Each autoplay's standard party, by its version (settings:
+#: ``autoplay_version``): (name, sex, race, profession, str, dex, int, wis).
+#: Batches and live runs start alike with it. 50 points each, LairWare's
+#: creation budget (UltimaMacIF.c:2373). Autoplay 2.0's is the winner of the
+#: party tournament (user 2026-12-27; scripts/tournament.py), 121 games of
+#: 121; its batches play the classes of 1.0's with ``--party TFCW``.
+STANDARD_PARTIES = {
+    "1.0": (
+        ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+        ("BUMBLEBEE", "O", "DWARF", "FIGHTER", 25, 15, 5, 5),
+        ("GURL", "F", "BOBBIT", "CLERIC", 15, 5, 5, 25),
+        ("CUBICAIR", "M", "FUZZY", "WIZARD", 15, 5, 25, 5),
+    ),
+    "2.0": (
+        ("KUMPEL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+        ("BUMBLEBEE", "O", "DWARF", "BARBARIAN", 25, 15, 5, 5),
+        ("GURL", "F", "ELF", "THIEF", 15, 25, 5, 5),
+        ("CUBICAIR", "M", "BOBBIT", "DRUID", 15, 5, 5, 25),
+    ),
+}
 
 TOTAL_POINTS = 50
 MIN_STAT = 5
 MAX_STAT = 25
 
 # Default 50-point starting allocations (STR, DEX, INT, WIS), matching the
-# canonical party for Thief, Fighter, Cleric, and Wizard.
+# standard parties.
 _DEFAULT_STATS: dict[Profession, tuple[int, int, int, int]] = {
     Profession.THIEF: (15, 25, 5, 5),
     Profession.FIGHTER: (25, 15, 5, 5),
@@ -191,10 +200,10 @@ def generate_random_party(
     return roster
 
 
-def generate_standard_party() -> list[Character]:
-    """Build the canonical Level 1 starter party (Thief/Fighter/Cleric/Wizard)."""
+def generate_standard_party(autoplay: str) -> list[Character]:
+    """That autoplay's standard party ("1.0" or "2.0"), at Level 1."""
     roster: list[Character] = []
-    for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1):
+    for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(STANDARD_PARTIES[autoplay], start=1):
         c = Character(
             name,
             Sex(sex),

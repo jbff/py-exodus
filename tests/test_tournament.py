@@ -14,7 +14,7 @@ import line_ups  # noqa: E402
 import tournament  # noqa: E402
 import watch_ap2  # noqa: E402
 
-from py_exodus.autoplay.party_gen import can_cast_sanctu  # noqa: E402
+from py_exodus.autoplay.party_gen import can_cast_sanctu, generate_standard_party  # noqa: E402
 from py_exodus.constants import Profession  # noqa: E402
 from py_exodus.entities.character import Character  # noqa: E402
 
@@ -57,6 +57,15 @@ def test_party_takes_a_line_up_or_one_of_the_two_kinds():
     for wrong in ("tfcw", "TFC", "TFCX", "random"):
         with pytest.raises(argparse.ArgumentTypeError):
             watch_ap2.party_kind(wrong)
+
+
+@pytest.mark.parametrize("version, name", [("2.0", "TBTD"), ("1.0", "TFCW")])
+def test_a_standard_party_is_a_line_up_with_names_of_its_own(version, name):
+    """So what a line-up did, the standard party does: the names and the sexes don't touch the dice."""
+    def told(members):
+        return [(m.race, m.profession, m.strength, m.dexterity, m.intelligence, m.wisdom, m.mp, m.gold) for m in members]
+
+    assert told(generate_standard_party(version)) == told(line_ups.party(name).members)
 
 
 def test_a_line_up_is_the_party_that_plays(tmp_path):

@@ -76,4 +76,4 @@ def test_a_randomish_game_has_the_old_autoplays_party_of_the_seed(tmp_path, disc
         return [(m["name"], m["race"], m["class"], m["strength"]) for m in first["members"]]
 
     assert played("randomish") == dealt(random_party=True) != dealt()
-    assert played() == played("standard") == dealt()
+    assert played() == played("standard") == dealt(autoplay="2.0") != dealt()

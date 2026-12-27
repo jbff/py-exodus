@@ -5,6 +5,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.autoplay import batch
+from py_exodus.autoplay.party_gen import STANDARD_PARTIES
 from py_exodus.constants import ArmorType, Spell, Status, Transport, WeaponType
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
@@ -128,7 +129,7 @@ def test_a_small_pool_need_only_be_full():
 
 def test_view_of_a_real_party():
     party = batch.build_party()
-    assert [m.name for m in party.members] == [s[0] for s in batch.PARTY_SETUP]
+    assert [m.name for m in party.members] == [s[0] for s in STANDARD_PARTIES["1.0"]]
     party.members[0].status = Status.POISONED
     party.members[0].gold = 40
     party.members[1].gold = 60

@@ -86,7 +86,7 @@ def party_at(seed: int, level: int, assets: AssetManager, ship: bool = False) ->
     """A new party of the seed beside Lord British's castle, every member at
     ``level`` with its HP full and ``FOOD``; ``ship``: a frigate in the bay."""
     random.seed(seed)
-    party = build_party(world_seed=seed)
+    party = build_party(world_seed=seed, autoplay="2.0")
     for member in party.members:
         member.character.level, member.character.max_hp = level, max_hp_at(level)
         member.hp, member.food = member.max_hp, FOOD

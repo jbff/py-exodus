@@ -145,11 +145,12 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 
 | Party | 2.0 Walkthrough | 2.0 Discovery | 1.0 Walkthrough | 1.0 Discovery |
 |---|---|---|---|---|
-| The standard party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
+| 2.0's standard party: two Thieves, a Barbarian and a Druid | 97 | 100 | | |
+| 1.0's standard party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
 | Random, with a sensible mix of classes and good stats | 96 | 91 | 98 | 92 |
 | Fully random (any race, class and stats), with at least one member who can heal | 94 | 65 | 97 | 86 |
 
-For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with the standard party typically takes about 42,000 turns, or 94,000 in Discovery. Most losses are weak young parties. Both are tuned with the standard party (`scripts/reset_new_game.py` writes it to the roster), and a party with no healer has a much harder time.
+For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with its standard party typically takes about 40,000 turns, or 85,000 in Discovery. Most losses are weak young parties. 2.0's standard party won a tournament of all 875 line-ups of four classes with a healer. Both versions were tuned with 1.0's. `scripts/reset_new_game.py` writes 2.0's to the roster, or 1.0's with `--autoplay-version 1.0`. A party with no healer has a much harder time.
 
 **Headless batches** play many games without a window, and a seed replays the same game every time. For 2.0: `uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 4 --out traces/batch` (`--discovery`, `--party randomish`). For 1.0: `uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 4 --out-dir traces/batch`, with more kinds of party to choose from.
 

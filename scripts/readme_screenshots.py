@@ -163,10 +163,8 @@ def _over_the_map(screen, sm, am) -> dict[str, pygame.Surface]:
     from py_exodus.ui.notebook import NotebookScreen
 
     out: dict[str, pygame.Surface] = {}
-    wizard = next(
-        (i for i, m in enumerate(screen.party.members) if m.profession.name == "WIZARD"), 0
-    )
-    screen.stats_panel.inspect_index = wizard
+    members = screen.party.members
+    screen.stats_panel.inspect_index = max(range(len(members)), key=lambda i: members[i].max_mp)
     out["ztats"] = _shot(screen.render)
     screen.stats_panel.inspect_index = None
 

@@ -188,7 +188,7 @@ def test_every_new_character_starts_with_full_mp():
     from py_exodus.autoplay import party_gen
 
     parties = [
-        party_gen.generate_standard_party(),
+        party_gen.generate_standard_party("1.0"),
         party_gen.generate_random_party(random.Random(3)),
         party_gen.generate_truly_random_party(random.Random(3)),
     ]

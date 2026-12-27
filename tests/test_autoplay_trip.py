@@ -1146,25 +1146,30 @@ def test_ship_escape_sails_on_through_the_lane_rather_than_sit_under_fire():
 def test_the_tested_party_is_lairware_legal_and_shared_with_the_reset_script(tmp_path):
     """User 2026-11-22: live runs start from scripts/reset_new_game.py; the
     batches built the same four with 60 points each, over LairWare's 50
-    (UltimaMacIF.c:2373). One definition now serves both."""
+    (UltimaMacIF.c:2373). One definition now serves both. Each autoplay has
+    a party of its own since 2026-12-27; the script writes 2.0's, or 1.0's."""
     import importlib.util
 
-    from py_exodus.autoplay.batch import PARTY_SETUP, build_party
+    from py_exodus.autoplay.batch import build_party
+    from py_exodus.autoplay.party_gen import STANDARD_PARTIES
     from py_exodus.save_system import SaveSystem
 
-    assert all(sum(row[4:]) == 50 for row in PARTY_SETUP)
+    assert all(sum(row[4:]) == 50 for party in STANDARD_PARTIES.values() for row in party)
     spec = importlib.util.spec_from_file_location("reset_new_game", "scripts/reset_new_game.py")
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
-    mod.reset_new_game(tmp_path)
-    roster = SaveSystem.load_roster(tmp_path / "roster.json")
     stats = lambda c: (c.name, c.race, c.profession, c.strength, c.dexterity, c.intelligence, c.wisdom)
-    assert [stats(c) for c in roster] == [stats(m) for m in build_party().members]
+    for how, whose in (({}, "2.0"), ({"autoplay": "1.0"}, "1.0")):
+        mod.reset_new_game(tmp_path, **how)
+        roster = SaveSystem.load_roster(tmp_path / "roster.json")
+        assert [stats(c) for c in roster] == [stats(m) for m in build_party(autoplay=whose).members]
 
 
-def test_autoplay_on_an_empty_roster_creates_the_tested_party(pygame_setup):
+@pytest.mark.parametrize("version", ["1.0", "2.0"])
+def test_autoplay_on_an_empty_roster_creates_the_tested_party(pygame_setup, version):
     """User 2026-11-22: with no roster, autoplay creates the same party as
-    scripts/reset_new_game.py (it used to roll four Human Fighters)."""
+    scripts/reset_new_game.py (it used to roll four Human Fighters): the
+    standard party of the autoplay that will play it."""
     from py_exodus.autoplay.batch import build_party
     from py_exodus.autoplay.controller import AutoPlayController
     from py_exodus.entities.party import Party
@@ -1178,13 +1183,14 @@ def test_autoplay_on_an_empty_roster_creates_the_tested_party(pygame_setup):
     rs = RosterScreen(party=party, roster=[], asset_mgr=am)
     sm = StateMachine(asset_mgr=am, audio=None)
     sm.set_screen(rs)
+    sm.autoplay_version = version
     ctrl = AutoPlayController(enabled=True)
     for _ in range(600):
         if len(party.members) == 4:
             break
         ctrl.step(sm)
     stats = lambda c: (c.name, c.race, c.profession, c.strength, c.dexterity, c.intelligence, c.wisdom)
-    assert [stats(m) for m in party.members] == [stats(m) for m in build_party().members]
+    assert [stats(m) for m in party.members] == [stats(m) for m in build_party(autoplay=version).members]
 
 
 def test_a_cleric_who_can_alcort_cures_poison_instead_of_the_healer(pygame_setup):

@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from py_exodus.autoplay import batch
+from py_exodus.autoplay.party_gen import STANDARD_PARTIES
 from py_exodus.autoplay.tracer import RunTracer
 
 _ATLAS = Path(__file__).resolve().parent.parent / "scripts" / "autoplay_atlas.py"
@@ -40,7 +41,7 @@ def test_trace_names_the_party(tmp_path):
     row = parties[0]
     assert "raid" not in row
     assert [(m["name"], m["race"], m["class"]) for m in row["members"]] == [
-        (name, race.lower(), prof.lower()) for name, _s, race, prof, *_ in batch.PARTY_SETUP
+        (name, race.lower(), prof.lower()) for name, _s, race, prof, *_ in STANDARD_PARTIES["1.0"]
     ]
     assert {"sex", "lv", "str", "dex", "int", "wis"} <= set(row["members"][0])
 

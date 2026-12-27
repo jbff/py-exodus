@@ -8,7 +8,7 @@ Then four Watch actions (user 2026-12-09: one press from the menu to a
 watched game). Each starts the game on Sosaria with Full Autoplay on:
 
 - Watch the current party: Journey Onward, with autoplay.
-- Watch a standard party (the canonical Thief/Fighter/Cleric/Wizard), a
+- Watch a standard party (that of the autoplay that will play it), a
   randomish party (a Wizard-book caster and an ALCORT caster, good stats)
   or a truly random party (any race, class, sex and 50-point split): four
   new Level 1 characters join the roster and become the party, the party
@@ -56,7 +56,7 @@ _PARTY_ACTIONS: tuple[tuple[str, str, str], ...] = (
     (
         "watch_standard",
         "Watch a standard party",
-        "A new game: a new Level 1 Thief, Fighter, Cleric and Wizard, with Full Autoplay on",
+        "A new game: a new Level 1 {standard}, with Full Autoplay on",
     ),
     (
         "watch_randomish",
@@ -170,6 +170,20 @@ class AutoplaySettingsScreen(BaseScreen):
         """The saved game's autoplay is settled (not while asking about a new game)."""
         return self.committed is not None and self.pending is None and row == self._version_row
 
+    def about(self) -> str:
+        """What the selected row does."""
+        from py_exodus.autoplay.party_gen import STANDARD_PARTIES
+
+        if self.selected_idx >= len(self.options):
+            *others, last = (row[3].capitalize() for row in STANDARD_PARTIES[self.values["autoplay_version"]])
+            told = self.actions[self.selected_idx - len(self.options)][2]
+            return told.format(standard=f"{', '.join(others)} and {last}")
+        option = self.options[self.selected_idx]
+        if self._greyed(self.selected_idx):
+            return (f"{cfg.display_name(option.key, self.committed)} has played your saved game, "
+                    "so that game stays with it. A new game can have the other.")
+        return cfg.description(option.key, self.values.get(option.key, option.default))
+
     def _ask(self) -> None:
         """Y/N: a new game over the one in progress, and which autoplay plays it."""
         kind = self.pending[0].removeprefix("watch_")
@@ -276,7 +290,7 @@ class AutoplaySettingsScreen(BaseScreen):
 
         gen_rng = rng if rng is not None else random.Random()
         if kind == "standard":
-            roster = generate_standard_party()
+            roster = generate_standard_party(self.values["autoplay_version"])
         elif kind == "randomish":
             roster = generate_random_party(gen_rng)
         elif kind == "truly_random":
@@ -391,14 +405,7 @@ class AutoplaySettingsScreen(BaseScreen):
 
         # Selected row description
         y += px(16)
-        if self.selected_idx < len(self.options):
-            option = self.options[self.selected_idx]
-            about = cfg.description(option.key, self.values.get(option.key, option.default))
-            if self._greyed(self.selected_idx):
-                about = (f"{cfg.display_name(option.key, self.committed)} has played your saved game, "
-                         "so that game stays with it. A new game can have the other.")
-        else:
-            about = self.actions[self.selected_idx - len(self.options)][2]
+        about = self.about()
         if about:
             about = about[0].upper() + about[1:]
             t = self._fit(small, about, w - px(32)).render(about, True, EGA_LIGHT_GRAY)

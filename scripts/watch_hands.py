@@ -12,7 +12,7 @@ the nearest on foot. With ``--door`` it only buys food, behind a locked door in
 Death Gulch. The window says what they are doing, in its title and its panel,
 and the terminal how each errand ended.
 
-The standard party starts on a square of Sosaria's mainland drawn by the seed.
+A Thief, a Fighter, a Cleric and a Wizard start on a square of Sosaria's mainland drawn by the seed.
 A seed plays the same game in the window and without it. Nothing is saved.
 ``--headless`` prints a line a game, then the totals: how they ended, keys,
 seconds. The shortest way to Lord British is the keys it would take with nobody
@@ -201,7 +201,8 @@ def _new_game(
 ) -> tuple[Party, StateMachine]:
     random.seed(seed)
     party = Party()
-    for member, points in zip(generate_standard_party(), exp):
+    # Autoplay 1.0's four: the trials need all the magic, a full Cleric's and a full Wizard's.
+    for member, points in zip(generate_standard_party("1.0"), exp):
         member.weapon, member.armor, member.exp = WeaponType.DAGGER, ArmorType.CLOTH, points
         party.add_member(member)
     party.x, party.y = start

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Reset the save (party.json) and restore the optimal Level 1 starter roster,
-in the game's save folder (py_exodus.paths.save_dir)."""
+"""Reset the save (party.json) and write a standard party at Level 1 to the
+roster, in the game's save folder (py_exodus.paths.save_dir): Autoplay 2.0's,
+or with ``--autoplay-version 1.0`` Autoplay 1.0's."""
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 import sys
 
@@ -10,14 +12,15 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from py_exodus.autoplay.batch import PARTY_SETUP
-from py_exodus.constants import Profession, Race, Sex
-from py_exodus.entities.character import Character
+from py_exodus.autoplay.party_gen import STANDARD_PARTIES, generate_standard_party
 from py_exodus.save_system import SaveSystem
+from py_exodus.settings import OPTION_BY_KEY
+
+DEFAULT = OPTION_BY_KEY["autoplay_version"].default
 
 
-def reset_new_game(saves_dir: Path | None = None) -> None:
-    """Remove party.json and write a fresh optimal 4-member roster."""
+def reset_new_game(saves_dir: Path | None = None, autoplay: str = DEFAULT) -> None:
+    """Remove party.json and write that autoplay's standard party as the roster."""
     from py_exodus.paths import save_dir
 
     target_dir = saves_dir or save_dir()
@@ -30,21 +33,10 @@ def reset_new_game(saves_dir: Path | None = None) -> None:
     else:
         print(f"No existing {party_file} to remove")
 
-    roster = [
-        Character(
-            name, Sex(sex), Race[race], Profession[prof],
-            strength=st, dexterity=dx, intelligence=it, wisdom=ws,
-            roster_slot=slot,
-        )
-        for slot, (name, sex, race, prof, st, dx, it, ws) in enumerate(PARTY_SETUP, start=1)
-    ]
-    # As the roster screen starts a character: the C64's kit (a Dagger and
-    # Cloth owned but not readied) and full MP.
-    for c in roster:
-        c.start_out()
+    roster = generate_standard_party(autoplay)
     roster_file = target_dir / "roster.json"
     SaveSystem.save_roster(roster, roster_file)
-    print(f"Restored optimal L1 roster to {roster_file}:")
+    print(f"Wrote the standard party of Autoplay {autoplay} to {roster_file}:")
     for i, c in enumerate(roster, start=1):
         print(
             f"  {i}. {c.name} ({c.race.value} {c.profession.value}) "
@@ -53,4 +45,6 @@ def reset_new_game(saves_dir: Path | None = None) -> None:
 
 
 if __name__ == "__main__":
-    reset_new_game()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--autoplay-version", choices=STANDARD_PARTIES, default=DEFAULT, help=f"whose party ({DEFAULT})")
+    reset_new_game(autoplay=ap.parse_args().autoplay_version)
