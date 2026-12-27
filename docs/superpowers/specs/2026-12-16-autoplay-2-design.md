@@ -210,7 +210,7 @@ Starting values come from today's numbers. The user expects this to be the hard 
 | Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, full MP |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
 | Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
-| Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 4,500 gold, 8 keys |
+| Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
 | Ambrosia, for Cards still missing | the same | the same without the gold |
 | Setting out for Exodus | level 25 **(user)**, the shrine stats bought | everyone alive, 200 food each |
 | Entering the castle | Marks, Cards, Exotics, the snake passed | full HP and MP **(user)** |

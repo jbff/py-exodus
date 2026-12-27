@@ -308,22 +308,22 @@ def test_a_death_overseas_can_come_home(p):
 
 
 def test_one_total_at_the_door(p, full):
-    v = seafarer(gold=6000, keys=0)
+    v = seafarer(gold=AMBROSIA_GOLD + 1500, keys=0)
     e = p.now(v, full)
     assert (ways(p), e.reserved) == (["ambrosia_stats", "buy_keys"], 400)
     v = outcome(e, v, p.tree, p.costs)
     p.over("done", v, full, 100)
-    assert (v.gold, v.keys) == (5600, 8)
+    assert (v.gold, v.keys) == (AMBROSIA_GOLD + 1100, 8)
     e = p.now(v, full)
     assert (e.way, e.out, e.reserved) == ("ambrosia_stats", True, AMBROSIA_GOLD)
 
 
 def test_the_total_is_what_is_carried_and_what_is_bought(p, full):
-    """4,600 gold would do for the shrines, not for the keys as well."""
-    e = p.now(seafarer(gold=4600, keys=0), full)
-    assert (e.need, p.errands[-2].way, p.errands[-2].reserved) == ("gold", "ambrosia_stats", 4900)
+    """100 over the shrines' gold would do for them, not for the keys as well."""
+    e = p.now(seafarer(gold=AMBROSIA_GOLD + 100, keys=0), full)
+    assert (e.need, p.errands[-2].way, p.errands[-2].reserved) == ("gold", "ambrosia_stats", AMBROSIA_GOLD + 400)
     p.errands.clear()
-    assert p.now(seafarer(gold=4900, keys=0), full).way == "buy_keys"
+    assert p.now(seafarer(gold=AMBROSIA_GOLD + 400, keys=0), full).way == "buy_keys"
 
 
 def test_three_things_are_bought_one_after_another(t, c, full):
@@ -383,23 +383,23 @@ def test_much_gold_is_raided_for_and_a_little_hunted(p, full):
     assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short"], AMBROSIA_GOLD)
     assert e.budget == max(200, 4 * (p.costs.travel(v.at, e.spot) + p.costs.do("raid_short", 6)))  # one outing's
     p.errands.clear()
-    assert p.now(replace(v, gold=4440), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
+    assert p.now(replace(v, gold=AMBROSIA_GOLD - 60), full).way == "hunt" and ways(p) == ["ambrosia_stats", "hunt"]
 
 
 def test_gold_is_spent_to_earn_more(t, c, full):
-    """180 of the 4,400 in hand go on 30 torches, the guild's stock, if raiding is the way."""
+    """180 of the gold in hand go on 30 torches, the guild's stock, if raiding is the way."""
     p = Planner(t, costing(c, hunt=5000))
-    v = seafarer(gold=4400, torches=0)
+    v = seafarer(gold=AMBROSIA_GOLD - 100, torches=0)
     e = p.now(v, full)
     assert (ways(p), e.amount) == (["ambrosia_stats", "raid_short", "buy_torches"], 30)
     v = outcome(e, v, t, c)
     p.over("done", v, full, 100)
-    assert v.gold == 4400 - 30 * 6
+    assert v.gold == AMBROSIA_GOLD - 100 - 30 * 6
     assert p.now(v, full).way == "raid_short" and p.errands[0].reserved == AMBROSIA_GOLD
 
 
 def test_torches_are_not_bought_to_earn_one_hunts_worth(p, full):
-    p.now(seafarer(gold=4440, torches=0), full)
+    p.now(seafarer(gold=AMBROSIA_GOLD - 60, torches=0), full)
     assert ways(p) == ["ambrosia_stats", "hunt"]
 
 
@@ -439,12 +439,12 @@ def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
 
 
 def test_an_errand_says_how_much_is_wanted(p, full):
-    v = seafarer(gold=6000, food=(30,) * 4)
+    v = seafarer(gold=AMBROSIA_GOLD + 1500, food=(30,) * 4)
     short = trip_food(p, "ambrosia_stats", v, True) - 30
     e = p.now(v, full)
     assert (e.way, e.amount, e.reserved) == ("grocer", 400, 4 * short + grocers_extra(p, v, full))
     v = outcome(e, everyone(v, food=137), p.tree, p.costs)  # the walk there was hungry work
-    assert {m.food for m in v.members} == {400} and v.gold == 4948
+    assert {m.food for m in v.members} == {400} and v.gold == AMBROSIA_GOLD + 1500 - 4 * (400 - 137)
     assert saved(p).errands[-1].amount == 400
 
 
@@ -469,9 +469,9 @@ def rough_walkthrough(t, c, full, stats_short):
     raise AssertionError(f"not won in 500 errands: ...{taken[-12:]}")
 
 
-@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (45, 4, 0)))
+@pytest.mark.parametrize("stats_short, trips, for_cards", ((10, 1, 1), (90, 4, 0)))
 def test_a_rough_walkthrough_is_won_with_raids(t, c, full, stats_short, trips, for_cards):
-    """One trip buys 45 points and sees one shrine. The last Cards take a
+    """One trip buys 90 points and sees one shrine. The last Cards take a
     trip of their own only when no stats are left to buy: four trips for
     stats see all four shrines."""
     taken = rough_walkthrough(t, c, full, stats_short)
@@ -490,7 +490,7 @@ def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
     e = p.now(v, full)
     assert (e.way, e.need, e.out) == ("ambrosia_stats", "stats", True)
     v = outcome(e, v, p.tree, p.costs)
-    assert v.gold == 500 and v.cards == {"love"} and not any(m.stats_short for m in v.members)
+    assert v.gold == AMBROSIA_GOLD - 40 * 100 and v.cards == {"love"} and not any(m.stats_short for m in v.members)
 
 
 def test_the_last_cards_need_no_gold(p, full):
@@ -514,7 +514,7 @@ def test_the_last_cards_wait_for_level_25(p, full):
 
 def test_what_is_packed_is_checked_once(p, full):
     """Once through the door, nothing used up brings the party back."""
-    v = seafarer(gold=6000)
+    v = seafarer(gold=AMBROSIA_GOLD + 1500)
     e = p.now(v, full)
     assert e.way == "ambrosia_stats"
     used = replace(everyone(v, hp=400, food=40), gold=0, keys=0, at=Spot(AMBROSIA, 30, 30))
@@ -1954,12 +1954,12 @@ def test_what_earns_a_trips_gold_is_stocked_from_the_gold_in_hand(p, full):
     its bar of 100 with all the gold in hand (the user, 2026-12-24)."""
     v = seafarer(gold=400, food=(30,) * 4)
     e = p.now(v, full)
-    assert ways(p) == ["ambrosia_stats", "raid_short", "grocer"] and p.errands[0].reserved > AMBROSIA_GOLD
+    assert ways(p) == ["ambrosia_stats", "raid", "grocer"] and p.errands[0].reserved > AMBROSIA_GOLD
     assert (e.amount, e.out) == (125, True) and 4 * (e.amount - 30) <= v.gold < 4 * (e.amount - 30) + 40
 
 
 def test_a_trip_that_has_its_gold_keeps_it_through_a_food_pack(p, full):
-    """With the 4,500 in hand they stay untouched: no more food is bought than
+    """With the trip's gold in hand it stays untouched: no more food is bought than
     the gold beyond them pays for."""
     v = seafarer(gold=AMBROSIA_GOLD + 300, food=(30,) * 4)
     e = p.now(v, full)
@@ -2000,7 +2000,7 @@ def saved(p):
 
 
 def test_a_loaded_game_goes_on_with_its_errand(p, full):
-    v = seafarer(gold=6000)
+    v = seafarer(gold=AMBROSIA_GOLD + 1500)
     e = p.now(v, full)
     p.tick(300)
     q = saved(p)
@@ -3204,9 +3204,9 @@ def test_a_party_at_a_guild_tops_up_its_powders_with_gold_to_spare(p, c, full, s
 
 def test_powders_are_not_paid_from_another_errands_gold(p, c, full):
     """A trip to Ambrosia that is chosen keeps its gold; what is beyond it is to spare."""
-    bill, trip = p.tree.needs["gems"].test.at_least * c.price("gem"), [("ambrosia_stats", "stats", 4500)]
-    assert not at_the_guild(p, full, 4500 + bill + 5, need="gems", waits=trip).also
-    assert at_the_guild(p, full, 4500 + bill + 90, need="gems", waits=trip).also == [["time_stops", 1]]
+    bill, trip = p.tree.needs["gems"].test.at_least * c.price("gem"), [("ambrosia_stats", "stats", AMBROSIA_GOLD)]
+    assert not at_the_guild(p, full, AMBROSIA_GOLD + bill + 5, need="gems", waits=trip).also
+    assert at_the_guild(p, full, AMBROSIA_GOLD + bill + 90, need="gems", waits=trip).also == [["time_stops", 1]]
 
 
 def test_no_powders_in_an_emergency_nor_from_the_gold_for_a_raising(p, full):
@@ -3302,7 +3302,7 @@ def test_full_magic_is_asked_at_the_door_by_the_walk_over_sosaria(p, full):
 def test_a_raid_goes_where_the_chests_known_pay_its_gold_soonest(t, c, full):
     """The nearest dungeon, known at its top alone, brings little: for a lot
     of gold the party goes to one it knows further down, and for a little to the near one."""
-    v = seafarer(gold=4400, torches=30)
+    v = seafarer(gold=AMBROSIA_GOLD - 100, torches=30)
     near, far = sorted(full.spots("dungeon"), key=lambda s: c.travel(v.at, s))[:2]
     hauls = {near: (150, 5), far: (900, 80)}
     v = replace(v, haul=lambda does, spot, depth: hauls.get(spot, (2000, 1)) if does == "raid" else None)

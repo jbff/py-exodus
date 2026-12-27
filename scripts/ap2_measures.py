@@ -298,7 +298,7 @@ def packs(g: Games) -> list[str]:
     points = [(b, gold) for e in g.rows["end"] for _turn, b, gold in e.get("trips", ())]
     if points:
         stats = [o for o in g.of("ambrosia_stats") if o["result"] == "done"]
-        rows.append(("gold 4500: ambrosia_stats, a visit for stats", _bar("ambrosia_stats", "gold"), f"{g.a_game(len(points))}, gold spent "
+        rows.append(("gold: ambrosia_stats, a visit for stats", _bar("ambrosia_stats", "gold"), f"{g.a_game(len(points))}, gold spent "
                      f"{spread([x for _, x in points])}; keys a trip {spread([o['keys'] for o in stats])}", len(points)))  # fmt: skip
     return table("What is packed and bought", ("setting", "now", "measured", "n"), rows)
 

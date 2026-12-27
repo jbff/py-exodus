@@ -112,7 +112,9 @@ AMBROSIA = (
     (Ask("mark:kings"), Ask("max_hp"), Ask("ship")),
     (ALIVE, Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD),
 )
-FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD))
+FOR_CURE, FOR_STATS = (
+    (*AMBROSIA[:2], (ALIVE, Ask("gold", gold), Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD)) for gold in (4500, 9000)
+)
 
 
 @pytest.mark.parametrize(
@@ -127,6 +129,7 @@ FOR_STATS = (*AMBROSIA[:2], (ALIVE, Ask("gold", 4500), Ask("keys"), Ask("hp", T.
         ("dig_weapon", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
+        ("ambrosia_cure", FOR_CURE),
         ("ambrosia_stats", FOR_STATS),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 3), Ask("gold", 2 * BRIBE), TRIP_FOOD))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
@@ -159,10 +162,11 @@ def test_setting_out_wants_everything(t):
 def test_the_cards_come_with_the_stats(t):
     """The trip for Cards alone is for those the stats trips left behind."""
     cards = tuple(f"card:{c}" for c in CARDS)
-    assert t.ways["ambrosia_stats"].yields == ("cure_learnt", "stats", *cards)
+    assert t.ways["ambrosia_cure"].yields == ("cure_learnt", "stats", *cards)
+    assert t.ways["ambrosia_stats"].yields == ("stats", *cards)
     assert t.ways["ambrosia_cards"].yields == cards
     assert {t.needs[c].ways for c in cards} == {("ambrosia_cards",)}
-    assert t.needs["stats"].ways == t.needs["cure_learnt"].ways == ("ambrosia_stats",)
+    assert (t.needs["cure_learnt"].ways, t.needs["stats"].ways) == (("ambrosia_cure",), ("ambrosia_stats",))
 
 
 def test_near_death_a_hunt_has_its_price_and_a_sale_is_a_sale(t):
@@ -221,7 +225,7 @@ def test_whoever_can_cure_can_heal_for_less():
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
         "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig_weapon", "dig_armour", "ambrosia_cards",
-        "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "dawn_wizard",
+        "ambrosia_cure", "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
     for w in ("hunt", "pay_raise", "cast_raise", "grocer", "fountain", "rest"):
@@ -957,7 +961,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert {w.id for w in t.ways.values() if STEPS_FOOD in w.pack} == {"hunt", "explore"}
-    trips = {"raid_short", "ambrosia_cards", "ambrosia_stats", "talk_locked", "dawn_wizard"}
+    trips = {"raid_short", "ambrosia_cards", "ambrosia_cure", "ambrosia_stats", "talk_locked", "dawn_wizard"}
     assert {w.id for w in t.ways.values() if TRIP_FOOD in w.pack} == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))

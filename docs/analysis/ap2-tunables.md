@@ -49,7 +49,7 @@ The values are not kept up to date here: the script reads them where they live
 | level for Dawn | 12 | old | the same; few games try it at another level, so *play* | new |
 | `mark_level` for the short raid, Kings, locked doors | 5 | the game's own level, used as a gate: guess | the same | new |
 | `max_hp` for Ambrosia | 450 | old (its sea-fight rule worked out) | HP and deaths on the trips; then *play* | new |
-| gold for a trip for stats | 4,500 | old | gold spent and points bought a visit; keys a trip; then *play*, for fewer and richer trips | part |
+| gold for a trip for stats | 9,000; the first, for the cure, 4,500 | the user, 2026-12-27: fewer and richer trips; the 4,500 old | gold spent and points bought a visit; keys a trip; then *play*, for fewer and richer trips | part |
 | `keys` for Ambrosia, and behind locked doors | 8 | counted on the map (7 and one home) | keys used a trip | new |
 | food for the rods, digging, the sea and a full raid | 100 | old | food eaten, and left at the end | new |
 | food to explore a dungeon | 100, and what the gremlins known on the way take | old; the gremlins' part is the game's rule | the same | new |

@@ -248,7 +248,7 @@ def test_the_trip_for_the_cure_buys_it_first(monkeypatch):
         druid, wizard = g.party.members[2:]
         druid.profession, druid.race, druid.wisdom, druid.intelligence = Profession.DRUID, Race.ELF, 10, 10
         before = druid.intelligence, wizard.intelligence
-        assert finish(g.outing(errand("ambrosia_stats", need, Spot(SOSARIA, 47, 17))), g) == "done"
+        assert finish(g.outing(errand("ambrosia_cure" if need == "cure_learnt" else "ambrosia_stats", need, Spot(SOSARIA, 47, 17))), g) == "done"
         return druid.intelligence - before[0], wizard.intelligence - before[1]
 
     assert bought("cure_learnt") == (45, 0) and bought("stats") == (0, 45)

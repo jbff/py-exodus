@@ -548,7 +548,7 @@ label = "the magic to cure poison"
 short = "ALCORT"
 sort = "earned"
 test = "done:cure_learnt"
-ways = ["ambrosia_stats"]
+ways = ["ambrosia_cure"]
 
 [needs.stats]
 label = "better stats"
@@ -556,8 +556,10 @@ sort = "earned"
 test = "stats for everyone"
 ways = ["ambrosia_stats"]
 
-[ways.ambrosia_stats]
-label = "Giving gold at Ambrosia's shrines"
+# The first trip goes with what the cure costs, and every later one with twice as much: a trip
+# takes the same turns whatever the party gives there (the user, 2026-12-27).
+[ways.ambrosia_cure]
+label = "Giving gold at Ambrosia's shrines, for the cure"
 does = "ambrosia"
 cost = "ambrosia"
 spot = "whirlpool"
@@ -571,6 +573,22 @@ pack = [
     "food at least trip for the living",
 ]
 yields = ["cure_learnt", "stats", "card:love", "card:sol", "card:moons", "card:death"]
+
+[ways.ambrosia_stats]
+label = "Giving gold at Ambrosia's shrines"
+does = "ambrosia"
+cost = "ambrosia"
+spot = "whirlpool"
+knows = ["ambrosia", "whirlpool", "shrines", "search"]
+needs = ["mark:kings", "max_hp", "ship"]
+pack = [
+    "alive",
+    "gold at least 9000",
+    "keys",
+    "hp at least fit for the living",
+    "food at least trip for the living",
+]
+yields = ["stats", "card:love", "card:sol", "card:moons", "card:death"]
 
 [needs."card:love"]
 label = "the Card of Love"
