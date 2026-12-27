@@ -144,7 +144,7 @@ near_death = 25
 # was near death.
 fit = 70
 
-# The level for a trip into a dungeon's depths, and the torches.
+# The level for a trip into a dungeon's depths, and the torches of one for a rod.
 depths_level = 9
 depths_torches = 30
 
@@ -749,7 +749,7 @@ spot = "undelved"
 needs = ["mark:kings", "level at least depths_level for the living"]
 pack = [
     "alive",
-    "torches at least depths_torches",
+    "torches",
     "hp",
     "full_mp at least full",
     "gems at least unmapped",

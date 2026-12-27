@@ -31,8 +31,8 @@ The values are not kept up to date here: the script reads them where they live
 | `near_death`, percent of HP | 25 | design draft (old); user, 2026-12-18, kept it as the one line | the worst hit member's loss in one fight, 90th and 99th percentile by level; deaths by health at setting out | before |
 | `fit`, percent of HP healed up to before a fight | 70 | old (its rests began at 70) | lowest health and deaths of the outings that set out at 70 to 84 against 85 and up; then *play* | new |
 | `depths_level`, for the depths and the full raid | 9 | old | lowest health and deaths of raids and rod trips by level | new |
-| `depths_torches`, for the rods and to explore the depths | 30 | old | torches burnt a visit; dark turns; visits that ran out | new |
-| `torches` of a full raid | 20 | the user asked for more light, 2026-12-21; the 20 is a guess, and a raid that set out with 17 ran out below | the same | new |
+| `depths_torches`, for the rods | 30 | old | torches burnt a visit; dark turns; visits that ran out | new |
+| `torches` of a full raid, and to explore the depths (30 until 2026-12-27: 100 discoveries each took 2.5% fewer turns with 20) | 20 | the user asked for more light, 2026-12-21; the 20 is a guess, and a raid that set out with 17 ran out below | the same | new |
 | `top_torches` | 4 | old, a guess for a short raid | the same | new |
 | `top_levels`, how deep a short raid goes | 3 | guess | gold, experience and HP a visit by the lowest level it came to; the cost of a fight by level | new |
 | `fountain_near`, steps | 84 | paper (60), then 24 more for the way in | keys for a member's whole HP by fountain, rest, spell and healer; how far fountains were walked to | new |

@@ -141,7 +141,7 @@ FOR_CURE, FOR_STATS = (
         ("pray", (("pray", "circle"), (), ())),
         ("explore", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, STEPS_FOOD))),
         ("explore_sea", ((), (Ask("ship"),), (ALIVE, Ask("food")))),
-        ("explore_depths", ((), DEEP[1], (*DEEP[2][:-1], GEMS, FED))),
+        ("explore_depths", ((), DEEP[1], (*DEEP[2][:1], Ask("torches"), *DEEP[2][2:-1], GEMS, FED))),
         ("explore_dungeon", ((), (Ask("level", 3, "all_but_two"),), (ALIVE, FIT, Ask("torches", T.top_torches), FULL, GEMS, FED))),
     ],
 )

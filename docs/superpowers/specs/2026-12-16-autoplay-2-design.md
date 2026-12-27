@@ -207,7 +207,7 @@ Starting values come from today's numbers. The user expects this to be the hard 
 | A hunt | nothing; which monsters it takes on depends on level | nothing |
 | A raid to the bottom | level for the floors it goes to | everyone alive, 20 torches, 100 food each, HP |
 | Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 10 torches, food for the trip |
-| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches, full HP, full MP |
+| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches (20 to explore the depths), full HP, full MP |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
 | Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
 | Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
@@ -323,7 +323,7 @@ An independent reviewer read the first draft against the code and the recordings
 
 Tried one by one at the user's word (2026-12-25, "try them all"), each on the games it was meant for and on fresh seeds, where none lost a game. None adds a flag, a counter or a number of its own.
 
-- **The whirlpool and a ship.** Aboard with the whirlpool in sight, the ship gets out of its sight before anything else and passes no turn (no rest, no cast; a head wind is gone round). When the wind lets it go no way at all, it passes the turn there as anywhere (user, 2026-12-27). No ship is boarded that the whirlpool is beside, nor any in a calm with it in sight. Its square and those beside it are no way for a ship but as the goal. From the losing moments of six games: taken to Ambrosia 20 times in 48 without it, 2 with it.
+- **The whirlpool and a ship.** Aboard with the whirlpool in sight, the ship gets out of its sight before anything else and passes no turn (no rest, no cast; a head wind is gone round). When the wind lets it go no way at all, it passes the turn there as anywhere (user, 2026-12-27). No ship is boarded that the whirlpool is beside, nor any in a calm with it in sight: with no other way the party waits ashore until it can. Its square and those beside it are no way for a ship but as the goal. From the losing moments of six games: taken to Ambrosia 20 times in 48 without it, 2 with it.
 - **On foot, round a shooter's reach.** A party two shots could kill (the line of `shot_proof`) goes round a shooter's reach where there is a way round, and does not hunt it; where there is none it walks on. Aboard it does not go round: a ship can't get away from a ship, and turned about in the fire.
 - **Near death, the rest in a town.** On Sosaria the rest of `rest_near_death` is taken in the nearest town or castle the party knows, when the walk to its gate is shorter than the rest is long (the game's own healing rate). Nobody attacks there. The price of the rest is unchanged.
 - **A starving party and a shooter.** Settled (J. B., 2026-12-27): it goes for it, as said at the `shooter` emergency above.

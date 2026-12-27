@@ -110,7 +110,7 @@ Limits that several places share. Each has one home here, and its name can stand
 | `near_death` | 25 | Percent of a member's HP under which they are near death |
 | `fit` | 70 | Percent of HP a party heals up to before it sets out to fight, and after someone was near death |
 | `depths_level` | 9 | Level for a trip into a dungeon's depths |
-| `depths_torches` | 30 | Torches for that trip |
+| `depths_torches` | 30 | Torches for that trip, when it is for a rod |
 | `top_levels` | 3 | How many levels count as the top of a dungeon |
 | `top_torches` | 4 | Torches for a trip to the top |
 | `fountain_near` | 84 | The most steps a fountain is walked to |
