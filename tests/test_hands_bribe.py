@@ -305,3 +305,39 @@ def test_a_guard_who_takes_the_gold_and_stays_is_paid_twice_at_most(play, full, 
     play.screen.game_map.npcs[0].movement = "FIXED"  # on another square he would be tried anew
     walks_out(play, full, "bribe")
     assert burnt(play) and sum(golds(play)) == RICH - 2 * BRIBE
+
+
+# --- the guard who follows, in the only way out (2026-12-27) --------------------
+
+#: The gap out of Lord British's throne room, a guard who stands still on
+#: either side of it, and the hall beyond, from where the one who follows comes.
+THE_THRONE, BESIDE_THE_GAP, THE_HALL = (32, 16), ((31, 19), (33, 19)), (32, 23)
+
+
+def by_the_gap(play, movement="FOLLOW_AVATAR"):
+    """He comes to meet the party in the gap, the only way out it has the keys for."""
+    game_map = castle(play, THE_THRONE).game_map
+    still = [n for n in game_map.npcs if (n.x, n.y) in BESIDE_THE_GAP]
+    him = next(n for n in game_map.npcs if n.tile_name == "guard" and n.movement == "FOLLOW_AVATAR")
+    (him.x, him.y), him.movement = THE_HALL if movement == "FOLLOW_AVATAR" else (32, 19), movement
+    game_map.npcs = [*still, him]
+    assert len(still) == 2
+    for m in play.party.members:
+        m.keys = 0
+
+
+@pytest.mark.parametrize("fire", [False, True])
+def test_a_guard_who_follows_and_leaves_no_way_at_all_is_bribed(play, full, fire):
+    """The Mark of Fire is no help where there is no lava."""
+    by_the_gap(play)
+    for m in play.party.members:
+        m.marks[1] = fire
+    keys = walks_out(play, full, "bribe")
+    assert "".join(k for k in keys if len(k) == 1).count("bribe") == 1
+    assert sum(golds(play)) == RICH - BRIBE and play.screen.map_id == SOSARIA
+
+
+@pytest.mark.parametrize("movement, facts", [("FIXED", ("bribe",)), ("FOLLOW_AVATAR", ())])
+def test_one_who_does_not_follow_is_waited_for_and_so_is_he_by_a_party_not_told_of_bribes(play, full, movement, facts):
+    by_the_gap(play, movement)
+    assert "b" not in walks_out(play, full, *facts) and sum(golds(play)) == RICH and play.screen.map_id == BRITISH

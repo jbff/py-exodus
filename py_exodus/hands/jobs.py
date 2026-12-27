@@ -27,7 +27,7 @@ from py_exodus.hands.town_jobs import bribe, buy, past_a_guard, pay_healer, read
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
     """What the job wants done, on a map: of a walk in a town, whatever it is
-    for, first the bribe for a guard who leaves it only lava."""
+    for, first the bribe for a guard who leaves it only lava, or no way."""
     part = JOBS[order.does](order, sight, chart)
     return isinstance(part, Walk) and past_a_guard(order, sight, chart, part) or part
 

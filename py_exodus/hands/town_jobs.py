@@ -315,19 +315,24 @@ def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
 
 def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | None:
     """In a town: the bribe for a guard beside the party who stands in the
-    way on, when the only way round him is over lava (the user, 2026-12-24).
-    None: no guard does; or the party walks on lava unhurt, by the Mark of
-    Fire; or it has not heard of bribes, has not the gold, or has tried in
-    vain, and takes its chances on the lava. To wait is no help: a guard who follows stays beside it."""
-    if not order.bribes or sight.place != "town" or walk.map_id != sight.map_id or "fire" in sight.marks:
+    way on, when the only way round him is over lava (the user, 2026-12-24),
+    or there is none and he follows the party: to wait is no help then, he
+    stays beside it. None: no guard does; or he may go by himself; or the
+    party walks on lava unhurt, by the Mark of Fire; or it has not heard of
+    bribes, has not the gold, or has tried in vain, and takes its chances on
+    the lava, or waits."""
+    if not order.bribes or sight.place != "town" or walk.map_id != sight.map_id:
         return None
-    guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
-    if not guards or not (burning := set(chart.burning_squares(sight.map_id))):
+    beside = [f for f in sight.figures if f.name == GUARD and (f.x - sight.x, f.y - sight.y) in KEYS]
+    if not beside:
         return None
+    burning = set() if "fire" in sight.marks else set(chart.burning_squares(sight.map_id))
     people = in_the_way(sight)
     way = partial(find, chart, sight.map_id, (sight.x, sight.y), walk.goals, craft=sight.craft, keys=sight.keys)
-    if way(blocked=people | burning | walk.off) or not way(blocked=people | walk.off):
+    if way(blocked=people | burning | walk.off):
         return None
+    over_lava = way(blocked=people | walk.off)
+    guards = [(f.x, f.y) for f in beside if over_lava or f.follows]
     past = way(blocked=people - set(guards) | burning | walk.off)
     guard = past and next((at for at in past.squares if at in guards), None)
     if not guard:

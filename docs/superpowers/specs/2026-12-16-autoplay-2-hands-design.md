@@ -162,7 +162,10 @@ locked door, into and out of towns.
   the Mark of Fire on all its living walks on the lava; else it bribes him, if
   it knows of bribes and has the gold; and with neither it takes its chances on
   the lava. The guard in Lord British's castle follows the party and never
-  leaves its side, so waiting is no way past him. He is paid on the spot from
+  leaves its side, so waiting is no way past him. So one who follows is paid as
+  well where he leaves no way round him at all: let out on the way to the
+  oracle, he stood in the gap by Lord British's throne, and two parties waited
+  there for good (2026-12-27). He is paid on the spot from
   the gold the party has, as a guard behind a locked door is and one who hunts
   it: whatever the walk in the town is for, and no gold is packed for him.
 - It may wait only for something with a name: the wind, the moon, a person.
