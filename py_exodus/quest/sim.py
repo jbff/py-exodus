@@ -6,7 +6,7 @@ much; how the party ages, what things cost, who says what and where things
 lie come from the game's own data and code. It tests choices, not fights: a
 win here is no proof of a win in the game. Where no recording or rule says
 how often a thing goes wrong the figure is a guess, and a harsh one: the
-``paper`` part of ``assets/data/quest_costs.json``, and these:
+``paper`` part of ``assets/data/quest_costs.toml``, and these:
 
 * a walk takes up to half as many steps again as the map's distance;
 * on the road the party earns half the experience exploring brings, and eats
@@ -31,7 +31,6 @@ planner's own notebook gets only what the party has seen or been told.
 """
 from __future__ import annotations
 
-import json
 import random
 from collections import defaultdict
 from dataclasses import dataclass, field, replace
@@ -331,7 +330,7 @@ class Game:
     def __init__(self, seed: int, discovering: bool, party: Party) -> None:
         self.rng = random.Random(2 * seed + discovering)
         self.costs = costs.load()
-        self.paper = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))["paper"]
+        self.paper = costs.read()["paper"]
         self.planner = Planner(tree.load(), self.costs)
         self.party = party
         self.at = Spot(SOSARIA, self.party.x, self.party.y)

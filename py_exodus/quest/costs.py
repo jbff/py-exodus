@@ -1,14 +1,14 @@
 """What things cost, in the game's turns, for the planner. A step is a turn,
 on Sosaria and off it; a sale is one too, however many keys it takes.
 
-All of it is data (``assets/data/quest_costs.json``, measured from recorded
-games by ``scripts/quest_costs.py``). This file only reads it. A ``level`` is
+All of it is data (``assets/data/quest_costs.toml``, measured from recorded
+games by ``scripts/quest_costs.py``). This file only reads it, and refuses a slip. A ``level`` is
 ``level_of`` the living; the bands are the table's "bands".
 """
 from __future__ import annotations
 
-import json
 import math
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -22,7 +22,11 @@ from py_exodus.quest.view import AMBROSIA, Spot
 #: already, the counter alone.
 VISIT, HERE = "town", "here"
 
-DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.json")
+DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.toml")
+#: What an errand's line may say it brings. One left out is 0.
+EFFECTS = ("gold", "exp", "food", "hp", "healed", "ship", "poisoned", "died")
+_PARTS = ("bands", "errands", "gold_per_1000_turns", "travel", "gates", "paper")
+_TRAVEL = ("sea", "whirlpool", "way_out", "level", "fight_hp")
 
 
 def at_the_counter(key: str, at: Spot, spot: Spot | None) -> bool:
@@ -156,19 +160,49 @@ def _wrapped(a: Spot, b: Spot) -> int:
     return sosaria_steps((a.x, a.y), (b.x, b.y))
 
 
-def load(path: Path | None = None) -> Costs:
-    data: dict[str, Any] = json.loads((path or DEFAULT_PATH).read_text(encoding="utf-8"))
+def _names(where: str, said: Iterable[str], known: Iterable[str], asked: Iterable[str] = ()) -> None:
+    """Every name ``said`` is ``known``, and every one ``asked`` for is said."""
+    said, known = list(said), list(known)
+    for name in said:
+        if name not in known:
+            raise ValueError(f"the cost table, {where}: unknown name {name!r}")
+    for name in asked:
+        if name not in said:
+            raise ValueError(f"the cost table, {where}: {name!r} is missing")
+
+
+def read(path: Path | None = None) -> dict[str, Any]:
+    """The table's data as the file has it; ValueError says where a slip is."""
+    data: dict[str, Any] = tomllib.loads((path or DEFAULT_PATH).read_text(encoding="utf-8"))
+    _names("its top", data, _PARTS, _PARTS)
     bands = data["bands"]
+    for key, rows in data["errands"].items():
+        _names(key, rows, bands, bands)
+        for label, row in rows.items():
+            # An errand with no turns is a rest: its length is the game's.
+            asked = {f for f in ("turns", "packed") if any(f in other for other in rows.values())}
+            _names(f"{key} at {label}", row, ("turns", "counted", "packed", *EFFECTS), asked)
+    _names("gold_per_1000_turns", data["gold_per_1000_turns"], bands, bands)
+    _names("travel", data["travel"], _TRAVEL, _TRAVEL)
+    for number, gate in data["gates"].items():
+        _names(f"gate {number}", gate, ("x", "y", "sea"), ("x", "y", "sea"))
+    _names("paper, risky", data["paper"]["risky"], data["errands"])
+    return data
+
+
+def load(path: Path | None = None) -> Costs:
+    data = read(path)
+    bands, errands, travel = data["bands"], data["errands"], data["travel"]
     return Costs(
         uppers=tuple(int(b.split("-")[1]) for b in bands),
-        do_={k: tuple(rows[b]["turns"] for b in bands) for k, rows in data["do"].items()},
-        visits={k: tuple(tuple(rows[b]["packed"]) for b in bands) for k, rows in data["do"].items() if "packed" in rows[bands[0]]},
-        outcomes={k: tuple(rows[b] for b in bands) for k, rows in data["outcome"].items()},
+        do_={k: tuple(rows[b]["turns"] for b in bands) for k, rows in errands.items() if "turns" in rows[bands[0]]},
+        visits={k: tuple(tuple(rows[b]["packed"]) for b in bands) for k, rows in errands.items() if "packed" in rows[bands[0]]},
+        outcomes={k: tuple({f: rows[b].get(f, 0) for f in EFFECTS} for b in bands) for k, rows in errands.items()},
         rates=tuple(data["gold_per_1000_turns"][b] for b in bands),
         gates={int(m): (g["x"], g["y"], g["sea"]) for m, g in data["gates"].items()},
-        sea=data["travel"]["sea"],
-        whirlpool=data["travel"]["whirlpool"],
-        way_out=data["travel"]["way_out"],
-        per_level=data["travel"]["level"],
-        fight_hp=tuple(data["travel"]["fight_hp"]),
+        sea=travel["sea"],
+        whirlpool=travel["whirlpool"],
+        way_out=travel["way_out"],
+        per_level=travel["level"],
+        fight_hp=tuple(travel["fight_hp"]),
     )

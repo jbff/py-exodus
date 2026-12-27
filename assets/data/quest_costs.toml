@@ -1,0 +1,400 @@
+# What Autoplay 2.0's errands cost and bring. The program that reads it is py_exodus/quest/costs.py,
+# and docs/autoplay-2-data.md explains it too.
+#
+# To change a price, change its number. Play only reads this file. scripts/quest_costs.py, which
+# measures the prices, writes it anew, comments and all, so running that replaces what was changed
+# here; the comments are in scripts/costs_words.py.
+#
+# A slip in a name, or one left out, stops the program with an error that says where.
+
+# The ranges of levels the figures are given for.
+bands = ["1-4", "5-9", "10-17", "18-25"]
+
+
+# ================================================================================================
+# The errands
+# ================================================================================================
+# Each line is one trip, by the party's level: that of its second-lowest living member.
+#
+#   turns      the game's turns it takes, once there: the walk is added from the map. A step is
+#              a turn, a sale at a counter is one too, and the rounds of a fight are none
+#   counted    how many trips "turns" was measured from; with fewer than 10 it is a guess
+#   packed     for long visits: the turns to pack food for, on Sosaria and off it. Off it the
+#              party eats a quarter as much. More than most visits take, so that few run short
+#   gold       gold gained, or spent if below 0
+#   exp        experience for each member: 100 make a level
+#   food, hp   food and hit points gained or lost, all four members together
+#   healed     hit points healed, in percent of one member's: 400 is all four made whole
+#   ship       trips in 1,000 that leave the party a ship
+#   poisoned   trips in 1,000 in which somebody was poisoned
+#   died       trips in 1,000 in which somebody died
+#
+# What is left out is 0. Food matters to the planner on shopping trips only. It doesn't look at hp,
+# poisoned or died: they are for the game on paper (scripts/quest_paper.py).
+#
+# "Its own games" are 600 whole games of Autoplay 2.0 (2026-12-26), 100 each of three kinds of party,
+# in Walkthrough and in Discovery. "Autoplay 1.0's" are 300 recorded games of the old one
+# (2026-12-15), which played otherwise. Turns are the median trip's, and so is what a trip brings,
+# but for exp, which is the mean.
+
+
+# ---- Gold and experience ----
+
+# Fighting on Sosaria, one round of it, with the chests its fights leave. All means, not medians:
+# the party hunts again and again until it has enough.
+# Measured in its own games, all but "ship": that was counted at levels 1 to 4 (118 pirates fought
+# on foot in 48 games), and is a guess above.
+[errands.hunt]
+"1-4"   = { turns = 54, counted = 36010, gold = 47, exp = 5, food = -23, hp = -5,  ship = 17, poisoned = 4,  died = 1 }
+"5-9"   = { turns = 72, counted = 13316, gold = 46, exp = 7, food = -23, hp = -48, ship = 23, poisoned = 20, died = 1 }
+"10-17" = { turns = 58, counted = 5514,  gold = 47, exp = 7, food = -28, hp = -19, ship = 18, poisoned = 29, died = 0 }
+"18-25" = { turns = 52, counted = 17168, gold = 49, exp = 8, food = -32, hp = -27, ship = 16, poisoned = 22, died = 0 }
+
+# A raid on a whole dungeon for its gold, from going in to coming out. Where the party knows the
+# dungeon, the planner works the turns and the gold out from the chests it knows, scaled to these.
+# Turns, gold and exp: measured in its own games. The rest: Autoplay 1.0's raids.
+[errands.raid]
+"1-4"   = { turns = 394, counted = 0,    gold = 1182, exp = 100, food = -36, hp = -38,  poisoned = 101 }  # turns: a guess
+"5-9"   = { turns = 394, counted = 13,   gold = 1182, exp = 100, food = -36, hp = -38,  poisoned = 101 }
+"10-17" = { turns = 602, counted = 1022, gold = 2982, exp = 67,  food = -36, hp = -68,  poisoned = 75  }
+"18-25" = { turns = 840, counted = 3927, gold = 3877, exp = 98,  food = -40, hp = -588, poisoned = 794 }
+
+# A raid on the top levels of a dungeon only.
+# Turns, packed and gold: measured in its own games. The rest: 30 trial raids at levels 5 to 9, and a
+# guess from them at the others.
+[errands.raid_short]
+"1-4"   = { turns = 210, counted = 0,    packed = [0, 368], gold = 628, exp = 6, food = -20, hp = -66 }  # turns: a guess
+"5-9"   = { turns = 210, counted = 2786, packed = [0, 368], gold = 628, exp = 6, food = -20, hp = -66 }
+"10-17" = { turns = 211, counted = 2405, packed = [0, 310], gold = 875, exp = 6, food = -20, hp = -66 }
+"18-25" = { turns = 211, counted = 6695, packed = [0, 337], gold = 923, exp = 6, food = -20, hp = -66 }
+
+# Opening a chest with the spell. The turns its magic takes to come back are added by the planner.
+# Measured in its own games.
+[errands.open_cast]
+"1-4"   = { turns = 1, counted = 66494  }
+"5-9"   = { turns = 2, counted = 68901  }
+"10-17" = { turns = 2, counted = 50799  }
+"18-25" = { turns = 2, counted = 172199 }
+
+# Opening a chest by hand. The gold in it is the game's rule, not a figure here.
+# Measured in its own games.
+[errands.open_hand]
+"1-4"   = { turns = 2, counted = 679    }
+"5-9"   = { turns = 1, counted = 51429  }
+"10-17" = { turns = 1, counted = 131806 }
+"18-25" = { turns = 1, counted = 535078 }
+
+# Going for a pirate or dragon in sight and fighting it.
+# Turns: measured in its own games. The rest: Autoplay 1.0's fights.
+[errands.fight]
+"1-4"   = { turns = 4, counted = 1075, exp = 4, hp = 0,   poisoned = 2   }
+"5-9"   = { turns = 4, counted = 2484, exp = 6, hp = -16, poisoned = 9   }
+"10-17" = { turns = 3, counted = 2296, exp = 7, hp = -29, poisoned = 75  }
+"18-25" = { turns = 2, counted = 7748, exp = 5, hp = -29, poisoned = 167 }
+
+
+# ---- In town ----
+
+# A visit to a town, from its gate and back: to a shop, a healer or Lord British. What is paid at the
+# counter is added by the planner, from the shop's own prices.
+# Turns: measured in its own games. Healed: the game's rule, one member made whole. The rest:
+# Autoplay 1.0's visits.
+[errands.town]
+"1-4"   = { turns = 92,  counted = 14824, gold = 0,   food = -12, hp = 7,  healed = 100, poisoned = 0 }
+"5-9"   = { turns = 113, counted = 15310, gold = 0,   food = -12, hp = 12, healed = 100, poisoned = 0 }
+"10-17" = { turns = 115, counted = 12926, gold = -10, food = -12, hp = 16, healed = 100, poisoned = 1 }
+"18-25" = { turns = 123, counted = 26611, gold = 0,   food = -12, hp = 24, healed = 100, poisoned = 0 }
+
+# The same for a party that is in the town already: what the counter takes, beside the walk to it.
+# Measured in its own games.
+[errands.here]
+"1-4"   = { turns = 5,  counted = 1869 }
+"5-9"   = { turns = 10, counted = 2581 }
+"10-17" = { turns = 32, counted = 1064 }
+"18-25" = { turns = 30, counted = 3430 }
+
+# A visit to a town to sell spare gear. What it brings in gold is not known beforehand, so it is 0.
+# Turns: measured in its own games. The rest: a guess.
+[errands.sell]
+"1-4"   = { turns = 92, counted = 911 }
+"5-9"   = { turns = 92, counted = 663 }
+"10-17" = { turns = 93, counted = 161 }
+"18-25" = { turns = 93, counted = 509 }
+
+# Going round a town to hear what its people know.
+# Turns: measured in its own games. The rest: Autoplay 1.0's.
+[errands.talk]
+"1-4"   = { turns = 700, counted = 654,  food = -20, hp = 12, poisoned = 0 }
+"5-9"   = { turns = 669, counted = 1992, food = -44, hp = 36, poisoned = 0 }
+"10-17" = { turns = 646, counted = 80,   food = -12, hp = 18, poisoned = 0 }
+"18-25" = { turns = 646, counted = 8,    food = -12, hp = 12, poisoned = 1 }  # turns: a guess
+
+# Talking to those behind a town's locked doors, all the visits it takes together.
+# Turns and packed: measured in its own games. The rest: 20 trials for each line from level 5 on, and
+# a guess below.
+[errands.talk_locked]
+"1-4"   = { turns = 918, counted = 0,   packed = [73, 882], gold = -100, food = -110 }  # turns: a guess
+"5-9"   = { turns = 918, counted = 11,  packed = [73, 882], gold = -100, food = -110 }
+"10-17" = { turns = 916, counted = 173, packed = [74, 892], gold = -100, food = -110 }
+"18-25" = { turns = 507, counted = 588, packed = [71, 860], gold = -100, food = -110 }
+
+# The trip to Dawn: the wait for the town to appear, the wizard, and the way out.
+# Turns and packed: measured in its own games. The rest: 10 trials for each line from level 10 on,
+# and a guess below.
+[errands.dawn]
+"1-4"   = { turns = 725, counted = 0,   packed = [141, 658], food = -84, hp = -42 }  # turns: a guess
+"5-9"   = { turns = 725, counted = 0,   packed = [141, 658], food = -84, hp = -42 }  # turns: a guess
+"10-17" = { turns = 725, counted = 101, packed = [141, 658], food = -84, hp = -42 }
+"18-25" = { turns = 718, counted = 144, packed = [121, 709], food = -84, hp = -34 }
+
+
+# ---- Getting well ----
+
+# Casting healing spells. The turns for the magic to come back are added by the planner.
+# Turns: measured in its own games. Healed: worked out from the game's spells.
+[errands.cast_heal]
+"1-4"   = { turns = 1, counted = 27001, healed = 14 }
+"5-9"   = { turns = 1, counted = 41556, healed = 5  }
+"10-17" = { turns = 1, counted = 7428,  healed = 6  }
+"18-25" = { turns = 1, counted = 19325, healed = 6  }
+
+# Casting a cure, or raising the dead.
+# Measured in its own games.
+[errands.cast]
+"1-4"   = { turns = 1, counted = 0     }  # turns: a guess
+"5-9"   = { turns = 1, counted = 422   }
+"10-17" = { turns = 1, counted = 4703  }
+"18-25" = { turns = 1, counted = 25058 }
+
+# Drinking at a dungeon's fountain, besides the way to it.
+# Turns: measured in its own games. Healed: the game's rule, everybody made whole.
+[errands.fountain]
+"1-4"   = { turns = 2, counted = 13,   healed = 400 }
+"5-9"   = { turns = 3, counted = 5301, healed = 400 }
+"10-17" = { turns = 2, counted = 4817, healed = 400 }
+"18-25" = { turns = 2, counted = 9810, healed = 400 }
+
+# Resting until the magic is back. It has no turns here: how long it takes, and what it heals, is the
+# game's rule. That nothing happens meanwhile is a guess.
+[errands.rest]
+"1-4"   = {}
+"5-9"   = {}
+"10-17" = {}
+"18-25" = {}
+
+# Resting until healed. The same.
+[errands.rest_heal]
+"1-4"   = {}
+"5-9"   = {}
+"10-17" = {}
+"18-25" = {}
+
+
+# ---- Below ground ----
+
+# Looking over the top levels of a dungeon, from going in to coming out.
+# Turns: measured in its own games. The rest: Autoplay 1.0's.
+[errands.explore_dungeon]
+"1-4"   = { turns = 225, counted = 9,    gold = 0,    exp = 4,  food = -8,   hp = 0,    poisoned = 101 }  # turns: a guess
+"5-9"   = { turns = 225, counted = 2132, gold = 0,    exp = 4,  food = -8,   hp = 0,    poisoned = 101 }
+"10-17" = { turns = 231, counted = 825,  gold = 62,   exp = 6,  food = -12,  hp = 0,    poisoned = 75  }
+"18-25" = { turns = 250, counted = 71,   gold = 2286, exp = 24, food = -148, hp = -189, poisoned = 816 }
+
+# Looking over the levels below the top, all the visits to one dungeon together.
+# Turns: measured in its own won games of Discovery, one figure for all levels (1,587 dungeons). The
+# rest: a guess, from Autoplay 1.0's trips to the rods.
+[errands.explore_depths]
+"1-4"   = { turns = 1128, counted = 0,    gold = 335, exp = 49, food = -60, hp = -731, poisoned = 880, died = 2 }  # turns: a guess
+"5-9"   = { turns = 1128, counted = 0,    gold = 335, exp = 49, food = -60, hp = -731, poisoned = 880, died = 2 }  # turns: a guess
+"10-17" = { turns = 1128, counted = 59,   gold = 335, exp = 49, food = -60, hp = -731, poisoned = 880, died = 2 }
+"18-25" = { turns = 1128, counted = 1528, gold = 335, exp = 49, food = -60, hp = -731, poisoned = 880, died = 2 }
+
+# Touching the rod of Fire, of Force or of the Snake. The turns are those besides the way in and out,
+# which the planner counts itself.
+# Turns: measured in its own games. The rest, for the whole visit: 90 trials at levels 5 to 9, and a
+# guess from them at the others.
+[errands.mark]
+"1-4"   = { turns = 5, counted = 0,   gold = 196, exp = 31, food = -32, hp = -465, poisoned = 611, died = 11 }  # turns: a guess
+"5-9"   = { turns = 5, counted = 33,  gold = 196, exp = 31, food = -32, hp = -465, poisoned = 611, died = 11 }
+"10-17" = { turns = 5, counted = 128, gold = 196, exp = 31, food = -32, hp = -465, poisoned = 611, died = 11 }
+"18-25" = { turns = 3, counted = 76,  gold = 196, exp = 31, food = -32, hp = -465, poisoned = 611, died = 11 }
+
+# The same for the rod of Kings, which is near the top.
+# Turns: measured in its own games. The rest: 30 trials at levels 5 to 9, and a guess from them at the
+# others.
+[errands.mark_kings]
+"1-4"   = { turns = 4, counted = 0,  food = -8, hp = -197 }  # turns: a guess
+"5-9"   = { turns = 4, counted = 90, food = -8, hp = -197 }
+"10-17" = { turns = 4, counted = 0,  food = -8, hp = -197 }  # turns: a guess
+"18-25" = { turns = 4, counted = 0,  food = -8, hp = -197 }  # turns: a guess
+
+# Walking out of a dungeon.
+# Measured in its own games.
+[errands.leave]
+"1-4"   = { turns = 92, counted = 8   }  # turns: a guess
+"5-9"   = { turns = 92, counted = 297 }
+"10-17" = { turns = 56, counted = 21  }
+"18-25" = { turns = 83, counted = 37  }
+
+# Lighting a torch.
+# Measured in its own games.
+[errands.light_torch]
+"1-4"   = { turns = 1, counted = 31    }
+"5-9"   = { turns = 1, counted = 17013 }
+"10-17" = { turns = 1, counted = 24594 }
+"18-25" = { turns = 1, counted = 81695 }
+
+
+# ---- Finding out, and the end of the quest ----
+
+# Looking for new land, on foot or by ship, one stretch of it.
+# Turns and packed: measured in its own games. The rest: Autoplay 1.0's.
+[errands.explore]
+"1-4"   = { turns = 52, counted = 1027, packed = [132, 23], gold = 0,  exp = 6,  food = -20, hp = 0,  poisoned = 6  }
+"5-9"   = { turns = 32, counted = 2169, packed = [112, 17], gold = 48, exp = 13, food = -56, hp = 24, poisoned = 21 }
+"10-17" = { turns = 85, counted = 7,    packed = [141, 36], gold = 49, exp = 13, food = -56, hp = 20, poisoned = 89 }  # turns: a guess
+"18-25" = { turns = 85, counted = 159,  packed = [123, 12], gold = 49, exp = 13, food = -56, hp = 20, poisoned = 89 }
+
+# Digging for the Exotics, once at the place.
+# Measured in its own games.
+[errands.dig]
+"1-4"   = { turns = 21, counted = 321  }
+"5-9"   = { turns = 6,  counted = 110  }
+"10-17" = { turns = 2,  counted = 1358 }
+"18-25" = { turns = 2,  counted = 2417 }
+
+# A visit to Ambrosia, for the stats or for the Cards. The gold is what it gives at the shrines.
+# Turns and packed: measured in its own games. The rest: Autoplay 1.0's visits.
+[errands.ambrosia]
+"1-4"   = { turns = 179, counted = 0,    packed = [0, 367], gold = -4900, food = -52, hp = -145, poisoned = 0, died = 4 }  # turns: a guess
+"5-9"   = { turns = 179, counted = 282,  packed = [0, 367], gold = -4900, food = -52, hp = -145, poisoned = 0, died = 4 }
+"10-17" = { turns = 184, counted = 686,  packed = [0, 397], gold = -6507, food = -52, hp = -194, poisoned = 9, died = 0 }
+"18-25" = { turns = 172, counted = 3798, packed = [0, 516], gold = -6540, food = -63, hp = -272, poisoned = 0, died = 0 }
+
+# Sailing up to the Castle of Death, once by it.
+# Measured in its own games.
+[errands.set_out]
+"1-4"   = { turns = 45, counted = 0    }  # turns: a guess
+"5-9"   = { turns = 45, counted = 0    }  # turns: a guess
+"10-17" = { turns = 45, counted = 0    }  # turns: a guess
+"18-25" = { turns = 45, counted = 1905 }
+
+# The Castle of Death, inside.
+# Measured in its own games.
+[errands.castle]
+"1-4"   = { turns = 113, counted = 0   }  # turns: a guess
+"5-9"   = { turns = 113, counted = 0   }  # turns: a guess
+"10-17" = { turns = 113, counted = 0   }  # turns: a guess
+"18-25" = { turns = 113, counted = 789 }
+
+
+# ---- The game's own rules ----
+
+# What takes a turn where the party stands: readying gear, sharing out food, a step aside, a bribe.
+[errands.step]
+"1-4"   = { turns = 1 }
+"5-9"   = { turns = 1 }
+"10-17" = { turns = 1 }
+"18-25" = { turns = 1 }
+
+# The wait for a moongate to a place the party knows: the turns one stands open, three phases of the
+# moons.
+[errands.gate]
+"1-4"   = { turns = 12 }
+"5-9"   = { turns = 12 }
+"10-17" = { turns = 12 }
+"18-25" = { turns = 12 }
+
+# The wait for a moongate to a place not known yet, and the step through: half a round of the moons.
+[errands.explore_gate]
+"1-4"   = { turns = 48 }
+"5-9"   = { turns = 48 }
+"10-17" = { turns = 48 }
+"18-25" = { turns = 48 }
+
+
+# ================================================================================================
+# Gold in turns
+# ================================================================================================
+# What gold is worth: the most a party earns in 1,000 turns, by its level. A price in gold is turned
+# into turns by it. To level 4 that is a hunt, to level 9 a short raid, and above it a long one.
+# Measured in its own games.
+[gold_per_1000_turns]
+"1-4"   = 678
+"5-9"   = 2969
+"10-17" = 4748
+"18-25" = 4776
+
+
+# ================================================================================================
+# The way there
+# ================================================================================================
+
+# What is added to the walk on the map.
+[travel]
+# Turns for a place by sea. A guess: the wind, and healing after the fights.
+sea = 100
+# Turns to find the whirlpool, on a trip to Ambrosia. Measured in 400 searches: some 85 to
+# 90 in 100 took no longer, and the median was 170.
+whirlpool = 500
+# Turns from inside Ambrosia to Sosaria, while no way out is known. Measured: the middle
+# of 8 such visits in 200 games of Discovery.
+way_out = 1800
+# Turns for each dungeon level, where the way down is not known. A guess.
+level = 20
+# Hit points a fight takes from the party, on dungeon levels 1 to 8. Measured: 100 fights on
+# each, at level 9 (scripts/fights_below.py).
+fight_hp = [13, 27, 49, 50, 101, 150, 145, 157]
+
+# Where each map opens on Sosaria, by the map's number, and whether the way there is by sea: "sea" is
+# true where nobody can walk to it from the start, but goes by ship or moongate. Read from the game's
+# maps. Ambrosia's is where the whirlpool is first looked for.
+[gates]
+1  = { x = 45, y = 18, sea = false }  # Castle of Lord British
+2  = { x = 10, y = 53, sea = true }  # Castle of Death
+3  = { x = 46, y = 19, sea = false }  # Britain
+4  = { x = 34, y = 16, sea = false }  # Yew
+5  = { x = 6, y = 13, sea = false }  # Moon
+6  = { x = 7, y = 44, sea = false }  # Grey
+7  = { x = 18, y = 31, sea = true }  # Devil Guard
+8  = { x = 49, y = 58, sea = false }  # Montor East
+9  = { x = 47, y = 58, sea = false }  # Montor West
+10 = { x = 56, y = 31, sea = true }  # Death Gulch
+11 = { x = 37, y = 53, sea = false }  # Dawn
+12 = { x = 30, y = 2, sea = true }  # Fawn
+13 = { x = 2, y = 10, sea = true }  # Ambrosia
+14 = { x = 56, y = 6, sea = false }  # Perinian Depths
+15 = { x = 46, y = 7, sea = false }  # Dardin's Pit
+16 = { x = 9, y = 28, sea = false }  # Mines of Morinia
+17 = { x = 49, y = 34, sea = false }  # Dungeon of Fire
+18 = { x = 19, y = 57, sea = false }  # Dungeon of Doom
+19 = { x = 58, y = 44, sea = true }  # Dungeon of the Snake
+20 = { x = 58, y = 30, sea = true }  # Dungeon of Time
+
+
+# ================================================================================================
+# The game on paper
+# ================================================================================================
+# Guesses for the game on paper only (scripts/quest_paper.py, py_exodus/quest/sim.py). The planner
+# never reads them. All but "weakened" are chances in 1,000.
+[paper]
+# The errands that are dangerous.
+risky = ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short", "explore_dungeon", "explore_depths"]
+# On one of them, a member is left with a quarter of the HP or much less: for each of the four
+# ranges of levels. In 60 recorded games it was 0 to 31.
+hurt = [10, 10, 30, 30]
+# On one of them, a member dies. It is the least: an errand's own "died" counts if it is more.
+# In 60 recorded games it was 0 to 2.
+died = [4, 3, 2, 2]
+# The same two for 100 steps of walking. Recorded: 0 to 2, and 0 to 0.5.
+road_hurt = 5
+road_died = 0.5
+# Times as likely with someone dead.
+weakened = 3
+# Each of the others dies with the first.
+follows = 250
+# Tries that come to nothing. For "talk": one person not reached. For "explore": that part of
+# Sosaria not looked over.
+fails = { ambrosia = 100, castle = 250, dawn = 250, dawn_found = 900, dig = 100, explore = 400, mark = 100, raid = 100, set_out = 150, talk = 300 }
+# The last visit, besides its fails, which drive the party back.
+castle = { died = 200, hurt = 500, wiped = 50 }

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Measure Autoplay 2.0's cost table from recorded walkthrough games.
 
-    uv run python scripts/quest_costs.py TRACE_DIR [--discovery DIR]... > assets/data/quest_costs.json
-    uv run python scripts/quest_costs.py --apply assets/data/quest_costs.json > measured.json
-    uv run python scripts/quest_costs.py --below assets/data/quest_costs.json > new.json
+    uv run python scripts/quest_costs.py TRACE_DIR [--discovery DIR]... > new.toml
+    uv run python scripts/quest_costs.py --apply assets/data/quest_costs.toml > opening.toml
+    uv run python scripts/quest_costs.py --below assets/data/quest_costs.toml > new.toml
 
 TRACE_DIR holds the walkthrough games' ``trace_<n>.jsonl.gz``; each
 ``--discovery DIR`` another folder of them from discovery games (weaker
@@ -11,7 +11,9 @@ parties, which die). Both are only read. A check of ``exp`` goes to stderr. What
 each map opens on Sosaria, which places need a ship or a moongate) is read
 from the game's own data; the shop prices are not written here at all
 (entities/upkeep.py reads them). The same recordings give the
-same file, byte for byte. ``--below`` reads no recording: it prints the
+same file, byte for byte, with its comments (``scripts/costs_words.py``).
+Put it in the place of assets/data/quest_costs.toml, and what was changed
+there by hand is gone. ``--below`` reads no recording: it prints the
 table there is with the trips below ground as Autoplay 2.0 makes them
 (``scripts/costs_below.py``), what its outings took in whole games
 (``scripts/costs_games.py``), its long visits to towns
@@ -55,9 +57,8 @@ from __future__ import annotations
 
 import os
 
-os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")  # the banner would land in the JSON
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")  # the banner would land in the file
 
-import json
 import statistics
 import sys
 from collections import deque
@@ -65,6 +66,7 @@ from pathlib import Path
 from typing import Iterable
 
 from py_exodus.constants import START
+from py_exodus.quest import costs
 from py_exodus.quest.view import DUNGEONS
 from py_exodus.world.moons import CYCLE, TURNS_PER_PHASE
 
@@ -74,18 +76,20 @@ import costs_games  # noqa: E402
 import costs_recordings  # noqa: E402,F401
 import costs_ships  # noqa: E402
 import costs_towns  # noqa: E402
+import costs_words  # noqa: E402
 from costs_figures import (  # noqa: E402
-    ESTIMATES, HEALED, KEYS, MIN_SAMPLES, NOTE, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
+    ESTIMATES, HEALED, KEYS, MIN_SAMPLES, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
     PAPER_OPENING, RESTS, TRAVEL,
 )  # fmt: skip
 from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_of, read  # noqa: E402
 
 #: What only discovery games show, by their goal.
 DISC_KEYS = ("talk", "explore_dungeon", "dawn", "explore")
-#: The moongates' rows, from the moons' rule alone: ``gate``, the turns a
+#: The rows that are the game's rules, not counted: ``step``, a turn; and, from
+#: the moons, ``gate``, the turns a
 #: gate stands open, three phases; ``explore_gate``, half a round of the
 #: moons, the wait for a gate to a number not known yet and the step through.
-MOONS = {"gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
+RULES = {"step": 1, "gate": 3 * TURNS_PER_PHASE, "explore_gate": CYCLE // 2}
 #: Whose poisoned and died come from discovery games.
 RISKY = ("hunt", "raid", "mark")
 
@@ -109,15 +113,13 @@ def _row(os: list[Outing]) -> dict:
     n = len(os)
     return {
         "turns": _median([o.steps for o in os]),
-        "outcome": {
-            "gold": _median([o.gold for o in os]),
-            "food": _median([o.food for o in os]),
-            "hp": _median([o.hp for o in os]),
-            "exp": _mean_exp(os),
-            "poisoned": _per_thousand(sum(o.poisoned for o in os), n),
-            "died": _per_thousand(sum(o.died for o in os), n),
-        },
-        "n": n,
+        "counted": n,
+        "gold": _median([o.gold for o in os]),
+        "food": _median([o.food for o in os]),
+        "hp": _median([o.hp for o in os]),
+        "exp": _mean_exp(os),
+        "poisoned": _per_thousand(sum(o.poisoned for o in os), n),
+        "died": _per_thousand(sum(o.died for o in os), n),
     }
 
 
@@ -134,16 +136,14 @@ def _nearest(good: Iterable[int], b: int) -> int:
 
 
 def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
-    """``do``, ``outcome``, ``risk`` and ``gold_per_1000_turns`` from the
+    """``errands`` and ``gold_per_1000_turns`` from the
     walkthrough's outings and (optional) discovery games'."""
     mw, md = _measure(walk), _measure(disc)
 
     def n_of(m: dict, key: str, b: int) -> int:
-        return m.get((key, b), {"n": 0})["n"]
+        return m.get((key, b), {"counted": 0})["counted"]
 
-    do: dict[str, dict] = {}
-    outcome: dict[str, dict] = {}
-    risk: dict[str, dict] = {}
+    errands: dict[str, dict] = {}
     for key in KEYS:
         # steps, gold, food, hp, exp: the walkthrough's, but discovery's for the
         # keys only it shows, and wherever the walkthrough has too few
@@ -158,30 +158,22 @@ def table(walk: Iterable[Outing], disc: Iterable[Outing] = ()) -> dict:
                 band = _nearest({k[1] for k in usable}, b)  # the lower band on a tie
             pick = next(((flag, band) for flag, _m in order if (flag, band) in usable), None)
             if pick:
-                src, from_disc = usable[pick], pick[0]
-                n = src["n"] if band == b else n
+                src = usable[pick]
+                n = src["counted"] if band == b else n
             else:
                 steps = ESTIMATES.get(key, 0)  # none for a rest: it keeps no steps
-                src = {"turns": steps if isinstance(steps, int) else steps[b], "outcome": dict.fromkeys(OUTCOME_FIELDS, 0)}
-                from_disc = False
-            entry: dict = {"turns": src["turns"], "n": n}
-            if n < MIN_SAMPLES:
-                entry["guess"] = True
-            if from_disc:
-                entry["from"] = "discovery"
-            if key not in RESTS:
-                do.setdefault(key, {})[LABELS[b]] = entry
-            outcome.setdefault(key, {})[LABELS[b]] = {**src["outcome"], "healed": HEALED.get(key, (0,) * 4)[b]}
+                src = {"turns": steps if isinstance(steps, int) else steps[b], **dict.fromkeys(OUTCOME_FIELDS, 0)}
+            row = {**src, "counted": n, "healed": HEALED.get(key, (0,) * 4)[b]}
+            if key in RESTS:
+                del row["turns"], row["counted"]
+            errands.setdefault(key, {})[LABELS[b]] = row
     for key in RISKY:  # poisoned and died: discovery's, in every band, as a pair
         good = [b for b in range(len(BANDS)) if n_of(md, key, b) >= MIN_SAMPLES]
         for b in range(len(BANDS)):
-            n = n_of(md, key, b)
             if good:
-                src = md[(key, _nearest(good, b))]["outcome"]
-                outcome[key][LABELS[b]]["poisoned"] = src["poisoned"]
-                outcome[key][LABELS[b]]["died"] = src["died"]
-            risk.setdefault(key, {})[LABELS[b]] = {"n": n, **({"guess": True} if n < MIN_SAMPLES else {})}
-    return {"do": do, "outcome": outcome, "risk": risk, "gold_per_1000_turns": _gold_rates(do, outcome)}
+                src = md[(key, _nearest(good, b))]
+                errands[key][LABELS[b]].update(poisoned=src["poisoned"], died=src["died"])
+    return {"errands": errands, "gold_per_1000_turns": _gold_rates(errands)}
 
 
 def opening(data: dict) -> dict:
@@ -189,32 +181,29 @@ def opening(data: dict) -> dict:
     a step earns there as measured: all the hunts' gold over all their steps.
     A record only: the file the planner reads does not have them."""
     label = LABELS[0]
-    data["note"] = NOTE + OPENING_NOTE
     data["paper"] = {**data["paper"], "opening": {
-        "note": "Measured in the real game at levels 1-4 (OPENING in scripts/quest_costs.py): an outing of these "
-        "keys in that band is risky with these hurt and died, in 1000, the road there included.",
-        **{k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING},
+        k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING
     }}
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
         if "turns" in row and key not in RESTS:  # the hunt's have one home: costs_games.py
-            data["do"][key][label] = {"turns": row["turns"], "n": row["n"], "from": "opening"}
+            data["errands"][key][label].update(turns=row["turns"], counted=row["n"])
         fields = (*OUTCOME_FIELDS, *(("healed",) if "healed" in row else ()))
-        data["outcome"][key][label] = {**data["outcome"][key][label], **{f: row[f] for f in fields}}
-    data["gold_per_1000_turns"] = {**_gold_rates(data["do"], data["outcome"]), label: OPENING["hunt"]["rate"]}
+        data["errands"][key][label].update({f: row[f] for f in fields})
+    data["gold_per_1000_turns"] = {**_gold_rates(data["errands"]), label: OPENING["hunt"]["rate"]}
     return data
 
 
-def _gold_rates(do: dict, outcome: dict) -> dict:
+def _gold_rates(errands: dict) -> dict:
     """The best gold a step earns in each band, from measured raids and hunts
     only; a band with none takes the nearest band's."""
     rates: dict[int, int] = {}
     for b, label in enumerate(LABELS):
         found = [
-            1000 * outcome[k][label]["gold"] // do[k][label]["turns"]
+            1000 * errands[k][label]["gold"] // errands[k][label]["turns"]
             for k in ("hunt", "raid")
-            if not do[k][label].get("guess") and outcome[k][label]["gold"] > 0
+            if errands[k][label]["counted"] >= MIN_SAMPLES and errands[k][label].get("gold", 0) > 0
         ]
         if found:
             rates[b] = max(found)
@@ -265,27 +254,23 @@ def gates() -> dict[str, dict]:
 
 def _own(data: dict) -> dict:
     """The table with what was counted in Autoplay 2.0's own games in, and
-    the moongates' rows."""
-    own = costs_towns.towns(costs_games.games(costs_below.below(data, MIN_SAMPLES), MIN_SAMPLES), MIN_SAMPLES)
-    return costs_ships.ships(_moons(own), MIN_SAMPLES)
+    the game's rules."""
+    own = costs_towns.towns(costs_games.games(costs_below.below(data)))
+    return costs_ships.ships(_rules(own))
 
 
-def _moons(data: dict) -> dict:
-    """The rows of MOONS, a guess in every band, and nothing they bring."""
-    for key, steps in MOONS.items():
-        for label in data["bands"]:
-            data["do"].setdefault(key, {})[label] = {"turns": steps, "n": 0, "guess": True}
-            data["outcome"].setdefault(key, {})[label] = {**dict.fromkeys(OUTCOME_FIELDS, 0), "healed": 0}
+def _rules(data: dict) -> dict:
+    """The rows of RULES, the same in every band, and nothing they bring."""
+    for key, turns in RULES.items():
+        data["errands"][key] = {label: {"turns": turns} for label in data["bands"]}
     return data
 
 
-def _dump(obj, depth: int = 0) -> str:
-    """JSON, one line to a row: the rows are the bottom two levels."""
-    if not isinstance(obj, dict) or all(not isinstance(v, dict) for v in obj.values()) and depth >= 1:
-        return json.dumps(obj, sort_keys=True)
-    pad = " " * (depth + 1)
-    body = ",\n".join(f"{pad}{json.dumps(k)}: {_dump(v, depth + 1)}" for k, v in obj.items())
-    return "{\n" + body + "\n" + " " * depth + "}"
+def _file(data: dict, more: str = "") -> str:
+    """The table as the file has it, with its comments."""
+    from py_exodus.assets import MAP_ID_TO_LABEL
+
+    return costs_words.write(data, more, {number: MAP_ID_TO_LABEL[int(number)] for number in data["gates"]})
 
 
 def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
@@ -294,7 +279,6 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
     discs = [(d, list(read(d))) for d in disc_dirs]
     disc = [g for _d, games in discs for g in games]
     data = {
-        "note": NOTE,
         "bands": list(LABELS),
         **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
         "gates": gates(),
@@ -329,14 +313,10 @@ def exp_check(games: list[Scan], name: str) -> str:
 def main(argv: list[str]) -> None:
     args = argv[1:]
     if args[:1] == ["--below"]:  # the table there is, with BELOW's rows in: no recording is read
-        data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
-        data["note"] = NOTE
-        sys.stdout.write(_dump(_own(data)) + "\n")
+        sys.stdout.write(_file(_own(costs.read(Path(args[1])))))
         return
     if args[:1] == ["--apply"]:  # the record: OPENING over the table there is
-        data = json.loads(Path(args[1]).read_text(encoding="utf-8"))
-        data["note"], data["paper"] = NOTE, PAPER
-        sys.stdout.write(_dump(opening(data)) + "\n")
+        sys.stdout.write(_file(opening({**costs.read(Path(args[1])), "paper": PAPER}), OPENING_NOTE))
         return
     disc: list[Path] = []
     while "--discovery" in args:
@@ -347,7 +327,7 @@ def main(argv: list[str]) -> None:
         raise SystemExit(__doc__)
     data, check = build(Path(args[0]), disc)
     sys.stderr.write(check)
-    sys.stdout.write(_dump(data) + "\n")
+    sys.stdout.write(_file(data))
 
 
 if __name__ == "__main__":

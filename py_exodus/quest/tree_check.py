@@ -29,14 +29,14 @@ def check_top(data: dict[str, Any]) -> None:
 def check_tree(tree: Tree) -> None:
     """Every node of ``tree`` read right, and every packed need sound."""
     _known("root", "need", [tree.root], tree.needs)
-    rows = costs.load().do_
+    table = costs.load()
+    _known("a visit to a town", "row of the cost table", (costs.VISIT, costs.HERE), table.do_)
     for need in tree.needs.values():
         _check_need(tree, need)
     for way in tree.ways.values():
         _check_way(tree, way)
         # A rest has its own length (Way.rests), not a row's.
-        read = [] if way.rests else [way.cost]
-        _known(way.id, "row of the cost table", read, rows)
+        _known(way.id, "row of the cost table", [way.cost], table.outcomes if way.rests else table.do_)
     ids = [e.id for e in tree.emergencies]
     for emergency in tree.emergencies:
         if ids.count(emergency.id) > 1:

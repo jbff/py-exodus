@@ -1,13 +1,13 @@
 # Autoplay 2.0's data files
 
-Autoplay 2.0 keeps its plans, its prices and its knowledge of the world in text files, apart from the code: one in TOML, which has notes beside its entries, and three in JSON. You can change what it wants, what it packs and what it thinks a trip costs with a text editor. This page explains every field.
+Autoplay 2.0 keeps its plans, its prices and its knowledge of the world in text files, apart from the code: two in TOML, which have notes beside their entries, and two in JSON. You can change what it wants, what it packs and what it thinks a trip costs with a text editor. This page explains every field.
 
 It is about Autoplay 2.0 only: Autoplay 1.0 reads none of these four files. For the tools named here, see the [tinkering guide](tinkering.md).
 
 | File in `assets/data/` | What it holds |
 |---|---|
 | [`quest_tree.toml`](#quest_treetoml) | What the party wants, the ways to get it, and the dangers that interrupt |
-| [`quest_costs.json`](#quest_costsjson) | What each kind of trip costs in turns, and what it brings |
+| [`quest_costs.toml`](#quest_coststoml) | What each kind of trip costs in turns, and what it brings |
 | [`clues.json`](#cluesjson) | The facts a party can learn, and the lines of the game that tell them |
 | [`hunting_circuits.json`](#hunting_circuitsjson) | Where to walk when hunting |
 
@@ -16,7 +16,7 @@ It also reads the game's own files, such as the maps and the shops' prices: see 
 - [How it decides](#how-it-decides)
 - [Change something and see](#change-something-and-see)
 - [`quest_tree.toml`](#quest_treetoml): [the quest](#the-quest), [lines](#lines), [conditions](#conditions), [needs](#needs), [ways](#ways), [emergencies](#emergencies)
-- [`quest_costs.json`](#quest_costsjson)
+- [`quest_costs.toml`](#quest_coststoml)
 - [`clues.json`](#cluesjson)
 - [`hunting_circuits.json`](#hunting_circuitsjson)
 - [Where the numbers come from](#where-the-numbers-come-from)
@@ -44,7 +44,7 @@ An errand that has set out is finished. Only a higher emergency interrupts it. A
 
 ## Change something and see
 
-Work on a copy of the repository, or undo with `git checkout assets`. The files are read when the program starts, so restart the game after a change. A slip in the tree stops the program with an error that names the place, such as `buy_weapons: Way.__init__() got an unexpected keyword argument 'buyz'`.
+Work on a copy of the repository, or undo with `git checkout assets`. The files are read when the program starts, so restart the game after a change. A slip in the tree or the prices stops the program with an error that names the place, such as `buy_weapons: Way.__init__() got an unexpected keyword argument 'buyz'`.
 
 **See the plan on paper.** This plays a whole game in a few seconds, without the real game, and prints each errand:
 
@@ -64,7 +64,7 @@ Three changes to try, each on its own:
 |---|---|
 | In `quest_tree.toml`, in the needs of `enter_castle`, move `"outfitted:weapons"` and `"outfitted:armour"` to just before `"mark:kings"` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
 | In `quest_tree.toml`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
-| In `quest_costs.json`, multiply every `turns` under `do` for `raid` and `raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
+| In `quest_costs.toml`, multiply every `turns` of `errands.raid` and `errands.raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
 **The game on paper tests choices, not fights.** Its wins and losses are rolled from rough guesses. To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
 
@@ -178,7 +178,7 @@ yields = ["food", "rations"]
 |---|---|
 | `label`, `short` | Its words, as for a need |
 | `does` | The job of the hands that carries it out. [All the jobs](#jobs) are below; a new one needs code. |
-| `cost` | Its row in [`quest_costs.json`](#quest_costsjson) |
+| `cost` | Its row in [`quest_costs.toml`](#quest_coststoml) |
 | `yields` | The needs it meets |
 
 **Where it goes:**
@@ -330,59 +330,43 @@ The names ending in `held_in` are for a party in Dawn or the Castle of Death, wh
 | `in_reach` | The party stands within a shot's reach, seen or not. The measure `out_of_reach` reads it. |
 | `on_isle` | No way by land leads to the hunting grounds. The measure `ashore` reads it. |
 
-## `quest_costs.json`
+## `quest_costs.toml`
 
-The price list. Costs are in the game's turns, not in keys pressed: a step is one turn, and so is a whole sale at a counter. A fight's rounds are not counted. The magic of a chest spell is added by the planner, as the turns it takes to come back.
+The price list. Costs are in the game's turns, not in keys pressed: a step is one turn, and so is a whole sale at a counter. A fight's rounds are not counted.
 
-**Level bands.** Most figures are given for four bands: `1-4`, `5-9`, `10-17` and `18-25`. The party's band is that of its second-lowest living member.
+**Level ranges.** Most figures are given for four: `1-4`, `5-9`, `10-17` and `18-25`. The party's level is that of its second-lowest living member.
 
 | Part | What it holds | Who reads it |
 |---|---|---|
-| `note` | How the table was made | Nobody |
-| `bands` | The four bands | The planner |
-| `do` | What one outing costs, by row and band | The planner |
-| `outcome` | What one outing changes, by row and band | The planner, in part |
-| `gold_per_1000_turns` | What a party earns, by band. It turns a price in gold into turns. | The planner |
+| `bands` | The four ranges | The planner |
+| `errands` | What a trip costs and brings: one table for each errand, one line for each range | The planner |
+| `gold_per_1000_turns` | What a party earns, by range. It turns a price in gold into turns. | The planner |
+| `travel` | Extra turns and HP of a journey | The planner |
 | `gates` | Where each map opens on Sosaria, by map number. `sea`: it can't be walked to from the start. | The planner |
-| `travel` | Extra turns and HP of a journey: see below | The planner |
-| `risk`, `ships` | How many outings some figures are from | The scripts |
 | `paper` | Dangers for the game on paper, in 1,000 | `quest_paper.py` only |
 
-**In `do`:**
+A comment over each errand says what it is, and which of its figures were measured and which are guesses. The comments over `travel` and `paper` do the same.
 
-| Field | Meaning |
-|---|---|
-| `turns` | Turns of one outing at its place. The walk there is added from the map. |
-| `packed` | On the long visits: the turns their food is packed for, on Sosaria and off it. A turn off Sosaria, or a round of a fight, eats a quarter as much. They are more than most visits take. |
-| `n` | How many outings it was measured from |
-| `guess` | `true` if there were too few to measure |
-| `from` | Which games it was measured in, if not Autoplay 1.0's recordings |
-
-Only `turns` and `packed` change what the party does. A raid is the exception: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to this row.
-
-**In `outcome`**, for one outing:
+**On an errand's line:**
 
 | Field | Meaning | The planner reads it |
 |---|---|---|
-| `gold` | Gold gained or spent | Yes |
+| `turns` | Turns of one trip, once there. The walk is added from the map. The magic of a chest spell is added too, as the turns it takes to come back. | Yes |
+| `counted` | How many trips `turns` was measured from. With fewer than 10 it is a guess. | No |
+| `packed` | For long visits: the turns their food is packed for, on Sosaria and off it. A turn off Sosaria, or a round of a fight, eats a quarter as much. They are more than most visits take. | Yes |
+| `gold` | Gold gained, or spent if below 0 | Yes |
 | `exp` | Experience a member, 100 to a level | Yes |
-| `healed` | Healing, in hundredths of a member's HP, all members together | Yes |
-| `ship` | Outings in 1,000 that leave the party a ship | Yes |
+| `healed` | Healing, in percent of one member's HP, all members together | Yes |
+| `ship` | Trips in 1,000 that leave the party a ship | Yes |
 | `food` | Food used by all four | For shopping trips |
 | `hp` | HP change of all four | No, only the game on paper |
-| `poisoned`, `died` | Outings in 1,000 where someone was poisoned or died | No, only the game on paper |
+| `poisoned`, `died` | Trips in 1,000 where someone was poisoned or died | No, only the game on paper |
 
-**In `travel`:**
+A figure left out is 0. The rests have no `turns`: how long they take is the game's rule. A raid is priced by its line only in part: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to these.
 
-| Field | Now | Meaning |
-|---|---|---|
-| `sea` | 100 | Turns added for a place across the sea |
-| `level` | 20 | Turns for each dungeon level, where the way down is not known |
-| `whirlpool` | 500 | Turns added to a trip to Ambrosia, for finding the whirlpool at sea |
-| `way_out` | 1800 | Turns added from inside Ambrosia, while no way out is known |
-| `fight_hp` | 13 to 157 | HP a fight takes from the party, for dungeon levels 1 to 8 |
+**A slip is refused.** An unknown name, a missing range of levels or a missing `turns` stops the program with an error that says where. So does an errand the quest tree asks for and this file lacks.
 
-**This file is written by a script.** `scripts/quest_costs.py` makes it from recorded games, so what you change by hand is lost when someone runs that. To compare it with your own games, use `scripts/ap2_measures.py`.
+**A script writes this file.** The game only reads it. `scripts/quest_costs.py` makes it anew from recorded games, comments included, so what you changed by hand is gone if you put the script's file in its place. To compare the prices with your own games, use `scripts/ap2_measures.py`.
 
 ## `clues.json`
 
@@ -424,7 +408,7 @@ What the party has found out in a game is not in any of these. It is saved with 
 
 Some were measured in recorded games, some were carried over from Autoplay 1.0, some were chosen by the author, and some are plain guesses. [`docs/analysis/ap2-tunables.md`](analysis/ap2-tunables.md) says which is which, setting by setting, and what would measure it. A few to know about:
 
-- **Measured:** the `turns` without `guess`, and `fight_hp`.
+- **Measured:** the `turns` with a `counted` of 10 or more, and `fight_hp`.
 - **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for Ambrosia.
 - **Guesses:** `starving`, `fed`, `top_levels`, `share_gain`, `taster_pct`, `sea` and `level`. These are good ones to try changing.
 

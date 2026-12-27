@@ -229,5 +229,5 @@ put the planner back on the guessed table until it has the pieces those
 figures need: food against a plan's length, getting well when poor and
 hurt, "pinned", the risk of death, and outfitting. The rows above stay in
 `scripts/quest_costs.py` (`OPENING`); `quest_costs.py --apply` prints the
-table with them in, but `assets/data/quest_costs.json` holds the guesses
+table with them in, but `assets/data/quest_costs.toml` holds the guesses
 of b0e3ba6, and the game on paper takes its own risks again.

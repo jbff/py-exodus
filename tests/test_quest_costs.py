@@ -1,5 +1,4 @@
 import importlib.util
-import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -78,12 +77,53 @@ def test_a_hunt_outing_is_capped_at_300_steps(table):
 
 
 def test_a_guess_is_marked_and_a_measure_has_ten_samples():
-    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
-    rows = [(k, b, row) for k, bands in data["do"].items() for b, row in bands.items()]
-    assert rows
-    for key, band, row in rows:
-        assert bool(row.get("guess")) == (row["n"] < 10), (key, band)
-    assert not any(r.get("guess") for k, b, r in rows if k == "hunt" and b == "1-4")
+    """In the file: a guess is one from fewer than ten trips, and its line says so."""
+    lines = [li for li in costs.DEFAULT_PATH.read_text(encoding="utf-8").splitlines() if "counted = " in li and li[0] == '"']
+    few = [int(li.split("counted = ")[1].split(",")[0].split("}")[0]) < 10 for li in lines]
+    assert any(few) and not all(few)
+    assert few == [li.endswith("# turns: a guess") for li in lines]
+    assert costs.read()["errands"]["hunt"]["1-4"]["counted"] >= 10
+
+
+def _slip(tmp_path, old, new):
+    text = costs.DEFAULT_PATH.read_text(encoding="utf-8")
+    assert old in text
+    path = tmp_path / "costs.toml"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+    return path
+
+
+@pytest.mark.parametrize("old, new, said", [
+    ("[errands.raid]\n\"1-4\"", "[errands.raid]\n\"1-5\"", "raid: unknown name '1-5'"),
+    ("[errands.raid]\n\"1-4\"   = { turns", "[errands.raid]\n\"1-4\"   = { tunrs", "raid at 1-4: unknown name 'tunrs'"),
+    ("[errands.raid]\n\"1-4\"   = { turns = 394,", "[errands.raid]\n\"1-4\"   = {", "raid at 1-4: 'turns' is missing"),
+    ("packed = [0, 368], ", "", "raid_short at 1-4: 'packed' is missing"),
+    ("[errands.raid]\n\"1-4\"", "[errands.raid]\n#", "raid: '1-4' is missing"),
+    ("\nsea = 100", "\nsee = 100", "travel: unknown name 'see'"),
+    ("\nsea = 100", "", "travel: 'sea' is missing"),
+    ("[travel]", "[travle]", "its top: unknown name 'travle'"),
+    ("\"1-4\"   = 678", "", "gold_per_1000_turns: '1-4' is missing"),
+    ("x = 45, ", "", "gate 1: 'x' is missing"),
+    ("risky = [\"ambrosia\"", "risky = [\"ambrosai\"", "risky: unknown name 'ambrosai'"),
+])
+def test_a_slip_in_the_file_is_refused(tmp_path, old, new, said):
+    with pytest.raises(ValueError, match=said):
+        costs.load(_slip(tmp_path, old, new))
+
+
+@pytest.mark.parametrize("key, said", [("raid", "raid: unknown row"), ("here", "town: unknown row"), ("rest", "rest: unknown row")])
+def test_an_errand_whose_name_is_misspelt_is_refused_by_the_tree(tmp_path, monkeypatch, key, said):
+    path = _slip(tmp_path, f"[errands.{key}]", f"[errands.{key}x]")
+    if key == "raid":
+        path = _slip_more(path, '"raid", "raid_short"', '"raid_short"')
+    monkeypatch.setattr(costs, "DEFAULT_PATH", path)
+    with pytest.raises(ValueError, match=said):
+        tree.load()
+
+
+def _slip_more(path, old, new):
+    path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+    return path
 
 
 def test_gate_takes_a_spot_inside_a_town_to_the_towns_place_on_sosaria(table, assets):
@@ -209,37 +249,24 @@ def test_experience_is_earned_in_the_fights_not_in_town(table):
 
 
 def test_poisoned_and_died_are_outings_in_a_thousand_and_small_risks_show():
-    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
-    assert "outings in 1000" in data["note"]
-    deaths = [data["outcome"][k][b]["died"] for k in ("hunt", "raid", "mark") for b in data["bands"]]
+    errands = costs.read()["errands"]
+    deaths = [row.get("died", 0) for k in ("hunt", "raid", "mark") for row in errands[k].values()]
     assert any(0 < d < 10 for d in deaths)  # a risk of a few in a thousand would round to 0 per 100
     assert max(deaths) < 100
 
 
-def test_the_figures_from_its_own_games_are_marked():
-    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
-    for key in ("talk", "explore_dungeon", "explore", "raid"):
-        assert data["do"][key]["5-9"]["from"] == "ap2 games", key
-        assert data["do"][key]["5-9"]["n"] >= 10, key
-    # and from scripts/costs_below.py the short raid's, the rod of Kings', and a guess for the depths;
-    # from scripts/costs_towns.py the long visits'
-    below, visits = {"mark_kings", "raid_short", "explore_depths"}, {"talk_locked", "dawn"}
-    assert set(data["risk"]) == {"hunt", "raid", "mark"} | below | visits
-    assert data["risk"]["hunt"]["1-4"]["n"] >= 10
-
-
-def test_digging_is_measured():
-    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
-    assert not data["do"]["dig"]["5-9"].get("guess")
+def test_the_common_errands_are_measured():
+    errands = costs.read()["errands"]
+    for key in ("talk", "explore_dungeon", "explore", "raid", "dig"):
+        assert errands[key]["5-9"]["counted"] >= 10, key
 
 
 def test_the_file_is_the_one_the_script_reads_for_gates_and_prices(table):
     spec = importlib.util.spec_from_file_location("quest_costs_script", SCRIPT)
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
-    data = json.loads(costs.DEFAULT_PATH.read_text(encoding="utf-8"))
+    data = costs.read()
     assert data["gates"] == script.gates()
-    assert "prices" not in data  # entities/upkeep.py reads them from the shops
 
 
 def _portals(assets):

@@ -22,28 +22,23 @@ from __future__ import annotations
 
 LONG_VISITS: dict[str, dict[str, dict[str, int]]] = {
     "talk_locked": {
-        "5-9": {"n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
-        "10-17": {"n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
-        "18-25": {"n": 20, "gold": -100, "food": -110, "hp": 0, "died": 0},
+        "5-9": {"gold": -100, "food": -110, "hp": 0, "died": 0},
+        "10-17": {"gold": -100, "food": -110, "hp": 0, "died": 0},
+        "18-25": {"gold": -100, "food": -110, "hp": 0, "died": 0},
     },
     "dawn": {
-        "10-17": {"n": 10, "gold": 0, "food": -84, "hp": -42, "died": 0},
-        "18-25": {"n": 10, "gold": 0, "food": -84, "hp": -34, "died": 0},
+        "10-17": {"gold": 0, "food": -84, "hp": -42, "died": 0},
+        "18-25": {"gold": 0, "food": -84, "hp": -34, "died": 0},
     },
 }
-_OUTCOME = ("gold", "food", "hp", "died")
 
 
-def towns(data: dict, least: int) -> dict:
-    """The table with LONG_VISITS in. A band with fewer than ``least`` visits, or
-    none, takes the row of the nearest measured band and is marked a guess."""
+def towns(data: dict) -> dict:
+    """The table with LONG_VISITS in. A band with no visits takes the row of
+    the nearest measured band, a guess."""
     labels = data["bands"]
     for key, rows in LONG_VISITS.items():
         for i, label in enumerate(labels):
             near = min(rows, key=lambda other: (abs(labels.index(other) - i), labels.index(other)))
-            row, n = rows[near], rows.get(label, {"n": 0})["n"]
-            guess = {"guess": True} if n < least else {}
-            brings = {f: row[f] for f in _OUTCOME}
-            data["outcome"].setdefault(key, {})[label] = {"exp": 0, "healed": 0, "poisoned": 0, "ship": 0, **brings}
-            data["risk"].setdefault(key, {})[label] = {"n": n, **guess}
+            data["errands"].setdefault(key, {}).setdefault(label, {}).update(rows[near])
     return data

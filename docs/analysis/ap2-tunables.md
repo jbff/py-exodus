@@ -62,7 +62,7 @@ The values are not kept up to date here: the script reads them where they live
 | `two_bribes`, `six_bribes` | 2, 6 | trials, 2026-12-22 | gold used there | new |
 | the last resort's `stakes` (`lost_game`) | - | the risk rule | how often they are taken, and die | new |
 
-## The cost table (`assets/data/quest_costs.json`)
+## The cost table (`assets/data/quest_costs.toml`)
 
 By band of levels. The old autoplay's games gave most of it, and those play
 otherwise than Autoplay 2.0; the script sets every row beside what the new

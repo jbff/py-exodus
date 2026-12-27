@@ -1,8 +1,6 @@
-"""The figures of the cost table that no recording gives, and its keys and
-notes. For ``scripts/quest_costs.py``; not run on its own."""
+"""The figures of the cost table that no recording gives, and its keys.
+For ``scripts/quest_costs.py``; not run on its own."""
 from __future__ import annotations
-
-import json
 
 import costs_below
 import costs_games
@@ -10,7 +8,7 @@ from costs_recordings import BANDS
 
 from py_exodus.combat.magic import PRAYER_HEALS, healing_spells
 from py_exodus.constants import MAX_PARTY_MEMBERS
-from py_exodus.quest.costs import DEFAULT_PATH
+from py_exodus.quest import costs
 
 MIN_SAMPLES = 10
 #: By sea a guess: the turns the wind takes on a voyage of some 70 squares,
@@ -20,22 +18,17 @@ MIN_SAMPLES = 10
 #: ``fight_hp``: by dungeon level, what a fight there takes from the party in
 #: hit points: 100 fights on each, a party of level 9 at full health
 #: (scripts/fights_below.py, 2026-12-21). At levels 5 to 20 the same within a half.
-#: ``whirlpool``: turns of searching the sea for it, the median as every other
-#: figure (40 trials from Britain's bay, 2026-12-21; the longest took 1,229). A
-#: party that runs short of food on a long one eats and goes back. The figures are
-#: written in the table alone: change them there.
-TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
+#: ``whirlpool``: turns of searching the sea for it. Not the median, 170, but
+#: what some 85 to 90 in 100 of 400 searches keep within (user, 2026-12-22). The
+#: figures are written in the table alone: change them there.
+TRAVEL = costs.read()["travel"]
 
-#: Plain estimates, in turns, for what the recordings do not say: searching,
-#: capturing and the rest are not outings the walkthrough makes.
-ESTIMATES = {
-    "step": 1, "hunt": 150,
-}
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an
 #: outcome (what may happen meanwhile), and no steps.
 RESTS = ("rest", "rest_heal")
-ESTIMATES |= {key: tuple(turns for turns, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
+#: The turns by band, for what the recordings do not say.
+ESTIMATES = {key: tuple(turns for turns, _n in bands.values()) for key, bands in costs_games.OUTINGS.items()}
 #: The healer the table assumes, by band: their magic, and a member's HP.
 _HEALER = ((25, 300), (25, 750), (60, 1400), (99, 2200))
 
@@ -100,14 +93,6 @@ OPENING = {
 #: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
 #: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
 PAPER = {
-    "note": "Guesses for the game on paper (py_exodus/quest/sim.py); the planner never reads them. All are "
-    "in 1000. hurt and died, by band: risky outings in which one member is left with a quarter of the HP or "
-    "much less, or dies; died is the least, where the outcome above says less. In 60 recorded walkthrough games "
-    "(2026-12-09) someone fell below a quarter in 0 to 31 outings in 1000, and died in 0 to 2. road: the same "
-    "for 100 steps of walking (recorded: 0 to 2, and 0 to 0.5). weakened: times as likely with someone dead. follows: each of the others "
-    "dies with the first. fails: tries that come to nothing (talk: one person not reached; explore: that part of "
-    "Sosaria not looked over). castle: the "
-    "last visit, besides its fails, which drive the party back.",
     "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short",
               "explore_dungeon", "explore_depths"],
     "hurt": [10, 10, 30, 30],
@@ -124,59 +109,7 @@ PAPER = {
 }
 KEYS = tuple(sorted({*ESTIMATES, *RESTS}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")
-NOTE = (
-    "Autoplay 2.0's cost table (py_exodus/quest/costs.py), written by "
-    "scripts/quest_costs.py from the 2026-12-15 walkthrough set (100 games) "
-    "and two sets of discovery games (200). Costs are the game's turns. do: the median "
-    "turns of one outing by level band (the second-lowest living member's), n "
-    "the outings measured; a band with fewer than 10 takes the nearest band's "
-    "figure, or a plain estimate where the recordings say nothing, and is "
-    "marked guess; from: discovery marks a figure measured in discovery games "
-    "(for the keys only they show, and in band 1-4 where the walkthrough has under 10). "
-    "raid_short: the raids that set out for levels 1 to 3 only, which count as raids too; "
-    "outcome: the median change in gold, food (all four members) and hp per "
-    "outing; exp a member's mean points per outing, 100 a level, the levels "
-    "of each stretch between two gains shared among the fights in it and "
-    "credited to the outing each was fought in (raid, mark, mark_kings, hunt, explore, "
-    "explore_dungeon, and the fight itself; towns and the rest get 0); "
-    "healed what one brings to a party that is there to be healed, in "
-    "hundredths of a member's HP summed over the members, worked out from the "
-    "game's rules (HEALED in the script); "
-    "poisoned and died are outings in 1000 in which someone was newly "
-    "poisoned or died, for hunt, raid and mark taken from discovery games "
-    "(risk: how many outings that is, by band). gold_per_1000_turns: the best "
-    "a raid or hunt earned in the band, in Autoplay 2.0's own games. gates: where a map opens on Sosaria; sea: no walk "
-    "there from the start, so a ship or a moongate. travel: way_out is the steps added for a place on Sosaria "
-    "from inside Ambrosia while the hands know no way to its way out, the middle of the 8 such visits in 200 "
-    "discovery games of Autoplay 2.0 from which the party came home, landing to leaving (1,498 to 1,997 turns; "
-    "two more never left); the steps added "
-    "for a place by sea and, where the way below ground is not known (on paper, or in "
-    "a dungeon not yet seen), for each dungeon level; where it is, the planner counts "
-    "the hands' own way in place of that, and its fights: fight_hp, by dungeon level, is "
-    "the hit points one takes from the party (scripts/fights_below.py). from: ap2 games marks what its outings took in 600 whole games of its own, "
-    "by band, with what a hunt brings, the gold of a raid, a long one's experience, and the best rate of gold (scripts/costs_games.py); "
-    "packed: the turns on Sosaria and off it that the food for a visit is packed for, the 90th percentile's, not the median's. "
-    "What the trips to the Marks do to the party, and what else a short raid brings, is measured in band "
-    "5-9 in its real games, with the dungeon day's party, or in the day's "
-    "trials, and a guess from there in the other bands (scripts/costs_below.py); "
-    "what such a row brings is marked in risk, with how many outings it is from. "
-    "mark is the trips to the rods of the depths, mark_kings the one to the rod of "
-    "Kings: the steps they take beyond the way in, which is counted apart, as a "
-    "fountain's are. A raid's and an exploration's are the whole visit's. explore_depths, the "
-    "levels below a dungeon's top, is all the visits to one dungeon together. Its turns are measured, in the games of discovery "
-    "that were won: the median of 1,587 dungeons, one figure for every band, so it is marked guess only in the bands where none "
-    "was begun. What it does to the party is not measured: it is the old autoplay's trips to the rods of the depths, a guess in "
-    "every band. "
-    "What the trip behind a town's locked doors (talk_locked, all its visits together) "
-    "and the one to Dawn do to the party was played by Autoplay 2.0 from the place's own square (scripts/costs_towns.py). "
-    "gate and explore_gate are written from the moons' rule (world/moons), a guess in every band: "
-    "the turns a gate stands open, three phases, and half a round of the moons. "
-    "ship: of 1000 outings, how many leave a ship the party can "
-    "walk to and board: a hunt's from the 122 pirates fought in 48 real games of Autoplay 2.0, with ships saying how many "
-    "fights that is by band (at levels 1-4 measured, with a guess in it: that a hunt's turns bring as "
-    "many pirates as any others; past them the same rate, a guess) (scripts/costs_ships.py)."
-)
-OPENING_NOTE = (
-    " from: opening marks a row measured in Autoplay 2.0's own games at "
-    "levels 1-4 (OPENING in the script)."
-)
+OPENING_NOTE = """\
+This is not the table that is played with. In it the errands of OPENING (scripts/costs_figures.py)
+have, at levels 1-4, what was measured in Autoplay 2.0's own opening games (seeds 0-99).
+"""

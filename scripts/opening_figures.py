@@ -123,7 +123,7 @@ BY_ERRAND = ("light_torch", "leave", "fountain", "mark_kings", "mark")
 def below(games: list) -> dict[str, dict]:
     """The rows of the trips below ground, by cost key and level band."""
     ways, costs = tree.load().ways, cost_table.load()
-    bands = json.loads(cost_table.DEFAULT_PATH.read_text(encoding="utf-8"))["bands"]
+    bands = cost_table.read()["bands"]
     by: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for g in games:
         for v in g.visits:

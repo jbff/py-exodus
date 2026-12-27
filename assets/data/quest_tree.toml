@@ -382,7 +382,7 @@ spot = "lord_british"
 needs = ["mark:kings", "experience"]
 yields = ["top_level"]
 
-# A need met over several outings is "counted" by a column of the outcomes in quest_costs.json.
+# A need met over several outings is "counted" by a figure of the lines in quest_costs.toml.
 # "piece" is how much of it makes one unit of the test: here, the experience a level takes.
 [needs.experience]
 label = "experience"

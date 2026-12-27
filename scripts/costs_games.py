@@ -9,7 +9,7 @@ median, by level band, with how many outings it is from. A turn is what the
 party's MOVES counts, on Sosaria and off it, and a fight counts none. It is
 not the keys: a sale takes 15 keys and one turn. The way out of a place is in
 them. A band nobody was counted in has a figure near its neighbours', and like
-every row from fewer than MIN_SAMPLES outings it is marked a guess.
+every row from fewer than MIN_SAMPLES outings it is a guess.
 
 All of it is read from 600 games at 4a43f096 (2026-12-26: 100 seeds each of
 three kinds of party, in walkthrough and discovery). ``explore_depths``, the
@@ -93,18 +93,14 @@ BRINGS = {
 GOLD_RATE = {"1-4": 678, "5-9": 2969, "10-17": 4748, "18-25": 4776}
 
 
-def games(data: dict, least: int) -> dict:
-    """The table with OUTINGS, PACKED, BRINGS and GOLD_RATE in; a figure from fewer than
-    ``least`` outings is marked a guess."""
+def games(data: dict) -> dict:
+    """The table with OUTINGS, PACKED, BRINGS and GOLD_RATE in."""
     for key, bands in OUTINGS.items():
         for label, (turns, n) in bands.items():
-            guess = {"guess": True} if n < least else {}
             packed = {"packed": list(PACKED[key][label])} if key in PACKED else {}
-            data["do"].setdefault(key, {})[label] = {"turns": turns, **packed, "n": n, "from": "ap2 games", **guess}
+            data["errands"].setdefault(key, {}).setdefault(label, {}).update({"turns": turns, "counted": n, **packed})
     for key, bands in BRINGS.items():
         for label, brings in bands.items():
-            data["outcome"][key][label].update(brings)
-            if "died" in brings:
-                data["risk"][key][label] = {"n": OUTINGS[key][label][1]}
+            data["errands"][key][label].update(brings)
     data["gold_per_1000_turns"] = dict(GOLD_RATE)
     return data

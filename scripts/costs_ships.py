@@ -2,7 +2,7 @@
 
 Not run on its own. ``scripts/quest_costs.py`` puts it in the table the
 planner and the game on paper read (``--below``, and every time it
-measures), as the column ``ship`` of the outcomes: of 1000 outings, how many
+measures), as the figure ``ship`` of the hunt: of 1000 outings, how many
 leave a frigate the party can walk to and step onto.
 
 Measured on 2026-12-21 in 48 real games of Autoplay 2.0 (seeds 0-47 at
@@ -19,16 +19,10 @@ for a turn; and, past level 4, that they come as often as below it.
 from __future__ import annotations
 
 TURNS, BOARDED = 376_857, 119
-FIGHTS = {"1-4": 118, "5-9": 4}  # by band; none in the others
 
 
-def ships(data: dict, least: int) -> dict:
-    """The table with the column in every row, and in ``ships`` how many
-    fights each band's figure is from: with fewer than ``least``, a guess."""
-    for key, rows in data["outcome"].items():
-        for label, row in rows.items():
-            hunted = round(1000 * data["do"]["hunt"][label]["turns"] * BOARDED / TURNS)
-            row["ship"] = hunted if key == "hunt" else 0
-    counts = {label: FIGHTS.get(label, 0) for label in data["bands"]}
-    data["ships"] = {label: {"n": n, **({"guess": True} if n < least else {})} for label, n in counts.items()}
+def ships(data: dict) -> dict:
+    """The table with the figure in the hunt's rows."""
+    for row in data["errands"]["hunt"].values():
+        row["ship"] = round(1000 * row["turns"] * BOARDED / TURNS)
     return data

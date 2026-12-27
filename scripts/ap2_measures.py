@@ -7,7 +7,7 @@ value beside the setting as it stands.
     uv run python scripts/ap2_measures.py traces/ap2-walk --seeds 0-49
 
 Reads the files of ``ap2_batch.py play`` and changes nothing. The settings
-are read where they live (quest_tree.toml, quest_costs.json, the planner), so
+are read where they live (quest_tree.toml, quest_costs.toml, the planner), so
 the left side is always today's. docs/analysis/ap2-tunables.md lists every
 setting, where its number came from, and which of these measures it.
 
@@ -130,7 +130,7 @@ def table(title: str, head: tuple[str, ...], rows: list[tuple]) -> list[str]:
 
 
 def costs(g: Games) -> list[str]:
-    """quest_costs.json, row by row: the median turns of the outings that
+    """quest_costs.toml, row by row: the median turns of the outings that
     were done, and what an outing did to the party, whatever its end."""
     by: dict[tuple[str, int], list[dict]] = defaultdict(list)
     for v in g.rows["visit"]:
@@ -167,8 +167,8 @@ def costs(g: Games) -> list[str]:
                 gold, took = (paid[k][i] + sum(o.get(f, 0) for o in chests) for i, f in enumerate(("gold", "turns")))
                 rates.append((f"hunt and the chests of Sosaria, to level {COSTS.uppers[band]}", now, f"{1000 * gold / max(1, took):,.0f}", "-", n))
     return [
-        *table("Turns of an outing, at its place (quest_costs.json do)", ("row", "now", "measured", "p90", "n", ""), turns),
-        *table("What an outing does: now / measured (quest_costs.json outcome; medians, exp a mean)",
+        *table("Turns of an outing, at its place (quest_costs.toml, turns)", ("row", "now", "measured", "p90", "n", ""), turns),
+        *table("What an outing does: now / measured (quest_costs.toml; medians, exp a mean)",
                ("row", *FIELDS, "poisoned in 1000", "died in 1000", "n"), brings),
         *table("Gold and experience a 1000 turns (gold_per_1000_turns: the best a raid or a hunt pays; raids: from the door in)",
                ("row", "gold now", "gold", "exp a member", "n"), rates),
@@ -205,7 +205,7 @@ def travel(g: Games) -> list[str]:
     for z, lost in sorted(below.items()):
         now, mean = COSTS.fight_hp[z], statistics.mean(lost)
         rows.append((f"HP a fight takes, dungeon level {z + 1}", now, f"{mean:,.0f} {off(now, mean, len(lost))}", len(lost)))
-    return table("Travel (quest_costs.json travel)", ("what", "now", "measured", "n"), rows)
+    return table("Travel (quest_costs.toml, travel)", ("what", "now", "measured", "n"), rows)
 
 
 def _by_game(rows: Iterable[dict]) -> dict[str, list[dict]]:
