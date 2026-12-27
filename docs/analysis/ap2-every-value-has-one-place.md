@@ -138,7 +138,6 @@
 | Where the Exotics are dug up | `special_commands.DIGS`; which is whose, by `quest/view.EXOTIC_KINDS`: `quest/book.DIG_SITES` | do_dig, quest/book (the kinds of spot), quest/fill, quest/sim |
 | What the walk to a place costs beyond the squares: the sea, a level below ground, a fight there, the search for the whirlpool | quest_costs.json "travel" | quest/costs (Costs.sea, per_level, fight_hp, whirlpool: the price of a trip, and the food it packs); scripts/costs_figures.TRAVEL reads them from the table and `quest_costs.py` writes them back |
 | How often a hunt leaves a ship | scripts/costs_ships.py (`TURNS`, `BOARDED`: 48 real games) | quest_costs.json, the outcomes' column "ship" (`quest_costs.py --below` puts it in); quest/planner (the need "ship" is counted by it), quest/sim (`_hunt`) |
-| A way closed on purpose, whatever the party has | `quest/tree.NOWHERE` (as a way's near) | player/orders (the ways the hands have no job for) |
 | The square of Yew the prayer is answered on (the Circle of Light) | `special_commands.PRAY_SQUARE` | do_pray, quest/fill (the circle) |
 | Where the whirlpool starts | `world/whirlpool.Whirlpool` (x, y) | the game, quest/fill (the whirlpool), and through it scripts/quest_costs (Ambrosia's gate) |
 | The loop the hands sail to find the whirlpool: eight waypoints on the west edge (x = 2) and the south edge (y = 62) | `world/grounds.WHIRLPOOL_LOOP` (not one of the hunting circuits) | hands/sea_jobs (`to_the_whirlpool`, which walks it by field_jobs `leg_of`, as the hunt walks its circuit) |
@@ -153,7 +152,7 @@
 | The short way round Sosaria | `constants.sosaria_offset`, `sosaria_steps` | world/grounds (the nearest circuit), quest/costs (travel), quest/sim (`_toward`), hands/sea_jobs (the nearest waypoint), hands/gates (`note`: who was carried off) |
 | A member's status in words: "good", "poisoned", "dead", "ashes" | `entities/upkeep.STATUS_WORDS` | hands/eyes (Member.status), quest/view (`_status`), entities/upkeep (`fee`) |
 | The kinds of spot the book keeps | `quest/book.SPOT_KINDS`, `GROUND`, `TOWN` | quest/tree_check, quest/sim, quest/fill (SPOT_KINDS); quest/fill, quest/planner, player/player (GROUND); quest/planner (TOWN) |
-| What the hands can do, and so what is closed to the planner | `hands/jobs.JOBS` | player/orders (`opened`: every way whose routine has no job), hands/jobs |
+| What the hands can do | `hands/jobs.JOBS` | quest/tree_check (a way that does anything else is refused), hands/jobs |
 | No light lasts on a strange wind | `hands/levels.Levels` (windy) | hands/dungeon_jobs (ignite, where a level is looked at from), hands/below (the price of a step onto one), player/view (dark) |
 | The party's keys and its gold, the dead's included; the phase the two moons show | `hands/eyes.Sight` (keys, gold, phase) | the hands' jobs, hands/go, hands/gates, player/view, player/trips |
 | The towns' maps | data/maps.json (map type "city") | hands/chart (`_holds`), quest/sim (who can be spoken to, but in the Castle of Death and Dawn). tests/test_hands_route TOWNS (less Ambrosia). scripts/costs_recordings TOWNS takes the range of map ids from Lord British's castle to Fawn instead (left for round B: the two sets differ by Ambrosia) |

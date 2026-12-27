@@ -255,10 +255,13 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
 
 
 def test_an_emergencys_own_way_is_open_only_with_its_pack_met(p, full):
-    """Shut in, with no gold for a bribe and too hurt to fight: nobody goes
-    off to heal or to earn first. It waits."""
-    e = p.now(view(hp=(40,) * 4, gold=0, signals=frozenset({"shut_in"})), full)
-    assert (e.way, e.emergency, ways(p)) == ("wait", "shut_in", ["wait"])
+    """Shut in, with no gold for a bribe: nobody goes off to earn it for that."""
+    v = view(gold=0, signals=frozenset({"shut_in"}))
+    e = p.now(v, full)
+    assert e.emergency != "shut_in" and "bribe" not in ways(p)
+    rich = replace(v, gold=100, members=(replace(v.members[0], gold=100), *v.members[1:]))
+    e = p.now(rich, full)
+    assert (e.way, e.emergency, ways(p)[-1]) == ("bribe", "shut_in", "bribe")
 
 
 def test_the_planner_never_goes_to_dawn_to_shop(full):
@@ -2302,16 +2305,14 @@ def test_the_poisoned_need_ten_points_less(p, t, full):
         assert measure(v, t.needs["not_dying"].test) != near, percent
 
 
-@pytest.mark.parametrize("purses, way", (((100, 0, 0, 0), "bribe"), ((99, 99, 99, 99), "wait"), ((20, 500, 20, 20), "wait")))
-def test_a_bribe_comes_out_of_one_living_purse(p, t, c, full, purses, way):
+@pytest.mark.parametrize("purses, bribed", (((100, 0, 0, 0), True), ((99, 99, 99, 99), False), ((20, 500, 20, 20), False)))
+def test_a_bribe_comes_out_of_one_living_purse(p, t, c, full, purses, bribed):
     """Gold on the dead is no help: in the time it takes to collect it, the
     guards had killed all ten parties."""
     v = everyone(view(dead=(1,), gold=sum(purses), signals=frozenset({"shut_in"})), armed=True, armoured=True)
     v = replace(v, members=tuple(replace(m, gold=g) for m, g in zip(v.members, purses)))
-    assert p.now(v, full).way == "wait"
-    p.over("failed", v, full, 0)
     e = p.now(v, full)
-    assert (e.way == "bribe") == (way == "bribe"), e
+    assert (e.way == "bribe") == bribed, e
 
 
 # --- saying why ----------------------------------------------------------------------------

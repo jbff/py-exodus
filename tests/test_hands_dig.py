@@ -10,7 +10,7 @@ from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
-from py_exodus.player.orders import opened, order_for
+from py_exodus.player.orders import order_for
 from py_exodus.player.player import Player
 from py_exodus.quest import tree
 from py_exodus.quest.book import DIG_SITES
@@ -142,7 +142,7 @@ def test_a_fight_between_two_digs(play, full):
 
 
 def test_the_order_names_the_piece_and_its_site():
-    t, book = opened(tree.load()), everything()
+    t, book = tree.load(), everything()
     for piece in EXOTIC_KINDS:
         way = t.ways[f"dig_{piece}"]
         assert way.near is None and way.does == "dig"  # open to the planner
@@ -245,7 +245,7 @@ def test_no_dig_before_the_clue():
     party = everyone(view(levels=(9,) * 4, ship=True), armed=True, armoured=True, marks=frozenset({"kings"}))
     book = Book()
     book.add("isle", Spot(SOSARIA, *SITES["weapon"][1:3]))
-    planner = Planner(opened(tree.load()), costs.load())
+    planner = Planner(tree.load(), costs.load())
     planner.now(party, book)
     assert "dig_isle" not in [e.way for e in planner.errands]
     for fact in tree.load().ways["dig_isle"].knows:

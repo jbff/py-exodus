@@ -22,7 +22,7 @@ from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import ready
 from py_exodus.player import player as player_module
-from py_exodus.player.orders import CLOSED, opened, order_for
+from py_exodus.player.orders import order_for
 from py_exodus.player.player import MAPS, Player
 from py_exodus.player.view import view
 from py_exodus.quest import fill, tree
@@ -94,32 +94,9 @@ def ways(player):
 # --- what the tree may ask of the hands ----------------------------------------
 
 
-def test_every_way_has_a_job_or_is_closed():
-    t = tree.load()
-    does = {w.does for w in t.ways.values()}
-    assert does <= set(JOBS) | CLOSED
-    assert CLOSED <= does  # nothing closed that the tree doesn't have
-
-
-def test_closed_lost_the_dungeon_ways():
-    """Stage 4b: the planner's side knows the dungeon ways, and no job the
-    hands have is closed. Stage 5: nor is any rod. Stage 6: nor is Ambrosia
-    or the Castle, so nothing the quest itself needs is."""
-    t = tree.load()
-    assert not CLOSED & set(JOBS)
-    assert not CLOSED & {"raid", "explore_dungeon", "touch", "drink", "leave", "ignite"}
-    open_now = {i for i, w in opened(t).ways.items() if w.near != -1}
-    assert {"raid", "raid_short", "explore_dungeon", "light_torch", "leave"} <= open_now
-    assert {i for i, w in t.ways.items() if w.does in ("drink", "touch")} <= open_now
-    assert {"ambrosia_stats", "ambrosia_cards", "set_out", "enter_castle"} <= open_now
-
-
-def test_the_closed_ways_are_never_chosen():
-    t = opened(tree.load())
-    planner_tree = tree.load()
-    shut = {i for i, w in planner_tree.ways.items() if w.does in CLOSED or w.near == -1}
-    assert {i for i, w in t.ways.items() if w.near == -1} == shut
-    assert all(w == planner_tree.ways[i] for i, w in t.ways.items() if i not in shut)
+def test_every_way_has_a_job():
+    """The tree refuses one that has none (quest/tree_check)."""
+    assert {w.does for w in tree.load().ways.values()} <= set(JOBS)
 
 
 def test_the_raid_carries_its_depth_into_the_order():

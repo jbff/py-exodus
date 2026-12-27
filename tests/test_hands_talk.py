@@ -18,7 +18,6 @@ from py_exodus.hands.chart import BESIDE, SOSARIA, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
-from py_exodus.player.orders import opened
 from py_exodus.player.pen import Pen
 from py_exodus.player.view import view
 from py_exodus.quest import clues, costs, tree
@@ -458,7 +457,7 @@ def test_the_next_visit_goes_on_where_the_last_ended(assets, full_book, way, map
 
 
 def test_what_the_order_of_a_line_packs_is_the_next_lines_price(full_book):
-    planner = Planner(opened(tree.load()), costs.load())
+    planner = Planner(tree.load(), costs.load())
     for seller, step in (("pub", 10), ("oracle", 100)):
         for price in (step, 2 * step, 3 * step):
             planner._look(View(members=()), full_book)

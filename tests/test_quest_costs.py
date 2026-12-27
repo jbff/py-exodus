@@ -48,7 +48,7 @@ def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
     """A rest has an outcome and no steps: its length is the game's (quest/tree rest_length)."""
     ways = tree.load().ways.values()
     keys, rests = {w.cost for w in ways if not w.rests}, {w.cost for w in ways if w.rests}
-    assert {"sell", "hunt", "raid", "mark", "mark_kings", "explore_depths", "wait", "leave"} <= keys and rests
+    assert {"sell", "hunt", "raid", "mark", "mark_kings", "explore_depths", "leave"} <= keys and rests
     for key in keys | rests:
         for level in BANDS:
             if key in rests:

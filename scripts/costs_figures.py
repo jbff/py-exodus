@@ -29,7 +29,7 @@ TRAVEL = json.loads(DEFAULT_PATH.read_text(encoding="utf-8"))["travel"]
 #: Plain estimates, in turns, for what the recordings do not say: searching,
 #: capturing and the rest are not outings the walkthrough makes.
 ESTIMATES = {
-    "step": 1, "wait": 1, "hunt": 150,
+    "step": 1, "hunt": 150,
 }
 #: The rests: their length, and so what they heal, is the game's (quest/tree
 #: rest_length, from quest/view rest_turns), never the table's. They keep an

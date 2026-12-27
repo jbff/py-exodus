@@ -256,9 +256,8 @@ What a way `does`. Most jobs need a `spot` of the right kind.
 | `set_out` | Goes to the Castle of Death, and in |
 | `explore_castle` | Looks round the castle until its plan is known |
 | `enter_castle` | Puts the Cards in the panels, and wins |
-| `wait`, `fight` | Named in the tree, but not built: a way with one of these is never taken |
 
-A job that is misspelt is not refused. Its way is never taken, like those two.
+A job that is misspelt, or does not exist, stops the program with an error that names the way.
 
 #### Kinds of places
 
@@ -316,8 +315,6 @@ The names ending in `held_in` are for a party in Dawn or the Castle of Death, wh
 | `need` | The need it is met by, with that need's ways |
 | `ways` | Only these ways, and only if they lack nothing |
 | `best` | Only this way, and only while nothing else is cheaper |
-
-Two ways in `shut_in`, `wait` and `fight`, have no job in the hands yet, so they are never taken. Only `bribe` is.
 
 #### Signals
 

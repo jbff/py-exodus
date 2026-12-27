@@ -362,7 +362,7 @@ def test_the_fountains_must_be_near_and_want_a_light(t):
         gates = (t.fountain_near, (Ask("dungeon_open"), *fed, Ask("torch")), lasting)
         assert (t.ways[w].near, t.ways[w].needs, t.ways[w].pack) == gates
     assert t.needs["torch"].ways == ()  # no way to one: the way is closed without
-    assert [w.id for w in t.ways.values() if w.near not in (None, tree.NOWHERE)] == ["fountain", "cure_fountain"]
+    assert [w.id for w in t.ways.values() if w.near is not None] == ["fountain", "cure_fountain"]
 
 
 def test_a_cast_asks_the_spells_real_cost(t):
@@ -449,7 +449,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["under_fire"].need == "hp" and t.ways["end_shooting"].up_to == t.near_death and t.ways["end_shooting"].rests
     # Out of the fire only for the rest it ends in: all that rest packs, but being out of reach, which it sees to.
     assert t.ways["end_shooting"].pack == tuple(a for a in t.ways["rest_near_death"].pack if a != Ask("out_of_reach"))
-    assert by_id["shut_in"].ways == ("wait", "bribe", "fight")
+    assert by_id["shut_in"].ways == ("bribe",)
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
 
@@ -469,7 +469,8 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
         # Where it is held in the party may have to carry on. A gate in sight
         # is let pass by a party not fit or not fed for it: it closes by itself.
         # With no torch left it is "no_light" that sees to the dark.
-        if e.ways and not e.need and e.id not in ("gate", "unlit"):
+        # Shut in with no bribe, the party goes on as it was: people move.
+        if e.ways and not e.need and e.id not in ("gate", "unlit", "shut_in"):
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -815,9 +816,8 @@ def test_the_file_explains_every_name_a_condition_may_use():
 def test_the_data_page_lists_every_job_signal_and_kind_of_place():
     page = (ROOT / "docs" / "autoplay-2-data.md").read_text(encoding="utf-8")
     ways = page[page.index("### Ways\n"):page.index("### Emergencies\n")]
-    does = {w["does"] for w in _file()["ways"].values()}
     kinds = {k for k in SPOT_KINDS if not k.startswith("moongate:")}
-    assert [n for n in sorted(does | JOBS.keys() | kinds) if f"| `{n}`" not in ways and f", `{n}`" not in ways] == []
+    assert [n for n in sorted(JOBS.keys() | kinds) if f"| `{n}`" not in ways and f", `{n}`" not in ways] == []
     assert [s for s in SIGNALS if f"| `{s}` |" not in page[page.index("### Emergencies\n"):]] == []
 
 
@@ -846,6 +846,7 @@ def _set(*keys, value):
         (_set("ways", "raid", "needs", value=["learn at least 5"]), "raid.*learn"),
         (_set("ways", "raid", "pakc", value=[]), "raid.*pakc"),
         (_set("ways", "raid", "cost", value="riad"), "raid.*riad"),
+        (_set("ways", "raid", "does", value="riad"), "raid: unknown job 'riad'"),
         (_set("ways", "grocer", "buys", value=None), "grocer.*buys"),
         (_set("ways", "pay_heal", "buys", value="food"), "pay_heal.*buys"),
         (_set("ways", "pay_heal", "stock", value=5), "pay_heal.*stock"),
@@ -872,7 +873,7 @@ def _set(*keys, value):
         (_set("emergencies", 10, "need", value="ph"), "dying.*ph"),
         (_set("emergencies", 10, "off", value="hp_ptc at least 25 for the living"), "dying.*hp_ptc"),
         (_set("emergencies", 10, "fill", value="hp_ptc at least 70 for the living"), "dying.*hp_ptc"),
-        (_set("emergencies", 0, "ways", value=["wiat"]), "shut_in.*wiat"),
+        (_set("emergencies", 0, "ways", value=["birbe"]), "shut_in.*birbe"),
         (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
         (_set("emergencies", 0, "signal", value=None), "shut_in"),
         (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
@@ -1030,7 +1031,6 @@ def test_a_ship_comes_from_a_hunt_alone(t):
     on hunting. On Ambrosia the walk wins one (hands/sea)."""
     assert t.needs["ship"].ways == ("hunt",) and t.needs["ship_at_hand"].ways == ()
     assert t.needs["ship"].test == t.needs["ship_at_hand"].test
-    assert not any(w.near == tree.NOWHERE for w in t.ways.values())
 
 
 def test_the_quest_goes_to_ambrosia_for_the_cure_first(t):
@@ -1167,17 +1167,6 @@ def test_the_gate_is_the_last_emergency(t):
     gate = t.emergencies[-1]
     assert (gate.signal, gate.ways, gate.need) == ("gate", ("step_through",), None)
     assert t.ways["step_through"].needs == (Ask("hp", t.fit, "living"), Ask("fed_for_gate"))
-
-
-def test_the_new_ways_are_closed_until_their_jobs_are_built():
-    from py_exodus.hands.jobs import JOBS
-    from py_exodus.player.orders import opened
-
-    ways = opened(tree.load()).ways
-    for way in ("step_through", "explore_gate", "dig_isle", "explore_castle"):
-        assert (ways[way].near == tree.NOWHERE) == (ways[way].does not in JOBS), way
-    assert "explore_castle" in JOBS  # stage 7, task 9
-    assert "dig_isle" in JOBS  # built in stage 7, task 8
 
 
 def test_learning_has_the_gates_and_the_isles_last(t):

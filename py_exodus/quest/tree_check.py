@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 from py_exodus.entities.upkeep import LINE_SELLERS
+from py_exodus.hands.jobs import JOBS
 from py_exodus.quest import costs
 from py_exodus.quest.book import SPOT_KINDS
 from py_exodus.quest.clues import FACTS
@@ -93,6 +94,7 @@ def _check_asks(tree: Tree, node: str, asks: Iterable[Ask]) -> None:
 
 
 def _check_way(tree: Tree, way: Way) -> None:
+    _known(way.id, "job", [way.does], JOBS)
     if way.spot is not None:
         _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
     _known(way.id, "need", way.where or (), way.yields)

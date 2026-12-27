@@ -1,5 +1,4 @@
-"""An errand of the planner as an order for the hands, and the ways that
-are closed to the planner for now."""
+"""An errand of the planner as an order for the hands."""
 
 from __future__ import annotations
 
@@ -8,21 +7,11 @@ from dataclasses import replace
 from typing import Any
 
 from py_exodus.entities.character import CARD_SLOTS
-from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues
-from py_exodus.quest import tree as quest_tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.planner import Errand
-from py_exodus.quest.tree import NOWHERE, Tree, Way
-
-#: What the hands can't do yet, by ``does``: every routine the tree names
-#: that has no job among the hands' (hands/jobs.py). Later stages build each.
-#: Ways that do these are closed to the planner.
-CLOSED = frozenset(w.does for w in quest_tree.load().ways.values()) - JOBS.keys()
-# The signal shut_in is set in player/view.py. Of its ways, bribe has a job;
-# wait and fight have none, so they are closed.
-
+from py_exodus.quest.tree import Tree, Way
 
 #: The Time Lord's line, as the clue table has it; and the word to yell, from
 #: the line heard in the Circle of Light.
@@ -60,10 +49,3 @@ def order_for(errand: Errand, way: Way, tree: Tree, book: Book | None = None) ->
         order, starving=tree.starving, spare=spare, prey=way.prey, region=tree.region, taster=tree.taster_pct,
         also=errand.also, **from_the_book(book or Book()),
     )
-
-
-def opened(tree: Tree) -> Tree:
-    """The tree with every way the hands can't do yet closed: no place is
-    near enough for it."""
-    ways = {i: replace(w, near=NOWHERE) if w.does in CLOSED else w for i, w in tree.ways.items()}
-    return replace(tree, ways=ways)

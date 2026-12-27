@@ -40,7 +40,7 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
 from py_exodus.lots import Lots
-from py_exodus.player.orders import opened, order_for
+from py_exodus.player.orders import order_for
 from py_exodus.player.pen import Pen
 from py_exodus.player.trips import Trips
 from py_exodus.player.view import view
@@ -85,7 +85,7 @@ class Player:
     def __init__(self, assets: AssetManager, book: Book, chart: Chart | None = None) -> None:
         self.book = book
         self.chart = chart if chart is not None else Chart.full(assets)
-        self.planner = Planner(opened(tree.load()), costs.load(), self.chart.lots)
+        self.planner = Planner(tree.load(), costs.load(), self.chart.lots)
         self.hands = Hands(self.chart, book)
         self.trips = Trips(self.chart, self.planner.tree, book)
         self.pen = Pen(book, self.chart, self.planner.tree)

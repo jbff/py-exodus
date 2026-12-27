@@ -1489,12 +1489,6 @@ sort = "earned"
 test = "free_to_go"
 ways = []
 
-# The hands have no job for this yet, so it is always closed (player/orders.py, CLOSED).
-[ways.wait]
-label = "Waiting for a way out"
-does = "wait"
-cost = "wait"
-
 [needs.purse]
 label = "a member with a bribe in their own purse"
 sort = "earned"
@@ -1508,13 +1502,6 @@ cost = "step"
 knows = ["bribe"]
 needs = ["purse"]
 pack = ["gold at least bribe"]
-
-# Always closed too, like wait.
-[ways.fight]
-label = "Fighting a way out"
-does = "fight"
-cost = "fight"
-pack = ["hp at least 50 for the living"]
 
 [ways.leave]
 label = "Walking out"
@@ -1585,7 +1572,7 @@ label = "to get out"
 state = "Shut in"
 short = "Way out"
 signal = "shut_in"
-ways = ["wait", "bribe", "fight"]
+ways = ["bribe"]
 
 # A town whose guards are after the party, as they are after any fight or failed theft there. It
 # walks out at once, before it sees to food, wounds or poison: no healer or grocer there can be

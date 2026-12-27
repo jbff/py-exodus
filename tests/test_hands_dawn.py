@@ -14,7 +14,6 @@ from py_exodus.hands.chart import BESIDE, Chart
 from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
-from py_exodus.player.orders import opened
 from py_exodus.quest import clues, tree
 from py_exodus.quest.from_game import view_of
 from py_exodus.quest.tree import Ask
@@ -543,7 +542,7 @@ def test_a_spell_counts_for_one_stop_and_a_powder_is_packed(play):
 
 def test_powders_are_bought_at_a_guild(play):
     """As many as the party is short of, the spell counted."""
-    way = opened(tree.load()).ways["buy_powders"]
+    way = tree.load().ways["buy_powders"]
     assert (way.does, way.spot, way.near) == ("buy", "guild", None) and way.yields == ("time_stops",)
     price = piece_prices()[way.buys]
     wizard(play, 2, Spell.ALTAIR.cost)

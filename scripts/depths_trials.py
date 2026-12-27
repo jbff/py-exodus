@@ -26,7 +26,6 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.order import Order
-from py_exodus.player.orders import opened
 from py_exodus.player.player import Player
 from py_exodus.player.trips import Trips
 from py_exodus.quest import costs, tree
@@ -115,10 +114,9 @@ def quest(rod: Rod) -> tree.Tree:
     t = tree.load()
     way = t.ways[f"touch_{rod.mark}"]
     here = replace(way, needs=tuple(a for a in way.needs if a.need not in ("ship", "level")))
-    shut = opened(t)
-    end = shut.ways["enter_castle"]
+    end = t.ways["enter_castle"]
     end = replace(end, needs=tuple(a for a in end.needs if a.need != "cure_learnt"))
-    return replace(shut, ways={**shut.ways, way.id: here, end.id: end})
+    return replace(t, ways={**t.ways, way.id: here, end.id: end})
 
 
 def unknown_below(book: Book) -> Book:
@@ -216,7 +214,7 @@ def time_lord(seed: int, assets: AssetManager, shown: watch_hands.Shown, dice: C
     Book lacks the Cards' order. It has the word heard in the circle, so the
     circle is crossed off, as the pen does on hearing it. Till the Book has
     that order and the party is out, or it is dead."""
-    t = replace(opened(tree.load()), root="learn")
+    t = replace(tree.load(), root="learn")
     page = unknown_below(everything()).to_dict()
     page["facts"] = [f for f in page["facts"] if f != "card_order"]
     book = Book.from_dict(page)

@@ -60,7 +60,6 @@ The values are not kept up to date here: the script reads them where they live
 | powders' `stock` | 2 | user, 2026-12-23 | powders used in towns; bribes | new |
 | `time_stops` for Dawn | 3 | user, 2026-12-22, after 26 trials | powders used there | new |
 | `two_bribes`, `six_bribes` | 2, 6 | trials, 2026-12-22 | gold used there | new |
-| HP to fight a way out | 50 | guess | lowest health of those fights | new |
 | the last resort's `stakes` (`lost_game`) | - | the risk rule | how often they are taken, and die | new |
 
 ## The cost table (`assets/data/quest_costs.json`)
@@ -84,7 +83,7 @@ games did, in turns and in gold, food, HP, experience, poison and deaths.
 | `packed`, what the food of a long visit is packed for | measured in the same games: the turns on Sosaria and off it of a visit at the 90th percentile of what it ate | new |
 | cast_heal | the casting: a turn, measured in 600 of its own games, 2026-12-26; the wait for its magic is the game's own rule, added at the look | new |
 | cast, open_cast, open_hand, light_torch, dig, here | turns: measured in 600 of its own games, 2026-12-26 | new |
-| step, wait | one turn, the game's rule | new |
+| step | one turn, the game's rule | new |
 | gate, explore_gate | worked out from the moons, not a choice | new |
 | ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
 | gold_per_1000_turns | measured in 600 of its own games, 2026-12-26 | new |

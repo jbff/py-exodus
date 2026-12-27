@@ -26,7 +26,6 @@ from py_exodus.quest.view import (
 from py_exodus.special_commands import BRIBE
 
 SORTS = ("earned", "packed", "learned")
-NOWHERE = -1  # a way's ``near`` that no place is near enough for: the way is closed (player/orders)
 LAST_RESORT = "hunt"  # the way taken when every way is closed, its own gate or not
 #: A pack's bar, of food each, for an outing: the rations its steps eat and
 #: the starving line, to come back over it. "steps": for one that stays on
