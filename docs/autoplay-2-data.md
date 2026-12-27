@@ -177,7 +177,7 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `label`, `short` | Its words, as for a need |
-| `does` | The job of the hands that carries it out. The jobs are listed in `py_exodus/hands/jobs.py`; a new one needs code. |
+| `does` | The job of the hands that carries it out. [All the jobs](#jobs) are below; a new one needs code. |
 | `cost` | Its row in [`quest_costs.json`](#quest_costsjson) |
 | `yields` | The needs it meets |
 
@@ -185,7 +185,7 @@ yields = ["food", "rations"]
 
 | Field | Meaning |
 |---|---|
-| `spot` | The kind of place, such as `grocer`, `dungeon` or `rod:fire`. The kinds are listed in `py_exodus/quest/book.py`. Without it, the job is done where the party stands. |
+| `spot` | The kind of place, such as `grocer`, `dungeon` or `rod:fire`. [All the kinds](#kinds-of-places) are below. Without it, the job is done where the party stands. |
 | `where` | Another kind of place for one need: a hunt for a ship goes to the `coast` |
 | `near` | The most steps to walk there. Farther, the way is closed. |
 | `depth` | How many dungeon levels the visit walks, from the top. Without it, all. |
@@ -214,6 +214,91 @@ yields = ["food", "rations"]
 | `shares` | What it shares out among the members |
 | `ends_in_rest` | It may end in a rest, so it packs food for one |
 
+#### Jobs
+
+What a way `does`. Most jobs need a `spot` of the right kind.
+
+| Job | What the party does |
+|---|---|
+| `buy` | Buys what the need asks for, at the shop |
+| `sell` | Sells the smith the gear nobody wants |
+| `pay_healer` | Pays a healer for what the need asks: healing, a cure, a raising or a recall |
+| `see_lord_british` | Has Lord British raise everyone he will, or asks him about the Marks |
+| `talk` | Talks to everyone in a town who has not been heard |
+| `pub_line`, `oracle_line` | Buys the next lines of a pub, or of an oracle |
+| `pray` | Prays in the Circle of Light |
+| `dawn_wizard` | Hears the walled-in wizard at Dawn, and gets out |
+| `bribe` | Bribes the guard in the way |
+| `ready` | Puts the best gear it carries to use |
+| `share_food` | Shares the food out evenly |
+| `cast` | Casts the spell the need asks for: a heal, a cure or a raising |
+| `rest` | Passes turns, in the town it is in or on Sosaria, until the need is met |
+| `rest_safe` | The same, but goes into a town first if one is near enough |
+| `rest_here` | The same, right where it stands |
+| `hunt` | Walks a hunting circuit until it has had one fight |
+| `engage` | Fights the pirate or dragon in sight that shoots |
+| `step_out` | Steps out of every shot's reach |
+| `end_shooting` | Ends the shooting the nearest way: a fight, a town to rest in, or a square out of reach |
+| `open_cast`, `open_hand` | Opens the nearest chest, by the spell or by hand |
+| `raid` | Visits a dungeon for its chests, and leaves |
+| `explore_dungeon` | Visits a dungeon to see what is not known yet, and leaves |
+| `touch` | Goes to a rod, and each member who lacks its Mark touches it |
+| `drink` | Goes to a fountain and drinks |
+| `ignite` | Lights a torch |
+| `peer` | Looks at a gem for the plan of the dungeon level. No way uses it: the visits do it by themselves. |
+| `leave` | Walks out of the dungeon or town |
+| `explore` | Looks over a part of Sosaria |
+| `step_through` | Steps through a moongate to see where it leads |
+| `go_home` | Goes back to the land of the hunting grounds |
+| `dig` | Digs up an Exotic at its site |
+| `dig_isle` | Digs once on a square of an isle that may hide an Exotic |
+| `ambrosia` | Goes to Ambrosia, for its shrines' stats or a Card |
+| `set_out` | Goes to the Castle of Death, and in |
+| `explore_castle` | Looks round the castle until its plan is known |
+| `enter_castle` | Puts the Cards in the panels, and wins |
+| `wait`, `fight` | Named in the tree, but not built: a way with one of these is never taken |
+
+A job that is misspelt is not refused. Its way is never taken, like those two.
+
+#### Kinds of places
+
+What a `spot` can be. The party knows them all in Walkthrough; in Discovery it goes only to those it has found.
+
+| Kind | The place |
+|---|---|
+| `grocer`, `healer`, `guild`, `weapons`, `armour`, `pub`, `oracle` | That shop. `weapons` and `armour` are the smiths. |
+| `town` | A town's gate |
+| `lord_british` | Beside Lord British |
+| `circle` | The middle of the Circle of Light |
+| `in_circle` | One of those who stand round it |
+| `dawn` | Dawn |
+| `ground` | A hunting circuit |
+| `coast` | A hunting circuit along the coast, for a pirate's ship |
+| `pirate` | A pirate who is always there, on a map where no others come |
+| `dungeon` | A dungeon's door |
+| `rod:kings`, `rod:fire`, `rod:force`, `rod:snake` | The rod of that Mark |
+| `fountain:heal`, `fountain:cure`, `fountain:poison`, `fountain:acid` | A fountain of that kind |
+| `time_lord` | The Time Lord |
+| `dig:weapon`, `dig:armour` | Where that Exotic lies |
+| `moongate:0` to `moongate:7` | The site of that moongate |
+| `whirlpool` | The way to Ambrosia |
+| `shrine:love`, `shrine:sol`, `shrine:moons`, `shrine:death` | That shrine of Ambrosia |
+| `shrine` | A shrine that has been seen, but not yet which one |
+| `serpent` | The Great Earth Serpent |
+| `castle` | The Castle of Death |
+
+These are for finding out. Each is crossed off once it has no more to tell, and Walkthrough has none:
+
+| Kind | The place |
+|---|---|
+| `untalked` | A town the party has not talked its way through |
+| `locked` | A town where those left to hear are behind locked doors |
+| `unasked` | Lord British, until the party knows of the Mark of Kings |
+| `unseen`, `unseen_sea` | A part of Sosaria not looked over yet, on foot or by ship |
+| `unexplored`, `undelved` | A dungeon whose top is not all looked over, or whose depths are not |
+| `isle` | A square of an isle that may hide an Exotic |
+| `unstepped` | A moongate that leads to a place not known |
+
 ### Emergencies
 
 Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
@@ -225,7 +310,7 @@ The names ending in `held_in` are for a party in Dawn or the Castle of Death, wh
 | `id` | Its name |
 | `label`, `state`, `short` | Its words in the chain, and on the panel |
 | `off` | What sets it off: this test failing |
-| `signal` | Or something seen that sets it off, such as `chest` or `shooter`. The hands report it. |
+| `signal` | Or something seen that sets it off, such as `chest`. [All the signals](#signals) are below. |
 | `fill` | The test that ends it. Without one, `off` does. |
 | `needs` | It counts only while these hold |
 | `need` | The need it is met by, with that need's ways |
@@ -233,6 +318,20 @@ The names ending in `held_in` are for a party in Dawn or the Castle of Death, wh
 | `best` | Only this way, and only while nothing else is cheaper |
 
 Two ways in `shut_in`, `wait` and `fight`, have no job in the hands yet, so they are never taken. Only `bribe` is.
+
+#### Signals
+
+| Signal | What is seen |
+|---|---|
+| `shut_in` | The party is in a town, and its keys open no way out |
+| `hunted` | The town has turned on the party |
+| `dark` | The party is in a dungeon without a light |
+| `under_fire` | A pirate or dragon in sight could hit the party where it stands |
+| `shooter` | A pirate or dragon is in sight, and the party can get at it |
+| `chest` | A chest is in sight that the party can get to |
+| `gate` | A moongate in sight may lead somewhere not known |
+| `in_reach` | The party stands within a shot's reach, seen or not. The measure `out_of_reach` reads it. |
+| `on_isle` | No way by land leads to the hunting grounds. The measure `ashore` reads it. |
 
 ## `quest_costs.json`
 

@@ -328,9 +328,10 @@ def load(path: Path | None = None) -> Tree:
 
 def build(data: dict[str, Any]) -> Tree:
     """The checked tree of the file's ``data``."""
-    from py_exodus.quest.tree_check import check_tree  # it reads the tree's own kinds
+    from py_exodus.quest.tree_check import check_top, check_tree  # they read the tree's own kinds
 
-    lines = {name: data.get(name, 0) for name in LINES}
+    check_top(data)
+    lines = {name: data[name] for name in LINES}
     # The food the whole party holds when each has the starving line.
     bars = {**lines, "starving_all": lines["starving"] * MAX_PARTY_MEMBERS, **game_bars()}
     tree = Tree(

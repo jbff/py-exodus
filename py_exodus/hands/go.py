@@ -154,7 +154,7 @@ class Go:
         fire = under_fire(sight, chart, self.prey | quarry | follow) if follow else hit
         # No ship is boarded that the whirlpool in sight is beside; in a calm, none at all: it would sit there.
         whirl = frozenset() if aboard else whirlpool(sight, chart, goals)
-        ships = self.ships - (self.ships if whirl and sight.wind is None else whirl)
+        ships = frozenset(self.ships - (self.ships if whirl and sight.wind is None else whirl))
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": ships,
                  "marks": sight.marks}  # fmt: skip
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
@@ -292,8 +292,8 @@ class Go:
         keys = sight.keys
         begun: dict[tuple, Ways] = {}  # for the next goal from the same square to go on with
 
-        def look_for(start: Square, goals: Set[Square], walls: frozenset[Square], last: Set[Square], ships: Set[Square] | None, craft: str) -> Route | None:
-            asked = start, walls, last, ships is None, craft
+        def look_for(start: Square, goals: Set[Square], walls: frozenset[Square], last: Set[Square], ships: frozenset[Square] | None, craft: str) -> Route | None:
+            asked = start, walls, last, ships, craft
             if asked not in begun:
                 how = {**terms, "ships": ships, "craft": craft, "keys": keys, "word": self.word}
                 begun[asked] = Ways(chart, self._map_id, start, blocked=walls, last=last, **how)

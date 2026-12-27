@@ -3,14 +3,26 @@ naming the node it is in."""
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Any, Iterable
 
 from py_exodus.entities.upkeep import LINE_SELLERS
 from py_exodus.quest import costs
 from py_exodus.quest.book import SPOT_KINDS
 from py_exodus.quest.clues import FACTS
-from py_exodus.quest.tree import LAST_RESORT, LINE, SORTS, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, LINE, LINES, SORTS, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
+
+
+def check_top(data: dict[str, Any]) -> None:
+    """The names at the top of the file: every one of them, each line a whole
+    number, and no other. A line left out would ask for nothing."""
+    top, names = "the top of the file", (*LINES, "root", "needs", "ways", "emergencies")
+    _known(top, "name", data, names)
+    for name in names:
+        if name not in data:
+            raise ValueError(f"{top}: {name!r} is missing")
+        if name in LINES and type(data[name]) is not int:
+            raise ValueError(f"{top}: {name!r} is a whole number, not {data[name]!r}")
 
 
 def check_tree(tree: Tree) -> None:
@@ -45,8 +57,6 @@ def _known(node: str, what: str, names: Iterable[str], known: Iterable[str]) -> 
 
 def _check_test(tree: Tree, node: str, test: Test, said: str) -> None:
     """``said``: the condition as the file has it, to name in the error."""
-    if type(test.at_least) is not int:  # a line's
-        raise ValueError(f"{node}: {test.at_least!r} is not a whole number, in {said!r}")
     try:
         check(test)
     except KeyError as e:

@@ -13,6 +13,7 @@ from py_exodus.constants import MARK_LEVEL, STAT_MOST, TOP_LEVEL, Profession, Sp
 from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.gear import SMITH_KINDS
+from py_exodus.hands.jobs import JOBS
 from py_exodus.quest import costs, fill, sim, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
@@ -21,7 +22,7 @@ from py_exodus.entities.upkeep import (
     CURE, RAISE, RECALL, chest_gold_hand, chest_gold_spell, healer_prices, piece_prices, rations_eaten,
 )
 from py_exodus.quest.view import (
-    _MEMBER, _PARTY, CARDS, EXOTIC_KINDS, MARKS, Member, Spot, Test, kept, measure, too_poor,
+    _MEMBER, _PARTY, CARDS, EXOTIC_KINDS, MARKS, SIGNALS, Member, Spot, Test, kept, measure, too_poor,
 )  # fmt: skip
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
@@ -764,6 +765,20 @@ def test_a_slip_in_the_writing_names_its_line(tmp_path):
         tree.load(path)
 
 
+@pytest.mark.parametrize("name", [*tree.LINES, "root", "needs", "ways", "emergencies"])
+def test_a_name_at_the_top_is_neither_misspelt_nor_left_out(slip, name):
+    """A line that was not there counted as 0, and asked for nothing."""
+    with pytest.raises(ValueError, match=f"the top of the file: unknown name '{name}t'"):
+        slip(lambda d: d.update({name + "t": d.pop(name)}))
+    with pytest.raises(ValueError, match=f"the top of the file: '{name}' is missing"):
+        slip(lambda d: d.pop(name))
+
+
+def test_a_line_is_a_whole_number(slip):
+    with pytest.raises(ValueError, match="the top of the file: 'fit' is a whole number, not '70'"):
+        slip(_set("fit", value="70"))
+
+
 def test_only_what_is_learned_may_leave_out_its_test(slip, t):
     assert "test" not in _file()["needs"]["learn"] and t.needs["learn"].test is None
     with pytest.raises(ValueError, match="food: only a learned need has no test"):
@@ -795,6 +810,15 @@ def test_the_file_explains_every_name_a_condition_may_use():
     names += [f"mark:{m}" for m in MARKS] + [f"exotic:{k}" for k in EXOTIC_KINDS] + [f"card:{c}" for c in CARDS]
     names += [f"{head}:{kind}" for head in ("outfitted", "spares") for kind in SMITH_KINDS] + ["done:NEED"]
     assert [n for n in names if not re.search(rf"(?<![\w:]){re.escape(n)}(?![\w:])", top)] == []
+
+
+def test_the_data_page_lists_every_job_signal_and_kind_of_place():
+    page = (ROOT / "docs" / "autoplay-2-data.md").read_text(encoding="utf-8")
+    ways = page[page.index("### Ways\n"):page.index("### Emergencies\n")]
+    does = {w["does"] for w in _file()["ways"].values()}
+    kinds = {k for k in SPOT_KINDS if not k.startswith("moongate:")}
+    assert [n for n in sorted(does | JOBS.keys() | kinds) if f"| `{n}`" not in ways and f", `{n}`" not in ways] == []
+    assert [s for s in SIGNALS if f"| `{s}` |" not in page[page.index("### Emergencies\n"):]] == []
 
 
 def test_a_typing_slip_names_the_node(slip):
