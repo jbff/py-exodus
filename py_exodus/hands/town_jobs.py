@@ -10,16 +10,15 @@ from py_exodus.entities.gear import to_buy
 from py_exodus.entities.upkeep import FOOD, equal_share, kept_for_the_dead, lacking, piece_prices, rations_to_buy, spare_for_each, with_spare
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.chart import Chart, Square
-from py_exodus.hands.eyes import Member, Sight
+from py_exodus.hands.eyes import GUARD, Member, Sight
+from py_exodus.hands.followers import round_them
 from py_exodus.hands.gear import best_of, hand_on, prices, ranked
-from py_exodus.hands.go import KEYS, in_the_way
+from py_exodus.hands.go import KEYS, NO_HEADWAY, in_the_way
 from py_exodus.hands.order import Next, Order, Walk, attempt, forget_served
 from py_exodus.hands.route import find
 from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold, visit
 from py_exodus.screens.final import EXODUS_MAP_ID
 from py_exodus.special_commands import BRIBE
-
-GUARD = "guard"  # a guard's tile
 
 
 def buy(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -316,7 +315,8 @@ def pay_off(order: Order, sight: Sight, direction: str) -> Do | Failed:
 def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | None:
     """In a town: the bribe for a guard beside the party who stands in the
     way on, when the only way round him is over lava (the user, 2026-12-24),
-    or there is none and he follows the party: to wait is no help then, he
+    or there is none, and he follows the party and leaves it no room to walk
+    round him (followers.py): to wait is no help then, he
     stays beside it. None: no guard does; or he may go by himself; or the
     party walks on lava unhurt, by the Mark of Fire; or it has not heard of
     bribes, has not the gold, or has tried in vain, and takes its chances on
@@ -335,7 +335,7 @@ def past_a_guard(order: Order, sight: Sight, chart: Chart, walk: Walk) -> Do | N
     guards = [(f.x, f.y) for f in beside if over_lava or f.follows]
     past = way(blocked=people - set(guards) | burning | walk.off)
     guard = past and next((at for at in past.squares if at in guards), None)
-    if not guard:
+    if not guard or not over_lava and round_them(sight, chart, past.squares, walk.off, NO_HEADWAY):
         return None
     forget_paid(order, guards)
     paying = pay_off(order, sight, KEYS[guard[0] - sight.x, guard[1] - sight.y])

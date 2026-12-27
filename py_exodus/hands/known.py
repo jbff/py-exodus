@@ -39,8 +39,8 @@ def known(was: tuple[Figure, ...], last: Sight | None, sight: Sight, chart: Char
     after a step of its own, twice running (``came``: once; a wanderer's
     step may lead to it, and to one that stands anyone's).
     One who stepped elsewhere follows nobody (a wanderer), nor one who
-    stayed when he could have come; one who stayed beside the party, or out
-    on the surface where the game's step holds him (the land, another
+    stayed when he could have come; one who stayed beside the party (in a town
+    askew too: he never steps onto it), or out on the surface where the game's step holds him (the land, another
     monster), is as he was, and so is one out of sight. One who follows is not kept out of
     sight: he is not where he was. Nor is
     anyone on Sosaria: whatever lives there comes at the party
@@ -62,7 +62,7 @@ def known(was: tuple[Figure, ...], last: Sight | None, sight: Sight, chart: Char
     for i, f in enumerate(sight.figures):
         if old := olds.get(i):
             stayed, seen = (old.x, old.y) == (f.x, f.y), (old.x, old.y) in last.seen
-            held = stayed and (far(old, here) <= 1 or sight.place == "surface" and stepped(last, old, here, chart) == (old.x, old.y))
+            held = stayed and (far(old, here, max if sight.place == "town" else sum) <= 1 or sight.place == "surface" and stepped(last, old, here, chart) == (old.x, old.y))
             nearer = far(f, here) < far(old, here)
             came = nearer and here != (last.x, last.y)  # he answered the party's step
             kept = not (seen and still) or held or nearer

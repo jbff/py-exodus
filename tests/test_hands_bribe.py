@@ -1,5 +1,7 @@
 """Bribing a guard (py_exodus/hands/town_jobs.py), in the real game: the party
 is shut in, in a room of the castle."""
+import random
+
 import pytest
 
 from py_exodus import special_commands
@@ -245,12 +247,12 @@ def by_the_lava(play):
         m.keys = 5  # for the door before the way out
 
 
-def walks_out(play, full, *facts):
+def walks_out(play, full, *facts, hands=None):
     """The keys up to the way out of the castle, or the first 150."""
     book, keys = Book(), []
     for fact in facts:
         book.learn(fact)
-    hands = Hands(full, book)
+    hands = hands or Hands(full, book)
     hands.give(Order("go_home", "sosaria", Spot(SOSARIA, 45, 18)))
     screen = play.screen
     for n in range(20000):
@@ -314,14 +316,23 @@ def test_a_guard_who_takes_the_gold_and_stays_is_paid_twice_at_most(play, full, 
 THE_THRONE, BESIDE_THE_GAP, THE_HALL = (32, 16), ((31, 19), (33, 19)), (32, 23)
 
 
-def by_the_gap(play, movement="FOLLOW_AVATAR"):
-    """He comes to meet the party in the gap, the only way out it has the keys for."""
+#: Three squares in a row between the throne and the gap, with somebody on
+#: each square around them.
+NO_ROOM = ((32, 15), *((x, y) for x in (31, 33) for y in (16, 17, 18)))
+
+
+def by_the_gap(play, movement="FOLLOW_AVATAR", crowd=()):
+    """He comes to meet the party in the gap, the only way out it has the
+    keys for. Others stand on the squares of ``crowd``."""
     game_map = castle(play, THE_THRONE).game_map
     still = [n for n in game_map.npcs if (n.x, n.y) in BESIDE_THE_GAP]
+    assert len(still) == 2
     him = next(n for n in game_map.npcs if n.tile_name == "guard" and n.movement == "FOLLOW_AVATAR")
     (him.x, him.y), him.movement = THE_HALL if movement == "FOLLOW_AVATAR" else (32, 19), movement
-    game_map.npcs = [*still, him]
-    assert len(still) == 2
+    others = [n for n in game_map.npcs if n not in (*still, him)][: len(crowd)]
+    for person, (person.x, person.y) in zip(others, crowd):
+        person.movement = "FIXED"
+    game_map.npcs = [*still, him, *others]
     for m in play.party.members:
         m.keys = 0
 
@@ -329,7 +340,7 @@ def by_the_gap(play, movement="FOLLOW_AVATAR"):
 @pytest.mark.parametrize("fire", [False, True])
 def test_a_guard_who_follows_and_leaves_no_way_at_all_is_bribed(play, full, fire):
     """The Mark of Fire is no help where there is no lava."""
-    by_the_gap(play)
+    by_the_gap(play, crowd=NO_ROOM)
     for m in play.party.members:
         m.marks[1] = fire
     keys = walks_out(play, full, "bribe")
@@ -337,7 +348,28 @@ def test_a_guard_who_follows_and_leaves_no_way_at_all_is_bribed(play, full, fire
     assert sum(golds(play)) == RICH - BRIBE and play.screen.map_id == SOSARIA
 
 
-@pytest.mark.parametrize("movement, facts", [("FIXED", ("bribe",)), ("FOLLOW_AVATAR", ())])
-def test_one_who_does_not_follow_is_waited_for_and_so_is_he_by_a_party_not_told_of_bribes(play, full, movement, facts):
-    by_the_gap(play, movement)
+@pytest.mark.parametrize("facts", [(), ("bribe",)])
+def test_one_who_follows_is_drawn_aside_and_walked_round_where_there_is_room(play, full, facts):
+    by_the_gap(play)
+    keys = walks_out(play, full, *facts)
+    assert sum(golds(play)) == RICH and play.screen.map_id == SOSARIA and "space" not in keys
+
+
+@pytest.mark.parametrize("movement, crowd, facts", [("FIXED", (), ("bribe",)), ("FOLLOW_AVATAR", NO_ROOM, ())])
+def test_one_who_does_not_follow_is_waited_for_and_so_is_he_by_a_party_not_told_of_bribes(play, full, movement, crowd, facts):
+    by_the_gap(play, movement, crowd)
     assert "b" not in walks_out(play, full, *facts) and sum(golds(play)) == RICH and play.screen.map_id == BRITISH
+
+
+@pytest.mark.parametrize("seed", range(12))
+def test_out_of_the_throne_room_past_the_guard_who_came_along_and_the_jesters(play, full, seed):
+    """As in a game that stood there for 260,000 turns (AACL, seed 2999): he
+    comes in after the party, and shuts the gap as it leaves."""
+    game_map = castle(play, (32, 15)).game_map
+    him = next(n for n in game_map.npcs if n.tile_name == "guard" and n.movement == "FOLLOW_AVATAR")
+    him.x, him.y = THE_HALL
+    for m in play.party.members:
+        m.keys = 0
+    random.seed(seed)
+    walks_out(play, full)
+    assert play.screen.map_id == SOSARIA and sum(golds(play)) == RICH

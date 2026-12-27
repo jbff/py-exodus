@@ -20,12 +20,13 @@ from py_exodus.constants import SIZE, Spell, Transport
 from py_exodus.hands.answers import Do
 from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import MONSTERS, Figure, Sight
+from py_exodus.hands.followers import walked
 from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk
 from py_exodus.hands.shops import join_gold
 from py_exodus.hands.town_jobs import GUARD, forget_paid, pay_off
 from py_exodus.special_commands import BRIBE
-from py_exodus.world.monster_step import step, terrain_ok
+from py_exodus.world.monster_step import step
 
 #: Squares off at which a guard who hunts the party has time stopped: his
 #: next step is beside the party, and the one after it a fight.
@@ -155,7 +156,7 @@ def paid(known: tuple[Figure, ...], done: Do, sight: Sight) -> tuple[Figure, ...
 def _ground(sight: Sight, chart: Chart, them: Collection[int]) -> frozenset[Square]:
     """Where those who hunt the party can step in the town: on the ground
     they walk on, but not onto the others in sight."""
-    return _walked(chart.land(sight.map_id)) - _others(sight, them)
+    return walked(chart.land(sight.map_id)) - _others(sight, them)
 
 
 def _others(sight: Sight, them: Collection[int]) -> set[Square]:
@@ -267,12 +268,6 @@ def _gets_out(out: dict[Square, int], here: Square, still: Set[Square]) -> bool:
         been |= onto
         ahead.extend(onto)
     return False
-
-
-@lru_cache(maxsize=2)
-def _walked(land: tuple[str | None, ...]) -> frozenset[Square]:
-    """The ground people walk on, as far as the map is known."""
-    return frozenset((i % SIZE, i // SIZE) for i, name in enumerate(land) if terrain_ok(GUARD, name))
 
 
 @lru_cache(maxsize=2)

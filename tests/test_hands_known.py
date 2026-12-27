@@ -60,6 +60,13 @@ def test_one_who_answers_the_partys_steps_follows_till_he_steps_elsewhere(full, 
     assert hidden == ()  # he is not where he was: nobody knows where
 
 
+def test_one_who_follows_still_does_at_a_corner_of_the_party_in_a_town(full, sight):  # noqa: F811
+    """He never steps onto it, so there he stays, as he would beside it."""
+    one, two, three = (Figure("guard", 14, y, who=7) for y in (33, 34, 35))
+    steps = [([one], (), (12, 35)), ([two], (), (12, 36)), ([three], (), (13, 36)), ([three], (), (13, 36))]
+    assert [p[0].follows for p in looks(full, sight, *steps)] == [False, False, True, True]
+
+
 def test_a_new_map_begins_with_those_in_sight(full, sight):  # noqa: F811
     him = Figure("cleric", *THERE, who=3)
     was = known((), None, replace(sight, figures=(him,)), full)

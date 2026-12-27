@@ -13,6 +13,7 @@ from py_exodus.hands.answers import Answer, Do, Done, Failed, Press
 from py_exodus.hands.chart import AROUND, BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.fire import foes, under_fire, unseen_reach
+from py_exodus.hands.followers import after_it, round_them
 from py_exodus.hands.levels import Levels
 from py_exodus.hands.route import CHANGES, DOOR, Route, Step, Ways, find, price, yells
 from py_exodus.screens.final import EXODUS_MAP_ID
@@ -47,7 +48,8 @@ class Go:
 
     It takes any way around the people in sight, however long, and a way
     through them only when there is none: then it walks up to them, as they
-    may move, and waits a turn with someone on the next square. Its headway
+    may move, and waits a turn with someone on the next square. One who
+    follows it won't: it draws him aside and walks round him (followers.py). Its headway
     is the one end to waiting. In a shot's reach it never waits: with no way
     around it attacks a monster there, on Sosaria by land, and else fails "in the way". A moongate is a wall: it would throw the
     party far away.
@@ -228,6 +230,8 @@ class Go:
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
         if not self._headway(sight.turn):
             return Failed("no headway")
+        if aside := round_them(sight, chart, self._route, opened | self.off | closed, NO_HEADWAY):
+            return Press(KEYS[aside[0] - here[0], aside[1] - here[1]])
         if self._route[0] in people:  # no way around at all: aboard, a monster in reach is fired at
             shot = in_line(sight) if aboard else ""
             return Do("f", (("fire:direction", shot),)) if shot else Press("space")
@@ -289,7 +293,7 @@ class Go:
         In the Castle of Death whoever is in the way does not send it to
         another goal than the one it is walking to, while that has a way:
         round them to the same one, or through."""
-        keys = sight.keys
+        keys, follow = sight.keys, after_it(sight).keys()
         begun: dict[tuple, Ways] = {}  # for the next goal from the same square to go on with
 
         def look_for(start: Square, goals: Set[Square], walls: frozenset[Square], last: Set[Square], ships: frozenset[Square] | None, craft: str) -> Route | None:
@@ -311,6 +315,8 @@ class Go:
                 goals = {(start, *through.squares)[-1]}
             met = through and not people.isdisjoint(through.squares)  # else it is the way round them too
             around = look_for(start, goals, walls | people, *how) if met else through
+            if not around and met and follow:  # rather through one who can be drawn aside than one who stands
+                around = look_for(start, goals, walls | (people - follow), *how)
             if around and around.steps // DOOR > through.steps // DOOR:
                 around = None
             return around or through

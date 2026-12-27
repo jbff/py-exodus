@@ -34,6 +34,7 @@ from py_exodus.world.tile_effects import all_members_mark_of_force, lava_is_safe
 
 Place = Literal["surface", "town", "dungeon", "fight", "other"]
 
+GUARD = "guard"  # a guard's tile
 #: Those that are monsters by their looks, whatever they are doing.
 MONSTERS = frozenset({*DUNGEON_MONSTERS, *SEA_KINDS})
 #: Things a "person" of the game can be drawn as: the Castle of Death's hidden
