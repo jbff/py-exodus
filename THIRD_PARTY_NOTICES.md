@@ -21,14 +21,13 @@ music driver and scores played by sidplayfp (libsidplayfp's reSIDfp
 emulation of the MOS 6581 SID, GPL; only its audio output is shipped),
 cut to loops and normalised by `scripts/render_sid_music.py`
 (py-exodus's own code, MIT). The game's program and the `.sid` file it is
-rendered from are not shipped. The sound effects (`assets/sound/u3_*.wav`) are
-py-exodus's regenerations of the original game's speaker sounds: their
-designs are Origin Systems', and `scripts/gen_original_sfx.py` (py-exodus's
-own code, MIT) rebuilds each from its algorithm; nothing of the original is
-copied. The title's two dissolve sounds have no file: py-exodus makes them
-as they play (`py_exodus/title_dissolve.py`, py-exodus's own code, MIT),
-running the C64 release's dissolve routine (EXOD `$844A`), as timed by the
-c64-u3 research project, on py-exodus's own title art. The C64 wireframe dungeon view (`py_exodus/ui/dungeon_c64.py`,
+rendered from are not shipped. The sound effects have no files: the game
+makes them itself, after the original game's speaker sounds. Their designs
+are Origin Systems', and `py_exodus/sound_effects.py` (py-exodus's own code,
+MIT) rebuilds each from its algorithm; nothing of the original is copied.
+The title's two dissolve sounds are made with their picture
+(`py_exodus/title_dissolve.py`, py-exodus's own code, MIT), running the C64 release's dissolve routine (EXOD `$844A`),
+as timed by the c64-u3 research project, on py-exodus's own title art. The C64 wireframe dungeon view (`py_exodus/ui/dungeon_c64.py`,
 `--dungeon c64`) is the c64-u3 research project's Python port of the C64
 release's dungeon renderer (DDRW): its drawing routines rewritten in
 Python, with the original's perspective tables carried as numbers; the

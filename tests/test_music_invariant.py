@@ -18,6 +18,7 @@ from unittest.mock import MagicMock
 import pygame
 import pytest
 
+from py_exodus import sound_effects
 from py_exodus.assets import AssetManager
 from py_exodus.audio import AudioManager, MUSIC_TRACKS
 from py_exodus.constants import Profession, Race
@@ -133,6 +134,7 @@ def test_sfx_still_play_over_music(pygame_setup, mock_mixer):
 
     sound = MagicMock()
     mock_mixer.Sound.return_value = sound
+    am._takes["u3_hit"] = sound_effects.samples("u3_hit")
     assert am.play_sfx("u3_hit") is True
     sound.play.assert_called_once()
 
@@ -158,6 +160,7 @@ def test_victory_stops_the_music_for_its_warbles(
 
     sm = StateMachine(asset_mgr)
     audio = AudioManager(sound_dir="assets/sound", enabled=True)
+    audio._takes = {n: sound_effects.samples(n) for n in (sfx.COMBAT_START, sfx.VICTORY)}
     combat = CombatScreen(
         party=sample_party,
         combat_map=c_map,
@@ -182,12 +185,10 @@ def test_victory_stops_the_music_for_its_warbles(
     stop_index = [i for i, c in enumerate(mock_mixer.method_calls) if c[0] == "music.stop"]
     assert len(play_index) == 1, "the combat song only: no fanfare"
     assert stop_index and max(stop_index) > play_index[0], "the victory stops it"
-    assert not [c for c in mock_mixer.Sound.call_args_list
-                if str(c.args[0]).endswith(".ogg")], (
+    assert all("file" in c.kwargs for c in mock_mixer.Sound.call_args_list), (
         "no track may fire through a mixer.Sound channel"
     )
-    assert [c for c in mock_mixer.Sound.call_args_list
-            if str(c.args[0]).endswith(f"{sfx.VICTORY}.wav")], "the warbles play"
+    assert sfx.VICTORY not in audio._takes and sfx.VICTORY in audio._sfx_cache, "the warbles play"
 
 
 def test_source_scan_no_music_tracks_through_sfx():

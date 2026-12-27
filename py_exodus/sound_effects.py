@@ -1,48 +1,45 @@
-#!/usr/bin/env python3
-"""Regenerate Ultima III's original sound effects as WAV files.
+"""Ultima III's original sound effects, made by the game itself.
 
 Every sound effect in Ultima III (Apple II, and the C64 port, which
 emulates the Apple's speaker on the SID) is a 1-bit speaker: the program
 flips the speaker cone between two positions, and the pitch, timbre and
 length of a sound are nothing but the time between flips, set by delay
-loops counted in CPU cycles. This script re-implements each sound's
+loops counted in CPU cycles. This module re-implements each sound's
 algorithm (its click counts, delay loops, sweeps and noise) in Python,
 computes the time of every flip in cycles of the C64's NTSC clock
-(1,022,727 Hz) and renders the resulting square wave at 44.1 kHz, 16-bit
-mono, through C64-style output filtering (an AC-coupling high-pass near
-28 Hz and a low-pass near 14 kHz).
+(1,022,727 Hz) and has speaker.py render the resulting square wave.
 
 The algorithms and their cycle counts are read off the game's machine code
 (the sound dispatcher's routines $FF..$F6, the parameterised warble $FD,
 the spell sparkle, the whirlpool siren and the title's static). The
-title's dissolves are not built here: the game makes them as they play
-(py_exodus/title_dissolve.py, audio.LIVE_SOUNDS). Rendering is the game's
-own (py_exodus/speaker.py). Nothing of the original is loaded or emulated
-here: the delay
-loops are written out as cycle sums. Noise comes from a seeded PRNG
-(the original reads the video raster), so the exact noise differs but
-every run of this script writes the same files.
+title's dissolves are not made here but with their picture
+(title_dissolve.py, audio.LIVE_SOUNDS). Nothing of the original is loaded
+or emulated: the delay loops are written out as cycle sums.
+
+Some sounds have dice in them (``Sound.dice``): the original reads the
+video raster for its noise and its own generator for a spell's sparkle, so
+no two plays are the same. Here too: the game makes a fresh take for each
+play (audio.AudioManager.make_sounds), with dice of the sounds' own, never
+the game's. The other sounds are always the same.
 
 The sound designs are Origin Systems'; this code is py-exodus's (MIT).
 
 Usage:
-    python scripts/gen_original_sfx.py            # write assets/sound/u3_*.wav
-    python scripts/gen_original_sfx.py --out DIR  # write elsewhere
-    python scripts/gen_original_sfx.py --list     # names, flips and lengths
+    python -m py_exodus.sound_effects            # names, flips and lengths
+    python -m py_exodus.sound_effects --out DIR  # write them as WAV files
 """
 from __future__ import annotations
 
 import argparse
 import random
-import sys
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from py_exodus.speaker import CLOCK_HZ, render, wav_bytes  # noqa: E402,F401  (one renderer: the game's)
+from py_exodus.speaker import CLOCK_HZ, SAMPLE_RATE, render, sample_count, wav_bytes
 
 SPELL_LETTERS = "ABCDEFGHIJKLMNOP"
 
@@ -61,7 +58,7 @@ class Speaker:
     Noise follows the original's source: the video raster line, which
     advances every 65 cycles, read after a delay that itself depends on the
     last value read. Only where the raster stands when a sound starts is
-    random (seeded), so every run renders the same file."""
+    random (``rng``)."""
 
     rng: random.Random
     t: int = 0
@@ -408,23 +405,26 @@ class Sound:
     name: str
     what: str
     render: Callable[[Speaker], None]
-    #: Written to assets/sound (False: defined in the original but never
-    #: played by it).
+    #: Dice in it (the raster's noise, a spell's sparkle): no two takes alike.
+    dice: bool = False
+    #: Played by the game (False: defined in the original but never played
+    #: by it).
     shipped: bool = True
 
 
-def catalogue() -> list[Sound]:
+def _catalogue() -> list[Sound]:
     sounds = [
+        Sound("u3_intro_static", "EXOD $8575: the title's static", sfx_intro_static, dice=True),
         Sound("u3_error", "$FF buzz: an invalid move or command, not here, not enough", sfx_error),
         Sound("u3_what", "$FE beep: WHAT? (an unknown command)", sfx_what),
-        Sound("u3_forcefield", "$FC: walking into a force field", sfx_forcefield),
+        Sound("u3_forcefield", "$FC: walking into a force field", sfx_forcefield, dice=True),
         Sound("u3_cannon", "$FB: a cannon, a monster's ranged or breath attack", sfx_cannon),
         Sound("u3_fail", "$FA: a spell FAILED, theft, poison, gremlins, trap evaded", sfx_fail),
-        Sound("u3_swoosh", "$F8: a monster's blow, a step onto lava", sfx_swoosh),
-        Sound("u3_hit", "$F7: a hit, a trap, starving, damage", sfx_hit),
-        Sound("u3_step", "$F6: one tick (the dungeon trap)", sfx_step),
-        Sound("u3_walk", "2 x $F6: a step on foot, a combat move", sfx_walk),
-        Sound("u3_ride", "3 x $F6: a step on horseback", sfx_ride),
+        Sound("u3_swoosh", "$F8: a monster's blow, a step onto lava", sfx_swoosh, dice=True),
+        Sound("u3_hit", "$F7: a hit, a trap, starving, damage", sfx_hit, dice=True),
+        Sound("u3_step", "$F6: one tick (the dungeon trap)", sfx_step, dice=True),
+        Sound("u3_walk", "2 x $F6: a step on foot, a combat move", sfx_walk, dice=True),
+        Sound("u3_ride", "3 x $F6: a step on horseback", sfx_ride, dice=True),
     ]
     for slot in range(4):
         sounds.append(Sound(f"u3_attack{slot + 1}", f"$FD(${0xE0 + 8 * slot:02X},$06): party slot {slot + 1} attacks",
@@ -432,7 +432,7 @@ def catalogue() -> list[Sound]:
     for i, letter in enumerate(SPELL_LETTERS):
         sounds.append(Sound(f"u3_spell_{letter.lower()}",
                             f"sparkle x{i * 2 + 8} + $FD(${0x60 + 8 * i:02X},$30): spell {letter}",
-                            (lambda n: lambda sp: sfx_spell(sp, n))(i)))
+                            (lambda n: lambda sp: sfx_spell(sp, n))(i), dice=True))
     sounds += [
         Sound("u3_shrine", "$FD($D8,$30): a shrine's SHAZAM!", _warble(0xD8, 0x30)),
         Sound("u3_combat_start", "$FD($F0,$10) x2, $FD($F0,$04), $FD($F0,$10): a fight opens",
@@ -448,50 +448,49 @@ def catalogue() -> list[Sound]:
         Sound("u3_monster_spell", "$FD($40,$40): a monster casts", _warble(0x40, 0x40)),
         Sound("u3_heal", "$FD($C0,$80): a temple heals, cures or raises", _warble(0xC0, 0x80)),
         Sound("u3_siren", "$75E0: a whirlpool takes the ship, A SHIP WAS DESTROYED", sfx_siren),
-        Sound("u3_intro_static", "EXOD $8575: the title's static", sfx_intro_static),
-        Sound("u3_intro_sweep", "EXOD $8596: a noisy sweep, never called", sfx_intro_sweep, shipped=False),
+        Sound("u3_intro_sweep", "EXOD $8596: a noisy sweep, never called", sfx_intro_sweep, dice=True,
+              shipped=False),
         Sound("u3_warble_f9", "$F9 = $FD($E0,$06), never called", _warble(0xE0, 6), shipped=False),
     ]
     return sounds
 
 
-def seed_for(name: str) -> int:
-    """A fixed seed per sound (stable across Python runs, unlike hash())."""
-    h = 2166136261
-    for ch in name.encode():
-        h = ((h ^ ch) * 16777619) & 0xFFFFFFFF
-    return h
+#: Every sound by name, the title's own first: the order the game makes them.
+CATALOGUE: dict[str, Sound] = {s.name: s for s in _catalogue()}
 
 
-def flips_for(sound: Sound) -> tuple[list[int], int]:
-    """The flip cycles of ``sound`` and its length in cycles."""
-    sp = Speaker(random.Random(seed_for(sound.name)))
+def flips_for(sound: Sound, rng: random.Random | None = None) -> tuple[list[int], int]:
+    """The flip cycles of one take of ``sound`` and its length in cycles;
+    without ``rng`` always the same take."""
+    sp = Speaker(rng or random.Random(sound.name))
     sound.render(sp)
     return sp.flips, sp.t
 
 
-def build(sound: Sound) -> bytes:
-    flips, length = flips_for(sound)
-    return wav_bytes(render(flips, length))
+def samples(name: str, rng: random.Random | None = None) -> np.ndarray:
+    """One take of sound ``name``: 16-bit mono at speaker.SAMPLE_RATE."""
+    return render(*flips_for(CATALOGUE[name], rng))
+
+
+@lru_cache(maxsize=None)
+def seconds(name: str) -> float:
+    """How long sound ``name`` plays, counted without making it (one with
+    dice: how long one take of it does); 0.0 for no sound of that name."""
+    sound = CATALOGUE.get(name)
+    return sample_count(flips_for(sound)[1]) / SAMPLE_RATE if sound else 0.0
 
 
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--out", type=Path, default=Path(__file__).resolve().parent.parent / "assets" / "sound")
-    ap.add_argument("--list", action="store_true", help="list the sounds, write nothing")
-    ap.add_argument("--all", action="store_true", help="also write the sounds the original never plays")
+    ap.add_argument("--out", type=Path, help="write the sounds here as WAV files")
     args = ap.parse_args(argv)
-    for sound in catalogue():
-        flips, length = flips_for(sound)
-        line = f"{sound.name:<20} {len(flips):5d} flips {length / CLOCK_HZ * 1000:8.1f} ms  {sound.what}"
-        if args.list:
-            print(line)
-            continue
-        if not sound.shipped and not args.all:
-            continue
+    if args.out:
         args.out.mkdir(parents=True, exist_ok=True)
-        (args.out / f"{sound.name}.wav").write_bytes(wav_bytes(render(flips, length)))
-        print(line)
+    for sound in CATALOGUE.values():
+        flips, length = flips_for(sound)
+        print(f"{sound.name:<20} {len(flips):5d} flips {length / CLOCK_HZ * 1000:8.1f} ms  {sound.what}")
+        if args.out:
+            (args.out / f"{sound.name}.wav").write_bytes(wav_bytes(render(flips, length)))
 
 
 if __name__ == "__main__":

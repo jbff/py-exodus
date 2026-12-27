@@ -1,9 +1,8 @@
 """The original Ultima III's sound effects, played at the original's triggers.
 
 User ruling 2026-12-01: every sound effect is the original game's 1-bit
-speaker sound, regenerated from its algorithm by
-scripts/gen_original_sfx.py (committed with its output,
-assets/sound/u3_*.wav), and played where the original plays it; the
+speaker sound, made from its algorithm by the
+game itself (py_exodus/sound_effects.py; no files), and played where the original plays it; the
 earlier sound effects are gone. Each test pins one event to
 the original's routine (its ID and call site in the docstring). Game logic
 below the screens sends its sounds through ``audio.cue``; the ``cues``
@@ -11,11 +10,10 @@ fixture records them.
 """
 from __future__ import annotations
 
-import importlib.util
+import hashlib
 import random
 import re
-import sys
-import wave
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -24,15 +22,17 @@ import pytest
 
 from py_exodus.world.whirlpool import Whirlpool
 from py_exodus import audio as sfx
+from py_exodus import sound_effects
 from py_exodus.audio import MUSIC_TRACKS, AudioManager, attack_sound, spell_cast_sounds, spell_sound
 from py_exodus.combat.magic import SpellResult
 from py_exodus.constants import Direction, Profession, Race, Spell, Transport
 from py_exodus.entities.character import Character
 from py_exodus.entities.party import Party
+from py_exodus.sound_effects import CATALOGUE
+from py_exodus.speaker import CLOCK_HZ, SAMPLE_RATE
 from py_exodus.world.map import DungeonMap, DungeonTile
 
 SOUND_DIR = Path("assets/sound")
-GENERATOR = Path("scripts/gen_original_sfx.py")
 
 #: Sound effects py-exodus used to ship, all replaced by the original's.
 OLD_SOUNDS = (
@@ -85,31 +85,15 @@ def _party(*members: Character) -> Party:
     return party
 
 
-def _generator():
-    if "gen_original_sfx" in sys.modules:
-        return sys.modules["gen_original_sfx"]
-    spec = importlib.util.spec_from_file_location("gen_original_sfx", GENERATOR)
-    mod = importlib.util.module_from_spec(spec)
-    sys.modules["gen_original_sfx"] = mod
-    spec.loader.exec_module(mod)
-    return mod
+# --- The sounds, made by the game --------------------------------------
 
 
-# --- The sound files and their generator --------------------------------------
-
-
-def test_the_sound_effects_are_the_generators_and_nothing_else():
-    """assets/sound holds the music and the generator's WAVs, no other: the
-    title's dissolves are made as they play (LIVE_SOUNDS), with no file."""
-    generated = {s.name for s in _generator().catalogue() if s.shipped}
-    assert not generated & sfx.LIVE_SOUNDS
-    assert generated | sfx.LIVE_SOUNDS == set(sfx.SOUND_EFFECTS)
-    wavs = {p.stem for p in SOUND_DIR.glob("*.wav")}
-    assert wavs == generated
-    oggs = {p.stem for p in SOUND_DIR.glob("*.ogg")}
-    assert oggs == {Path(v).stem for v in MUSIC_TRACKS.values()}
-    am = AudioManager(enabled=False)
-    assert all(am.resolve_sound_file(n) == SOUND_DIR / f"{n}.wav" for n in generated)
+def test_every_sound_effect_is_made_by_the_game_and_none_is_a_file():
+    """assets/sound holds the music alone."""
+    made = {s.name for s in CATALOGUE.values() if s.shipped}
+    assert not made & sfx.LIVE_SOUNDS
+    assert made | sfx.LIVE_SOUNDS == set(sfx.SOUND_EFFECTS)
+    assert {p.name for p in SOUND_DIR.iterdir()} == set(MUSIC_TRACKS.values())
 
 
 def test_the_old_sound_effects_are_gone():
@@ -133,26 +117,70 @@ def test_every_sound_constant_the_code_plays_ships():
     assert used == set(sfx.SOUND_EFFECTS)
 
 
-def test_the_committed_wavs_regenerate_exactly():
-    """The generator is deterministic (seeded noise) and its output is what
-    is committed: 44.1 kHz 16-bit mono, byte for byte."""
-    gen = _generator()
-    for sound in gen.catalogue():
-        if not sound.shipped:
-            continue
-        data = gen.build(sound)
-        assert data == (SOUND_DIR / f"{sound.name}.wav").read_bytes(), sound.name
-        with wave.open(str(SOUND_DIR / f"{sound.name}.wav")) as w:
-            assert (w.getframerate(), w.getsampwidth(), w.getnchannels()) == (44100, 2, 1)
-    first = gen.flips_for(gen.catalogue()[6])  # the hit: noise
-    assert gen.flips_for(gen.catalogue()[6]) == first
+def test_the_sounds_without_dice_never_change():
+    """Sample for sample what they were as WAV files (compared one by one
+    2026-12-27, when the files went)."""
+    digest = hashlib.sha256()
+    for sound in CATALOGUE.values():
+        if sound.shipped and not sound.dice:
+            digest.update(sound_effects.samples(sound.name).astype("<i2").tobytes())
+    assert digest.hexdigest() == (
+        "80218d3f17f9e74a97dae7ceff2632f24fcfd9356435446c06fbaab14510fb78")
 
 
-def test_the_title_dissolves_are_made_as_they_play():
-    """One sound each for the whole dissolve, never skipped, and no file."""
+def test_dice_make_every_take_its_own_and_only_where_the_original_had_them():
+    for sound in CATALOGUE.values():
+        takes = {tuple(sound_effects.flips_for(sound, random.Random(n))[0]) for n in range(4)}
+        assert (len(takes) > 1) == sound.dice, sound.name
+
+
+def test_a_sounds_length_is_known_without_making_it():
+    for name in (sfx.HIT, sfx.VICTORY, sfx.WALK):
+        assert sfx.sound_length(name) == len(sound_effects.samples(name)) / SAMPLE_RATE
+    assert sfx.sound_length("no such sound") == 0.0
+
+
+def _made(am, names, seconds=30.0):
+    """Wait for the maker's thread to have takes of ``names`` ready."""
+    end = time.monotonic() + seconds
+    while not set(names) <= set(am._takes) and time.monotonic() < end:
+        time.sleep(0.005)
+    assert set(names) <= set(am._takes)
+
+
+def test_the_game_makes_them_on_a_thread_and_a_fresh_take_for_each_play(monkeypatch):
+    """The sounds asked for before they are made are left out; then each
+    play of one with dice is another take, the rest play the same Sound
+    again, and the game's dice are never touched."""
+    few = {n: CATALOGUE[n] for n in (sfx.INTRO_STATIC, sfx.ERROR, sfx.HIT)}
+    monkeypatch.setattr(sound_effects, "CATALOGUE", few)
+    am = AudioManager(enabled=False)
+    am._ensure_mixer = lambda: True
+    am.enabled = True
+    played = []
+    am._make_sound = lambda name, take: SimpleNamespace(
+        set_volume=lambda v: None, get_length=lambda: 0.0,
+        play=lambda: played.append((name, take.tobytes())))
+    assert not am.play_sfx(sfx.HIT)
+    random.seed(5)
+    dice = random.getstate()
+    am.make_sounds()
+    _made(am, few)
+    for _ in range(3):
+        _made(am, [sfx.HIT])
+        length = len(am._takes[sfx.HIT]) / SAMPLE_RATE
+        assert am.sfx_length(sfx.HIT) == length
+        assert am.play_sfx(sfx.HIT) and am.play_sfx(sfx.ERROR)
+        am.update()
+    assert random.getstate() == dice
+    assert len({t for n, t in played if n == sfx.HIT}) == 3
+    assert len({t for n, t in played if n == sfx.ERROR}) == 1
+
+
+def test_the_title_dissolves_are_made_with_their_picture():
+    """One sound each for the whole dissolve, never skipped."""
     assert sfx.LIVE_SOUNDS == {sfx.INTRO_DISSOLVE_1, sfx.INTRO_DISSOLVE_2}
     for name in sfx.LIVE_SOUNDS:
-        assert not (SOUND_DIR / f"{name}.wav").exists()
         assert name not in sfx.PLAY_IF_IDLE
 
 
@@ -190,7 +218,7 @@ def test_samples_become_a_sound_of_their_length():
 @pytest.mark.parametrize("name, flips, ms", [
     ("u3_error", 16, 101), ("u3_what", 48, 86), ("u3_forcefield", 128, 65),
     ("u3_cannon", 251, 172), ("u3_fail", 160, 70), ("u3_swoosh", 161, 160),
-    ("u3_hit", 255, 136), ("u3_step", 8, 5), ("u3_walk", 16, 53), ("u3_ride", 24, 92),
+    ("u3_hit", 255, None), ("u3_step", 8, None), ("u3_walk", 16, None), ("u3_ride", 24, None),
     ("u3_attack1", 636, 378), ("u3_attack4", 636, 415), ("u3_level_up", 6784, 2426),
     ("u3_monster_spell", 6784, 1365), ("u3_victory", 11872, 3718),
     ("u3_combat_start", 5512, 3485), ("u3_siren", 2560, 3939),
@@ -198,24 +226,21 @@ def test_samples_become_a_sound_of_their_length():
 ])
 def test_each_sound_has_the_originals_flips_and_length(name, flips, ms):
     """The flip counts are the original routines' (e.g. $FF: 16, $FD(X,Y):
-    106 * Y, the siren 128 x 20); the deterministic ones last exactly as
+    106 * Y, the siren 128 x 20); those without dice last exactly as
     long as the original's cycle counts make them (checked against
     renders of the original code: 0 cycles apart, flip for flip)."""
-    gen = _generator()
-    sound = next(s for s in gen.catalogue() if s.name == name)
-    got, length = gen.flips_for(sound)
+    got, length = sound_effects.flips_for(CATALOGUE[name])
     assert len(got) == flips
     if ms is not None:
-        assert round(length / gen.CLOCK_HZ * 1000) == pytest.approx(ms, abs=1)
+        assert round(length / CLOCK_HZ * 1000) == pytest.approx(ms, abs=1)
 
 
 def test_the_warble_is_cycle_exact():
     """$FD($E0,$06), flip by flip: the first gaps of the duty sweep (d1 =
     $E0 passes high, d2 = 1 low), in CPU cycles; these matched a render of
     the original routine with 0 cycles' difference over every flip."""
-    gen = _generator()
-    sp = gen.Speaker(random.Random(0))
-    gen.sfx_warble(sp, 0xE0, 6)
+    sp = sound_effects.Speaker(random.Random(0))
+    sound_effects.sfx_warble(sp, 0xE0, 6)
     gaps = [b - a for a, b in zip(sp.flips, sp.flips[1:4])]
     assert gaps == [44, 1167, 44]
 
@@ -426,11 +451,9 @@ def test_the_pausing_sounds_are_the_long_warbles():
     long = {sfx.COMBAT_START, sfx.VICTORY, sfx.LEVEL_UP, sfx.SHRINE, sfx.EVOCARE, sfx.MOONGATE,
             sfx.HEAL, sfx.MONSTER_SPELL, sfx.SIREN, *(spell_sound(s) for s in Spell)}
     assert sfx.PAUSES_MUSIC == long
-    gen = _generator()
-    for sound in gen.catalogue():
+    for sound in CATALOGUE.values():
         if sound.shipped:
-            _, length = gen.flips_for(sound)
-            assert (sound.name in long) == (length / gen.CLOCK_HZ > 1.0), sound.name
+            assert (sound.name in long) == (sfx.sound_length(sound.name) > 1.0), sound.name
 
 
 def test_a_new_track_under_a_warble_waits_then_plays(mixer):

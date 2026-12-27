@@ -493,13 +493,12 @@ The second column says which autoplay a script plays, measures or reads: 2.0, 1.
 | `reset_new_game.py` | Both | **Deletes your saved game** and puts 2.0's standard party on the roster, or 1.0's with `--autoplay-version 1.0` | |
 | `render_maps.py` | Neither | Draws every map as a PNG, into `maps_rendered/` | |
 | `readme_screenshots.py` | 2.0 | Takes the README's screenshots from a real game of Autoplay 2.0 (`--out DIR` to look at them first) | |
-| `gen_original_sfx.py` | Neither | Works out the original's sound effects from its speaker timing and writes them as WAV files | |
 | `render_sid_music.py` | Neither | Records the C64's music as loops | A SID file from your own copy of the game, and `sidplayfp` |
 | `transcode_music.py` | Neither | Turns the MIDI soundtrack into OGG files | The MIDI files |
 | `extract_c64_font.py` | Neither | Reads the C64's font | A memory dump from your own copy of the game |
 | `extract_lairware_rsrc.py` | Neither | Reads the intro's data from LairWare's Mac port | That port's source |
 
-The last five made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
+The last four made files that are already in the repository, so you only need them to make those files again. `--help` lists the options of every script that has some.
 
 The examples, with their options under `--help`. (`examples/watch_castle.py` is not the script of the same name: it has an explorer of its own, and no autoplay.)
 
@@ -803,7 +802,7 @@ The rest of the game's messages are in the code, beside what they belong to.
 
 ### Sound and music
 
-Sound effects are `assets/sound/u3_*.wav`: 16-bit, mono, 44,100 Hz. Each spell has its own, `u3_spell_a.wav` to `u3_spell_p.wav`. Replace a file to change the sound.
+Sound effects have no files: the game makes them, in `py_exodus/sound_effects.py`, from the timing of the original's speaker. Change a sound's routine there, or its line in the catalogue, to change the sound. Footsteps, hits and spells have dice in them, as in the original, so they never sound quite the same twice. To hear them all outside the game, write them as WAV files with `python -m py_exodus.sound_effects --out DIR`.
 
 The default music is the OGG files in `assets/sound/`, named for where they play (`Towns.ogg`, `Combat.ogg`). The C64's is in `assets/music/sid/`, by the original's song numbers, with 0a and 0b for 10 and 11. `loops.json` there records how each was made: its length, its loudness, and whether it loops.
 

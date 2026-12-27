@@ -14,14 +14,16 @@ from __future__ import annotations
 import argparse
 import sys
 from array import array
+from io import BytesIO
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 import pygame  # noqa: E402
 
+from py_exodus import sound_effects  # noqa: E402
 from py_exodus.assets import AssetManager  # noqa: E402
-from py_exodus.audio import sound_length  # noqa: E402
+from py_exodus.speaker import wav_bytes  # noqa: E402
 from py_exodus.ui.pixel_font import c64_font  # noqa: E402
 
 N, T, FPS = 11, 16, 30
@@ -88,7 +90,8 @@ class Show:
         self.font = c64_font()
         self.time, self.sounds, self.muted = 0.0, {}, False
         if pygame.mixer.get_init():
-            self.sounds = {p.stem: pygame.mixer.Sound(str(p)) for p in (ROOT / "assets/sound").glob("u3_*.wav")}
+            self.sounds = {name: pygame.mixer.Sound(file=BytesIO(wav_bytes(sound_effects.samples(name))))
+                           for name in ("u3_walk", "u3_spell_b")}
             self.sounds["tune"] = jingle_bells()
 
     def play(self, name: str, volume: float = 0.5) -> None:
@@ -122,7 +125,7 @@ class Show:
             yield 0.7
             self.flash = True
             self.play("u3_spell_b")
-            yield max(0.3, sound_length("u3_spell_b"))
+            yield max(0.3, sound_effects.seconds("u3_spell_b"))
             self.flash = False
             self.squares[column, GIFT_ROW] = "fire"
             yield 0.2

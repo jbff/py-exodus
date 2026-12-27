@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import os
+import queue
+import random
 import sys
+import threading
 import time
 import types
 from collections import deque
@@ -10,6 +13,9 @@ from pathlib import Path
 from typing import Any
 
 import pygame
+
+from py_exodus import sound_effects
+from py_exodus.speaker import SAMPLE_RATE, wav_bytes
 
 #: The fallback for a machine without a mixer: (sounddevice, soundfile) once
 #: loaded, False when they can't be, None: not asked for yet.
@@ -269,7 +275,13 @@ class AudioManager:
         self.music_volume = max(0.0, min(1.0, music_volume))
         self.sfx_volume = max(0.0, min(1.0, sfx_volume))
         self.current_track: str | None = None
+        # The sound effects ready to play, by name. The game makes them all
+        # itself (make_sounds): a thread puts its samples in ``_takes``, and
+        # the mixer's Sound of them goes in ``_sfx_cache`` when it first plays.
         self._sfx_cache: dict[str, Any] = {}
+        self._takes: dict[str, Any] = {}
+        self._to_make: queue.LifoQueue[str] = queue.LifoQueue()
+        self._maker: threading.Thread | None = None
         self._mixer_initialized: bool = False
         # One sound effect at a time, never behind the game (see
         # _request_sfx): when the one playing ends, its channel, and those
@@ -715,12 +727,49 @@ class AudioManager:
 
 
 
+    def make_sounds(self) -> None:
+        """Start making the sound effects (sound_effects.py) on a thread of
+        their own, the title's first; the game goes on meanwhile. One with
+        dice gets its next take made each time it plays."""
+        if self._maker is not None:
+            return
+        # Python's threads take turns, 5 ms each: at that the title stutters.
+        sys.setswitchinterval(0.0005)
+        for name in reversed(sound_effects.CATALOGUE):  # the last in is made first
+            if name in SOUND_EFFECTS:
+                self._to_make.put(name)
+        self._maker = threading.Thread(target=self._make_takes, daemon=True)
+        self._maker.start()
+
+    def _make_takes(self) -> None:
+        dice = random.Random()  # the sounds' own: the game's dice stay as they fall
+        made: set[str] = set()
+        while True:
+            name = self._to_make.get()
+            if name not in made or sound_effects.CATALOGUE[name].dice:
+                began = time.perf_counter()
+                self._takes[name] = sound_effects.samples(name, dice)
+                made.add(name)
+                time.sleep(time.perf_counter() - began)  # half the time is the game's
+
+    def _want(self, name: str) -> None:
+        """Have a take of sound ``name`` made next."""
+        if self._maker is not None:
+            self._to_make.put(name)
+
+    def _ready_sound(self, name: str) -> Any:
+        """The mixer's Sound of ``name``, its newest take; None before the
+        first is made."""
+        take = self._takes.pop(name, None)
+        if take is not None and (snd := self._make_sound(name, take)) is not None:
+            self._sfx_cache[name] = snd
+        return self._sfx_cache.get(name)
+
     def play_sfx(self, sfx_name: str, volume: float | None = None) -> bool:
-        """Load and play a sound effect with caching (none with sound
-        effects off; a music track asked for here follows Music)."""
+        """Play a sound effect (none with sound effects off; a music track
+        asked for here follows Music). One not made yet is left out, never
+        waited for, and made next."""
         if not self.enabled:
-            return False
-        if not self._sfx_on and sfx_name.strip().lower() not in MUSIC_TRACKS:
             return False
 
         # Music invariant: mixer.music is the ONLY music stream. A request for
@@ -729,38 +778,33 @@ class AudioManager:
         # on top of the running stream — it routes through play_music here,
         # which stops the current track before starting the new one. Short
         # sound effects play over music; the long warbles pause it.
-        if sfx_name.strip().lower() in MUSIC_TRACKS:
+        name = sfx_name.strip().lower()
+        if name in MUSIC_TRACKS:
             return self.play_music(sfx_name)
-
-        file_path = self.resolve_sound_file(sfx_name)
-        if file_path is None or not file_path.exists():
+        if not self._sfx_on or name not in sound_effects.CATALOGUE:
             return False
 
         vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
-        name = Path(sfx_name).stem
-
         if self._ensure_mixer():
-            snd = self._sfx_cache.get(sfx_name.lower())
-            if snd is None:
-                try:
-                    snd = pygame.mixer.Sound(str(file_path))
-                    self._sfx_cache[sfx_name.lower()] = snd
-                except (NotImplementedError, AttributeError, pygame.error, Exception):
-                    snd = None
-
+            snd = self._ready_sound(name)
             if snd is not None:
                 return self._request_sfx(name, snd, vol)
-
-        if not self._fallback_song_plays() and (fallback := _sounddevice()) is not None:
-            sd, sf = fallback
-            try:
-                data, fs = sf.read(str(file_path))
-                sd.play(data * vol, fs)
-                return True
-            except Exception:
-                pass
-
+        elif (take := self._takes.get(name)) is not None:
+            if sound_effects.CATALOGUE[name].dice:
+                self._want(name)
+            return self._play_fallback(take, vol)
+        self._want(name)
         return False
+
+    def _play_fallback(self, samples: Any, vol: float) -> bool:
+        """Without a mixer: the samples through sounddevice."""
+        if self._fallback_song_plays() or (fallback := _sounddevice()) is None:
+            return False
+        try:
+            fallback[0].play(samples / 32768 * vol, SAMPLE_RATE)
+            return True
+        except Exception:
+            return False
 
     def _fallback_song_plays(self) -> bool:
         """Without a mixer, sounddevice plays one sound at a time: an effect
@@ -778,34 +822,16 @@ class AudioManager:
         ``play_sfx`` (none with sound effects off, one at a time)."""
         if not self.enabled or not self._sfx_on:
             return False
-        if not self._ensure_mixer():
-            # No mixer: through sounddevice, as play_sfx's files go.
-            if self._fallback_song_plays() or (fallback := _sounddevice()) is None:
-                return False
-            sd, sf = fallback
-            try:
-                import io
-
-                from py_exodus.speaker import wav_bytes
-
-                data, fs = sf.read(io.BytesIO(wav_bytes(samples)))
-                vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
-                sd.play(data * vol, fs)
-                return True
-            except Exception:
-                return False
-        snd = self._make_sound(name, samples)
-        if snd is None:
-            return False
         vol = self.sfx_volume if volume is None else max(0.0, min(1.0, volume))
-        return self._request_sfx(name, snd, vol)
+        if not self._ensure_mixer():
+            return self._play_fallback(samples, vol)
+        snd = self._make_sound(name, samples)
+        return snd is not None and self._request_sfx(name, snd, vol)
 
     def _make_sound(self, name: str, samples: Any) -> Any:
         """The samples as a mixer Sound (through a WAV, so the mixer converts
         them to its own rate and channels); None if the mixer refuses."""
         import io
-
-        from py_exodus.speaker import wav_bytes
 
         try:
             return pygame.mixer.Sound(file=io.BytesIO(wav_bytes(samples)))
@@ -856,11 +882,14 @@ class AudioManager:
         return True
 
     def _start_sfx(self, name: str, snd: Any, vol: float, now: float) -> bool:
+        snd = self._ready_sound(name) or snd  # a fresh take made while it waited
         try:
             snd.set_volume(vol)
             self._sfx_channel = snd.play()
         except (NotImplementedError, AttributeError, pygame.error, Exception):
             return False
+        if name in sound_effects.CATALOGUE and sound_effects.CATALOGUE[name].dice:
+            self._want(name)
         try:
             length = snd.get_length()
         except Exception:
@@ -950,18 +979,21 @@ class AudioManager:
         return self.enabled and self._sfx_on
 
     def sfx_length(self, name: str) -> float:
-        """Seconds sound effect ``name`` plays (0.0 when it has no file)."""
-        length = sound_length(name, self.sound_dir)
-        return length if length > 0 else sound_length(name)
+        """Seconds sound effect ``name`` plays: the very take that plays
+        next, once made."""
+        take = self._takes.get(name)
+        if take is not None:
+            return len(take) / SAMPLE_RATE
+        snd = self._sfx_cache.get(name)
+        return snd.get_length() if snd is not None else sound_length(name)
 
 
 # --- Ultima III's sound effects ---------------------------------------------
 #
-# Every sound effect is the original game's: its 1-bit speaker sounds,
-# regenerated from their algorithms by scripts/gen_original_sfx.py into
-# assets/sound/u3_*.wav, played at the original's triggers (user ruling
-# 2026-12-01). The title's two dissolves (LIVE_SOUNDS) are made as they
-# play: the C64's dissolve routine run on py-exodus's own title art, a click
+# Every sound effect is the original game's: its 1-bit speaker sounds, made
+# by the game from their algorithms (sound_effects.py; no files), played at
+# the original's triggers (user ruling 2026-12-01). The title's two
+# dissolves (LIVE_SOUNDS) are made with their picture: the C64's dissolve routine run on py-exodus's own title art, a click
 # per strip drawn (title_dissolve). Each constant names the original routine. The screens play
 # theirs through their own ``audio``; game logic below them (damage,
 # chests, traps, combat turns) sends its cues through ``cue``, which plays
@@ -991,8 +1023,8 @@ INTRO_STATIC = "u3_intro_static"  # the title's static burst
 INTRO_DISSOLVE_1 = "u3_intro_dissolve1"  # EXOD $84D5: the first logo's dissolve, made as it plays
 INTRO_DISSOLVE_2 = "u3_intro_dissolve2"  # EXOD $84D5: the second logo's dissolve, made as it plays
 
-#: Sounds with no file: made as they play (AudioManager.play_samples), the
-#: title's dissolves, a click per strip of the picture drawn
+#: Sounds made with their picture (AudioManager.play_samples), not in
+#: sound_effects.CATALOGUE: the title's dissolves, a click per strip of the picture drawn
 #: (title_dissolve; screens/intro.py).
 LIVE_SOUNDS: frozenset[str] = frozenset({INTRO_DISSOLVE_1, INTRO_DISSOLVE_2})
 
@@ -1015,7 +1047,7 @@ def spell_sound(spell: Any) -> str | None:
     return f"u3_spell_{spell.value[0].lower()}"
 
 
-#: Every sound effect the game ships (assets/sound/<name>.wav).
+#: Every sound effect the game plays.
 SOUND_EFFECTS: tuple[str, ...] = (
     ERROR, WHAT, FORCE_FIELD, CANNON, FAIL, SWOOSH, HIT, STEP, WALK, RIDE,
     SHRINE, COMBAT_START, VICTORY, LEVEL_UP, EVOCARE, MOONGATE, MONSTER_SPELL, HEAL,
@@ -1095,29 +1127,10 @@ def _is_bolt(spell: Any) -> bool:
     return spell in PROJECTILE_SPELLS
 
 
-_SOUND_DIR = Path(__file__).resolve().parent.parent / "assets" / "sound"
-_sound_lengths: dict[str, float] = {}
-
-
-def sound_length(name: str, sound_dir: Path | None = None) -> float:
-    """Seconds sound effect ``name`` (assets/sound/<name>.wav) plays, read
-    from its header; 0.0 when there is no such file. Combat waits this long
-    where the original's sound was synchronous (combat.fx)."""
-    folder = Path(sound_dir) if sound_dir is not None else _SOUND_DIR
-    key = f"{folder}/{name}"
-    if key not in _sound_lengths:
-        import wave
-
-        length = 0.0
-        path = folder / (name if name.endswith(".wav") else f"{name}.wav")
-        try:
-            with wave.open(str(path), "rb") as w:
-                rate = w.getframerate()
-                length = w.getnframes() / rate if rate else 0.0
-        except (OSError, EOFError, wave.Error):
-            length = 0.0
-        _sound_lengths[key] = length
-    return _sound_lengths[key]
+def sound_length(name: str) -> float:
+    """Seconds sound effect ``name`` plays (0.0 for no such sound). Combat
+    waits this long where the original's sound was synchronous (combat.fx)."""
+    return sound_effects.seconds(name)
 
 
 def spell_cast_sounds(res: Any, spell: Any = None) -> list[str]:

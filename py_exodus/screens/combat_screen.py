@@ -81,7 +81,7 @@ COMBAT_PASS_POLLS = 0x2F - 1
 # and the fight closes by itself, back to wherever the party was. No key
 # (user ruling 2026-12-02; LairWare Victory, UltimaSpellCombat.c:849-862,
 # redraws the map at once). The screen waits out the warbles on a game-time
-# timer, sound on or off: the length of assets/sound/u3_victory.wav.
+# timer, sound on or off: the length of the sound u3_victory.
 VICTORY_EXIT_DELAY = 3.74
 
 

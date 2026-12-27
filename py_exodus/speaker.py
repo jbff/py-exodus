@@ -4,9 +4,9 @@ cycles of the C64's NTSC clock, become 44.1 kHz 16-bit samples.
 The cone has two positions. Each sample is the share of its time the cone
 spent out, so a flip between two samples lands between them; the result is
 AC-coupled and low-passed as the C64's output stage does (a high-pass near
-28 Hz, a low-pass near 14 kHz). scripts/gen_original_sfx.py renders the
-game's sound effects with it, and the title renders its dissolves with it
-as they play (screens/intro.py, title_dissolve.py).
+28 Hz, a low-pass near 14 kHz). The game renders its sound effects with it
+(sound_effects.py), and the title its dissolves (screens/intro.py,
+title_dissolve.py).
 """
 from __future__ import annotations
 
@@ -52,11 +52,15 @@ def _butter2(cutoff: float, high: bool) -> tuple[tuple[float, float, float], tup
     return b, a
 
 
+def sample_count(length: int) -> int:
+    """The samples a sound of ``length`` cycles comes to, tail included."""
+    return int(np.ceil((length + int(TAIL_S * CLOCK_HZ)) * SAMPLE_RATE / CLOCK_HZ)) + 1
+
+
 def render(flips: list[int], length: int) -> np.ndarray:
     """The cone's two positions (0 and 1, starting at rest) area-averaged
     into 44.1 kHz samples, then AC-coupled and low-passed. int16."""
-    end = length + int(TAIL_S * CLOCK_HZ)
-    n = int(np.ceil(end * SAMPLE_RATE / CLOCK_HZ)) + 1
+    n = sample_count(length)
     # The integral of the level over time, sampled at the sample edges.
     edges = np.arange(n + 1) * (CLOCK_HZ / SAMPLE_RATE)
     # The integral is piecewise linear between flips: level 0 until the

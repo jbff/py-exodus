@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 import pygame
 
+from py_exodus import sound_effects
 from py_exodus.__main__ import GameApp
 from py_exodus.assets import AssetManager
 from py_exodus.audio import AudioManager
@@ -274,7 +275,6 @@ def test_audio_manager_tracks(pygame_setup, mock_mixer):
     assert am.resolve_sound_file("wander") is not None
     assert am.resolve_sound_file("combat") is not None
     assert am.resolve_sound_file("dungeon") is not None
-    assert am.resolve_sound_file("u3_hit") is not None
 
     # Play music
     played = am.play_music("wander")
@@ -292,6 +292,7 @@ def test_audio_manager_sfx(pygame_setup, mock_mixer):
     mock_sound = MagicMock()
     mock_mixer.Sound.return_value = mock_sound
 
+    am._takes["u3_hit"] = sound_effects.samples("u3_hit")
     res = am.play_sfx("u3_hit")
     assert res
     mock_sound.play.assert_called_once()

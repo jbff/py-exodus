@@ -93,7 +93,7 @@ def moongate_steps(gate: tuple[int, int], dest: tuple[int, int]) -> list[FxStep]
     1587-1596; the C64's $778F): the map at the gate, inverted, under the
     first warble; then the map at the destination, inverted, under the
     second. The u3_moongate asset holds both warbles, the same $FD($C0,$20)
-    twice with the inverts' gap between them (scripts/gen_original_sfx.py),
+    twice with the inverts' gap between them (sound_effects.py),
     so each map shows for half of it, the halfway point in that gap."""
     half = 1 / 2
     return [
@@ -224,8 +224,8 @@ def autoplay_budget(screen: Any, fallback: float = 0.0) -> float | None:
 
 
 def sound_length_of(audio: Any, name: str) -> float:
-    """Seconds sound ``name`` plays on ``audio`` (its own sound folder),
-    else the shipped asset's."""
+    """Seconds sound ``name`` plays on ``audio`` (the take it has ready),
+    else as sound effects go (sound_length)."""
     length_of = getattr(audio, "sfx_length", None)
     if callable(length_of):
         try:

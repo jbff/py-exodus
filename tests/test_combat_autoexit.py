@@ -4,11 +4,9 @@ redraws the map with no key). A wipe still waits for a key (LairWare
 CheckAllDead's WaitKeyMouse, UltimaMain.c:2786-2812)."""
 from __future__ import annotations
 
-import wave
-from pathlib import Path
-
 import pygame
 
+from py_exodus.audio import sound_length
 from py_exodus.autoplay.controller import AutoPlayController
 from py_exodus.combat.arena import Action
 from py_exodus.screens.combat_screen import VICTORY_EXIT_DELAY, CombatScreen
@@ -46,10 +44,8 @@ def _run(sm, seconds):
         sm.update(DT)
 
 
-def test_delay_matches_the_victory_wav():
-    with wave.open(str(Path("assets/sound/u3_victory.wav"))) as w:
-        length = w.getnframes() / w.getframerate()
-    assert abs(VICTORY_EXIT_DELAY - length) < 0.02
+def test_delay_matches_the_victory_sound():
+    assert abs(VICTORY_EXIT_DELAY - sound_length("u3_victory")) < 0.02
 
 
 def test_victory_exits_without_a_key(pygame_setup, asset_mgr, sample_party):

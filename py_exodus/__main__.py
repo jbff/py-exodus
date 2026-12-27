@@ -119,6 +119,8 @@ class GameApp:
         # The Settings screen's Music and Sound effects (on/off).
         self.audio.music_on = music_on
         self.audio.sfx_on = sfx_on
+        if not self.headless:
+            self.audio.make_sounds()
         set_cue_sink(self.audio)  # the sound effects game logic cues
 
         # State machine
