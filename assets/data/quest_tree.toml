@@ -1005,7 +1005,7 @@ cost = "town"
 spot = "grocer"
 pack = ["gold"]
 buys = "food"
-stock = 400
+stock = 800
 yields = ["food", "rations"]
 
 [needs.uneven_food]

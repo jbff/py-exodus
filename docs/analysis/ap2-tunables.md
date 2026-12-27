@@ -54,7 +54,7 @@ The values are not kept up to date here: the script reads them where they live
 | food for the rods, digging, the sea and a full raid | 100 | old | food eaten, and left at the end | new |
 | food to explore a dungeon | 100, and what the gremlins known on the way take | old; the gremlins' part is the game's rule | the same | new |
 | food to set out for the castle | 200 | old | the same | new |
-| grocer's `stock` | 400 (was 150) | Autoplay 1's figure with 1,500 gold; seven discovery games took 11% fewer turns with it, and half the trips to a grocer | grocer visits a game, what each bought, what the party had left | new |
+| grocer's `stock` | 800 (150, then 400 until 2026-12-27) | Autoplay 1's figure with 1,500 gold; seven discovery games took 11% fewer turns with it, and half the trips to a grocer | grocer visits a game, what each bought, what the party had left | new |
 | `rations` spare, percent | 10 | guess | what was left after a raising | new |
 | torches' `stock`, what a guild sells up to with gold to spare | 30 | since 2026-12-21; the same number as `depths_torches` | torches bought a visit, and in hand as each trip set out | new |
 | powders' `stock` | 2 | user, 2026-12-23 | powders used in towns; bribes | new |
