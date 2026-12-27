@@ -40,6 +40,7 @@ from __future__ import annotations
 import re
 import textwrap
 from collections.abc import Callable
+from functools import lru_cache
 from typing import Any
 from pathlib import Path
 
@@ -166,6 +167,14 @@ def shared_history(party: Any) -> LogHistory:
         hist = LogHistory()
         party.__dict__["_log_history"] = hist
     return hist
+
+
+@lru_cache(maxsize=4096)
+def _fitted(font: pygame.font.Font, raw: str, width: int) -> tuple[str, ...]:
+    """``raw`` word-wrapped to ``width`` pixels in ``font``. The same words
+    in the same font always wrap the same, and the game says the same lines
+    over and over (a step's direction, a fight's), so each is measured once."""
+    return tuple(TextLog._wrap_words(raw, lambda t: font.size(t)[0] <= width))
 
 
 class TextLog:
@@ -339,12 +348,11 @@ class TextLog:
             return self._wrap_c64(raw)
         try:
             font = self._font or get_hud_font(size=self.WRAP_FONT_SIZE)
-            fits = lambda t: font.size(t)[0] <= self.WRAP_PX  # noqa: E731
         except (pygame.error, Exception):
             if len(raw) <= self.wrap_width:
                 return [raw]
             return textwrap.wrap(raw, width=self.wrap_width) or [""]
-        return self._wrap_words(raw, fits)
+        return list(_fitted(font, raw, self.WRAP_PX))
 
     def _wrap_c64(self, raw: str) -> list[str]:
         """Word-wrap to ``C64_COLS`` characters; a longer word is cut."""
