@@ -171,7 +171,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "hp_pct": lambda m, n: _pct(m.hp, m.max_hp),
     "heal_pct": lambda m, n: _pct(m.hp, m.max_hp) + POISON * m.poisoned,
     "lasts": lambda m, n: _pct(m.hp, m.max_hp) + POISON if m.poisoned else 100,
-    "mp": lambda m, n: m.mp,
     "food": lambda m, n: m.food,
     "alive": lambda m, n: int(m.alive),
     "body": lambda m, n: int(not m.alive and not m.ashes),

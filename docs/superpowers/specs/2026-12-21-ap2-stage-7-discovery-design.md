@@ -224,7 +224,7 @@ The party knows the numbers, not the places. That is enough.
 - `fed_for_gate` is met when every living member holds the starving line and the
   rations those turns eat (a tenth of a ration a turn, `entities/upkeep.rations_eaten`).
 - The figure is worked out each time and written down nowhere. It is reckoned by the
-  hands' own rule for a gate (`gates.carried`), which takes only the first or the last
+  hands' own rule for a gate (`gates.may_stand`), which takes only the first or the last
   gate of a site's round, as the one between can't be told in time (`gates.py:10-12`).
   Your table (132 turns at most from sites 0 and 3) and my own count (140 from the
   other six, back to the site left) both let any gate be taken, so the hands' figures

@@ -110,6 +110,15 @@ HOPS = [(p, moons.phases(p)) for p in PHASES if moons.phases(p)[0] != moons.phas
 IN_THE_MIDDLE = [p for p, (slow, _) in HOPS if {p - 1, p + 1} <= {q for q, (other, _) in HOPS if other == slow}]
 
 
+def carried(table, hop, phase, walk):
+    """The turn, counted from now, on which the gate carries a party that has
+    ``walk`` turns to its site: the latest, over the counts the moons don't
+    show. None: it never may stand there when the gate opens."""
+    site, to = gates._numbered(table, hop)
+    turns = [gates._turn(site, frozenset({to}), gates._clock(phase, count), walk) for count in gates._COUNTS]
+    return None if None in turns else max(turns)
+
+
 @pytest.mark.parametrize("opens", [p for p, _ in HOPS])
 def test_a_party_that_stands_there_by_the_rule_is_carried_where_it_goes(play, opens):
     """Whatever the phase, the count within it and the walk: played out in
@@ -117,10 +126,10 @@ def test_a_party_that_stands_there_by_the_rule_is_carried_where_it_goes(play, op
     world, party, table = play.screen, play.party, sites(play)
     hop = moons.gate(table, opens)
     if opens in IN_THE_MIDDLE:
-        assert {gates.carried(table, hop, p, 5) for p in PHASES} == {None}
+        assert {carried(table, hop, p, 5) for p in PHASES} == {None}
         return
     for phase, walk in ((p, w) for p in PHASES for w in (0, 1, 7)):
-        said, turns = gates.carried(table, hop, phase, walk), []
+        said, turns = carried(table, hop, phase, walk), []
         for count in range(4):
             world.moon_phase, party.moon_turns = phase, count
             for turn in range(1, said + 1):

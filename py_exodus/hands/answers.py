@@ -47,7 +47,6 @@ class Failed:
       "too little food"  to raise anyone: a share with the dead would starve the living
       "poisoned"      someone is, and would lose by a rest
       "in reach"      a pass, a rest, a wait or a cast would be a turn in a shot's reach
-      "not in a town" a rest in a town, with the party outside one
       "nobody living" to do it
       "strange wind"  a torch lit on one would not last the turn
       "no torch"      nobody holds one to light

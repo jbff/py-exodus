@@ -159,15 +159,6 @@ def may_stand(table: Sites, hop: Hop, phase: int) -> bool:
     return _safe(site, {to}, phase)
 
 
-def carried(table: Sites, hop: Hop, phase: int, walk: int) -> int | None:
-    """The turn, counted from now, on which the gate carries a party that has
-    ``walk`` turns to its site: the latest, over the counts the moons don't
-    show. None: it never may stand there when the gate opens."""
-    site, to = _numbered(table, hop)
-    turns = [_turn(site, frozenset({to}), _clock(phase, count), walk) for count in _COUNTS]
-    return None if None in turns else max(turns)
-
-
 # --- a gate to a number with no known site ----------------------------------------
 
 

@@ -102,9 +102,9 @@ class Go:
     in one. It never lights a torch: it walks as well in the
     dark. A goal there that is another than the route led to is a new walk."""
 
-    def __init__(self, goals: Collection[Square], map_id: int, *, meet: bool = False) -> None:
+    def __init__(self, goals: Collection[Square], map_id: int) -> None:
         self.goals = goals
-        self.meet = meet
+        self.meet = False  # at the goal it waits for someone
         self.off: Set[Square] = frozenset()  # squares never to step on
         self.closed: Set[Square] = frozenset()  # nor on these, while a shot can hit there: but for the prey's
         self.shunned: Set[Square] = frozenset()  # nor on these, where there is a way round

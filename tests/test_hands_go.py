@@ -687,7 +687,9 @@ def test_the_same_game_gives_the_same_keys(play, full, assets):
 
 def test_waits_at_the_goal_for_someone_but_not_for_ever(play, full):
     town(play, BRITAIN, (2, 32))
-    end, keys, _ = walk(play, Go([(4, 32)], BRITAIN, meet=True), full)
+    go = Go([(4, 32)], BRITAIN)
+    go.meet = True
+    end, keys, _ = walk(play, go, full)
     assert end == Failed("not there") and keys == ["right"] * 2 + ["space"] * NO_HEADWAY
 
 
@@ -699,7 +701,9 @@ def test_pushed_off_while_it_waits_it_comes_back(play, full):
         if turn == 5:
             put(play, (6, 32))
 
-    end, keys, _ = walk(play, Go([(4, 32)], BRITAIN, meet=True), full, push)
+    go = Go([(4, 32)], BRITAIN)
+    go.meet = True
+    end, keys, _ = walk(play, go, full, push)
     assert end == Failed("not there") and keys.count("left") == 2 and len(keys) == NO_HEADWAY
 
 
