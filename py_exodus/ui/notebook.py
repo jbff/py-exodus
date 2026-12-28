@@ -222,6 +222,8 @@ def dungeon_blocks(nb: dict) -> list[Block]:
             lines.append(("line", f"Levels cleared: {', '.join(map(str, cleared))}", ""))
         if peered:
             lines.append(("line", f"Levels peered: {', '.join(map(str, peered))}", ""))
+        for z in sorted(p[1] + 1 for p in nb.get("warned", ()) if p[0] == mid):
+            lines.append(("fact", "Poisoned fountains: a writing says don't drink", f"(level {z})"))
         # One line for all the winds, one for all the traps (user 2026-12-14),
         # one for all the gremlins.
         hidden: dict[str, dict[int, list[str]]] = {"WIND_TRAP": {}, "PIT_TRAP": {}, "GREMLINS": {}}

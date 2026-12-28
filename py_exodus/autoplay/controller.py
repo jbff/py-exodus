@@ -5946,7 +5946,7 @@ class AutoPlayController:
     def _disc_listen(self, screen, party) -> None:
         """Read the message window's new lines against the clue table. Only
         what was shown counts; each fact learned goes in the notebook and pops up."""
-        from py_exodus.autoplay import discovery
+        from py_exodus.autoplay import discovery, dungeon_knowledge
         from py_exodus.autoplay.subgoal import place_name
 
         log = getattr(screen, "text_log", None)
@@ -5966,6 +5966,8 @@ class AutoPlayController:
         text = " ".join(hist.since(start))
         where = place_name(self._screen_map_id(screen, party))
         new = discovery.learn(nb, f"{tail} {text}", where)
+        if type(screen).__name__ == "DungeonScreen":
+            dungeon_knowledge.note_warning(nb, self._screen_map_id(screen, party), screen.state.z, text)
         if self._disc_last_dig is not None and discovery._DIG_FOUND in text.upper():
             x, y, idx, had_w, had_a = self._disc_last_dig
             m = party.members[idx - 1]

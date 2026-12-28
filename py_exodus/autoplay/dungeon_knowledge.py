@@ -180,6 +180,17 @@ def spot_learned(nb: dict, map_id: int, x: int, y: int, z: int) -> str | None:
     return nb.get("dlearned", {}).get(str(map_id), {}).get(f"{x},{y},{z}")
 
 
+def note_warning(nb: dict, map_id: int, z: int, text: str) -> None:
+    """A writing on the level says not to drink: for the notebook's page
+    alone (user, 2026-12-28). ``text``: what the log has shown there since
+    the last look."""
+    from py_exodus.autoplay.discovery import CLUES, normalize
+
+    said, warned = normalize(text), nb.setdefault("warned", [])
+    if [map_id, z] not in warned and any("dont_drink" in facts and normalize(frag) in said for frag, facts in CLUES):
+        warned.append([map_id, z])
+
+
 def learn_spot(nb: dict, map_id: int, x: int, y: int, z: int, tile: DungeonTile) -> bool:
     """Note what the fixture at (x, y, z) is; True when it is new."""
     book = learned(nb, map_id)

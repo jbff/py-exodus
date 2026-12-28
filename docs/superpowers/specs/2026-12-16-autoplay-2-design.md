@@ -101,6 +101,7 @@ Everything learned adds ways or crosses them off **(user)**:
 | It finds Perinian Depths | a dungeon to raid, clear and search |
 | It touches a rod | which Mark that rod gives, and where |
 | It drinks from a fountain | heals: a way to heal. Poison: never drink there again |
+| It reads "DON'T DRINK!" on a level | every fountain there not tasted yet counts as poisoned, so nobody drinks: the party believes what it reads, though on the Snake's sixth level it isn't true (user, 2026-12-28) |
 | It hears "dig on isles" | the Exotics can be looked for |
 
 **Walkthrough is a notebook filled in from the game's data before the first turn (user).** After that the two modes run the same code. Today's notebook records sightings, dungeons, fountains, Marks and clue lines. It does not record shops and healers, which is new work. Its save format is the starting point.

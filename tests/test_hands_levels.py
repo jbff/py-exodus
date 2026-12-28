@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import MapType, Status
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
@@ -20,7 +21,7 @@ from py_exodus.hands.keyboard import press
 from py_exodus.hands.order import Order
 from py_exodus.quest.tree import load as load_tree
 from py_exodus.world.chests import ROLLS, bomb_hits
-from py_exodus.world.dungeon import GREMLINS_TAKE, NO_LADDER, NO_STEP, SAYS, drawn_as
+from py_exodus.world.dungeon import FOUNTAIN_TILES, GREMLINS_TAKE, NO_LADDER, NO_STEP, SAYS, drawn_as
 from py_exodus.world.loader import MapLoader
 from py_exodus.world.map import DungeonMap, DungeonTile
 from tests.play_driver import PlaySession
@@ -30,6 +31,7 @@ from tests.test_hands_eyes import DARDIN, PERINIAN, TIME, ahead, below, beside, 
 from tests.test_hands_lord_british import run
 
 ROOT = Path(__file__).resolve().parents[1]
+SNAKE = MAP_NAME_TO_ID["SNAKE"]
 ROD = (PERINIAN_ROD.map_id, PERINIAN_ROD.z, PERINIAN_ROD.x, PERINIAN_ROD.y)  # a rod of Kings on Perinian's level 1
 
 
@@ -239,6 +241,34 @@ def test_a_writing_that_says_gremlins_is_a_writing(assets, play):
     assert chart.levels.words[here(play)][:2] == (SAYS[DungeonTile.MISTY_WRITINGS], line)
     chart.enter(DARDIN)
     assert chart.levels.tile(*here(play)) == DungeonTile.MISTY_WRITINGS
+
+
+@pytest.mark.parametrize("z", (4, 5))
+def test_a_writing_that_says_not_to_drink_is_believed(assets, play, z):
+    """The Dungeon of the Snake has it on two levels, and the fountains of the
+    lower one heal and cure. The party believes both alike (user, 2026-12-28);
+    but what it has tasted it knows."""
+    dmap = MapLoader(assets).load_map(SNAKE)
+    fountains = [(SNAKE, z, x, y) for y in range(16) for x in range(16) if dmap.get_tile(x, y, z) in FOUNTAIN_TILES]
+    tasted, seen, later = fountains[:3]
+    other = (SNAKE, 3, 8, 2)
+    chart = Chart.blank(assets)
+    levels = chart.levels
+    levels._learn(tasted, DungeonTile.FOUNTAIN_HEAL)
+    for at in (seen, other):
+        levels._learn(at, DungeonTile.FOUNTAIN_UNTYPED)
+    beside(play, DungeonTile.MISTY_WRITINGS, SNAKE, level=z)
+    keys(play, chart, "up")
+    assert "DON'T DRINK!" in levels.words[here(play)]
+    levels._see(later, DungeonTile.FOUNTAIN_UNTYPED, drawn_as)
+    assert [levels.tile(*at) for at in (tasted, seen, later, other)] == [
+        DungeonTile.FOUNTAIN_HEAL, DungeonTile.FOUNTAIN_POISON, DungeonTile.FOUNTAIN_POISON, DungeonTile.FOUNTAIN_UNTYPED,
+    ]  # fmt: skip
+    levels._see(later, DungeonTile.FOUNTAIN_UNTYPED, drawn_as)  # they all look alike
+    assert levels.tile(*later) == DungeonTile.FOUNTAIN_POISON
+    again = Levels.from_dict(json.loads(json.dumps(levels.to_dict())), assets)
+    again._learn(fountains[3], DungeonTile.FOUNTAIN_UNTYPED)
+    assert again.tile(*fountains[3]) == DungeonTile.FOUNTAIN_POISON
 
 
 @pytest.mark.parametrize(

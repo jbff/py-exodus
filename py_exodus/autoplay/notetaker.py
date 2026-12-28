@@ -153,6 +153,8 @@ class NoteTaker:
         text = " ".join(hist.since(self._mark))
         facts = discovery.learn(nb, f"{self._tail} {text}", place_name(self._map_id(screen, party)))
         self._mark, self._tail = hist.total, text[-160:]
+        if type(screen).__name__ == "DungeonScreen":
+            dk.note_warning(nb, self._map_id(screen, party), screen.state.z, text)
         heard = nb["heard"][-1] if facts and nb["heard"] else None
         for f in facts:
             source = f"{nice(heard[1])}: \"{heard[0]}\"" if heard else ""

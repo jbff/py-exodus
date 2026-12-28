@@ -101,6 +101,23 @@ def test_walkthrough_plays_the_same_with_the_note_taker(tmp_path, monkeypatch):
     assert taker._hist is not None  # it did watch
 
 
+@pytest.mark.parametrize("z", (4, 5))
+def test_a_writing_that_says_not_to_drink_is_noted_by_its_level(am, z):
+    party = batch.build_party()
+    snake = load_map(19, am)
+    screen = DungeonScreen(party=party, dungeon_map=snake, asset_mgr=am, map_id=19)
+    screen.state.z = z
+    notes = NoteTaker()
+    screen.text_log.add_message("MISTY WRITING:\n" + snake.level_texts[z])
+    notes.watch(screen)
+    screen.state.z = 6
+    screen.text_log.add_message("NORTH")
+    notes.watch(screen)  # the old line is no word of this level
+    assert party.discovery["warned"] == [[19, z]]
+    blocks = dict(notebook.dungeon_blocks(party.discovery))
+    assert ("fact", "Poisoned fountains: a writing says don't drink", f"(level {z + 1})") in blocks["Snake Dungeon"]
+
+
 def test_a_fountain_drunk_from_by_hand_is_learned(am):
     party = batch.build_party()
     dmap = load_map(15, am)

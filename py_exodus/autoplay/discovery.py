@@ -55,7 +55,6 @@ NOTED: dict[str, str] = {
     "dawn_brief": "Dawn lasts but a brief moment",
     "cards_useful": "cards are useful",
     "fountains": "fountains, fair and foul, in dungeons",
-    "dont_drink": "a writing warns: don't drink",
     "dungeons_aid": "the dungeons aid the search",
     "montors": "the Montors give guidance",
     "to_learn": "marks, cards and hidden shrines to learn of",
@@ -94,6 +93,7 @@ FACT_NOTES: dict[str, str] = {
     "card_order": "love, sol, moons, death",
     "dawn_where": "Dawn lies west 8, south 35 of the castle",
     "jester": "seek the jester in Castle Fire",
+    "dont_drink": "a writing warns: don't drink",
     **NOTED,
 }
 
@@ -157,6 +157,7 @@ CLUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("TIME AWAITS", ("time_dungeon",)),
     ("WAY IS LOVE, SOL, MOONS & DEATH", ("card_order",)),
     ("SEEK THE JESTER IN CASTLE FIRE", ("jester",)),
+    ("DON'T DRINK!", ("dont_drink",)),
     # for the notebook alone (NOTED)
     ("EXODUS IS FOUR AS ONE", ("four_as_one",)),
     ("'MARKS' ARE USEFUL", ("marks_useful",)),
@@ -164,7 +165,6 @@ CLUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("DAWN LASTS BUT A BRIEF MOMENT", ("dawn_brief",)),
     ("'CARDS' ARE USEFUL", ("cards_useful",)),
     ("FOUNTAINS FAIR & FOUNTAINS FOUL", ("fountains",)),
-    ("DON'T DRINK!", ("dont_drink",)),
     ("TO DUNGEONS THOU MUST FARE", ("dungeons_aid",)),
     ("UNTO THE MONTORS THOU MUST GO", ("montors",)),
     ("LEARN OF MARKS & PLAYING CARDS", ("to_learn",)),

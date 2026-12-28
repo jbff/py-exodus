@@ -1,7 +1,9 @@
 """The levels in the head: what the party knows of each dungeon, square by
 square. A square holds the game's own tile for what it is, or for what it
 looks like until the game says more: a trap not yet sprung is bare floor
-here, a fountain not yet drunk from a fountain of no kind. Only the eyes'
+here, a fountain not yet drunk from a fountain of no kind; on a level with
+a writing that says not to drink, once it is read, a poisoned one: the party
+believes what it reads (user, 2026-12-28), and what it has tasted before that. Only the eyes'
 pictures are written down, by ``note``; no job writes here.
 """
 from __future__ import annotations
@@ -19,6 +21,7 @@ from py_exodus.entities.character import MARK_SLOTS
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA, FOOD_TENTHS_PER_RATION
 from py_exodus.hands.eyes import SOMETHING, Member, Sight
 from py_exodus.lots import Lots
+from py_exodus.quest.book import Book
 from py_exodus.world.chests import bomb_hits
 from py_exodus.world.dungeon import (
     DOORWAY_TILES,
@@ -122,7 +125,13 @@ class Levels:
         fresh._visit, fresh.tables = {}, self._anew
         return fresh
 
+    def _warned(self, map_id: int, z: int) -> bool:
+        """A writing read on the level says not to drink."""
+        return any(at[:2] == (map_id, z) and Book.DRINK_SAID in " ".join(said).upper() for at, said in self.words.items())
+
     def _learn(self, place: Place, tile: DungeonTile) -> None:
+        if tile == DungeonTile.FOUNTAIN_UNTYPED and self._warned(*place[:2]):
+            tile = DungeonTile.FOUNTAIN_POISON
         new = self._tiles.get(place) != tile
         self.changes += new
         self.changes_in[place[0]] += new
@@ -192,6 +201,8 @@ class Levels:
                 self._learn(here, tile)
                 if tile in (DungeonTile.MISTY_WRITINGS, DungeonTile.TIME_LORD):
                     self.words[here] = sight.said[i:]
+                    for at in [at for at, t in self._tiles.items() if at[:2] == here[:2] and t == DungeonTile.FOUNTAIN_UNTYPED]:
+                        self._learn(at, DungeonTile.FOUNTAIN_UNTYPED)  # a poisoned one, if that is what it says
                 break
         marks = tuple(m.marks for m in sight.members)
         new = {mark for before, now in zip(self._marks, marks) for mark in now - before}
