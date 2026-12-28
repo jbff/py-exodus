@@ -160,6 +160,8 @@ class BaseVendorDialog:
             single_char=self._single_char(),
             on_cancel=self._cancel,
             tag=f"shop:{self._tag}",
+            # YOU PAY?- reads two characters (set_response): no third is shown.
+            max_len=2 if self._tag == "pay" else None,
         )
 
     def _on_input(self, value: str) -> None:

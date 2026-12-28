@@ -504,10 +504,13 @@ class TextLog:
         allow_empty: bool = True,
         tag: str | None = None,
         echo: bool = True,
+        max_len: int | None = None,
     ) -> None:
         """Initiate an interactive prompt stream query (e.g. 'Direction?', 'Buy what?').
-        ``echo`` off keeps the answered prompt out of the log."""
+        ``echo`` off keeps the answered prompt out of the log; ``max_len``
+        is the most characters the answer takes (more are not shown)."""
         self._echo = echo
+        self._max_len = max_len
         self.is_waiting_for_input = True
         self.current_prompt = query
         self.prompt_tag = tag
@@ -563,6 +566,8 @@ class TextLog:
         if char.isprintable():
             # Consumed prompt keys always answer against the bottom-most view
             self._snap_to_bottom()
+            if getattr(self, "_max_len", None) and len(self.input_buffer) >= self._max_len:
+                return True  # full: the key is taken and not shown
             self.input_buffer += char
             if self.single_char:
                 self.handle_enter()
