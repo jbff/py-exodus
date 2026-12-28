@@ -387,16 +387,17 @@ class Trips:
         tiles = [(levels.tile(dungeon, z, x, y), z) for x, y, z in frozenset().union(*met)]
         return [(tile, z) for tile, z in tiles if tile in DANGERS]
 
-    def robbed(self, sight: Sight, spot: Spot | None, depth: int | None) -> int:
+    def robbed(self, sight: Sight, does: str, spot: Spot | None, depth: int | None) -> int:
         """The food each of the living packs for the gremlins known on the
-        ways of an exploration through the door ``spot``: they rob one member
+        ways of a visit that ``does`` that through the door ``spot``, a raid
+        or an exploration; none for any other trip. They rob one member
         at a time, never of more than ``GREMLINS_TAKE``, and what is left is
         shared out, so what counts is what all the living carry."""
         dungeon = self._chart.leads_to(spot.x, spot.y) if spot and spot.map_id == SOSARIA else None
-        if dungeon is None or not self._chart.levels.holds(dungeon) or not sight.living:
+        if does not in VISITS or dungeon is None or not self._chart.levels.holds(dungeon) or not sight.living:
             return 0
         self._look_from(sight)
-        tiles = self._dangers(sight, dungeon, depth or Order.depth, "explore_dungeon", []) or []
+        tiles = self._dangers(sight, dungeon, depth or Order.depth, does, []) or []
         met = sum(tile == DungeonTile.GREMLINS for tile, _ in tiles)
         return math.ceil(met * GREMLINS_TAKE / len(sight.living))
 

@@ -116,8 +116,8 @@ class View:
     #: ``depth`` (None: all), whose plan is not known. Asked for as ``trips`` is.
     unmapped: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
     #: The food each of the living loses to the gremlins the party knows on
-    #: the ways of a visit that explores there. Asked for as ``unmapped`` is.
-    robbed: Callable[[Spot | None, int | None], int] = field(default=lambda spot, depth: 0, compare=False)
+    #: the ways of a visit that ``does`` that there. Asked for as ``unmapped`` is.
+    robbed: Callable[[str, Spot | None, int | None], int] = field(default=lambda does, spot, depth: 0, compare=False)
     #: The steps of a visit that ``does`` that, through the door ``spot``, to the
     #: chests known in its top ``depth`` levels, and how many those are; None:
     #: it is no visit for the chests, or as long as the cost table has it. Asked for as ``unmapped`` is.

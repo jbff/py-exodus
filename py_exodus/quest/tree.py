@@ -216,7 +216,7 @@ class Tree:
 
     def packed(
         self, ask: Ask, walk: int, steps: int, view: View, spot: Spot | None = None, depth: int | None = None, line: int = 0,
-        slow: int = 0, visit: tuple[int, int] | None = None,
+        slow: int = 0, visit: tuple[int, int] | None = None, does: str = "",
     ) -> Ask:  # fmt: skip
         """The ask as a way packs it that is ``walk`` steps off and takes
         ``steps``: the food for an outing is what those steps eat
@@ -227,14 +227,14 @@ class Tree:
         already has none to come back over: the food of a hunt for the
         grocer's bill is what the hunt eats. The gems of a visit through
         the door ``spot``: one for each of its top ``depth`` levels (none:
-        all) whose plan is not known; its food, with what the gremlins known
-        there take. The magic for a dungeon: what the walk there over
+        all) whose plan is not known; its food, and a trip's, with what the gremlins known
+        there take from who ``does`` that. The magic for a dungeon: what the walk there over
         Sosaria, its ``walk``, does not bring back by itself; none for a party in it already. The gold for a line: its price, ``line``.
         A rest's food is sized for what it is asked (``rested``)."""
         if ask.outing == UNMAPPED:
             return replace(ask, at_least=view.unmapped(spot, depth))
         if ask.outing == ROBBED:
-            return replace(ask, at_least=self.test_of(ask).at_least + view.robbed(spot, depth))
+            return replace(ask, at_least=self.test_of(ask).at_least + view.robbed(does, spot, depth))
         if ask.outing == FULL:
             inside = spot is not None and spot.map_id == view.at.map_id
             return replace(ask, at_least=0 if inside else magic_to_set_out(view, walk))
@@ -249,7 +249,7 @@ class Tree:
         on, off = visit or ((0, steps) if ask.outing == TRIP else (steps, 0))
         eaten = rations_eaten(walk + on, off + slow)
         if ask.outing == TRIP:
-            return replace(ask, at_least=self.starving + eaten)
+            return replace(ask, at_least=self.starving + eaten + view.robbed(does, spot, depth))
         over = measure(view, self.test_of(replace(ask, at_least=self.starving)))
         return replace(ask, at_least=self.starving * over + eaten)
 

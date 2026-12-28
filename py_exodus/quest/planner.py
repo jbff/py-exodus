@@ -429,7 +429,7 @@ class Planner:
         walk = self._travel(spot, way.spot)
         line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
         slow = self._leaving(spot)  # the way off Ambrosia eats as a place does
-        terms = (self._view, spot, way.depth, line, slow, self.costs.packed(way.cost, self._level))
+        terms = (self._view, spot, way.depth, line, slow, self.costs.packed(way.cost, self._level), way.does)
         over = self._overland(spot, way.spot) if any(a.outing == FULL for a in way.pack) else 0
         pack = [self.tree.packed(a, over if a.outing == FULL else walk - slow, steps - walk, *terms) for a in way.pack]
         items = [a for a in pack if a.need != GOLD and (a.outing in PER_ASK or self._unmet(a))]

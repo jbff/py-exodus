@@ -96,9 +96,9 @@ ALIVE = Ask("alive")
 STEPS_FOOD, TRIP_FOOD = (Ask("food", None, "living", outing=word) for word in (tree.STEPS, tree.TRIP))
 RISEN = Ask("risen")
 FIT = Ask("hp", T.fit, "living")
-FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
 FULL = Ask("full_mp", None, outing=tree.FULL)  # of magic at the door, by the walk there
 GEMS = Ask("gems", None, outing=tree.UNMAPPED)  # one for each level of the visit not mapped
+FED = Ask("food", None, outing=tree.ROBBED)  # the need's own, and what the gremlins known on the way take
 LEVEL_5 = Ask("level", MARK_LEVEL, "all_but_one")
 DEEP = (
     ("marks_dungeons",),
@@ -120,7 +120,7 @@ FOR_CURE, FOR_STATS = (
 @pytest.mark.parametrize(
     "way, gates",
     [
-        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), FULL, Ask("food")))),
+        ("raid", ((), DEEP[1][1:], (ALIVE, Ask("torches"), Ask("hp", T.fit, "living"), FULL, FED))),
         ("raid_short", ((), (LEVEL_5,), (ALIVE, Ask("torches", T.top_torches), Ask("hp", T.fit, "living"), FULL, TRIP_FOOD))),
         ("touch_kings", (("mark_kings",), (Ask("armed"), Ask("armoured"), LEVEL_5), TOUCH_PACK)),
         ("touch_fire", DEEP),
@@ -272,7 +272,7 @@ def test_a_short_raid_packs_what_it_uses(t, c):
     assert (w.needs, full.needs) == ((LEVEL_5,), DEEP[1][1:])  # the raid to the bottom opens with the depths
     assert (w.depth, full.depth) == (t.top_levels, None)  # with none: every level
     packed = {a.need: a.at_least for a in w.pack}
-    assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and Ask("food") in full.pack
+    assert packed["torches"] == t.top_torches and TRIP_FOOD in w.pack and FED in full.pack
     for level in (MARK_LEVEL, 12, TOP_LEVEL):
         walk, inside = 40, c.do("raid_short", level)  # a walk of 40 steps to the dungeon
         food = t.packed(TRIP_FOOD, walk, inside, view()).at_least
@@ -1194,14 +1194,16 @@ def test_a_gem_is_packed_for_each_level_not_mapped(t):
     assert t.packed(GEMS, 5, 100, view(), door, None).at_least == 0  # a view that knows no dungeon: none
 
 
-def test_the_food_known_gremlins_will_take_is_packed_to_explore(t):
+def test_the_food_known_gremlins_will_take_is_packed(t):
     """On top of the need's own bar. Discovery seeds 808 and 911 went back
     into one dungeon for 170,000 turns with food for none of them."""
-    assert {w.id for w in t.ways.values() if FED in w.pack} == {"explore_dungeon", "explore_depths"}
+    assert {w.id for w in t.ways.values() if FED in w.pack} == {"explore_dungeon", "explore_depths", "raid"}
     door, own = Spot(0, 10, 10), t.needs["food"].test.at_least
-    robbed = {(door, t.top_levels): 25, (door, None): 125}
+    robbed = {("raid", door, t.top_levels): 25, ("raid", door, None): 125}
     for depth, taken in ((t.top_levels, 25), (None, 125)):
-        assert t.packed(FED, 5, 100, view(robbed=lambda *asked: robbed[asked]), door, depth).at_least == own + taken
+        assert t.packed(FED, 5, 100, view(robbed=lambda *asked: robbed[asked]), door, depth, does="raid").at_least == own + taken
+        light = [t.packed(TRIP_FOOD, 5, 100, v, door, depth, does="raid").at_least for v in (view(), view(robbed=lambda *asked: robbed[asked]))]
+        assert light[1] - light[0] == taken  # and by a trip with a light pack
     assert t.packed(FED, 5, 100, view(), door, None).at_least == own
 
 

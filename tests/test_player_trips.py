@@ -592,6 +592,9 @@ def test_the_frontiers_are_worked_out_once_for_the_chart_as_it_is(play, t_blank,
     assert len(counted) == 2
 
 
+SEES = "explore_dungeon"
+
+
 def test_the_food_the_gremlins_known_on_the_way_will_take(play, assets, t):
     """Level 5 of the dungeon behind them has 27 gremlins in a row, along its
     east wall and its south wall. Known as far as (15, 5) from the north and
@@ -602,18 +605,22 @@ def test_the_food_the_gremlins_known_on_the_way_will_take(play, assets, t):
     row = [(15, y) for y in range(2, 16)] + [(x, 15) for x in range(14, 1, -1)]
     assert all(tiles[CORRIDOR, z, x, y] == DungeonTile.GREMLINS for x, y in row) and len(row) == 27
     trips, sight, mouth = Trips(chart, t), look(play.sm), door(chart, CORRIDOR)
-    assert trips.robbed(sight, mouth, None) == 0  # nothing left to see
+    assert trips.robbed(sight, SEES, mouth, None) == 0  # nothing left to see
     tiles[CORRIDOR, z, 15, 6] = DungeonTile.NOTHING  # it looks like floor
     for x, y in row[5:-1]:
         del tiles[CORRIDOR, z, x, y]
     chart = Chart.full(assets)
     chart.levels._tiles = tiles
     trips = Trips(chart, t)
-    assert trips.robbed(sight, mouth, None) == 5 * GREMLINS_TAKE // 4
-    assert trips.robbed(sight, mouth, t.top_levels) == 0  # not on the levels it goes to
+    assert trips.robbed(sight, SEES, mouth, None) == 5 * GREMLINS_TAKE // 4
+    assert trips.robbed(sight, SEES, mouth, t.top_levels) == 0  # not on the levels it goes to
     play.party.members[3].status = Status.DEAD
-    assert trips.robbed(look(play.sm), mouth, None) == math.ceil(5 * GREMLINS_TAKE / 3)
-    assert trips.robbed(sight, None, None) == trips.robbed(sight, Spot(SOSARIA, *START), None) == 0
+    assert trips.robbed(look(play.sm), SEES, mouth, None) == math.ceil(5 * GREMLINS_TAKE / 3)
+    assert trips.robbed(sight, SEES, None, None) == trips.robbed(sight, SEES, Spot(SOSARIA, *START), None) == 0
+    # A raid packs for those on its way to the chests: one gremlin to this one.
+    chart.levels._tiles[CORRIDOR, z, 15, 7] = DungeonTile.CHEST
+    assert Trips(chart, t).robbed(look(play.sm), "raid", mouth, None) == math.ceil(GREMLINS_TAKE / 3)
+    assert trips.robbed(sight, "fetch", mouth, None) == 0
 
 
 def test_a_gem_is_packed_for_each_level_not_mapped(play, assets, chart, t):
