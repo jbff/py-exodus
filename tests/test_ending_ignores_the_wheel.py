@@ -26,3 +26,11 @@ def test_a_click_still_turns_the_victory_page(pygame_setup):
     scr = _at("page")
     scr.handle_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=(0, 0)))
     assert scr.phase == "fade_in"
+
+
+def test_a_screenshot_the_notebook_or_a_modifier_leaves_them_up(pygame_setup):
+    for phase in ("page", "epilogue"):
+        for key in (pygame.K_PRINTSCREEN, pygame.K_F5, pygame.K_LSHIFT):
+            scr = _at(phase)
+            scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key))
+            assert scr.phase == phase
