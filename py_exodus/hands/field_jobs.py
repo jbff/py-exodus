@@ -245,7 +245,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     prey = prey or hidden
     walk = _up_to(prey, sight, chart, off, "prey", shore)
     route = _way(walk, sight, chart, order)
-    if route and risk.worth(toll(sight, route.squares, chart), order.prey):
+    if route and risk.worth(toll(sight, route.turns((sight.x, sight.y)), chart), order.prey):
         order.memory["prey_seen"] = sorted(map(list, prey))
         return walk
     leg = leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)

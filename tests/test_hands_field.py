@@ -1538,6 +1538,17 @@ def test_ashore_a_pirate_it_can_get_at_with_a_ship_in_sight_is_gone_for(play, fu
     assert play.screen is not screen, answer
 
 
+@pytest.mark.parametrize("stand, pirate, ships", ASHORE)
+def test_a_hunt_counts_the_shots_of_a_way_aboard(play, full, stand, pirate, ships):
+    """Going aboard is a turn where the party stands, and no square of its
+    own (discovery seed 5111, 2026-12-28: the game broke down)."""
+    at(play, *stand)
+    monsters(play, ("pirate", *pirate))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": x, "y": y} for x, y in ships]
+    walk = hunting(hunt(), look(play.sm), full)
+    assert (walk.trip, walk.prey, walk.ships) == ("prey", {pirate}, frozenset(ships))
+
+
 def test_the_walk_to_a_shooter_boards_only_the_ships_it_was_judged_by(play, full):
     """One the party knows of, far off, is no way to the pirate in sight."""
     at(play, 56, 42)
