@@ -335,7 +335,21 @@ class CombatScreen(BaseScreen):
             # also acts (a Space would pass the next member's turn) or
             # dismisses (a wipe's Enter would end the game unseen).
             self.flush_animations()
-            return
+            # A command letter typed ahead is the exception: with the A
+            # swallowed, the arrow after it walked the member toward the
+            # monsters instead of attacking. Full Autoplay keeps the swallow.
+            from py_exodus.world import realtime
+
+            typed_ahead = (
+                (getattr(event, "unicode", "") or "").isalpha()
+                and self._anim_stage is None
+                and not self.arena.is_finished
+                and not self.auto_combat
+                and not self.text_log.is_waiting_for_input
+                and not realtime.autoplay_on(self)
+            )
+            if not typed_ahead:
+                return
 
         # If waiting for prompt input (e.g. Direction or Spell code)
         if self.text_log.is_waiting_for_input:
