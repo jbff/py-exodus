@@ -194,8 +194,10 @@ def travel(g: Games) -> list[str]:
         setting = f"sea {COSTS.sea}, in the walk" if how == "by sea" else "the walk alone"
         rows.append((f"a walk {how}", setting, f"reckoned {spread([w for w, _ in pairs])}, took {spread([t for _, t in pairs])}; "
                      f"beyond it {spread(beyond)}", len(pairs)))  # fmt: skip
-    # What it took to land there, less the walk without the search.
-    search = [o["landed"] - (o["walk"] - COSTS.whirlpool) for o in g.outings if "landed" in o]
+    # What it took to land there, less the walk without the search; from Ambrosia itself there is none.
+    search = [
+        o["landed"] - o.get("turn", 0) - (o["walk"] - COSTS.whirlpool) for o in g.outings if "landed" in o and o["walk"] >= COSTS.whirlpool
+    ]
     if search:
         rows.append(("the search for the whirlpool", COSTS.whirlpool, f"{spread(search)}, p85 {pct(search, 85):,.0f}", len(search)))
     below: dict[int, list[int]] = defaultdict(list)
