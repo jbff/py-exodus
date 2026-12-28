@@ -44,7 +44,6 @@
 #     heal_pct                       hp_pct, but the poisoned may be 10 short: poison takes HP again
 #     lasts                          the same for the poisoned; 100 for all others
 #     full_mp                        magic; a member whose most is less need only be full
-#     purse                          the gold in their own purse
 #     rise_seen                      the levels Lord British would raise them now
 #     alive, cured                   not dead; not poisoned
 #     body                           dead, but not ashes
@@ -99,7 +98,7 @@
 #     sanctu, alcort, surmandum,     the magic a spell takes
 #     appar_unem
 #     most_magic                     the most magic a member can have
-#     bribe, two_bribes, six_bribes  what guards take
+#     two_bribes, six_bribes         what guards take
 #     mark_level                     Lord British raises nobody past it without the Mark of Kings
 #     top_level                      nor anybody past this one
 #     exp_a_level                    the experience a level takes
@@ -1510,20 +1509,6 @@ sort = "earned"
 test = "free_to_go"
 ways = []
 
-[needs.purse]
-label = "a member with a bribe in their own purse"
-sort = "earned"
-test = "purse at least bribe for anyone"
-ways = []
-
-[ways.bribe]
-label = "Bribing a guard"
-does = "bribe"
-cost = "step"
-knows = ["bribe"]
-needs = ["purse"]
-pack = ["gold at least bribe"]
-
 [ways.leave]
 label = "Walking out"
 does = "leave"
@@ -1587,17 +1572,9 @@ needs = ["hp at least fit for the living", "fed_for_gate"]
 # while its "needs" are met. "fill" is the test that ends it. With "ways" of its own it is met by
 # those only, and by none that lacks anything.
 
-[[emergencies]]
-id = "shut_in"
-label = "to get out"
-state = "Shut in"
-short = "Way out"
-signal = "shut_in"
-ways = ["bribe"]
-
 # A town whose guards are after the party, as they are after any fight or failed theft there. It
 # walks out at once, before it sees to food, wounds or poison: no healer or grocer there can be
-# reached with guards about. It is below shut_in, as who has no way out must first get one.
+# reached with guards about.
 [[emergencies]]
 id = "hunted"
 label = "to get away from the guards"

@@ -1,7 +1,6 @@
 """Learning in a town (py_exodus/hands/talk_jobs.py), in the real game:
 talking to its people, buying the lines of a pub or an oracle, praying in
-the Circle of Light, asking Lord British; and the signal shut_in
-(player/view.py)."""
+the Circle of Light, asking Lord British."""
 import json
 import random
 from collections import Counter
@@ -19,7 +18,6 @@ from py_exodus.hands.eyes import look
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
 from py_exodus.player.pen import Pen
-from py_exodus.player.view import view
 from py_exodus.quest import clues, costs, tree
 from py_exodus.quest.book import Book
 from py_exodus.quest.fill import everything
@@ -31,7 +29,6 @@ from py_exodus.special_commands import BRIBE, PRAY_SQUARE, VISION
 from py_exodus.ui.text_log import shared_history
 from py_exodus.world.loader import MapLoader
 from tests.play_driver import PlaySession
-from tests.test_hands_bribe import shut_in
 from tests.test_hands_lord_british import SPOT, new_game, run, speakers
 from tests.quest_helpers import shop
 
@@ -508,24 +505,6 @@ def test_lord_british_is_asked_once_and_the_mark_is_learned(assets):
     assert end == Done() and speakers(pressed) == ["2"]
     said = " ".join(shared_history(play.party).since(0))
     assert "mark_kings" in {f for _, facts in clues.read(said) for f in facts}
-
-
-# --- shut in ---------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("keys", [0, 1])
-def test_shut_in_is_raised_behind_a_door_with_no_key(assets, keys):
-    play = new_game(assets)
-    shut_in(play, opened=False)
-    play.party.members[0].keys = keys
-    chart = Chart.full(assets)
-    signals = view(look(play.sm), play.party, chart).signals
-    assert ("shut_in" in signals) == (keys == 0)
-
-
-def test_out_of_doors_nobody_is_shut_in(assets):
-    play = new_game(assets)
-    assert "shut_in" not in view(look(play.sm), play.party, Chart.full(assets)).signals
 
 
 def test_one_hidden_by_a_wall_on_the_way_to_them_is_still_walked_to(assets):

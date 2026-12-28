@@ -152,7 +152,7 @@ Only these interrupt **(proposed list)**, in this order. Each is a node: what se
 
 Changed **(after the build, 2026-12-16)**:
 
-- **Shut in, the party bribes a guard, and that is its only way (user, 2026-12-27).** To wait and to fight were in the tree, but no hands were ever built for them. A way whose job does not exist is refused when the tree is read.
+- **Shut in is gone (user, 2026-12-28).** It was raised where no door out of a town opens with the keys the party has, and all it could do was bribe a guard, who opens none. It never came up in 802 games. A guard who really stands in the only way on is bribed on the walk itself. A way whose job does not exist is refused when the tree is read.
 - **Getting free comes before everything but fire.** A party that cannot move cannot get to a grocer or a healer. A try costs a step or two, and while a failed one is set aside, the party can cast or rest where it stands.
 - **Starving ends at 50 food, not at food for the errand.** A broke party saved up for the whole amount and starved beside the grocer with 360 gold in hand.
 - **After the dark the party does not go straight back in.** It packs again at the door (4.5), so it has torches.

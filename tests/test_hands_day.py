@@ -17,7 +17,6 @@ from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
 from py_exodus.quest import costs
 from tests.play_driver import PlaySession
-from tests.test_hands_bribe import DOORWAY, bribe, shut_in
 from tests.test_hands_lord_british import new_game, run, trouble
 from tests.test_hands_shops import (
     ARMOUR, CLERIC, GULCH, HEALERS, PALADIN, WEAPONS, WIZARD,
@@ -136,7 +135,7 @@ def test_the_window_stays_until_a_key(pygame_setup):
 ORDERS = [
     lambda: buy(), lambda: supplies("torches", 10), lambda: gear("armour", ARMOUR[0]),
     lambda: sell("weapons", WEAPONS[0]), lambda: healer("alive", HEALERS[0]),
-    lambda: healer("hp", HEALERS[1], 100), ready, share, bribe,
+    lambda: healer("hp", HEALERS[1], 100), ready, share,
 ]
 
 
@@ -145,9 +144,7 @@ def interrupted(assets, seed):
     play, chart = new_game(assets, seed, exp=0), Chart.full(assets)
     script.distress(play.party)
     order = ORDERS[seed % len(ORDERS)]()
-    if order.does == "bribe":
-        shut_in(play, ("guard", DOORWAY, "FOLLOW_AVATAR"), ("guard", (44, 32), "FOLLOW_AVATAR"))
-    elif order.shop:
+    if order.shop:
         (play.party.x, play.party.y), = chart.ways_in(order.spot.map_id)
     else:
         town(play)

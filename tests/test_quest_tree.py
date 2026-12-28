@@ -301,8 +301,6 @@ def test_the_bars_the_game_has_are_read_from_it(t):
     raw = _file()
     assert raw["ways"]["pay_raise"]["pack"][0] == "gold at least raising"  # by name, not a copy of the number
     assert t.needs["full_mp"].test.at_least == STAT_MOST
-    bribe = next(a.at_least for a in t.ways["bribe"].pack if a.need == "gold")
-    assert t.needs["purse"].test.at_least == bribe == BRIBE
 
 
 def test_who_raises_the_dead_has_food_for_them(t):
@@ -384,7 +382,7 @@ def test_what_is_bought_is_paid_in_gold(t):
     reads them), or at the price of what it buys."""
     for way in ("pub_line", "oracle_line"):  # the next line's (Book.next_line)
         assert t.ways[way].pack[0].outing == tree.LINE and t.packed(t.ways[way].pack[0], 5, 9, view(), line=30).at_least == 30
-    for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall", "bribe"):
+    for way in ("pay_heal", "pay_cure", "pay_raise", "pay_recall"):
         assert any(a.need == "gold" and t.packed(a, 0, 0, view()).at_least > 0 for a in t.ways[way].pack), way
     for way in ("grocer", "buy_torches", "buy_keys"):
         assert t.ways[way].pack == (Ask("gold"),), way
@@ -430,7 +428,7 @@ def test_emergencies_in_the_specs_order(t):
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "shut_in", "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
+        "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
         "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -453,7 +451,6 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["under_fire"].need == "hp" and t.ways["end_shooting"].up_to == t.near_death and t.ways["end_shooting"].rests
     # Out of the fire only for the rest it ends in: all that rest packs, but being out of reach, which it sees to.
     assert t.ways["end_shooting"].pack == tuple(a for a in t.ways["rest_near_death"].pack if a != Ask("out_of_reach"))
-    assert by_id["shut_in"].ways == ("bribe",)
     assert by_id["hunted"].ways == ("leave",) and by_id["hunted"].signal == "hunted"
     assert [by_id[e].need for e in ("dying", "poisoned", "starving", "death")] == ["hp", "cured", "food", "alive"]
 
@@ -473,8 +470,7 @@ def test_an_emergency_met_by_its_own_ways_always_has_a_free_one(t):
         # Where it is held in the party may have to carry on. A gate in sight
         # is let pass by a party not fit or not fed for it: it closes by itself.
         # With no torch left it is "no_light" that sees to the dark.
-        # Shut in with no bribe, the party goes on as it was: people move.
-        if e.ways and not e.need and e.id not in ("gate", "unlit", "shut_in"):
+        if e.ways and not e.need and e.id not in ("gate", "unlit"):
             assert any(not t.ways[w].needs and not t.ways[w].pack and not t.ways[w].knows for w in e.ways), e.id
 
 
@@ -614,7 +610,7 @@ def test_every_need_can_be_reached(t, full, party, walkthrough):
     for need in t.needs.values():
         if not need.ways:
             # No caster: nothing to be done.
-            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "purse", "free_to_go", "free_to_cure", "poison_waits", "free_to_raise", "by_hand", "ship_at_hand", "heal_ready")
+            closed = ("body", "uneven_food", "not_dying", "near_death", "no_heal", "too_poor", "spare_weapons", "spare_armour", "sold_out", "free_to_go", "free_to_cure", "poison_waits", "free_to_raise", "by_hand", "ship_at_hand", "heal_ready")
             assert need.id in ("dungeon_open", *closed) or not measure(v, need.test), need.id
             continue
         assert _reach(t, v, book, need.id) or _nothing_to_share(t, v, need), need.id
@@ -865,23 +861,23 @@ def _set(*keys, value):
         (_set("ways", "raid", "pack", value=["torches at least ten"]), "raid.*'ten' in 'torches at least ten'"),
         (_set("ways", "raid", "needs", value=["level atleast 5 for all but one"]), "raid.*'level atleast 5 for all but one'"),
         (_set("needs", "food", "test", value="food at least 1.5 for the living"), "food.*'1.5'"),
-        (_set("emergencies", 10, "off", value="hp_pct at least -25 for the living"), "dying.*'-25'"),
+        (_set("emergencies", 9, "off", value="hp_pct at least -25 for the living"), "dying.*'-25'"),
         (_set("needs", "food", "ways", value=["grocer", "rest"]), "food.*rest"),
-        (_set("emergencies", 3, "id", value="dying"), "dying.*twice"),
+        (_set("emergencies", 2, "id", value="dying"), "dying.*twice"),
         (_set("needs", "food", "ways", value=["grocre"]), "food.*grocre"),
         (_set("needs", "food", "test", value="fodo for the living"), "food: unknown measure 'fodo' in 'fodo for the living'"),
         (_set("needs", "food", "test", value="food at least 1"), "food.*who, in 'food at least 1'"),
         (_set("needs", "food", "test", value=["food", 100, "living"]), "food: can't read"),
         (_set("needs", "food", "sort", value="pakced"), "food.*pakced"),
         (_set("needs", "win", "test", value="done:wni"), "win.*wni"),
-        (_set("emergencies", 10, "need", value="ph"), "dying.*ph"),
-        (_set("emergencies", 10, "off", value="hp_ptc at least 25 for the living"), "dying.*hp_ptc"),
-        (_set("emergencies", 10, "fill", value="hp_ptc at least 70 for the living"), "dying.*hp_ptc"),
-        (_set("emergencies", 0, "ways", value=["birbe"]), "shut_in.*birbe"),
-        (_set("emergencies", 0, "signal", value="shut_ni"), "shut_in.*shut_ni"),
-        (_set("emergencies", 0, "signal", value=None), "shut_in"),
-        (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
-        (_set("emergencies", 9, "need", value=None), "dying"),
+        (_set("emergencies", 9, "need", value="ph"), "dying.*ph"),
+        (_set("emergencies", 9, "off", value="hp_ptc at least 25 for the living"), "dying.*hp_ptc"),
+        (_set("emergencies", 9, "fill", value="hp_ptc at least 70 for the living"), "dying.*hp_ptc"),
+        (_set("emergencies", 0, "ways", value=["laeve"]), "hunted.*laeve"),
+        (_set("emergencies", 0, "signal", value="hutned"), "hunted.*hutned"),
+        (_set("emergencies", 0, "signal", value=None), "hunted"),
+        (_set("emergencies", 4, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
+        (_set("emergencies", 8, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=["gold at least line"]), "talk_locked: only a pub or an oracle"),
     ],

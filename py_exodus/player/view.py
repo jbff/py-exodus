@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from functools import lru_cache
 from typing import Any
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA, Transport
+from py_exodus.constants import SOSARIA
 from py_exodus.entities import risk
 from py_exodus.hands import gates, sea
 from py_exodus.hands.chart import Chart
@@ -15,7 +14,6 @@ from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import opener_of, to_a_chest, to_a_shooter
 from py_exodus.hands.fire import in_reach, shot_in_sight, toll
 from py_exodus.hands.go import adrift
-from py_exodus.hands.route import find
 from py_exodus.player.orders import word
 from py_exodus.quest.book import Book
 from py_exodus.quest.from_game import view_of
@@ -46,9 +44,7 @@ def view(
     the living hold the food for a step through one and the way home.
     ``book``: the ships the party knows of (hands/sea.py). ``known``: what
     the party has done that only the map in the head tells (trips.known).
-    ``shut_in``: the party in a town, on a square from which the Chart knows
-    no way out with the keys it has (people are no walls: they move, and
-    the walk waits for them). ``hunted``: the town has turned on the party
+    ``hunted``: the town has turned on the party
     (Sight.hunted), but for the Castle of Death, which is fought through. ``gate``: a moongate open in sight that may
     carry the party, if it goes there now, to a number whose site the
     ``book`` has not (gates.in_sight); read at every look, and remembered nowhere."""
@@ -57,13 +53,13 @@ def view(
     route = to_a_chest(sight, chart) if surface or dungeon else None
     reach = surface and (in_reach(sight, (sight.x, sight.y), chart) or adrift(sight))
     windy = dungeon and chart.levels.windy(sight.map_id, sight.level, sight.x, sight.y)
-    chest, in_reach_, shut_in, hunted, dark, on_isle, moongate, shooter, under_fire = SIGNALS
+    chest, in_reach_, hunted, dark, on_isle, moongate, shooter, under_fire = SIGNALS
     news = book is not None and gates.in_sight(
         sight, chart, sites, sea.ships(book, SOSARIA), word(book)
     )
     off = frozenset(sites.values()) if sight.map_id == SOSARIA else frozenset()
     said = {shooter: to_a_shooter(sight, chart, off), under_fire: shot_in_sight(sight, chart), on_isle: isle, moongate: news, chest: route, in_reach_: reach, dark: dungeon and not sight.lit and not windy,
-            shut_in: _shut_in(sight, chart), hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
+            hunted: sight.hunted and sight.map_id != MAP_NAME_TO_ID["EXODUS"]}  # fmt: skip
     tolls, living = {}, sight.living
     if route and living:
         opener = opener_of(sight)
@@ -82,20 +78,3 @@ def view(
         party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known,
         fed_for_gate=fed_for_gate,
     )  # fmt: skip
-
-
-def _shut_in(sight: Sight, chart: Chart) -> bool:
-    """In a town (not the Castle of Death, where the party is never let out
-    by a door), with no way out that the keys open."""
-    if sight.place != "town" or sight.map_id == MAP_NAME_TO_ID["EXODUS"]:
-        return False
-    return not _way_out(chart, sight.map_id, (sight.x, sight.y), sight.craft, sight.keys, chart.changes)
-
-
-@lru_cache(maxsize=64)
-def _way_out(chart: Chart, map_id: int, here: tuple[int, int], craft: str, keys: int, _changes: int) -> bool:
-    """Worked out once for the chart as it is (``_changes``, its count). A
-    way with no door on it needs no search: the walks have it."""
-    if not chart.walks(map_id, {here}, Transport(craft)).isdisjoint(chart.ways_out(map_id)):
-        return True
-    return find(chart, map_id, here, chart.ways_out(map_id), craft=craft, keys=keys) is not None

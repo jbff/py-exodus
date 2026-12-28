@@ -406,7 +406,7 @@ LINES = (
 
 def game_bars() -> dict[str, int]:
     """Bars the game has already, by the names the tree writes them with:
-    the healer's prices, the magic of the healing and chest spells, a bribe, two and six,
+    the healer's prices, the magic of the healing and chest spells, two and six bribes,
     the levels Lord British stops at, the experience a level takes, a
     chest's gold, by the spell and by hand, what a lost game counts for,
     and the hit points two shots of a pirate or dragon cannot take."""
@@ -416,7 +416,6 @@ def game_bars() -> dict[str, int]:
         "cure": prices[CURE], "heal": prices[HEAL], "raise": prices[RAISE], "recall": prices[RECALL],
         **{name: spell.cost for name, spell in spells.items()},
         "most_magic": STAT_MOST,  # no pool is larger
-        "bribe": BRIBE,
         "two_bribes": 2 * BRIBE,
         "six_bribes": 6 * BRIBE,  # the most a trip behind a town's locked doors took in the trials
         "top_level": TOP_LEVEL,

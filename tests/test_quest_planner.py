@@ -254,16 +254,6 @@ def test_a_near_fountain_beats_the_healer(p, t, c):
     assert choice(far, near).spot == near
 
 
-def test_an_emergencys_own_way_is_open_only_with_its_pack_met(p, full):
-    """Shut in, with no gold for a bribe: nobody goes off to earn it for that."""
-    v = view(gold=0, signals=frozenset({"shut_in"}))
-    e = p.now(v, full)
-    assert e.emergency != "shut_in" and "bribe" not in ways(p)
-    rich = replace(v, gold=100, members=(replace(v.members[0], gold=100), *v.members[1:]))
-    e = p.now(rich, full)
-    assert (e.way, e.emergency, ways(p)[-1]) == ("bribe", "shut_in", "bribe")
-
-
 def test_the_planner_never_goes_to_dawn_to_shop(full):
     """Dawn is a town only at dawn: its shops are in no walkthrough's book."""
     for kind in ("grocer", "healer", "guild", "weapons", "armour", "pub", "oracle"):
@@ -2305,16 +2295,6 @@ def test_the_poisoned_need_ten_points_less(p, t, full):
         assert measure(v, t.needs["not_dying"].test) != near, percent
 
 
-@pytest.mark.parametrize("purses, bribed", (((100, 0, 0, 0), True), ((99, 99, 99, 99), False), ((20, 500, 20, 20), False)))
-def test_a_bribe_comes_out_of_one_living_purse(p, t, c, full, purses, bribed):
-    """Gold on the dead is no help: in the time it takes to collect it, the
-    guards had killed all ten parties."""
-    v = everyone(view(dead=(1,), gold=sum(purses), signals=frozenset({"shut_in"})), armed=True, armoured=True)
-    v = replace(v, members=tuple(replace(m, gold=g) for m, g in zip(v.members, purses)))
-    e = p.now(v, full)
-    assert (e.way == "bribe") == bribed, e
-
-
 # --- saying why ----------------------------------------------------------------------------
 
 
@@ -2346,7 +2326,7 @@ POSITIONS = {
     "level 12, poor": grown(level=12, torches=0, keys=0, hp=(60,) * 4, food=(40,) * 4),
     "at sea": seafarer(gold=3000, keys=0, torches=0),
     "done but for strength": everyone(seafarer(), marks=frozenset(MARKS), stats_short=20),
-    "every signal": view(signals=frozenset({"chest", "in_reach", "shut_in", "dark"})),
+    "every signal": view(signals=frozenset({"chest", "in_reach", "hunted", "dark"})),
 }
 
 

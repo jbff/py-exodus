@@ -22,7 +22,7 @@ from py_exodus.hands.look_round import explore
 from py_exodus.hands.order import TRIES, Next, Order, Walk, enter
 from py_exodus.hands.sea_jobs import dig, dig_isle
 from py_exodus.hands.talk_jobs import oracle_line, pray, pub_line, talk
-from py_exodus.hands.town_jobs import bribe, buy, past_a_guard, pay_healer, ready, sell, share_food
+from py_exodus.hands.town_jobs import buy, past_a_guard, pay_healer, ready, sell, share_food
 
 
 def what_next(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -89,7 +89,6 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "pay_healer": pay_healer,
     "ready": ready,
     "share_food": share_food,
-    "bribe": bribe,
     "cast": cast,
     "rest": rest,
     "rest_here": rest_here,

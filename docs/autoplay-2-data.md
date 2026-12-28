@@ -230,7 +230,6 @@ What a way `does`. Most jobs need a `spot` of the right kind.
 | `pub_line`, `oracle_line` | Buys the next lines of a pub, or of an oracle |
 | `pray` | Prays in the Circle of Light |
 | `dawn_wizard` | Hears the walled-in wizard at Dawn, and gets out |
-| `bribe` | Bribes the guard in the way |
 | `ready` | Puts the best gear it carries to use |
 | `share_food` | Shares the food out evenly |
 | `cast` | Casts the spell the need asks for: a heal, a cure or a raising |
@@ -302,7 +301,7 @@ These are for finding out. Each is crossed off once it has no more to tell, and 
 
 ### Emergencies
 
-Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `shut_in`, `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
+Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
 
 The names ending in `held_in` are for a party in Dawn or the Castle of Death, which it can't just walk out of.
 
@@ -322,7 +321,6 @@ The names ending in `held_in` are for a party in Dawn or the Castle of Death, wh
 
 | Signal | What is seen |
 |---|---|
-| `shut_in` | The party is in a town, and its keys open no way out |
 | `hunted` | The town has turned on the party |
 | `dark` | The party is in a dungeon without a light |
 | `under_fire` | A pirate or dragon in sight could hit the party where it stands |

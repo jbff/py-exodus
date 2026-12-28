@@ -259,30 +259,6 @@ def _share_out(order: Order, sight: Sight, eaters: dict[int, Member]) -> Do | Fa
     return attempt(order, Do("h", answers, trial))
 
 
-def bribe(order: Order, sight: Sight, chart: Chart) -> Next:
-    """The guard in the way to ``order.spot`` is gone from his square, beside
-    the party. If the spot is on another map, or there is none (the party is
-    shut in), the way is out of the town."""
-    guards = [(f.x, f.y) for f in sight.figures if f.name == GUARD]
-    if "guard" not in order.memory:
-        beside = [(x, y) for x, y in guards if (x - sight.x, y - sight.y) in KEYS]
-        if not beside:
-            return Failed("not there")
-        spot = order.spot
-        goals = [(spot.x, spot.y)] if spot and spot.map_id == sight.map_id else chart.ways_out(sight.map_id)
-        chosen = in_our_way(beside, goals, sight, chart)
-        if not chosen:
-            return Failed("no way")
-        order.memory["guard"] = list(chosen)
-    x, y = order.memory["guard"]
-    direction = KEYS.get((x - sight.x, y - sight.y))
-    if not direction:  # the party was moved
-        return Failed("not there")
-    if (x, y) not in guards:
-        return Done()
-    return pay_off(order, sight, direction)
-
-
 _BRIBE = "bribe at "  # the trial of one, and the guard's square
 
 

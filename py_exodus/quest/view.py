@@ -24,7 +24,7 @@ MARKS = MARK_SLOTS  # their names
 CARDS = ("love", "sol", "moons", "death")
 EXOTIC_KINDS = ("weapon", "armour")  # as special_commands.DIGS has their sites
 #: What the party can notice happening to it (``View.signals``).
-SIGNALS = ("chest", "in_reach", "shut_in", "hunted", "dark", "on_isle", "gate", "shooter", "under_fire")
+SIGNALS = ("chest", "in_reach", "hunted", "dark", "on_isle", "gate", "shooter", "under_fire")
 #: The dangers in sight a way may run into (``View.tolls``): the shots on
 #: the walk to the chest in sight and in the turn that opens it, and the trap of that chest opened by hand.
 TOLLS = ("chest_walk", "chest_trap")
@@ -178,7 +178,6 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "cured": lambda m, n: int(not m.poisoned),
     "armed": lambda m, n: int(m.armed),
     "armoured": lambda m, n: int(m.armoured),
-    "purse": lambda m, n: m.gold if m.alive else 0,
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: m.ready_to_rise,
     "risen": lambda m, n: int(not m.ready_to_rise),

@@ -277,12 +277,6 @@ def test_the_rations_of_the_party_are_everyones():
             assert shortfall(view(food=food, dead=dead), bar) == short
 
 
-def test_a_purse_is_one_living_members():
-    v = view(dead=(1,))
-    v = replace(v, members=tuple(replace(m, gold=g) for m, g in zip(v.members, (20, 500, 60, 20))))
-    assert shortfall(v, Test("purse", 100, "any")) == 40
-
-
 def test_there_are_two_smiths():
     with pytest.raises(KeyError):
         measure(view(), Test("spares:jewels"))
