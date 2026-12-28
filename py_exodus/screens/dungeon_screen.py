@@ -673,9 +673,11 @@ class DungeonScreen(BaseScreen):
             def _on_word(word: str) -> None:
                 if word.strip().upper() == "EVOCARE":
                     self.text_log.add_message("NO EFFECT!")
+                    self._consume_turn()
                 else:
-                    self._run_other(word)
-                self._consume_turn()
+                    # A word that asks (SEARCH's member) takes its turn when
+                    # the answer is in, as through O.
+                    self._ask_then_turn(lambda: self._run_other(word))
 
             self.text_log.prompt(
                 "CMD:-", callback=_on_word, on_cancel=self._consume_turn, tag="yell:word"
