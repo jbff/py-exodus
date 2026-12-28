@@ -312,7 +312,7 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
             pygame.draw.rect(s, GOLD if on_roster else LINE, rr, 1, border_radius=6)
         cv.text(f"{idx + 1:>2}", lx + 26, y + 5, 15, DIM, align="right", box=list_box)
         if idx < count:
-            ch = scr.roster[idx]
+            ch = as_in_party(scr, scr.roster[idx])
             _blit_sprite(s, am, ch.profession, 24, lx + 36, y + 3)
             cv.text(ch.name.upper(), lx + 70, y + 4, 18, GOLD if selected else FG,
                     box=pygame.Rect(lx + 70, y, 124, 30), min_size=13)
@@ -360,6 +360,19 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
     return cv
 
 
+def as_in_party(scr: Any, ch: Any) -> Any:
+    """The record to show for a roster row: a member of the party in use
+    is shown as the party has them now (level, HP, gold, status), not as
+    the roster recorded them at Embark."""
+    slot = getattr(ch, "roster_slot", 0)
+    if slot:
+        for m in scr.party.members:
+            now = getattr(m, "character", m)
+            if getattr(now, "roster_slot", 0) == slot:
+                return now
+    return ch
+
+
 def _detail_subject(scr: Any) -> Any:
     if scr.focus_panel == "party":
         members = scr.party.members
@@ -368,7 +381,7 @@ def _detail_subject(scr: Any) -> Any:
             return getattr(m, "character", m)
         return None
     if 0 <= scr.selected_roster_idx < len(scr.roster):
-        return scr.roster[scr.selected_roster_idx]
+        return as_in_party(scr, scr.roster[scr.selected_roster_idx])
     return None
 
 
