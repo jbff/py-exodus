@@ -216,6 +216,10 @@ class CombatScreen(BaseScreen):
         # wait starts its count afresh (UltimaSpellCombat.c:938), as after
         # any key; the key that opened the card never reached this screen.
         self._reset_idle()
+        if self.arena.is_finished and self.arena.is_defeat and not self.overlay_return:
+            # The last member died as the fight opened (the first round's
+            # poison): no round ends to print the dismissal prompt.
+            self.text_log.add_message("Press Enter to continue.")
         if self.audio is not None and not self.overlay_return:
             # The fight's song (C64 $7F6B, UltimaSpellCombat.c:918), paused
             # under the opening warbles below. (Back from the Book: as it
