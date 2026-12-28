@@ -429,6 +429,8 @@ class FinalScreen(BaseScreen):
         # so the fade out goes to the title; nothing is saved.
         if event.type not in (pygame.KEYDOWN, pygame.MOUSEBUTTONDOWN):
             return
+        if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, "button", 1) not in (1, 2, 3):
+            return  # buttons 4 and 5 are the wheel's legacy events, not clicks
         if self.phase == "page":
             self._enter("fade_in")
             self.grey = 0
