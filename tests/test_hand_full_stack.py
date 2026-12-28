@@ -49,3 +49,14 @@ def test_a_weapon_still_changes_hands_when_there_is_room(pygame_setup):
     assert giver.weapons[WeaponType.DAGGER] == 0
     assert taker.weapons[WeaponType.DAGGER] == 1
     assert any("DONE!" in str(m) for m in log.history)
+
+
+def test_unreadying_onto_a_full_stack_stays_at_99():
+    from py_exodus.constants import ArmorType, WeaponType
+    from py_exodus.entities.character import Character
+
+    c = Character("FULL", "M")
+    c.weapon, c.weapons[WeaponType.DAGGER] = WeaponType.DAGGER, 99
+    c.armor, c.armors[ArmorType.CLOTH] = ArmorType.CLOTH, 99
+    assert c.ready_weapon(WeaponType.NONE) and c.wear_armor(ArmorType.NONE)
+    assert c.weapons[WeaponType.DAGGER] == c.armors[ArmorType.CLOTH] == 99

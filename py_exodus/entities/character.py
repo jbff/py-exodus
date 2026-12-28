@@ -10,6 +10,7 @@ from py_exodus.constants import (
     EXP_A_LEVEL,
     MARK_LEVEL,
     MOST_GOLD,
+    MOST_ITEMS,
     TOP_LEVEL,
     ArmorType,
     Profession,
@@ -534,7 +535,7 @@ class Character(metaclass=CharacterMeta):
         # Bare hands
         if target_wt == WeaponType.NONE:
             if self.weapon != WeaponType.NONE:
-                self.weapons[self.weapon] = self.weapons.get(self.weapon, 0) + 1
+                self.weapons[self.weapon] = min(MOST_ITEMS, self.weapons.get(self.weapon, 0) + 1)
             self.weapon = WeaponType.NONE
             return True
 
@@ -554,7 +555,7 @@ class Character(metaclass=CharacterMeta):
 
         # Unequip old weapon into inventory
         if self.weapon != WeaponType.NONE:
-            self.weapons[self.weapon] = self.weapons.get(self.weapon, 0) + 1
+            self.weapons[self.weapon] = min(MOST_ITEMS, self.weapons.get(self.weapon, 0) + 1)
 
         self.weapon = target_wt
         self.weapons[target_wt] = max(0, self.weapons.get(target_wt, 0) - 1)
@@ -577,7 +578,7 @@ class Character(metaclass=CharacterMeta):
         # Bare skin
         if target_at == ArmorType.NONE:
             if self.armor != ArmorType.NONE:
-                self.armors[self.armor] = self.armors.get(self.armor, 0) + 1
+                self.armors[self.armor] = min(MOST_ITEMS, self.armors.get(self.armor, 0) + 1)
             self.armor = ArmorType.NONE
             return True
 
@@ -597,7 +598,7 @@ class Character(metaclass=CharacterMeta):
 
         # Unequip old armor into inventory
         if self.armor != ArmorType.NONE:
-            self.armors[self.armor] = self.armors.get(self.armor, 0) + 1
+            self.armors[self.armor] = min(MOST_ITEMS, self.armors.get(self.armor, 0) + 1)
 
         self.armor = target_at
         self.armors[target_at] = max(0, self.armors.get(target_at, 0) - 1)
