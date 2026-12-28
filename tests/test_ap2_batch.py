@@ -77,3 +77,39 @@ def test_a_randomish_game_has_the_old_autoplays_party_of_the_seed(tmp_path, disc
 
     assert played("randomish") == dealt(random_party=True) != dealt()
     assert played() == played("standard") == dealt(autoplay="2.0") != dealt()
+
+
+def test_blows_are_written_and_change_nothing(tmp_path):
+    """The same game key for key with the blows and without; and what they
+    say each member lost and won back is what the fight cost them, but for
+    the odd point of the map's own turn after it."""
+    from ap2_batch import lines, play, same
+
+    ends = []
+    for blows in (False, True):
+        (folder := tmp_path / str(blows)).mkdir()
+        ends.append(play(3102, folder, True, 1500, "BCDR", blows))
+    text, good = same(tmp_path / "False", tmp_path / "True")
+    assert good, text
+    plain, told = (lines(tmp_path / str(b) / "seed3102.jsonl") for b in (False, True))
+    assert [x for x in told if x["kind"] != "blows"][:-1] == plain[:-1]
+    fights = [(a, b) for a, b in zip(told, told[1:]) if a["kind"] == "fight"]
+    assert fights and all(b["kind"] == "blows" and len(b["foes"]) == len(a["foes"]) for a, b in fights)
+    for fight, blows in fights:
+        for i in range(4):
+            told_by = sum(r[4] for r in blows["rows"] if r[3] == i)
+            assert abs(fight["after"]["hp"][i] - fight["before"]["hp"][i] - told_by) <= 1
+    deeds = {r[2] for _, b in fights for r in b["rows"]}
+    assert "melee" in deeds and "move" in deeds
+
+
+def test_the_arena_is_itself_again_after_the_blows():
+    from ap2_blows import Blows
+
+    from py_exodus.combat.arena import CombatArena
+
+    names = ("execute_player_action", "_execute_single_monster_ai", "_age_round")
+    was = [getattr(CombatArena, n) for n in names]
+    with Blows().noted():
+        assert all(getattr(CombatArena, n) is not f for n, f in zip(names, was))
+    assert [getattr(CombatArena, n) for n in names] == was

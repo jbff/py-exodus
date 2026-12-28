@@ -16,6 +16,7 @@ round in circles) and writes a file a game, seedNNN.jsonl, a line each:
   torches, keys, gems and powders, where it is and the errand it is on;
 - ``errand``: each as it sets out, and why; ``fight``: each, with the party
   before and after; ``death``: who, of what, where, on which errand;
+- ``blows``: with ``--blows``, each fight blow by blow (ap2_blows.py);
 - ``place``, ``blow``, ``drink``: the party goes to another map, is hurt
   outside a fight, drinks at a fountain (ap2_records.Marches);
 - ``outing``, ``visit``: what each errand and each visit to a dungeon did to
@@ -51,6 +52,7 @@ a change made for speed changed nothing else.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import hashlib
 import json
@@ -69,6 +71,7 @@ os.environ["SDL_VIDEODRIVER"] = os.environ["SDL_AUDIODRIVER"] = "dummy"
 
 import pygame  # noqa: E402
 import watch_ap2  # noqa: E402  (first: it points the saves at a temp folder)
+from ap2_blows import Blows  # noqa: E402
 from ap2_records import CARRIED, MAP_SCREENS, Marches  # noqa: E402
 
 from py_exodus.assets import MAP_ID_TO_LABEL  # noqa: E402
@@ -110,7 +113,7 @@ class Record:
     """One game's lines, written as it is played. ``player``: Autoplay 2.0's;
     None while the old autoplay plays."""
 
-    def __init__(self, seed: int, path: Path) -> None:
+    def __init__(self, seed: int, path: Path, blows: Blows | None = None) -> None:
         self.seed, self.file = seed, path.open("w", encoding="utf-8", buffering=1)
         self.player: Player | None = None
         self.party: Any = None
@@ -118,6 +121,7 @@ class Record:
         self.out: Any = None  # the errand that was on at the last look
         self.fight: dict | None = None
         self.marches: Marches | None = None
+        self.blows = blows
 
     def line(self, kind: str, **what: Any) -> None:
         self.file.write(json.dumps({"kind": kind, **what}, default=str) + "\n")
@@ -159,6 +163,8 @@ class Record:
     def _fought(self) -> None:
         exp = [b - a for a, b in zip(self.fight.pop("exp"), _exp(self.party))]
         self.line("fight", **self.fight, after=_party(self.party), exp=exp, until=self.party.moves)
+        if self.blows:
+            self.line("blows", turn=self.fight["turn"], **self.blows.taken())
         self.fight = None
 
     def mark(self) -> None:
@@ -185,8 +191,8 @@ def game_file(folder: Path, seed: int) -> Path:
     return folder / f"seed{seed:03}.jsonl"
 
 
-def play(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_ap2.STANDARD) -> dict:
-    record = Record(seed, game_file(out, seed))
+def play(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_ap2.STANDARD, blows: bool = False) -> dict:
+    record = Record(seed, game_file(out, seed), Blows() if blows else None)
     args = watch_ap2.arguments(["--win", "--headless", "--turns", str(turns), "--party", party] + ["--discovery"] * discovery)
     new = Player.new.__func__
 
@@ -196,7 +202,8 @@ def play(seed: int, out: Path, discovery: bool, turns: int, party: str = watch_a
 
     Player.new, began = classmethod(noted), time.process_time()
     try:
-        game = watch_ap2.opening(seed, args, watch_ap2.load_assets(), record.look)
+        with record.blows.noted() if record.blows else contextlib.nullcontext():
+            game = watch_ap2.opening(seed, args, watch_ap2.load_assets(), record.look)
     finally:
         Player.new = classmethod(new)
     return record.end(game, time.process_time() - began)
@@ -336,6 +343,7 @@ def main() -> int:
     p.add_argument("--party", type=watch_ap2.party_kind, default=watch_ap2.STANDARD,
                    help="randomish: a random one for each seed; or a line-up, such as TFCW")
     p.add_argument("--ap1", action="store_true", help="the old autoplay plays")
+    p.add_argument("--blows", action="store_true", help="write each fight blow by blow too")
     p.add_argument("--turns", type=int, default=MOST_TURNS)
     sub.add_parser("wipes").add_argument("batches", type=Path, nargs="+")
     p = sub.add_parser("same")
@@ -344,6 +352,8 @@ def main() -> int:
     args = ap.parse_args()
     if getattr(args, "ap1", False) and watch_ap2.line_ups.is_line_up(args.party):
         ap.error("the old autoplay plays no line-ups")
+    if getattr(args, "ap1", False) and args.blows:
+        ap.error("the old autoplay's fights are not written blow by blow")
     if args.do == "wipes":
         print(wipes(args.batches))
     elif args.do == "same":
@@ -353,7 +363,8 @@ def main() -> int:
     else:
         args.out.mkdir(parents=True, exist_ok=True)
         left = [s for s in args.seeds if not ended(game_file(args.out, s))]
-        one = functools.partial(play_ap1 if args.ap1 else play, out=args.out, discovery=args.discovery, turns=args.turns,
+        kind = play_ap1 if args.ap1 else functools.partial(play, blows=args.blows)
+        one = functools.partial(kind, out=args.out, discovery=args.discovery, turns=args.turns,
                                 party=args.party)
         with multiprocessing.Pool(args.workers, maxtasksperchild=1) as pool:
             for told in pool.imap_unordered(one, left):
