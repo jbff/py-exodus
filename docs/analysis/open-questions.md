@@ -279,7 +279,8 @@ Standing rules for settling rules questions:
   - **Exotic weapon and armour:** every class may use them, as on the C64; the book's class table leaves them out by design. No change.
   - **Levelling:** the book says levels rise with experience; py-exodus raises them at Lord British, as the C64 and LairWare do. Loose wording; neither changes.
   - **Sanctu** "grows stronger with experience" and **Fal Divi** "often does not succeed": the code (a flat 11-30 heal; Fal Divi never fails, on the C64 and in LairWare) stands. Loose wording; the book is unchanged.
-  - **Selling gear** (the book: any sale means re-equipping) and **Pinchers** (the book: any bite poisons; the code: 1 hit in 4): loose wording; no change.
+  - **Selling gear** (any sale means re-equipping): not loose wording, as this note had it; the C64's code does what the book says. py-exodus stays as it is all the same (section 9, 2026-12-28).
+  - **Pinchers** (the book: any bite poisons; the code: 1 hit in 4): loose wording; no change.
   - **Mentar:** "in direct proportion to thine own intelligence" fits the C64's 2 x INT (item 3).
   - The audit's smaller points (APPAR UNEM failing 1 time in 4, chests never empty, moon glyphs, ships with no hull and the rest) are book flavour or py-exodus's interface; none is open.
 
@@ -303,6 +304,10 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
 - **Three more, ruled 2026-12-28 (user): follow the C64. Done 2026-12-28:** in a fight, M.P. TOO LOW! and NOT A MAGE! cost the turn; Lorum, Luminae and Sominae can be cast anywhere, and a light cast in a dungeon fight burns on after it; of two members equally near, a monster goes for the later in line (ledger P-14, B-08).
+- **Three that stay as they are, against the C64 (user 2026-12-28); no change:**
+  - **Selling gear:** on the C64 the sale of any weapon or armour leaves the seller bare-handed or unarmoured (SHP3 $95A5-$95A9, SHP4 $95B3-$95B7), as the Book of Lore says; py-exodus, like LairWare, does it only when the last of the readied kind goes. ("I think I might rule against C64 here": it makes no sense.)
+  - **The grocer:** the C64's takes two digits, 99 rations at most a time (SHP1 $9435); py-exodus's takes any number.
+  - **Which shop a counter is:** the C64 ($66D8) and LairWare go by the party's row, py-exodus by the merchant. They differ only at the east end of three stable pens (Dawn (46,20) and Devil Guard (16,13) among them), where the C64 opens another shop than the stable.
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
 
 ## 10. Pre-1.0 tileset cleanup (queued 2026-12-06; DONE)
