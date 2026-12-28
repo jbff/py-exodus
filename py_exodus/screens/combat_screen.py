@@ -293,6 +293,19 @@ class CombatScreen(BaseScreen):
             self._toggle_auto_combat()
             return
 
+        # Esc switches a player's auto-combat off at any moment too: below
+        # the playback's swallow it almost never arrived.
+        if (
+            self.auto_combat
+            and event.key == pygame.K_ESCAPE
+            and not getattr(self.manager, "autoplay_enabled", False)
+        ):
+            self.auto_combat = False
+            if self.manager is not None:
+                self.manager.auto_combat_enabled = False
+            self.text_log.add_message("Auto-combat OFF.")
+            return
+
         # The fight's opening warbles are played to their end before the
         # first key is read (C64 $7F59-$7F68, then the key wait): no
         # command until then. Full Autoplay never waits on a sound.
