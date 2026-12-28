@@ -20,7 +20,9 @@ What it writes (the stage 7 design, section 4):
 - on Ambrosia, a shrine not yet known which;
 - below ground, a rod whose Mark is known, a fountain whose kind is, and
   the Time Lord;
-- from a fact: Dawn's square from the jester's line and the castle's.
+- from a fact: Dawn's square from the jester's line and the castle's; and
+  the castle as the place of somebody the party was ``told`` of, once it has
+  heard of its jester and till it has heard him.
 
 It crosses off what has no more to tell: a part of Sosaria known whole, a
 site whose gates all lead to known sites, Lord British once the Mark of
@@ -40,7 +42,7 @@ from py_exodus.hands.chart import BESIDE, Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.order import Order
 from py_exodus.quest import clues, fill
-from py_exodus.quest.book import SPOT_KINDS, TOWN, UNSEEN, UNSEEN_SEA, UNSTEPPED, Book
+from py_exodus.quest.book import SPOT_KINDS, TOLD, TOWN, UNSEEN, UNSEEN_SEA, UNSTEPPED, Book
 from py_exodus.quest.tree import Tree
 from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.world.map import DungeonTile
@@ -97,7 +99,7 @@ class Pen:
             self._ambrosia(sight)
         elif self._in_a_town(sight.map_id):
             self._town(sight)
-        self._dawn(sight.turn)
+        self._jester(sight.turn)
 
     # --- what is heard ----------------------------------------------------------
 
@@ -114,12 +116,19 @@ class Pen:
             self._cross_off_all("unasked")
         if fact == "evocare":
             self._cross_off_all("circle")
+        if fact == "dawn_where":
+            self._cross_off_all(TOLD)
 
-    def _dawn(self, turn: int) -> None:
-        """Dawn's square, west and south of the castle by the jester's line."""
+    def _jester(self, turn: int) -> None:
+        """The castle's jester: he is to be found there, once somebody has
+        told of him; and Dawn's square, west and south of it by his own line."""
         castle = self._castle_town()
-        if self._book.knows("dawn_where") and castle:
+        if not castle:
+            return
+        if self._book.knows("dawn_where"):
             self._book.add("dawn", Spot(SOSARIA, (castle.x - _WEST) % SIZE, (castle.y + _SOUTH) % SIZE), turn)
+        elif self._book.knows("jester"):
+            self._book.add(TOLD, castle, turn)
 
     # --- a job's notes -----------------------------------------------------------
 

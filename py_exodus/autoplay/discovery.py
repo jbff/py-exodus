@@ -49,7 +49,6 @@ if TYPE_CHECKING:
 #: clues that aren't treated as such"): no autoplay acts on them, and Autoplay
 #: 2.0's table (assets/data/clues.json) leaves them out.
 NOTED: dict[str, str] = {
-    "jester": "seek the jester in Castle Fire",
     "four_as_one": "Exodus is four as one",
     "marks_useful": "marks are useful",
     "fire_chamber": "a chamber of fire, eight levels down",
@@ -94,6 +93,7 @@ FACT_NOTES: dict[str, str] = {
     "time_dungeon": "the Dungeon of Time",
     "card_order": "love, sol, moons, death",
     "dawn_where": "Dawn lies west 8, south 35 of the castle",
+    "jester": "seek the jester in Castle Fire",
     **NOTED,
 }
 
@@ -156,8 +156,8 @@ CLUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("THERE SEEK OUT THE LORD OF TIME", ("time_lord",)),
     ("TIME AWAITS", ("time_dungeon",)),
     ("WAY IS LOVE, SOL, MOONS & DEATH", ("card_order",)),
-    # for the notebook alone (NOTED)
     ("SEEK THE JESTER IN CASTLE FIRE", ("jester",)),
+    # for the notebook alone (NOTED)
     ("EXODUS IS FOUR AS ONE", ("four_as_one",)),
     ("'MARKS' ARE USEFUL", ("marks_useful",)),
     ("CHAMBER OF FIRE", ("fire_chamber",)),

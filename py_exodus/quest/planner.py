@@ -19,7 +19,7 @@ from typing import Iterable, NamedTuple
 from py_exodus.constants import SOSARIA
 from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand, pieces_for, rations_eaten
 from py_exodus.lots import Lots
-from py_exodus.quest.book import GROUND, TOWN, Book
+from py_exodus.quest.book import GROUND, TOLD, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import (
@@ -417,8 +417,9 @@ class Planner:
         far = self._travel if way.gain_steps is None else lambda s, _: self._steps(way, s)  # the levels due pay for the whole visit
         free = [s for s in known if not self._is_aside(way, s) and far(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
+        told = [s for s in free if s in self._book.spots(TOLD)]
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
-            look = self._look_for(way, known, free, self._nearest(way, free))
+            look = self._look_for(way, known, free, self._nearest(way, told or free))
         self._looks[key] = look
         return look
 
@@ -479,15 +480,26 @@ class Planner:
         difference, and that part is in the key. In an emergency the whole
         path is: it is looked at step by step and little is chosen twice, so
         finding that part takes far longer than it saves. A way found is the cheapest
-        whatever the limit; none found holds only up to the limit it had."""
+        whatever the limit; none found holds only up to the limit it had.
+
+        To find something out, where the party was told to go comes first, whatever it costs (``_told``)."""
         key = (ask if ask.need in self._sized else ask.need, gold, urgent, path if urgent else path and path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
-            for name in self.tree.needs[ask.need].ways:
-                best = found.cost if found else limit
-                found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
+            for ways, most in ((self._told(ask), math.inf), (self.tree.needs[ask.need].ways, limit)):
+                for name in ways if found is None else ():
+                    best = found.cost if found else most
+                    found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
             self._memo[key] = (found, limit)
         return found if found and found.cost < limit else None
+
+    def _told(self, ask: Ask) -> list[str]:
+        """The ways to find something out where somebody is whom a clue told
+        the party to seek, once it lacks nothing for them but what they pack:
+        it is not raised to a level for one (design 4.5)."""
+        told = self._book.spots(TOLD) if ask.need == LEARN.need else ()
+        looks = ((name, self._look_at(self.tree.ways[name], ask.need)) for name in self.tree.needs[ask.need].ways if told)
+        return [name for name, look in looks if look and look.spot in told and not look.needs]
 
     def _reachable(self, need: str) -> frozenset[str]:
         """Every way this need could come down to as things stand."""

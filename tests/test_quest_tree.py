@@ -538,7 +538,7 @@ def test_labels_read_as_one_sentence(t):
 
 
 def test_every_spot_the_walkthrough_fills_has_a_known_kind(full):
-    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS) - {"shrine", "in_circle"}  # each is known which, and where
+    assert set(full.to_dict()["spots"]) == set(SPOT_KINDS) - set(OPEN_KINDS) - {"shrine", "in_circle", "told"}  # each is known which, and where
 
 
 # --- every need can be reached -------------------------------------------------

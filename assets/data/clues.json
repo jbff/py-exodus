@@ -28,7 +28,8 @@
   "time_lord": "seek the Lord of Time",
   "time_dungeon": "the Dungeon of Time",
   "card_order": "love, sol, moons, death",
-  "dawn_where": "Dawn lies west 8, south 35 of the castle"
+  "dawn_where": "Dawn lies west 8, south 35 of the castle",
+  "jester": "seek the jester in Castle Fire"
  },
  "clues": [
   ["SEEK YE, THE MARK OF KINGS", ["mark_kings"]],
@@ -80,6 +81,7 @@
   ["SEEK YE OUT THE LORD OF TIME", ["time_lord"]],
   ["THERE SEEK OUT THE LORD OF TIME", ["time_lord"]],
   ["TIME AWAITS", ["time_dungeon"]],
-  ["WAY IS LOVE, SOL, MOONS & DEATH", ["card_order"]]
+  ["WAY IS LOVE, SOL, MOONS & DEATH", ["card_order"]],
+  ["SEEK THE JESTER IN CASTLE FIRE", ["jester"]]
  ]
 }

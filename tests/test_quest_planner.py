@@ -26,6 +26,7 @@ from py_exodus.quest.from_game import view_of
 from py_exodus.quest.planner import ASIDE_GOLD, ASIDE_TIMES, BUDGET_LEAST, Errand, Planner
 from py_exodus.quest.tree import Ask, Need, Tree, Way
 from py_exodus.quest.view import CARDS, MARKS, SIGNALS, Spot, Test, kept, measure, rest_turns, shortfall, unmet
+from py_exodus.special_commands import BRIBE
 from py_exodus.world.grounds import circuits
 from py_exodus.world.shots import SURFACE_HITS
 from tests.quest_helpers import (
@@ -1843,6 +1844,41 @@ def test_an_interrupted_errand_is_not_weighed_again(p, full):
     v = everyone(v, food=30, hp=60)
     p.over("done", v, full, 100)
     assert p.now(v, full) is mark and mark.spent == 40
+
+
+def told_of_the_castle(full, *kinds):
+    """Yew, where the party stands, is not talked through, nor behind its
+    doors; Lord British's castle, where somebody is it was told of, has ``kinds``."""
+    book = discovery_book()
+    yew, castle = Spot(0, *YEW_GATE), Spot(0, *BRITISH_GATE)
+    for kind, spot in (("untalked", yew), ("locked", yew), *((k, castle) for k in kinds), ("told", castle)):
+        book.add(kind, spot)
+    return book, castle
+
+
+@pytest.mark.parametrize("kinds, way", [(("untalked",), "talk"), (("locked",), "talk_locked")])
+def test_where_the_party_was_told_to_go_comes_before_what_is_nearer(p, full, kinds, way):
+    """The user, 2026-12-28: to the castle's locked doors first, once it has
+    heard of the jester. Its streets come first, if it has not talked its way through them."""
+    book, castle = told_of_the_castle(full, *kinds)
+    v = grown(level=MARK_LEVEL, marks=(), gold=6 * BRIBE, at=Spot(0, *YEW_GATE))
+    e = p.now(v, book)
+    assert (e.way, e.need, e.spot) == (way, "learn", castle)
+    book.cross_off("told", castle)
+    p.errands.clear()
+    e = p.now(v, book)
+    assert e.need == "learn" and e.spot != castle
+
+
+def test_who_is_too_young_for_the_locked_doors_finds_out_elsewhere_first(p, full):
+    """It is not raised to their level for somebody it was told of."""
+    book, castle = told_of_the_castle(full, "locked")
+    yew = Spot(0, *YEW_GATE)
+    for level, first in ((MARK_LEVEL - 1, ("talk", yew)), (MARK_LEVEL, ("talk_locked", castle))):
+        v = grown(level=level, marks=(), gold=6 * BRIBE, at=yew)
+        p._look(v, book)
+        plan = p._choose(Ask("learn"), frozenset(), v.gold, None)
+        assert (plan.way, plan.spot) == first
 
 
 @pytest.mark.parametrize("way, kind, crossed", [

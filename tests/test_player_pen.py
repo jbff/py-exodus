@@ -92,6 +92,23 @@ def test_dawn_is_worked_out_from_the_line_and_the_castle(assets, play):
     assert book.spots("dawn") == (Spot(SOSARIA, 37, 53),) and book.knows("dawn_where", "dawn")
 
 
+def test_the_castle_is_where_the_jester_is_till_he_is_heard(assets, play):
+    """Told of, he is to be found there; once heard there is nobody to seek,
+    nor is there if he was heard first (user, 2026-12-28)."""
+    book, chart = castle_known(assets)
+    writer, here = pen(book, chart), look(play.sm)
+    writer.write(at(here, BRITISH))
+    assert not book.spots("told")
+    writer.write(at(here, BRITISH, said=("SEEK THE JESTER IN CASTLE FIRE!",)))
+    assert book.spots("told") == (CASTLE,)
+    writer.write(at(here, BRITISH, said=("WEST-8, SOUTH-35, AND AWAIT DAWN!",)))
+    assert not book.spots("told")
+    first, chart = castle_known(assets)
+    for line in ("WEST-8, SOUTH-35, AND AWAIT DAWN!", "SEEK THE JESTER IN CASTLE FIRE!"):
+        pen(first, chart).write(at(here, BRITISH, said=(line,)))
+    assert first.knows("jester") and not first.spots("told")
+
+
 def test_the_mark_of_kings_heard_crosses_lord_british_off(assets, play, full_book):
     book, chart = castle_known(assets)
     lb = full_book.spots("lord_british")[0]

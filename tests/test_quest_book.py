@@ -83,7 +83,7 @@ def test_every_kind_is_filled_but_those_for_finding_out(full):
         "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved", "isle", "unstepped",
     )
     for kind in SPOT_KINDS:  # a shrine of the walkthrough is known which, and the circle where
-        assert bool(full.spots(kind)) == (kind not in (*OPEN_KINDS, "shrine", "in_circle")), kind
+        assert bool(full.spots(kind)) == (kind not in (*OPEN_KINDS, "shrine", "in_circle", "told")), kind
 
 
 def test_a_new_book_has_the_circuits_the_regions_and_the_whirlpools_loop():

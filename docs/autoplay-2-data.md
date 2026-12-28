@@ -266,6 +266,7 @@ What a `spot` can be. The party knows them all in Walkthrough; in Discovery it g
 | `lord_british` | Beside Lord British |
 | `circle` | The middle of the Circle of Light |
 | `in_circle` | One of those who stand round it |
+| `told` | The town where somebody is whom a clue told the party to seek, until he is heard. To find something out, it goes there first. |
 | `dawn` | Dawn |
 | `ground` | A hunting circuit |
 | `coast` | A hunting circuit along the coast, for a pirate's ship |
