@@ -190,7 +190,9 @@ def test_the_same_seed_presses_the_same_keys(assets):
     assert runs[0] == runs[1] and len(runs[0]) == 1500
 
 
-@pytest.mark.parametrize("seed, at", [(0, 150), (1, 400), (2, 777)])
+# Each a moment with no question on the screen: one half answered is escaped
+# after loading, and the command given anew.
+@pytest.mark.parametrize("seed, at", [(0, 150), (1, 403), (2, 777)])
 def test_saved_and_loaded_the_same_keys_follow(assets, seed, at):
     sm, _ = opening(assets, seed)
     whole = play(sm, Player(assets, everything()), at + 600)

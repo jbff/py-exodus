@@ -302,6 +302,7 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Time Lord and misty writing:** the C64 clears the square after one use; LairWare and py-exodus show it each time. **Done 2026-12-04:** shown once.
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
+- **Three more, ruled 2026-12-28 (user): follow the C64. Done 2026-12-28:** in a fight, M.P. TOO LOW! and NOT A MAGE! cost the turn; Lorum, Luminae and Sominae can be cast anywhere, and a light cast in a dungeon fight burns on after it; of two members equally near, a monster goes for the later in line (ledger P-14, B-08).
 - **Not carried over (C64 bugs):** the Sanctu Mani heal of 100 that heals nothing, WIS wrapping below 5 after Anju Sermani, and the `O` command matching only length and last letter.
 
 ## 10. Pre-1.0 tileset cleanup (queued 2026-12-06; DONE)

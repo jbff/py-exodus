@@ -408,18 +408,19 @@ def test_figurenewmonposition_attacks_a_diagonal_neighbour(asset_mgr, monkeypatc
 
 def test_figurenewmonposition_steps_diagonally_to_the_nearest(asset_mgr, monkeypatch):
     """UltimaSpellCombat.c:1384-1406: the nearest member by |dx| + |dy| is the
-    target (a tie keeps the first, `>= zp[0xD0]` skips), and the monster
+    target, and of two as near the later (the C64's $7CEF-$7CF3 skips only a
+    farther one; user ruling 2026-12-28, LairWare keeps the first); the monster
     steps on both axes at once: (MonsterX + GetHeading(dx), MonsterY +
     GetHeading(dy))."""
     arena = _board(asset_mgr, members=2)
     _place(arena, 0, (7, 6))   # distance 2 + 4 = 6
-    _place(arena, 1, (3, 6))   # distance 2 + 4 = 6, later: loses the tie
+    _place(arena, 1, (3, 6))   # distance 2 + 4 = 6, later: wins the tie
     orc = arena.monsters[0]
     orc.x, orc.y = 5, 2
     _rolls(monkeypatch, [0, 0, 0])  # no magic for an orc; no rolls needed
     res = arena._execute_single_monster_ai(orc)
     assert res.action_type == "advance"
-    assert (orc.x, orc.y) == (6, 3)
+    assert (orc.x, orc.y) == (4, 3)
 
 
 def test_figurenewmonposition_blocked_diagonal_tries_vertical_then_horizontal(asset_mgr):

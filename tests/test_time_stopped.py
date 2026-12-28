@@ -113,13 +113,13 @@ def test_combat_negate_time_none_message(asset_mgr, conflict_map, pygame_setup):
 # --- ALTAIR and DAG LORUM consume the caster's turn ---
 
 @pytest.mark.parametrize("spell", [
-    Spell.LORUM, Spell.DAG_ACRON, Spell.REC_SU, Spell.REC_DU, Spell.SUR_ACRON, Spell.DOR_ACRON,
-    Spell.LIB_REC, Spell.SEQUITU, Spell.VIEDA, Spell.LUMINAE, Spell.SOMINAE,
+    Spell.DAG_ACRON, Spell.REC_SU, Spell.REC_DU, Spell.SUR_ACRON, Spell.DOR_ACRON,
+    Spell.LIB_REC, Spell.SEQUITU, Spell.VIEDA,
 ], ids=lambda s: s.name)
 def test_a_spell_barred_in_battle_spends_the_turn(asset_mgr, conflict_map, spell):
     """A spell barred in battle spends its MP and the turn and prints
     FAILED! (C64; user ruling 2026-12-04, ledger P-14). Until 1.0.1 these
-    eleven left the caster the turn."""
+    left the caster the turn."""
     party = Party()
     prof = Profession.WIZARD if spell.spell_type == "wizard" else Profession.CLERIC
     wiz = Character("Wiz", "M", Race.FUZZY, prof, intelligence=99, wisdom=99, mp=99)
@@ -147,6 +147,45 @@ def test_dag_lorum_consumes_combat_turn(asset_mgr, conflict_map):
     assert wiz.mp == 35
     # The turn passed to the next member
     assert arena.active_party_member_idx != 0
+
+
+@pytest.mark.parametrize("spell, turns", [
+    (Spell.LORUM, 10), (Spell.LUMINAE, 10), (Spell.DAG_LORUM, 250), (Spell.SOMINAE, 250),
+], ids=lambda v: getattr(v, "name", v))
+@pytest.mark.parametrize("below", [True, False], ids=["dungeon", "elsewhere"])
+def test_a_light_cast_in_a_fight_burns_on_in_the_dungeon(asset_mgr, conflict_map, spell, turns, below):
+    """C64 $54E6 and $556C test no place (user ruling 2026-12-28): the MP and
+    the turn go, nothing FAILED!s, and the dungeon the fight is in is lit."""
+    from py_exodus.world.dungeon import DungeonState
+    from py_exodus.world.map import DungeonMap
+
+    state = DungeonState(DungeonMap(id=1, name="D", width=16, height=16, levels=8),
+                         start_x=1, start_y=1, start_z=0) if below else None
+    prof = Profession.WIZARD if spell.spell_type == "wizard" else Profession.CLERIC
+    caster = Character("One", "M", Race.FUZZY, prof, intelligence=99, wisdom=99, mp=99)
+    party = Party()
+    party.add_member(caster)
+    party.add_member(Character("Two", "M", Race.HUMAN, Profession.FIGHTER))
+    arena = CombatArena(party=party, combat_map=conflict_map, creature_tile="orc",
+                        asset_mgr=asset_mgr, monster_count=1, dungeon=state)
+    res = run_turn(arena, Action.cast(spell))
+    assert res.success and "FAILED!" not in res.message
+    assert caster.mp == 99 - spell.cost
+    assert arena.active_party_member_idx != 0
+    if below:
+        assert state.torchtime == turns
+
+
+def test_the_dungeon_screen_hands_its_light_to_the_fight(asset_mgr):
+    from py_exodus.screens.dungeon_screen import DungeonScreen
+    from py_exodus.world.map import DungeonMap
+
+    party = Party()
+    party.add_member(Character("One", "M", Race.HUMAN, Profession.FIGHTER))
+    screen = DungeonScreen(party=party, asset_mgr=asset_mgr, dungeon_map=DungeonMap(
+        id=1, name="D", width=16, height=16, levels=8))
+    screen._trigger_combat("orc")
+    assert screen.next_screen.arena.dungeon is screen.state
 
 
 def test_altair_consumes_combat_turn_and_stops_time(asset_mgr, conflict_map):

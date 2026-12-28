@@ -196,7 +196,8 @@ def test_every_spell_has_a_one_line_effect():
 
 def test_spell_where_follows_the_location_mask():
     assert spell_where(Spell.MITTAR) == "combat"
-    assert spell_where(Spell.LORUM) == "dungeon"
+    assert spell_where(Spell.SUR_ACRON) == "dungeon"
+    assert spell_where(Spell.LORUM) == "anywhere"
     assert spell_where(Spell.DAG_ACRON) == "Sosaria"
     assert spell_where(Spell.FAL_DIVI) == "anywhere"
     assert spell_where(Spell.SURMANDUM) == "not in combat"

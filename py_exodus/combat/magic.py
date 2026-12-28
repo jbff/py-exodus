@@ -76,6 +76,10 @@ class SpellResult:
     struck: list[tuple[int, int]] = field(default_factory=list)
 
 
+#: The turns of light each light spell gives (C64 $54E6, $556C; LairWare
+#: UltimaSpellCombat.c:203-206, 227-230, 278-281, 317-320).
+LIGHT_TURNS = {Spell.LORUM: 10, Spell.LUMINAE: 10, Spell.DAG_LORUM: 250, Spell.SOMINAE: 250}
+
 #: The hit points the healing prayers give, least and most (C64 $5668 and
 #: $571F; user rulings 2026-12-05).
 SANCTU_HEAL = (11, 30)
@@ -774,40 +778,15 @@ def _apply_spell_effect(
             )
         return SpellResult(success=True, spell=spell)
 
-    # Light / Torches (LORUM, LUMINAE, SOMINAE)
-    if spell in (Spell.LORUM, Spell.LUMINAE):
-        # LairWare cases 2 and 19 (UltimaSpellCombat.c:203-206, 278-281)
-        # write gTorch = 10. User rule 2026-11-25 (ledger P-18): no light
-        # source ever shortens the light, so max(current, 10).
-        if world_map is not None and hasattr(world_map, "torchtime"):
-            world_map.torchtime = max(10, world_map.torchtime)
-            return SpellResult(
-                success=True,
-                spell=spell,
-            )
-        return SpellResult(
-            success=True,
-            spell=spell,
-        )
-
-    if spell == Spell.SOMINAE:
-        # LairWare case 25 (UltimaSpellCombat.c:317-320): gTorch = 250 (not
-        # the GBC 235). User rule 2026-11-25 (ledger P-18): no light source
-        # ever shortens the light, so max(current, 250).
-        if world_map is not None and hasattr(world_map, "torchtime"):
-            world_map.torchtime = max(world_map.torchtime, 250)
+    # The lights set the dungeon's light count, from a fight in it too; no
+    # other place has one (the C64 zeroes $4C on entering a dungeon, $8B1E).
+    # User rule 2026-11-25 (ledger P-18): no light source ever shortens the
+    # light already lit.
+    if spell in LIGHT_TURNS:
+        dungeon = world_map if arena is None else arena.dungeon
+        if hasattr(dungeon, "torchtime"):
+            dungeon.torchtime = max(dungeon.torchtime, LIGHT_TURNS[spell])
         return SpellResult(success=True, spell=spell)
-
-    # DAG LORUM: LairWare case 8 (UltimaSpellCombat.c:227-230) sets
-    # gTorch = 250 wherever it is cast; only a dungeon keeps a light count.
-    # User rule 2026-11-25 (P-18): never shorter than the light already lit.
-    if spell == Spell.DAG_LORUM:
-        if world_map is not None and hasattr(world_map, "torchtime"):
-            world_map.torchtime = max(world_map.torchtime, 250)
-        return SpellResult(
-            success=True,
-            spell=spell,
-        )
 
     # Chest Disarm (APPAR_UNEM)
     if spell == Spell.APPAR_UNEM:

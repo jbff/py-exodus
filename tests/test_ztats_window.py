@@ -151,13 +151,14 @@ def test_pontori_lit_in_combat_not_on_sosaria():
     assert _states(m, MapType.WORLD)[Spell.SANCTU] == "lit"
 
 
-def test_luminae_lit_only_in_a_dungeon():
+def test_a_dungeon_spell_is_lit_only_there_but_a_light_anywhere():
     m = cleric()
     for place in MapType:
         if place is MapType.SHRINE:
             continue
         want = "lit" if place is MapType.DUNGEON else "faint"
-        assert _states(m, place)[Spell.LUMINAE] == want, place
+        assert _states(m, place)[Spell.REC_SU] == want, place
+        assert _states(m, place)[Spell.LUMINAE] == "lit", place
 
 
 @pytest.mark.parametrize("status", [Status.DEAD, Status.ASH])

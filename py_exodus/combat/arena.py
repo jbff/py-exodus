@@ -220,8 +220,12 @@ class CombatArena:
         encounter_y: int | None = None,
         encounter_tile_walkable: bool | None = None,
         creature_variant: int | None = None,
+        dungeon: Any | None = None,
     ) -> None:
         self.party = party
+        # The DungeonState the fight is in, if any: a light spell cast here
+        # burns on in it.
+        self.dungeon = dungeon
         self.combat_map = combat_map
         self.creature_tile = creature_tile
         # The C64 names a Thief..Balron from the party's position when it
@@ -728,6 +732,7 @@ class CombatArena:
         self, member_idx: int, member: PartyMember, action: Action
     ) -> ActionResult:
         from py_exodus.combat.magic import cast_spell, resolve_spell
+        from py_exodus.spell_menu import MP_TOO_LOW, NOT_A_MAGE
 
         resolved = resolve_spell(action.spell, caster=member)
         if resolved is None:
@@ -742,8 +747,9 @@ class CombatArena:
             cleric_spell=getattr(action, "cleric_spell", None),
         )
         # Executed-vs-refusal rule (2026-11-14): a refusal BEFORE the spell
-        # runs (bad target/direction, out of mana, a used free spell, the
-        # bad target) never consumes the turn — the caster REMAINS ACTIVE.
+        # runs (a missing direction, an unknown spell) never consumes the
+        # turn — the caster REMAINS ACTIVE. M.P. TOO LOW! and NOT A MAGE! do
+        # (C64 $53F5 and $5355 -> $5207 -> $6D38; user ruling 2026-12-28).
         # But an EXECUTED failure consumes: a Repond or Pontori cast that
         # fails in its effect (wrong monster type, or the per-battle latch's
         # missed 50% roll, LairWare UltimaSpellCombat.c:190-199, 248-265)
@@ -751,7 +757,7 @@ class CombatArena:
         # (FAILED!, its MP gone: C64, user ruling 2026-12-04, ledger P-14).
         # FAL_DIVI spends the turn (LairWare case 9 casts its cleric spell
         # and goes on to plrdone; ledger P-20).
-        consumes = bool(spell_res.executed)
+        consumes = spell_res.executed or spell_res.message in (MP_TOO_LOW, NOT_A_MAGE)
         return ActionResult(
             success=spell_res.success,
             action=action,
@@ -946,7 +952,8 @@ class CombatArena:
         member within one step on both axes is close: it becomes the target
         (``zp[0xD0] = 0``), and an orthogonal neighbour ends the search.
         Otherwise the nearest member by |dx| + |dy| that the monster can
-        step toward is the target (a tie keeps the earlier member); the step
+        step toward is the target; of two as near, the later one (C64
+        $7CEF-$7CF3; user ruling 2026-12-28, LairWare the earlier). The step
         is the diagonal (sign dx, sign dy), else the vertical, else the
         horizontal one (``CombatValidMove``). A member no step leads toward
         is skipped. Returns (target index, close, step, heading)."""
@@ -968,7 +975,7 @@ class CombatArena:
                 if adx + ady < 2:
                     break
                 continue
-            if adx + ady >= best:
+            if adx + ady > best:
                 continue
             hx = (dx > 0) - (dx < 0)
             hy = (dy > 0) - (dy < 0)

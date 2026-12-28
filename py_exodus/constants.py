@@ -259,7 +259,10 @@ class Spell(Enum):
     # --- Sorcery (Wizard) Spells A-P ---
     REPOND = ("A", 0, "Destroy orcs, gremlins, trolls", "wizard", 0x0AE, 0x02)
     MITTAR = ("B", 5, "Magic missile", "wizard", 0x0AE, 0x02)
-    LORUM = ("C", 10, "Minor light spell", "wizard", 0x0AE, 0x08)
+    # The four lights test no place: outside a dungeon and its fights they
+    # light nothing, but the cast goes through (C64 $54E6, $556C; user ruling
+    # 2026-12-28).
+    LORUM = ("C", 10, "Minor light spell", "wizard", 0x0AE, 0xFF)
     DOR_ACRON = ("D", 15, "Down one dungeon level", "wizard", 0x0AE, 0x08)
     SUR_ACRON = ("E", 20, "Up one dungeon level", "wizard", 0x0AE, 0x08)
     FULGAR = ("F", 25, "Fireball", "wizard", 0x0AE, 0x02)
@@ -284,7 +287,7 @@ class Spell(Enum):
     PONTORI = ("A", 0, "Turn the undead", "cleric", 0x70A, 0x02)
     APPAR_UNEM = ("B", 5, "Disarm chest safely", "cleric", 0x70A, 0x0D)
     SANCTU = ("C", 10, "Minor healing", "cleric", 0x70A, 0xFF)
-    LUMINAE = ("D", 15, "Minor light spell", "cleric", 0x70A, 0x08)
+    LUMINAE = ("D", 15, "Minor light spell", "cleric", 0x70A, 0xFF)
     REC_SU = ("E", 20, "Up one dungeon level", "cleric", 0x70A, 0x08)
     REC_DU = ("F", 25, "Down one dungeon level", "cleric", 0x70A, 0x08)
     LIB_REC = ("G", 30, "Random teleport in dungeon", "cleric", 0x70A, 0x08)
@@ -292,7 +295,7 @@ class Spell(Enum):
     SEQUITU = ("I", 40, "Exit from dungeon", "cleric", 0x70A, 0x08)
     # Ranger added (LW: MP only, as above); K-P stay as they are, out of
     # reach of a Paladin's, Illusionist's or Ranger's 49 MP.
-    SOMINAE = ("J", 45, "Major light spell", "cleric", 0x70A, 0x08)
+    SOMINAE = ("J", 45, "Major light spell", "cleric", 0x70A, 0xFF)
     SANCTU_MANI = ("K", 50, "Major healing", "cleric", 0x702, 0xFF)
     VIEDA = ("L", 55, "Overhead view of surroundings", "cleric", 0x200, 0x0D)
     EXCUUN = ("M", 60, "Death bolt", "cleric", 0x200, 0x02)

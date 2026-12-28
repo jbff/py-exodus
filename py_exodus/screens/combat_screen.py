@@ -107,6 +107,7 @@ class CombatScreen(BaseScreen):
         encounter_y: int | None = None,
         encounter_tile_walkable: bool | None = None,
         creature_variant: int | None = None,
+        dungeon: Any | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(return_screen=return_screen, **kwargs)
@@ -131,6 +132,7 @@ class CombatScreen(BaseScreen):
             encounter_y=encounter_y,
             encounter_tile_walkable=encounter_tile_walkable,
             creature_variant=creature_variant,
+            dungeon=dungeon,
         )
 
         self.world_renderer = (
@@ -476,8 +478,9 @@ class CombatScreen(BaseScreen):
         casts (no member prompt), then ``SPELL TYPE W/C-`` for a Druid or
         Ranger and ``WIZARD SPELL-`` / ``CLERIC SPELL-`` for the letter from
         the spell book. No spell menu is shown (USER RULING 2026-12-02); a
-        key outside A-P asks again. ``M.P. TOO LOW!`` refuses at the letter
-        with nothing spent, and the turn stays with the member; a spell
+        key outside A-P asks again. ``M.P. TOO LOW!`` refuses at the letter,
+        and ``NOT A MAGE!`` at once: no MP is spent, but the turn is (C64
+        $53F5, $5355; USER RULING 2026-12-28). A spell
         barred in battle is cast anyway and FAILED!s, its MP and the turn
         spent (C64, USER RULING 2026-12-04). Then ``DIRECT-`` or ``HEAL WHOM?-`` (and
         the other restoring prompts) as the spell needs. Fixed letters (USER
@@ -493,9 +496,7 @@ class CombatScreen(BaseScreen):
         debug.apply_full_mp(active)
         types = get_castable_spell_types(char.profession)
         if not types:
-            self.text_log.add_message(NOT_A_MAGE)
-            # Refused cast: the turn returns to the same member (affordance).
-            self._log_turn_marker()
+            self._botched_cast(NOT_A_MAGE)
             return
         self.text_log.add_message(COMBAT_CAST)
 
@@ -507,9 +508,7 @@ class CombatScreen(BaseScreen):
             # The MP refusal comes at the letter, before any direction or
             # target (F2 AMENDMENT 2026-11-15); the FULL MP cheat skips it.
             if not debug.CHEATS.full_mp and char.mp < found_spell.cost:
-                self.text_log.add_message(MP_TOO_LOW)
-                if self.audio is not None:
-                    self.audio.play_sfx(sfx.ERROR)  # M.P. TOO LOW! ($5407)
+                self._botched_cast(MP_TOO_LOW)
                 return
 
             def _gather(prompt_spell: Spell, cleric: Spell | None = None) -> None:
@@ -560,6 +559,12 @@ class CombatScreen(BaseScreen):
             self.text_log, types,
             lambda discipline: ask_letter(self.text_log, discipline, "combat", _on_spell, _refuse),
         )
+
+    def _botched_cast(self, message: str) -> None:
+        """The message, the error buzz, and the turn is over (C64 $5207)."""
+        self.text_log.add_message(message)
+        self.error_tone()
+        self._execute_action(Action.end_turn())
 
     def _prompt_ready_weapon(self) -> None:
         """Prompt active member to ready a weapon (A-P)."""

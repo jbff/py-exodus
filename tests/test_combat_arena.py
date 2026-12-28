@@ -682,9 +682,9 @@ def _two_caster_arena(asset_mgr, conflict_map):
 
 
 def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
-    """Every refusal before the spell runs (bad target/direction, out of
-    mana, "CAN'T!" used free spell) leaves the caster ACTIVE
-    and the monster phase waits."""
+    """A cast with no direction leaves the caster ACTIVE and the monster
+    phase waits; M.P. TOO LOW! costs the turn and no MP (C64 $53F5 -> $5207;
+    user ruling 2026-12-28)."""
     from py_exodus.constants import Spell
 
     arena = _two_caster_arena(asset_mgr, conflict_map)
@@ -702,15 +702,16 @@ def test_failed_spell_cast_leaves_caster_active(asset_mgr, conflict_map):
 
     # Out-of-mana gate: spend the mage's MP first.
     # Direct-API call (bypassing the menu/letter list): the prevalidation
-    # gate fires BEFORE any effect, executed=False — the caster stays active.
+    # gate fires BEFORE any effect, executed=False, but the turn is over.
     arena.party.members[0].mp = 0
     res = run_turn(arena, Action.cast(Spell.MITTAR, direction=Direction.NORTH))
     assert not res.success
     assert res.message.endswith("M.P. TOO LOW!")
     assert res.spell_res.executed is False
-    assert res.consume_turn is False
-    assert arena.active_party_member_idx == 0
-    assert not arena.is_party_round_done
+    assert res.consume_turn is True
+    assert arena.party.members[0].mp == 0
+    assert arena.active_party_member_idx == 1
+    arena.active_party_member_idx = 0
     arena.party.members[0].mp = 50
 
     # A second Pontori in the fight (LW g56E7, C64 $5667) is no longer a

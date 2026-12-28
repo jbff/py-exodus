@@ -316,7 +316,7 @@ def test_non_caster_is_not_a_mage():
 
 
 def test_misplaced_spell_fails_and_spends_the_mp():
-    """USER RULING 2026-12-04 (C64 $57EF): LUMINAE (dungeon-only) in the
+    """USER RULING 2026-12-04 (C64 $57EF): REC SU (dungeon-only) in the
     world is cast: its MP goes and it prints FAILED!, with no target or
     direction asked."""
     from py_exodus.combat.magic import prompt_cast_party
@@ -326,12 +326,28 @@ def test_misplaced_spell_fails_and_spends_the_mp():
     log = TextLog()
     prompt_cast_party(log, party)
     log.handle_char("1")
-    log.handle_char("D")  # LUMINAE, 15 MP
+    log.handle_char("E")  # REC SU, 20 MP
     assert not log.is_waiting_for_input
     blob = _blob(log)
     assert "FAILED!" in blob and "NOT HERE!" not in blob
-    assert "LUMINAE" in blob
-    assert party.members[0].character.mp == 99 - 15
+    assert "REC SU" in blob
+    assert party.members[0].character.mp == 99 - 20
+
+
+@pytest.mark.parametrize("letter, cost", [("D", 15), ("J", 45)])
+def test_a_light_works_anywhere(letter, cost):
+    """C64 $54E6, $556C: no place test, so no FAILED! on Sosaria (USER
+    RULING 2026-12-28)."""
+    from py_exodus.combat.magic import prompt_cast_party
+    from py_exodus.ui.text_log import TextLog
+
+    party = _flow_party(99)
+    log = TextLog()
+    prompt_cast_party(log, party)
+    log.handle_char("1")
+    log.handle_char(letter)
+    assert "FAILED!" not in _blob(log)
+    assert party.members[0].character.mp == 99 - cost
 
 
 def test_unaffordable_letter_is_mp_too_low_before_the_target():
@@ -408,7 +424,7 @@ def test_letter_casts_the_fixed_spell_and_prints_its_name():
 _SPELL_ROWS = [
     ("REPOND", 0, 0x0AE, 0x02),
     ("MITTAR", 5, 0x0AE, 0x02),
-    ("LORUM", 10, 0x0AE, 0x08),
+    ("LORUM", 10, 0x0AE, 0xFF),
     ("DOR_ACRON", 15, 0x0AE, 0x08),
     ("SUR_ACRON", 20, 0x0AE, 0x08),
     ("FULGAR", 25, 0x0AE, 0x02),
@@ -425,13 +441,13 @@ _SPELL_ROWS = [
     ("PONTORI", 0, 0x70A, 0x02),
     ("APPAR_UNEM", 5, 0x70A, 0x0D),
     ("SANCTU", 10, 0x70A, 0xFF),
-    ("LUMINAE", 15, 0x70A, 0x08),
+    ("LUMINAE", 15, 0x70A, 0xFF),
     ("REC_SU", 20, 0x70A, 0x08),
     ("REC_DU", 25, 0x70A, 0x08),
     ("LIB_REC", 30, 0x70A, 0x08),
     ("ALCORT", 35, 0x70A, 0xFF),
     ("SEQUITU", 40, 0x70A, 0x08),
-    ("SOMINAE", 45, 0x702, 0x08),
+    ("SOMINAE", 45, 0x702, 0xFF),
     ("SANCTU_MANI", 50, 0x702, 0xFF),
     # The dungeon bit is LairWare's
     # (UltimaSpellCombat.c:322-327 DrawMiniDng, user ruling 2026-11-26).
@@ -511,11 +527,11 @@ def test_fal_divi_cleric_reentry_fixed_letters_unchanged():
     """FAL_DIVI's mid-combat cleric re-entry (D4): the re-entry uses the
     CLERIC letters, whose fixed codes are independent of FAL_DIVI's — J is
     FAL_DIVI on the wizard list (castable everywhere) and SOMINAE on the
-    cleric list (dungeon-only, refuses in combat). The two disciplines are
+    cleric list (a light, cast anywhere). The two disciplines are
     two fixed lists, never one walk."""
     wiz = dict(spell_menu_entries("wizard"))
     cle = dict(spell_menu_entries("cleric"))
     assert wiz["J"] is Spell.FAL_DIVI
     assert cle["J"] is Spell.SOMINAE
     out, refusal = letter_resolution(spell_menu_entries("cleric"), "J", "combat")
-    assert refusal is None and out is not None and not castable_here(out, "combat")
+    assert refusal is None and out is not None and castable_here(out, "combat")

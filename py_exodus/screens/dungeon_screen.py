@@ -831,6 +831,7 @@ class DungeonScreen(BaseScreen):
                 # C64: a Thief..Balron's name comes from the party's
                 # position, here the dungeon's x, y.
                 creature_variant=variant_at(self.state.x, self.state.y),
+                dungeon=self.state,
             )
             if self.manager is not None:
                 self.manager.push_screen(combat_scr)

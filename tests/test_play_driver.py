@@ -377,9 +377,9 @@ class TestCombatCastFlow:
         APPAR_UNEM (mask lacks the combat bit) logs "NOT HERE!"; an
         unaffordable letter gets the canonical MP string AT LETTER
         SELECTION (F2 amendment 2026-11-15 — before any "On who?"/
-        "Direction?" prompt, the prompt layer refuses). Every refusal is
-        pre-execution (no "FAILED", no round advance) and DISARMS the menu
-        — the turn stays with the active member (marker persists)."""
+        "Direction?" prompt, the prompt layer refuses). M.P. TOO LOW! costs
+        the turn but no MP (C64 $53F5 -> $5207; user ruling 2026-12-28), so
+        with one member each is a round; a key that asks again is not."""
         session = PlaySession(asset_mgr).start(party=_cleric_party(mp=3))
         session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
 
@@ -394,8 +394,8 @@ class TestCombatCastFlow:
         assert session.screen.arena.round_count == before_round
 
         # (2) a fixed letter barred in combat, unaffordable: the MP check
-        # comes first (C64 $53E3), so "M.P. TOO LOW!" — no cast, turn
-        # retained (a barred letter the caster can afford FAILED!s with the
+        # comes first (C64 $53E3), so "M.P. TOO LOW!" — no cast, the
+        # turn over (a barred letter the caster can afford FAILED!s with the
         # MP spent, USER RULING 2026-12-04).
         before = session.transcript
         session.press("B")  # APPAR_UNEM ALWAYS at B
@@ -403,7 +403,7 @@ class TestCombatCastFlow:
         assert any("M.P. TOO LOW!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
-        assert session.screen.arena.round_count == before_round
+        assert session.screen.arena.round_count == before_round + 1
 
         # (3) an unaffordable listed letter: the canonical MP refusal fires
         # AT LETTER SELECTION (F2 amendment 2026-11-15 — the prompt layer
@@ -416,13 +416,13 @@ class TestCombatCastFlow:
         assert any("M.P. TOO LOW!" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
-        assert session.screen.arena.round_count == before_round
-        assert session.active_member == "Cora"  # kept the turn throughout
+        assert session.screen.arena.round_count == before_round + 2
+        assert session.active_member == "Cora"  # alone: the next round is hers too
 
         # (4) F2 amendment pinned on a TARGETED spell: an unaffordable
         # SANCTU (C, 10 at MP 3) refuses on the letter press itself — NO
         # "On who?" prompt ever opens (pre-amendment the target prompt
-        # preceded the MP refusal). Disarm, turn retained.
+        # preceded the MP refusal). Disarm, the turn over.
         session.press("C")
         before = session.transcript
         session.press("C")  # SANCTU (10) at MP 3
@@ -431,7 +431,7 @@ class TestCombatCastFlow:
         assert not any("WHOM?-" in line for line in added), added
         assert not any("FAILED" in line for line in added), added
         assert not session.is_waiting_for_input
-        assert session.screen.arena.round_count == before_round
+        assert session.screen.arena.round_count == before_round + 3
         assert session.active_member == "Cora"
 
     def test_combat_directional_mp_refusal_precedes_direction_prompt(self, asset_mgr):
@@ -441,7 +441,8 @@ class TestCombatCastFlow:
         (0x02) but cannot be afforded, so the canonical refusal lands on
         the letter press itself; pre-amendment the "Direction?" prompt ran
         first and cast_spell prevalidation refused only after the
-        direction was chosen. Disarm, turn retained, no round advance."""
+        direction was chosen. Disarm, the turn over (C64; user ruling
+        2026-12-28)."""
         # MP 1 + 2 from combatstart's AgeChars (a Druid, LairWare
         # UltimaSpellCombat.c:920; Book of Lore +2) = 3 at the menu.
         session = PlaySession(asset_mgr).start(party=_druid_party(mp=1))
@@ -455,8 +456,20 @@ class TestCombatCastFlow:
         assert any("M.P. TOO LOW!" in line for line in added), added
         assert not any("DIRECT-" in line for line in added), added
         assert not session.is_waiting_for_input
-        assert session.screen.arena.round_count == before_round
+        assert session.screen.arena.round_count == before_round + 1
         assert session.active_member == "Rowan"
+
+    def test_not_a_mage_costs_the_turn(self, asset_mgr):
+        """C64 $5355 -> $5207 -> $6D38 (user ruling 2026-12-28)."""
+        party = _cleric_party()
+        party.members[0].character.profession = Profession.FIGHTER
+        session = PlaySession(asset_mgr).start(party=party)
+        session.enter_combat(creature_tile="orc", context_map_id=2, monster_count=1)
+        before_round = session.screen.arena.round_count
+        session.press("C")
+        assert any("NOT A MAGE!" in line for line in session.transcript)
+        assert not session.is_waiting_for_input
+        assert session.screen.arena.round_count == before_round + 1
 
     def test_druid_combat_wizard_cleric_choice_then_wizard_rows(self, asset_mgr):
         """The druid/ranger dual gate: combat prompts [W]izard or [C]leric
