@@ -202,16 +202,15 @@ def do_pray(x: int, y: int, map_id, map_name: str = "") -> str:
     return NO_EFFECT
 
 
-def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -> str | None:
+def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -> str:
     """SEARCH (O-menu): the Ambrosia card sites (GBC menucmd3.c:1151-1197).
 
     GBC gates the four sites on ``peermap==12`` (Ambrosia — py map id 13)
     and credits ``players[pnum].markcard`` per member — an idempotent bit
-    ``|=``, so a repeat visit grants nothing (coordinator fix round
-    2026-11-14: an owned card returns None and the site answers NO
-    message). py credits the member's ``cards`` slots (0=Death, 1=Sol,
-    2=Moons, 3=Love). LairWare's only search (UltimaMisc.c:2445-2453;
-    ledger C-18); there is no S Search letter (S is Steal, C-23).
+    ``|=``, so a repeat visit grants nothing; the site says the same each
+    time (C64 $62DB; user ruling 2026-12-28). py credits the member's
+    ``cards`` slots (0=Death, 1=Sol, 2=Moons, 3=Love). LairWare's only
+    search (UltimaMisc.c:2445-2453; ledger C-18); there is no S Search letter (S is Steal, C-23).
     """
     if not _matches_map(map_id, map_name, "AMBROSIA"):
         return NO_EFFECT
@@ -219,9 +218,7 @@ def do_search(member: PartyMember, x: int, y: int, map_id, map_name: str = "") -
         return NO_EFFECT
     card_index = CARD_SQUARES.index((x, y))
     player = getattr(member, "character", member)
-    if player.cards[card_index] > 0:
-        return None  # already carries the card — GBC markcard |= is idempotent
-    player.cards[card_index] = player.cards[card_index] + 1
+    player.cards[card_index] = max(1, player.cards[card_index])
     return CARD_MESSAGE
 
 

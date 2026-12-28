@@ -1569,7 +1569,7 @@ class AutoPlayController:
                             i for i, m in _able(party) if m.cards[card_idx] > 0
                         )
                         self._queue_text("INSERT", enter=True)
-                        self._queue_text(f"{m_idx}{letter}", enter=False)
+                        self._queue_text(f"{m_idx}n{letter}", enter=False)  # north: the panel
                         return self._emit_key(state_machine, pygame.K_o)
                     d = find_2d_step(gmap, (px, py), (tx, ty), Transport.FOOT, party=party)
                     if d is not None:

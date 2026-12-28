@@ -235,6 +235,7 @@ def test_the_game_ends_when_exodus_falls(pygame_setup, asset_mgr):
     sm, scr = _castle_at_last_panel(asset_mgr, p)
     final.prompt_insert_card(scr, 33, 12)
     _key(scr, pygame.K_1, "1")
+    _key(scr, pygame.K_n, "n")
     _key(scr, pygame.K_d, "d")
     assert isinstance(sm.current_screen, final.FinalScreen)
     assert sm.current_screen.victory and p.exodus_defeated == 1
@@ -254,6 +255,7 @@ def test_every_closing_key_of_the_ending_goes_to_the_title(pygame_setup, asset_m
     sm, scr = _castle_at_last_panel(asset_mgr, p)
     final.prompt_insert_card(scr, 33, 12)
     _key(scr, pygame.K_1, "1")
+    _key(scr, pygame.K_n, "n")
     _key(scr, pygame.K_d, "d")
     play_out_ending(sm, k)
     assert isinstance(sm.current_screen, StartScreen)
@@ -338,6 +340,7 @@ def test_no_safeexodus_the_castle_is_never_cleared(town):
     p.exodus_cards_status = 0x7
     final.prompt_insert_card(scr, 33, 12)
     _key(scr, pygame.K_1, "1")
+    _key(scr, pygame.K_n, "n")
     _key(scr, pygame.K_d, "d")
     assert p.exodus_defeated == 1
     assert scr.game_map.npcs
@@ -640,6 +643,7 @@ def test_no_autosave_after_victory(autosaving):
     p.exodus_cards_status = 0x7
     final.prompt_insert_card(castle, 33, 12)
     _key(castle, pygame.K_1, "1")
+    _key(castle, pygame.K_n, "n")
     _key(castle, pygame.K_d, "d")
     play_out_ending(sm)
     assert isinstance(sm.current_screen, StartScreen)
@@ -730,6 +734,7 @@ def test_after_victory_the_title_forgets_the_won_party(autosaving):
     p.exodus_cards_status = 0x7
     final.prompt_insert_card(castle, 33, 12)
     _key(castle, pygame.K_1, "1")
+    _key(castle, pygame.K_n, "n")
     _key(castle, pygame.K_d, "d")
     play_out_ending(sm)
     title = sm.current_screen

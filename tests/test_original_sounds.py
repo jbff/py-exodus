@@ -1168,8 +1168,11 @@ def test_insert_away_from_the_machine(cues):
     from py_exodus.screens.final import prompt_insert_card
     from py_exodus.ui.text_log import TextLog
 
-    screen = SimpleNamespace(map_id=0, game_map=None, text_log=TextLog())
+    party = _party()
+    screen = SimpleNamespace(map_id=0, game_map=None, text_log=TextLog(), party=party)
     prompt_insert_card(screen, 1, 1)
+    screen.text_log.handle_char("1")
+    screen.text_log.handle_char("n")
     assert cues.played == [sfx.ERROR]
 
 

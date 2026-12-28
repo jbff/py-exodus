@@ -293,9 +293,9 @@ def cards(full, told=TOLD):  # noqa: F811
 
 
 def inserted(keys):
-    """Who put in which Card: the two answers after each "insert"."""
+    """Who put in which Card: the answers after each "insert", but for the direction."""
     typed = "".join(k if len(k) == 1 else "|" for k in keys)
-    return [part[:2] for part in typed.split("oinsert|")[1:]]
+    return [part[0] + part[2] for part in typed.split("oinsert|")[1:]]
 
 
 def test_the_cards_go_in_in_the_machines_order(ready, full, calm):  # noqa: F811
@@ -391,7 +391,7 @@ def test_the_plan_stays_known_as_the_machine_turns_to_floor(ready, assets):  # n
 
 
 def insert(card, letter):
-    return Do("o", (("other:word", "insert"), ("insert:member", "1"), ("insert:card", letter)), card)
+    return Do("o", (("other:word", "insert"), ("insert:member", "1"), ("insert:direction", "up"), ("insert:card", letter)), card)
 
 
 def test_the_first_card_goes_into_the_westmost_panel(ready, assets):  # noqa: F811

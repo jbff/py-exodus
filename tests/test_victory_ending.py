@@ -108,10 +108,8 @@ def _castle(asset_mgr, party, audio=None, x=33, status=0x7):
 
 def _insert(town, x, letter) -> None:
     final.prompt_insert_card(town, x, 12)
-    town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_1, unicode="1"))
-    town.handle_event(
-        pygame.event.Event(pygame.KEYDOWN, key=getattr(pygame, f"K_{letter}"), unicode=letter)
-    )
+    for k in ("1", "n", letter):
+        town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=getattr(pygame, f"K_{k}"), unicode=k))
 
 
 def _key(scr, key=pygame.K_SPACE) -> None:

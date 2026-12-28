@@ -985,12 +985,12 @@ class DungeonState:
         return self.dmap.get_tile(x, y, z) == DungeonTile.NOTHING
 
     def _relocate_random(self, z: int) -> bool:
-        """LairWare RelocateDungeon (UltimaSpellCombat.c:576-586): roll
-        ``RandNum(0, 16)`` for x and y until GetXYDng reads 0 (an empty
-        tile). GetXYDng (758-768) wraps 16 to 0, so 16 lands on 0 (LW keeps
-        xpos 16, which every later read wraps the same way). Direction is
-        kept. A level with no empty tile would hang LW's loop; the port
-        then stays put (no shipped level has none)."""
+        """Roll 0 to 15 for x and y, each as likely, until an empty tile
+        comes up (C64 $56AB-$56BC; user ruling 2026-12-28: LairWare's
+        RelocateDungeon rolls 0 to 16 and 16 wraps to 0, so row and column 0
+        come up twice as often). Direction is kept. A level with no empty
+        tile would hang the originals' loop; here the party then stays put
+        (no shipped level has none)."""
         if not any(
             self.dmap.get_tile(x, y, z) == DungeonTile.NOTHING
             for y in range(self.dmap.height)
@@ -999,8 +999,8 @@ class DungeonState:
             self.z = z
             return False
         while True:
-            x = self.rng.randint(0, 16) % 16
-            y = self.rng.randint(0, 16) % 16
+            x = self.rng.randint(0, 15)
+            y = self.rng.randint(0, 15)
             if self.valid_teleport_location(x, y, z):
                 self.x = x
                 self.y = y
@@ -1105,14 +1105,16 @@ class DungeonState:
 
     def _turn(self, rotate, side: str) -> DungeonEvent:
         """LairWare Right/Left (UltimaDngn.c:382-408): no turning while
-        standing on a door or secret door (``GetXYDng >= 0xA0`` -> NoGo).
+        standing on a door or secret door (``GetXYDng >= 0xA0`` -> NoGo):
+        the turn's word, then INVALID MOVE! (C64 $8C92 -> $8CCD).
         Either way the command ends in dungeonmech (UltimaDngn.c:172-177,
         183-209): the turn tick and the encounter roll follow."""
-        tile = self.current_tile
+        tile, word = self.current_tile, f"Turn {side}"  # C64 $8C76/$8CA2
         if tile in DOORWAY_TILES:
             evt = DungeonEvent(
                 type=DungeonEventType.BLOCKED,
-                message="NOT HERE!",
+                message="INVALID MOVE!",
+                word=word,
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1123,7 +1125,7 @@ class DungeonState:
             self.dir = rotate(self.dir)
             evt = DungeonEvent(
                 type=DungeonEventType.TURNED,
-                message=f"Turn {side}",  # C64 $8C76/$8CA2
+                message=word,
                 x=self.x,
                 y=self.y,
                 z=self.z,
@@ -1653,8 +1655,9 @@ class DungeonState:
             # USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): a poison
             # fountain inflicts POISONED only — no damage at all
             # (GBC dungfunc.c:1277-1310 sets status 0->1 and never touches
-            # HP).
-            if member and member.status == Status.GOOD and not debug.blocks_poison():
+            # HP). It says so to one already poisoned too (C64 $9038-$9041;
+            # user ruling 2026-12-28).
+            if member and not debug.blocks_poison():
                 member.status = Status.POISONED
                 return DungeonEvent(
                     type=DungeonEventType.FOUNTAIN,

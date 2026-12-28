@@ -20,7 +20,6 @@ from py_exodus.screens.final import (
     FinalScreen,
     all_cards_inserted,
     apply_exodus_card_tiles,
-    is_machine_region,
 )
 from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
@@ -211,26 +210,17 @@ def test_unknown_card_asks_what():
     assert scr.last_message == "<-WHAT?"
 
 
-# --- Region gate ---
-
-
-def test_machine_region_gate():
-    assert is_machine_region(29, 12) is False
-    assert is_machine_region(34, 12) is False
-    assert is_machine_region(30, 11) is False
-    assert is_machine_region(30, 12) is True
-    assert is_machine_region(33, 12) is True
-
-
 # --- Overworld typed INSERT flow ---
 
 
 def test_overworld_insert_rejects_off_machine(pygame_setup, asset_mgr):
-    """INSERT typed outside the machine region on the EXODUS map: 'What?'."""
+    """INSERT typed beside the machine, but not below it: NOT HERE!"""
     party = card_party(x=29, y=12)
     ow = OverworldScreen(party=party, map_id=2, asset_mgr=asset_mgr)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
+    single_char(ow.text_log, "1")
+    single_char(ow.text_log, "N")
 
     assert ow.text_log.is_waiting_for_input is False
     assert any(m == "NOT HERE!" for m in ow.text_log.history)
@@ -238,11 +228,13 @@ def test_overworld_insert_rejects_off_machine(pygame_setup, asset_mgr):
 
 
 def test_overworld_insert_rejects_other_map(pygame_setup, asset_mgr):
-    """INSERT away from the EXODUS map always answers 'What?'."""
+    """INSERT away from the EXODUS map always answers NOT HERE!"""
     party = card_party(x=32, y=12)
     ow = OverworldScreen(party=party, map_id=0, asset_mgr=asset_mgr)
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
+    single_char(ow.text_log, "1")
+    single_char(ow.text_log, "N")
 
     assert any(m == "NOT HERE!" for m in ow.text_log.history)
     assert ow.text_log.is_waiting_for_input is False
@@ -257,6 +249,7 @@ def test_overworld_insert_flow_correct_panel(pygame_setup, asset_mgr):
     type_prompt(ow.text_log, "INSERT")
     assert "-" in ow.text_log.current_prompt
     single_char(ow.text_log, "1")
+    single_char(ow.text_log, "N")
     assert "D, S, L, M-" in ow.text_log.current_prompt
     single_char(ow.text_log, "L")
 
@@ -278,6 +271,7 @@ def test_overworld_all_four_cards_reach_final_screen(pygame_setup, asset_mgr):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
     single_char(ow.text_log, "1")
+    single_char(ow.text_log, "N")
     single_char(ow.text_log, "L")
     assert party.exodus_cards_status == 0x1
 
@@ -287,6 +281,7 @@ def test_overworld_all_four_cards_reach_final_screen(pygame_setup, asset_mgr):
         ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
         type_prompt(ow.text_log, "INSERT")
         single_char(ow.text_log, "1")
+        single_char(ow.text_log, "N")
         single_char(ow.text_log, letter)
 
     assert all_cards_inserted(party.exodus_cards_status) is True
@@ -304,6 +299,7 @@ def test_overworld_lethal_insert_routes_game_over(pygame_setup, asset_mgr):
     ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(ow.text_log, "INSERT")
     single_char(ow.text_log, "1")
+    single_char(ow.text_log, "N")
     single_char(ow.text_log, "L")  # love panel is x30; standing on x31
 
     assert party.members[0].status == Status.DEAD
@@ -316,6 +312,22 @@ def test_overworld_lethal_insert_routes_game_over(pygame_setup, asset_mgr):
 # --- Town "Other command" INSERT path ---
 
 
+@pytest.mark.parametrize("way", ["S", "E", "W"])
+def test_insert_asks_dir_and_only_the_machine_takes_a_card(pygame_setup, asset_mgr, way):
+    """C64 $61EE: DIR- first; the floor, a wall or anything but the machine
+    is NOT HERE! ($521E), and no Card is asked for (user ruling 2026-12-28)."""
+    party = card_party()
+    town = TownScreen(party=party, map_id=2, start_x=30, start_y=12, asset_mgr=asset_mgr)
+    town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
+    type_prompt(town.text_log, "INSERT")
+    single_char(town.text_log, "1")
+    assert "DIR-" in town.text_log.current_prompt
+    single_char(town.text_log, way)
+    assert town.text_log.history[-1] == "NOT HERE!"
+    assert not town.text_log.is_waiting_for_input
+    assert party.exodus_cards_status == 0 and party.members[0].hp > 0
+
+
 def test_town_insert_flow(pygame_setup, asset_mgr):
     """TownScreen on the EXODUS map: INSERT at a panel inserts the card."""
     party = card_party()
@@ -326,6 +338,7 @@ def test_town_insert_flow(pygame_setup, asset_mgr):
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(town.text_log, "INSERT")
     single_char(town.text_log, "1")
+    single_char(town.text_log, "N")
     single_char(town.text_log, "M")
 
     assert party.exodus_cards_status == 0x7
@@ -334,13 +347,15 @@ def test_town_insert_flow(pygame_setup, asset_mgr):
 
 
 def test_town_insert_rejects_other_town(pygame_setup, asset_mgr):
-    """INSERT in a normal city answers 'What?'."""
+    """INSERT in a normal city answers NOT HERE!"""
     party = card_party(x=32, y=12)
     party.map_id = 1
     town = TownScreen(party=party, map_id=1, start_x=32, start_y=12, asset_mgr=asset_mgr)
 
     town.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
     type_prompt(town.text_log, "INSERT")
+    single_char(town.text_log, "1")
+    single_char(town.text_log, "N")
 
     assert any(m == "NOT HERE!" for m in town.text_log.history)
     assert party.exodus_cards_status == 0
@@ -431,6 +446,7 @@ def test_title_after_victory_keeps_assets(pygame_setup, asset_mgr):
         ow.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_o))
         type_prompt(ow.text_log, "INSERT")
         single_char(ow.text_log, "1")
+        single_char(ow.text_log, "N")
         single_char(ow.text_log, letter)
     final_scr = sm.current_screen
     assert isinstance(final_scr, FinalScreen) and final_scr.victory

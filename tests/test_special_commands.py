@@ -383,14 +383,14 @@ class TestSearch:
             assert message == "A CARD, WITH STRANGE MARKS!"
             assert member.cards[card_index] == 1
 
-    def test_repeat_grant_refused(self):
+    def test_searching_again_says_the_same_and_grants_nothing(self):
         member = make_member()
         member.cards[3] = 1
-        # GBC markcard |= is idempotent (menucmd3.c:1195): the port's
-        # search.py convention applies — nothing regrants, no message.
+        # Nothing regrants, and the card's line comes every time (C64
+        # $62D7-$62DB; user ruling 2026-12-28).
         assert (
             special_commands.do_search(member, 4, 36, MAP_NAME_TO_ID["AMBROSIA"])
-            is None
+            == "A CARD, WITH STRANGE MARKS!"
         )
         assert member.cards[3] == 1
 

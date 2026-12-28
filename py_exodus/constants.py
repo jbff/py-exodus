@@ -21,6 +21,7 @@ MOST_FOOD = 9999  # a member carries no more food
 #: A stack (weapons, armour, gems, keys, powders, torches) holds no more:
 #: LairWare's AddItem and GuildGive (UltimaMisc.c:504-508, 1835, 1938, 2036).
 MOST_ITEMS = 99
+MACHINE_TILE = "exodus"  # the machine in the Castle of Death, a panel a tile
 TORCH_TURNS = 255  # moves a fresh torch lights
 TOP_LEVEL = 25  # Lord British raises nobody past it
 MARK_LEVEL = 5  # nor anybody past this one who lacks the Mark of Kings

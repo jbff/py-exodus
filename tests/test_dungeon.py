@@ -817,9 +817,11 @@ def test_fountain_poison_status_only(empty_dmap, test_party):
     assert m.hp == 40
     assert ev.damage == 0
 
-    # Already-poisoned drinker: no effect, again no damage.
+    # Already-poisoned drinker: the same words (C64 $9041, user ruling
+    # 2026-12-28), again no damage.
     ev2 = state.drink_fountain(member_index=0)
-    assert ev2.success is False
+    assert ev2.message == ev.message == "YUCK! HORRIBLE!"
+    assert m.status == Status.POISONED
     assert ev2.damage == 0
     assert m.hp == 40
 

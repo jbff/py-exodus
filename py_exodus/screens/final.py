@@ -17,9 +17,10 @@ import pygame
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.audio import SONG_SHRINE, cue, play_song
+from py_exodus.constants import MACHINE_TILE, Direction
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.screens.base import BaseScreen
-from py_exodus.special_commands import INCAPACITATED
+from py_exodus.special_commands import CANCELLED, INCAPACITATED, INVALID_DIRECTION, NOT_HERE
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.pixel_font import BLOCK, LOGO, SERIF, TINY, render_banner
 from py_exodus.ui.roster_view import sprite as class_sprite
@@ -122,11 +123,6 @@ def is_exodus_map(map_id: int | str | None, game_map: Any = None) -> bool:
     return map_id == EXODUS_MAP_ID
 
 
-def is_machine_region(x: int, y: int) -> bool:
-    """The four machine panels: x 30-33 at y 12."""
-    return 30 <= x <= 33 and y == PANEL_Y
-
-
 def all_cards_inserted(status: int) -> bool:
     """All four cards registered."""
     return (status & ALL_CARDS_MASK) == ALL_CARDS_MASK
@@ -152,18 +148,12 @@ def apply_exodus_card_tiles(
 
 
 def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
-    """Typed INSERT flow: gate, member prompt, card-letter prompt, insertion.
+    """Typed INSERT flow: who, ``DIR-``, which card, insertion.
 
-    INSERT on the EXODUS machine region asks for the card letter; elsewhere
-    it is refused.
+    The machine must stand in that direction (C64 $61EE-$6200; LairWare
+    UltimaMisc.c:2305-2311; user ruling 2026-12-28); a wall, the floor or
+    anything else is NOT HERE!. ``x``, ``y`` is where the party stands.
     """
-    if not (
-        is_exodus_map(getattr(screen, "map_id", None), getattr(screen, "game_map", None))
-        and is_machine_region(x, y)
-    ):
-        screen.text_log.add_message("NOT HERE!")
-        cue(sfx.ERROR)  # no slot here: NotHere, UltimaMisc.c:2309-2311
-        return
 
     def _on_member(m_str: str) -> None:
         try:
@@ -181,7 +171,22 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
             cue(sfx.ERROR)
             return
 
-        def _on_card(letter: str) -> None:
+        def _on_dir(d_str: str) -> None:
+            direction = Direction.from_name_or_key(d_str)
+            if direction is None:
+                screen.text_log.add_message(INVALID_DIRECTION if d_str.strip() else CANCELLED)
+                return
+            panel = x + direction.dx, y + direction.dy
+            tile = screen.game_map.get_tile(*panel) if screen.game_map is not None else None
+            if getattr(tile, "name", None) != MACHINE_TILE:
+                screen.text_log.add_message(NOT_HERE)
+                cue(sfx.ERROR)  # C64 $521E
+                return
+            screen.text_log.prompt(
+                "D, S, L, M-", callback=lambda letter: _on_card(letter, panel), single_char=True, tag="insert:card"
+            )
+
+        def _on_card(letter: str, panel: tuple[int, int]) -> None:
             card = CARD_LETTER_TO_NAME.get(letter.strip().lower())
             if card is None:
                 screen.text_log.add_message("<-WHAT?")
@@ -193,7 +198,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
                 asset_mgr=getattr(screen, "asset_mgr", None),
             )
             try:
-                inserted = final_scr.insert_card(card, member_idx=idx, pos=(x, y))
+                inserted = final_scr.insert_card(card, member_idx=idx, pos=panel)
             except PartyDeathException:
                 if final_scr.last_message:
                     screen.text_log.add_message(final_scr.last_message)
@@ -214,7 +219,7 @@ def prompt_insert_card(screen: BaseScreen, x: int, y: int) -> None:
                 screen.next_screen = final_scr
                 screen.is_finished = True
 
-        screen.text_log.prompt("D, S, L, M-", callback=_on_card, single_char=True, tag="insert:card")
+        screen.text_log.prompt("DIR-", callback=_on_dir, single_char=True, tag="insert:direction")  # C64 $61EE
 
     screen.text_log.prompt(
         "WHOSE ACTION-", callback=_on_member, single_char=True,
@@ -332,9 +337,10 @@ class FinalScreen(BaseScreen):
         member_idx: int | None = None,
         pos: tuple[int, int] | None = None,
     ) -> bool:
-        """Insert a card into the machine panel the party stands on.
+        """Insert a card into the machine's panel at ``pos`` (by default the
+        one before the party), told by its column alone, as on the C64 ($6249).
 
-        The correct panel (Love x30, Sol x31, Moons x32, Death x33, all y 12)
+        The correct panel (Love x30, Sol x31, Moons x32, Death x33)
         sets the card's status bit, a wrong panel costs the member ``health + 1``
         (lethal, raises ``PartyDeathException`` when it kills the last living
         member). All four bits set => victory.
@@ -357,12 +363,12 @@ class FinalScreen(BaseScreen):
         char = getattr(member, "character", member)
 
         panel_x, mask = CARD_PANELS[name]
-        x, y = pos if pos is not None else (self.party.x, self.party.y)
+        x = pos[0] if pos is not None else self.party.x
         # LairWare (UltimaMisc.c:2333-2343): the card must match its panel
         # AND be the next of Love, Sol, Moons, Death (lastCard); anything
         # else, a repeated card included, kills the member.
         in_order = self.card_status == mask - 1
-        if x == panel_x and y == PANEL_Y and in_order:
+        if x == panel_x and in_order:
             # LairWare INSERT (UltimaMisc.c:2328-2343) tests the card bit and
             # never clears it: the member keeps the card, right panel or not.
             self.party.exodus_cards_status = self.card_status | mask

@@ -683,7 +683,7 @@ def test_the_refusals_are_read(play):
     assert "NONE LEFT!" in said(play, "i", "1")
     play.party.members[0].torches = 0
     beside(play, DungeonTile.DOOR)
-    assert "NOT HERE!" in said(play, "up", "left")  # no turning in a doorway
+    assert "INVALID MOVE!" in said(play, "up", "left")  # no turning in a doorway
     assert look(play.sm).facing == play.screen.state.dir.name.lower()
 
 

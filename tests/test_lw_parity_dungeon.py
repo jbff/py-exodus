@@ -49,7 +49,7 @@ class SeqRNG(random.Random):
 # --- D-02 RelocateDungeon, DownLevel --------------------------------------
 
 
-def test_relocatedungeon_rolls_randnum_0_16_until_an_empty_tile():
+def test_relocatedungeon_rolls_0_to_15_until_an_empty_tile():
     """UltimaSpellCombat.c:576-586:
         value = -1;
         while (value != 0) {
@@ -57,16 +57,16 @@ def test_relocatedungeon_rolls_randnum_0_16_until_an_empty_tile():
             ys = RandNum(0, 16);
             value = GetXYDng(xs, ys);
         }
-    GetXYDng (758-768) wraps 16 to 0. The port tried 32 uniform 0-15 picks
-    and stayed put when they all missed."""
+    GetXYDng (758-768) wraps 16 to 0. The C64 rolls 0 to 15, each as likely
+    ($56AB-$56BC; user ruling 2026-12-28)."""
     dmap = _dmap(DungeonTile.WALL)
     dmap.set_tile(0, 3, 1, DungeonTile.NOTHING)
-    # 40 misses (more than the port's 32 tries), then x=16 (wraps to 0), y=3.
-    rng = SeqRNG([5, 5] * 40 + [16, 3])
+    # 40 misses (more than the port's 32 tries), then x=0, y=3.
+    rng = SeqRNG([5, 5] * 40 + [0, 3])
     state = DungeonState(dmap, start_x=1, start_y=1, start_z=0, party=_party(), rng=rng)
     state.spell_down()
     assert (state.x, state.y, state.z) == (0, 3, 1)
-    assert set(rng.calls) == {(0, 16)}
+    assert set(rng.calls) == {(0, 15)}
 
 
 def test_downlevel_spell_down_never_steps_past_the_last_level():
@@ -186,6 +186,8 @@ def test_right_left_no_turning_in_a_doorway(tile, turn):
     evt = getattr(state, turn)()
     assert state.dir == Direction.NORTH
     assert evt.type == DungeonEventType.BLOCKED
+    # C64 $8C76/$8CA2, then $8C92 -> $8CCD (user ruling 2026-12-28).
+    assert (evt.word, evt.message) == ("Turn " + turn[5:], "INVALID MOVE!")
 
 
 def test_dungeon_screen_z_and_m_take_the_turn(asset_mgr):

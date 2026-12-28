@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Set
 from dataclasses import replace
 
-from py_exodus.constants import SIZE
+from py_exodus.constants import MACHINE_TILE, SIZE
 from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.hands import look_round, rounds
 from py_exodus.hands.answers import Do, Done, Failed
@@ -19,7 +19,6 @@ from py_exodus.hands.town_jobs import use_best
 from py_exodus.screens.final import CARD_LETTER_TO_NAME, EXODUS_MAP_ID
 from py_exodus.world.chests import floor_tile
 
-MACHINE = "exodus"  # the machine's tile
 #: The letter the game asks for, by Card.
 _LETTERS = {card: letter for letter, card in CARD_LETTER_TO_NAME.items()}
 
@@ -38,7 +37,7 @@ def machine(chart: Chart) -> tuple[Square, ...]:
     tiles that are left, side by side, and west of them the floor where
     those were whose Cards went in (they go in from the west: the stage 7
     design, section 3). Empty: it is not seen whole."""
-    left = [(i % SIZE, i // SIZE) for i, name in enumerate(chart.land(EXODUS_MAP_ID)) if name == MACHINE]
+    left = [(i % SIZE, i // SIZE) for i, name in enumerate(chart.land(EXODUS_MAP_ID)) if name == MACHINE_TILE]
     if not left:
         return ()
     (x0, y), (x1, _) = left[0], left[-1]
@@ -57,7 +56,7 @@ def plan_known(chart: Chart, marks: Set[str], keys: int = 0) -> bool:
     if not (found and doors):
         return False
     ways = Ways(chart, EXODUS_MAP_ID, doors[0], keys=keys, marks=marks)
-    return all(ways.to([(x, y + 1)]) for x, y in found if chart.tile(EXODUS_MAP_ID, x, y) == MACHINE)
+    return all(ways.to([(x, y + 1)]) for x, y in found if chart.tile(EXODUS_MAP_ID, x, y) == MACHINE_TILE)
 
 
 def explore_castle(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -85,7 +84,8 @@ def insert_cards(order: Order, sight: Sight, chart: Chart) -> Next:
     found = machine(chart)
     if not found:
         return Failed("no plan")
-    left = ((card, x, y + 1) for card, (x, y) in zip(order.cards, found) if chart.tile(EXODUS_MAP_ID, x, y) == MACHINE)
+    paired = zip(order.cards, found)
+    left = ((card, x, y + 1) for card, (x, y) in paired if chart.tile(EXODUS_MAP_ID, x, y) == MACHINE_TILE)
     card, x, y = next(left, (None, 0, 0))
     if card is None:
         return Done()
@@ -94,5 +94,6 @@ def insert_cards(order: Order, sight: Sight, chart: Chart) -> Next:
         return Failed("nobody living")
     if (sight.x, sight.y) != (x, y):
         return Walk(EXODUS_MAP_ID, ((x, y),))
-    answers = ("other:word", "insert"), ("insert:member", str(holder)), ("insert:card", _LETTERS[card])
+    asked = ("other:word", "insert"), ("insert:member", str(holder))
+    answers = *asked, ("insert:direction", "up"), ("insert:card", _LETTERS[card])
     return attempt(order, Do("o", answers, card))
