@@ -95,7 +95,7 @@ Autoplay reads none of these lines (it reads only prompts; shops by their prompt
 | `Negate time! / WHOSE POWD?-` $60E8 | `NEGATE TIME> Whose powder? (1-4):`, `Stop time with a powder!` | C64; no line after | overworld.py, town.py, dungeon_screen.py |
 | `Other command! / WHOSE ACTION-`, `CMD:-` $612E/$615E | `Other Command?`, `BRIBE> Which party member? (1-4):` | `Other command! CMD:-`, `WHOSE ACTION-` (asked after the word, as before) | overworld.py, town.py, dungeon_screen.py, special_commands.py |
 | `NO EFFECT!` $61DA | `No effect.`, `'X': Nothing happened.` | `NO EFFECT!` | special_commands.py, overworld.py, town.py, dungeon_screen.py |
-| `DIR-` $61EE/$634C | `BRIBE> Direction? (N,S,E,W):` | `DIR-` | special_commands.py |
+| `DIR-` $61EE/$634C | `BRIBE> Direction? (N,S,E,W):` | `DIR-` | special_commands.py, screens/final.py |
 | `D, S, L, M-` $6203 | `D, S, L, M:` | C64 | screens/final.py |
 | `A CARD, WITH / STRANGE MARKS!` $62DB | `You found a Card with Strange Marks.` | C64 | special_commands.py |
 | `EXOTICS!` $633C | `Exotics.` | C64 | special_commands.py |

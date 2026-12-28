@@ -118,7 +118,7 @@ Member answers are 1-4. "T" = spends a turn.
 | Dig | O, `DIG`, Return, member | "NO EFFECT!". Success "EXOTICS!" at Sosaria (33,3) weapon, (19,44) armour, for the named member (special_commands.py:162-176; checked) | yes |
 | Pray | O, `PRAY`, Return | "NO EFFECT!". At Yew (48,48): "YELL 'EVOCARE'" (:185-190; checked). Asks no member | yes |
 | Search | O, `SEARCH`, Return, member | "NO EFFECT!"; a card already held: **silent** (:193-213). Success "A CARD, WITH STRANGE MARKS!" | yes |
-| Insert | O, `INSERT`, Return, member, D/S/L/M | Section 6 (final.py:154-221) | yes |
+| Insert | O, `INSERT`, Return, member, direction, D/S/L/M | Section 6 (final.py:154-221) | yes |
 | Yell | Y, member, `EVOCARE`, Return | "NO EFFECT!", "INCAPACITATED!" (overworld.py:1189-1242; town.py:1337-1372). **Success is silent**: the party is 3 rows on (checked) | yes |
 | Peer | P, member, any key | "NONE LEFT!". Opens `gem_view_active` (overworld.py:858-870) | yes |
 | Negate | N, member | "NONE LEFT!". Success is silent: `party.aura` is QUICKNESS for 10 turns (overworld.py:1005-1016; checked) | yes |
@@ -186,7 +186,7 @@ Prices and stands are in assets/data/shops.json.
 | Keys | Does | Failure |
 |---|---|---|
 | Up, Down | a step forward, or back without turning | "INVALID MOVE!" |
-| Left, Right | a quarter turn, costs a turn | "NOT HERE!" when standing in a doorway (checked) |
+| Left, Right | a quarter turn, costs a turn | "INVALID MOVE!" when standing in a doorway (checked) |
 | K, D | ladder up, down | "INVALID CMD!" (world/dungeon.py:1378-1465) |
 | I, member | burns that member's torch; light 255 (:774-789) | "NONE LEFT!" |
 | G, member | opens the chest underfoot (:678-726) | "NOT HERE!", "INCAPACITATED!" |
@@ -307,7 +307,7 @@ Kings: many, the shallowest at Perinian level 0 (15,11) and (11,15); I did not c
 | `ambrosia` | Sail into the whirlpool. Walk to the shrines: Love (4,36), Sol (45,52), Moons (6,6), Death (55,27); U, member, direction at doors. O, `SEARCH`, Return, member. For stats E, member, digit (times 100), 0 to finish. Then capture a pirate there and sail into (32,58) | `cards[i]` (0 Death, 1 Sol, 2 Moons, 3 Love); the stat; `map_id` back to 0 | "YOU CAN'T CHEAT THE GODS!"; no pirate comes to shore |
 | `capture` | Section 3 | `transport` SHIP | fight lost; the frigate sunk by the whirlpool |
 | `set_out` | Board, sail to the serpent, yell, sail on | past the serpent | "NO EFFECT!", calm or head wind |
-| `enter_castle` | X, step, E; walk through fields and lava; at y 12 stand at x 30, 31, 32, 33 and insert L, S, M, D: O, `INSERT`, Return, member, letter. Wait out each flicker | `party.exodus_cards_status` 1, 3, 7, 15; then `party.exodus_defeated` (checked) | "NONE LEFT!", "NOT HERE!"; a wrong card or order kills the member. Leaving the castle resets the cards (town.py:811-818). The walk inside the castle was not driven |
+| `enter_castle` | X, step, E; walk through fields and lava; at y 12 stand at x 30, 31, 32, 33 and insert L, S, M, D: O, `INSERT`, Return, member, up, letter. Wait out each flicker | `party.exodus_cards_status` 1, 3, 7, 15; then `party.exodus_defeated` (checked) | "NONE LEFT!", "NOT HERE!"; a wrong card or order kills the member. Leaving the castle resets the cards (town.py:811-818). The walk inside the castle was not driven |
 | `talk` | Enter, walk to each person, T, member, direction; U at locked doors | the line in the history | "NOT HERE!" if they moved |
 | `pub_line` | Pub: amount, Return | the line; `party.lines_bought` (vendor_dialog.py:128-133) | "LEAVE MY SHOP!" |
 | `oracle_line` | Oracle: one digit | the same | "BE OFF!" |

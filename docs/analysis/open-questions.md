@@ -10,8 +10,9 @@ Standing rules for settling rules questions:
 ## Open now
 
 **Rules**
-- None open from before 1.0: known-differences.md is gone through and its three open entries are ruled and built (section 8).
+- One open, the last in this list. None from before 1.0: known-differences.md is gone through and its three open entries are ruled and built (section 8).
 - The three questions from the review before 1.0.1 are decided and built (section 23).
+- **Open, found 2026-12-28:** the C64's Other command asks WHOSE ACTION- before the word, py-exodus after it (section 9).
 
 **Autoplay**
 - **From the party tournament (section 25):** games that starve to the last turn, and the west wing of the Castle of Death.
@@ -304,6 +305,9 @@ Each is the C64's behaviour against py-exodus's (which follows LairWare unless n
 - **Dungeon trap square:** the C64 prints EVADED!! on a dodge; py-exodus prints nothing. **Done 2026-12-05 (user):** prints EVADED!! ($8F67) under ARGH!! A TRAP!!.
 - **Wizard spell P:** blank on the C64 and in LairWare; py-exodus names it UNSPEAKABLE. **Decided 2026-12-05 (user):** it keeps the name UNSPEAKABLE (no change).
 - **Three more, ruled 2026-12-28 (user): follow the C64. Done 2026-12-28:** in a fight, M.P. TOO LOW! and NOT A MAGE! cost the turn; Lorum, Luminae and Sominae can be cast anywhere, and a light cast in a dungeon fight burns on after it; of two members equally near, a monster goes for the later in line (ledger P-14, B-08).
+- **Five more, ruled 2026-12-28 (user): follow the C64. Done 2026-12-28:** inserting a Card asks DIR- before the Card, and a direction without the machine is NOT HERE! ($61EE, $521E); the travel spells land on each row and column 0-15 as likely ($56AB); turning in a doorway says INVALID MOVE! ($8CCD); a poison fountain says YUCK! HORRIBLE! to one already poisoned too ($9041); a shrine searched again shows the Card's line again ($62DB) (ledger C-12, C-18, D-02, D-04, D-16).
+- **Stays as it is, against the C64 (user 2026-12-28); no change:** a party can back through a dungeon door, as in LairWare; the C64 ($8C66) refuses it.
+- **Open: when the Other command asks who.** The C64 asks WHOSE ACTION- before the word is typed ($612E); py-exodus asks for the word first. Not yet put to the user.
 - **Three that stay as they are, against the C64 (user 2026-12-28); no change:**
   - **Selling gear:** on the C64 the sale of any weapon or armour leaves the seller bare-handed or unarmoured (SHP3 $95A5-$95A9, SHP4 $95B3-$95B7), as the Book of Lore says; py-exodus, like LairWare, does it only when the last of the readied kind goes. ("I think I might rule against C64 here": it makes no sense.)
   - **The grocer:** the C64's takes two digits, 99 rations at most a time (SHP1 $9435); py-exodus's takes any number.
