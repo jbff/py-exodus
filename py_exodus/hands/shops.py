@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from py_exodus.constants import MOST_GOLD
 from py_exodus.entities.gear import SMITH_GEAR, SMITH_KINDS
 from py_exodus.entities.upkeep import CURE, HEAL, LINE_SELLERS, RAISE, RECALL, guild_lots, healer_prices, hp_at
 from py_exodus.hands.answers import Do, Failed
@@ -15,6 +16,7 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Order, Walk, attempt, enter
 from py_exodus.hands.route import find
 from py_exodus.screens.vendor_dialog import GuildVendorDialog, HealerVendorDialog
+from py_exodus.world.chests import MOST_BOOTY
 
 
 #: The Book's kind of shop for each of the game's vendor types: its one home.
@@ -126,12 +128,27 @@ SERVICES = {
 
 def join_gold(order: Order, sight: Sight, speaker: int, cost: int) -> Do | Failed | None:
     """Everyone's gold to the speaker, a member's number. None: they have
-    ``cost``, or all there is."""
+    ``cost``, or all there is, or all one purse holds."""
     purse, gold = sight.members[speaker - 1].gold, sight.gold
-    if purse >= min(cost, gold):
+    if purse >= min(cost, gold, MOST_GOLD):
         return None
     trial = f"{cost} of {gold} gold to {speaker}"
     return attempt(order, Do("j", (("join:member", str(speaker)),), trial))
+
+
+def make_room(order: Order, sight: Sight, opener: int) -> Do | Failed | None:
+    """Room in the purse of who opens a chest, a member's number, for the
+    most it may hold: what they have more than the poorest of the living is
+    shared between the two (user, 2026-12-28). None: they have it, or nobody
+    could give it them."""
+    living = sight.living
+    poorest = min(living, key=lambda i: living[i].gold)
+    more = (living[opener].gold - living[poorest].gold) // 2
+    room = MOST_GOLD - living[opener].gold
+    if room >= MOST_BOOTY or room + more < MOST_BOOTY:
+        return None
+    asked = ("hand:from", str(opener)), ("hand:to", str(poorest)), ("hand:what", "g"), ("hand:amount", str(more))
+    return attempt(order, Do("h", asked, f"{more} gold from {opener} to {poorest}"))
 
 
 def visit(

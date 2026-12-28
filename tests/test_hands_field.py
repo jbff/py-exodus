@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from py_exodus.combat import magic
-from py_exodus.constants import SOSARIA, Direction, Profession, Spell, Status, Transport, sosaria_steps
+from py_exodus.constants import MOST_GOLD, SOSARIA, Direction, Profession, Spell, Status, Transport, sosaria_steps
 from py_exodus.entities import risk
 from py_exodus.entities.party import AGE_EVERY_OFF_SOSARIA
 from py_exodus.entities.upkeep import chest_gold_spell
@@ -30,6 +30,7 @@ from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import load
 from py_exodus.player.player import Player
 from py_exodus.quest.view import Spot, Test, measure
+from py_exodus.world.chests import MOST_BOOTY, ROLLS, booty_gold
 from py_exodus.world.grounds import ashore, circuit, circuits
 from tests.play_driver import PlaySession
 from tests.test_hands_go import BRITISH, SOUTH as SOUTH_GATE, monsters, town as in_town
@@ -906,6 +907,35 @@ def test_by_hand_by_who_best_dodges_a_trap(play, full, monkeypatch, dead, dexter
     member(play, CLERIC).character.dexterity = dexterity
     end, keys, _ = outing(play, full, order=Order("open_hand", "opened", None))
     assert end == Done() and keys == ["down", "g", str(opener + 1)] and not lying(play)
+
+
+@pytest.mark.parametrize("does, opener", [("open_hand", THIEF), ("open_cast", CLERIC)])
+@pytest.mark.parametrize("purse, handed", [(MOST_GOLD, True), (MOST_GOLD - MOST_BOOTY + 1, True), (MOST_GOLD - MOST_BOOTY, False)])
+def test_who_opens_a_chest_has_room_for_its_gold(play, full, monkeypatch, does, opener, purse, handed):
+    """The user, 2026-12-28: at 9999 the opener kept opening chests, and the
+    gold went nowhere. Half of what they have more goes to the poorest."""
+    monkeypatch.setattr(magic, "random", Rolls(1))
+    at(play, 44, 21)
+    chests(play, (44, 21))
+    magic_of(play, PALADIN, 0)
+    magic_of(play, CLERIC, 20)
+    for i, m in enumerate(play.party.members):
+        m.gold = purse if i == opener else 1000 if i == WIZARD else 2000
+    before = sum(m.gold for m in play.party.members)
+    end, keys, _ = outing(play, full, order=Order(does, "opened", None))
+    golds = [m.gold for m in play.party.members]
+    assert end == Done() and (keys[0] == "h") == handed and not lying(play)
+    assert before + min(map(booty_gold, range(ROLLS))) <= sum(golds) <= before + MOST_BOOTY
+    assert golds[WIZARD] == (1000 + (purse - 1000) // 2 if handed else 1000)
+
+
+def test_with_nobody_left_who_has_room_the_chest_is_opened_all_the_same(play, full):
+    at(play, 44, 21)
+    chests(play, (44, 21))
+    for m in play.party.members:
+        m.gold = MOST_GOLD
+    end, keys, _ = outing(play, full, order=Order("open_hand", "opened", None))
+    assert end == Done() and keys == ["g", str(THIEF + 1)] and not lying(play)
 
 
 def test_a_chest_in_a_town_is_the_towns(play, full):

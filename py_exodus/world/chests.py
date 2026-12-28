@@ -134,6 +134,10 @@ def booty_gold(roll: int) -> int:
     return gold - 100 if gold > 100 else gold
 
 
+#: The most gold a chest holds.
+MOST_BOOTY = max(map(booty_gold, range(ROLLS)))
+
+
 #: A chest is trapped one time in this many; the trap's kind, of TRAPS, is
 #: ``trap_kind`` of two rolls of 0-255.
 TRAPPED = 2

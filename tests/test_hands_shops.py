@@ -8,7 +8,7 @@ import pytest
 
 from py_exodus import special_commands
 from py_exodus.assets import AssetManager
-from py_exodus.constants import ArmorType, Status, WeaponType
+from py_exodus.constants import MOST_GOLD, ArmorType, Status, WeaponType
 from py_exodus.entities.gear import BEST_WEAPONS, smith_prices
 from py_exodus.entities.upkeep import CURE, HEAL, RAISE, RECALL, healer_prices, piece_prices
 from py_exodus.hands.answers import Done, Failed
@@ -18,7 +18,7 @@ from py_exodus.hands.gear import hand_on, prices, ranked
 from py_exodus.hands.go import NO_HEADWAY
 from py_exodus.hands.hands import Hands
 from py_exodus.hands.order import Order
-from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES
+from py_exodus.hands.shops import SERVICES, SMITHS, SUPPLIES, join_gold
 from py_exodus.player.player import Player
 from py_exodus.quest.fill import everything
 from py_exodus.quest.from_game import view_of
@@ -176,6 +176,14 @@ def test_gold_in_full_purses(play, full):
     town(play)
     end, keys = run(play, ordered(full, buy(2000)))
     assert end == Done() and keys.count("j") == 1 and play.party.gold >= 14000 - 8010
+
+
+def test_a_full_purse_is_all_the_gold_one_can_join(play):
+    """Whoever asks for all of it: nothing is left to do (the key was pressed
+    in vain till the errand failed)."""
+    party(play, (0,) * 4, (MOST_GOLD, 5000, 0, 0))
+    sight = look(play.sm)
+    assert join_gold(Order("bribe", "", None), sight, 1, sight.gold) is None
 
 
 def test_no_gold_at_all(play, full):

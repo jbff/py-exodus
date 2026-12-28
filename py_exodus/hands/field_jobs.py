@@ -21,7 +21,7 @@ from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under
 from py_exodus.hands.go import KEYS, adrift, may_board
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import CHANGES, Route, find
-from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
+from py_exodus.hands.shops import LACKS, ashes, hurt, make_room, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
 from py_exodus.world.shots import SHOOTERS
@@ -483,14 +483,14 @@ def open_cast(order: Order, sight: Sight, chart: Chart) -> Next:
     caster = _caster(sight, CHEST_SPELL)
     if caster is None:
         return _open(order, sight, chart, Failed("no magic"))
-    return _open(order, sight, chart, Do("c", _casting(sight, caster, CHEST_SPELL), _OPEN))
+    return _open(order, sight, chart, Do("c", _casting(sight, caster, CHEST_SPELL), _OPEN), caster)
 
 
 def open_hand(order: Order, sight: Sight, chart: Chart) -> Next:
     """G on the nearest chest it has a way to, by ``opener``."""
     opener = opener_of(sight)
     opening = Do("g", (("get:member", str(opener)),), _OPEN) if opener else Failed("nobody living")
-    return _open(order, sight, chart, opening)
+    return _open(order, sight, chart, opening, opener)
 
 
 def opener_of(sight: Sight) -> int | None:
@@ -499,9 +499,9 @@ def opener_of(sight: Sight) -> int | None:
     return max(sight.living, key=lambda i: sight.living[i].disarm, default=None)
 
 
-def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Next:
+def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed, opener: int | None = None) -> Next:
     """One try at a chest: then it is done, whatever came of it, and the
-    planner looks again. Done too when there is no way to a chest in sight.
+    planner looks again. The ``opener`` gets the gold, so has room for it first (shops.make_room). Done too when there is no way to a chest in sight.
     Below ground in the dark none can be seen, and it fails "dark". The
     chest it set out for, once the way hides it, is still there (chests never
     leave Sosaria): it stays among those it chooses from, at the price of the
@@ -515,7 +515,7 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
     if route is None:
         return Done()
     if isinstance(opening, Failed) or not route.squares:
-        return opening
+        return opener and make_room(order, sight, opener) or opening
     goal = route.squares[-1]
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
     return Walk(sight.map_id, (goal,), ships=_ships(sight))
