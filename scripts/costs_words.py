@@ -155,7 +155,7 @@ Measured in its own games.""",
     },
     "The game's own rules": {
         "step": """\
-What takes a turn where the party stands: readying gear, sharing out food, a step aside, a bribe.""",
+What takes a turn where the party stands: readying gear, sharing out food, a step aside.""",
         "gate": """\
 The wait for a moongate to a place the party knows: the turns one stands open, three phases of the
 moons.""",

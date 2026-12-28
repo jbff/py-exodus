@@ -290,7 +290,7 @@ bands = ["1-4", "5-9", "10-17", "18-25"]
 
 # ---- The game's own rules ----
 
-# What takes a turn where the party stands: readying gear, sharing out food, a step aside, a bribe.
+# What takes a turn where the party stands: readying gear, sharing out food, a step aside.
 [errands.step]
 "1-4"   = { turns = 1 }
 "5-9"   = { turns = 1 }

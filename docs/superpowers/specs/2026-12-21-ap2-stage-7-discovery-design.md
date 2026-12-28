@@ -391,7 +391,7 @@ route or Go.
 - Looking round, and the job `explore` on it; the hunt's walk towards its circuit.
 - Town jobs: talk (everyone but guards), pub_line and oracle_line (as far as the
   reserved gold goes), pray, asking Lord British (`jobs.py:115`). The signal `shut_in`
-  and the way out of a prisoner's cell.
+  (gone since 2026-12-28: it never came up) and the way out of a prisoner's cell.
 - `dawn_wizard`: stand on Dawn's square, wait for the double new moon (a named goal),
   enter; beat one of the two wizards who block, talk to the one behind; then out,
   with time stopped (ALTAIR, else a powder) when a guard comes near, and a bribe
@@ -424,7 +424,7 @@ their spot. A way whose job is not built yet is closed by itself
 **New in the Book.** Kinds `shrine`, `isle`, `unstepped`. `book.FACTS` goes; the facts
 are the clue table's.
 
-**New signals.** `gate`; `shut_in` is set at last. `on_isle` is raised only for a way
+**New signals.** `gate`; `shut_in` is set at last (gone since 2026-12-28). `on_isle` is raised only for a way
 back that needs a ship.
 
 **Numbers.** None is new. The region's 16 squares move from `quest/sim.py` to the

@@ -27,6 +27,7 @@ from py_exodus.constants import (
     Transport,
 )
 from py_exodus import audio as sfx
+from py_exodus.spell_menu import INCAPACITATED, MP_TOO_LOW, NOT_A_MAGE
 
 if TYPE_CHECKING:
     from py_exodus.combat.arena import CombatArena, CombatMonster
@@ -68,7 +69,8 @@ class SpellResult:
     # BEFORE the effect (unknown spell, incapacitation,
     # profession, missing direction, mana, used free spell,
     # location, restorative prevalidation) return executed=False — the
-    # refusal happened BEFORE anything ran, so the caster stays active.
+    # refusal happened BEFORE anything ran. In a fight, M.P. TOO LOW! and
+    # NOT A MAGE! end the caster's turn all the same (arena.py).
     executed: bool = True
     # The board squares a field spell struck, in order (LairWare BigDeath /
     # Necorp draw the ball and play $F7 on each, UltimaSpellCombat.c:
@@ -299,7 +301,7 @@ def cast_spell(
     if caster_char.is_disabled():
         return SpellResult(
             success=False,
-            message="INCAPACITATED!",
+            message=INCAPACITATED,
             spell=resolved_spell,
             executed=False,
         )
@@ -309,7 +311,7 @@ def cast_spell(
     if not resolved_spell.can_cast(profession) and not _via_fal_divi:
         return SpellResult(
             success=False,
-            message="NOT A MAGE!",
+            message=NOT_A_MAGE,
             spell=resolved_spell,
             executed=False,
         )
@@ -340,11 +342,10 @@ def cast_spell(
     # 5. Check magic points — before free-spell use.
     mp_cost = resolved_spell.cost
     if caster_char.mp < mp_cost:
-        # REFUSED (Task 4): mana gate fires BEFORE any effect — the caster
-        # stays active (direct-API callers; prompt flows never hit it).
+        # REFUSED (Task 4): mana gate fires BEFORE any effect, and spends none.
         return SpellResult(
             success=False,
-            message="M.P. TOO LOW!",
+            message=MP_TOO_LOW,
             spell=resolved_spell,
             executed=False,
         )
@@ -482,7 +483,7 @@ def _fal_divi(
     if cleric_spell is None or getattr(cleric_spell, "spell_type", "") != "cleric":
         return SpellResult(success=False, message="Cancelled.", spell=Spell.FAL_DIVI)
     if cleric_spell.cost > caster_char.mp:
-        return SpellResult(success=False, message="M.P. TOO LOW!", spell=Spell.FAL_DIVI)
+        return SpellResult(success=False, message=MP_TOO_LOW, spell=Spell.FAL_DIVI)
     res = cast_spell(
         spell=cleric_spell,
         caster=caster,
@@ -1174,9 +1175,6 @@ def prompt_cast_party(
         CAST_BY_PROMPT,
         DIRECTION_PROMPT,
         FAILED,
-        INCAPACITATED,
-        MP_TOO_LOW,
-        NOT_A_MAGE,
         TARGET_PROMPTS,
         ask_discipline,
         ask_letter,

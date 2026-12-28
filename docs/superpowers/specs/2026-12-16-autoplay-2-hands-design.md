@@ -61,7 +61,7 @@ remembered values. Nothing of it is used, not even for a while.
 | Part | Does | Never |
 |---|---|---|
 | **Eyes** | Reads the game into one picture: where, what is waiting for a key, who and what is in sight, the light, the wind, the moons, the party | Remembers; decides |
-| **Note-taker** | Writes what the eyes see into the notebook, and says when an emergency's signal is on (under fire, shut in, dark, and the others of the tree) | Presses a key |
+| **Note-taker** | Writes what the eyes see into the notebook, and says when an emergency's signal is on (under fire, dark, and the others of the tree) | Presses a key |
 | **Jobs** | One for each `does` in the tree. Says which part is next | Chooses another job |
 | **Parts** | *Go*, *command*, *visit*: the three things every job is made of | Know what they are for |
 | **Keyboard** | The only place a key is sent. Refuses Q, V, Tab and the function keys | Changes a key |

@@ -155,9 +155,7 @@ class Go:
         # Where it may be shot at; and of that, by those a way can go round.
         hit, follow = under_fire(sight, chart, self.prey | quarry), {(f.x, f.y) for f in sight.figures if f.follows}
         fire = under_fire(sight, chart, self.prey | quarry | follow) if follow else hit
-        # No ship is boarded that the whirlpool in sight is beside; in a calm, none at all: it would sit there.
-        whirl = frozenset() if aboard else whirlpool(sight, chart, goals)
-        ships = frozenset(self.ships - (self.ships if whirl and sight.wind is None else whirl))
+        ships = may_board(self.ships, sight, chart, goals)
         terms = {"craft": sight.craft, "wary": self._wary(sight, chart), "fire": fire, "dear": dear, "ships": ships,
                  "marks": sight.marks}  # fmt: skip
         self._yells = yells(chart, self._map_id, sight.marks, self.word)
@@ -472,6 +470,13 @@ def whirlpool(sight: Sight, chart: Chart, goals: Set[Square]) -> Set[Square]:
     onto; none when it is a goal itself."""
     at = {(f.x, f.y) for f in sight.figures if f.name == "whirlpool"} - goals
     return {chart.on_map(sight.map_id, x + dx, y + dy) for x, y in at for dx, dy in AROUND}
+
+
+def may_board(ships: Set[Square], sight: Sight, chart: Chart, goals: Set[Square]) -> frozenset[Square]:
+    """Those of ``ships`` a party on foot goes aboard now: none that the
+    whirlpool in sight is beside; in a calm, none at all: it would sit there."""
+    whirl = frozenset() if sight.craft == Transport.SHIP else whirlpool(sight, chart, goals)
+    return frozenset(ships - (ships if whirl and sight.wind is None else whirl))
 
 
 def adrift(sight: Sight) -> bool:

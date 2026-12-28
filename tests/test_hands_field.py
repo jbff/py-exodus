@@ -389,6 +389,36 @@ def test_a_town_across_the_water_counts_with_the_ship_beside_the_party(play, ful
     turn = jobs.JOBS[does](order, look(play.sm), full)
     assert (isinstance(turn, Walk) and set(turn.goals) == book.towns()) == ship, turn
 
+
+@pytest.mark.parametrize("closed", [True, False])
+def test_near_death_a_town_only_through_a_shooters_reach_is_no_town(play, full, closed):
+    """The walker said "no way", and the rest where it stood was lost for that look (review, 2026-12-28)."""
+    at(play, 46, 21)
+    fed(play, 2000)
+    monsters(play, ("dragon", 42, 23))
+    hps(play, 120, 100, 100, 120)
+    sight, towns = look(play.sm), frozenset({BRITAIN})
+    order = Order("rest_safe", "hp", None, 100, towns=towns, closed=aimed_at(sight, full) if closed else frozenset())
+    assert BRITAIN in aimed_at(sight, full)
+    go = Go(towns, SOSARIA)
+    go.closed = order.closed
+    assert (go.step(sight, full) == Failed("no way")) == closed
+    assert jobs.JOBS["rest_safe"](order, sight, full) == Do("space") if closed else isinstance(jobs.JOBS["rest_safe"](order, sight, full), Walk)
+
+
+@pytest.mark.parametrize("whirl, boards", [((30, 3), False), ((31, 0), True)])
+def test_a_ship_beside_the_whirlpool_takes_nobody_to_a_town(play, full, whirl, boards):
+    """The walker only passes turns before such a ship (go.may_board)."""
+    at(play, 29, 4)
+    fed(play, 2000)
+    hps(play, 120, 100, 100, 120)
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 29, "y": 3}]
+    play.screen.whirlpool.x, play.screen.whirlpool.y = whirl
+    towns = everything().towns()
+    turn = jobs.JOBS["rest_safe"](Order("rest_safe", "hp", None, 100, towns=towns, ships=frozenset({(29, 3)})), look(play.sm), full)
+    assert isinstance(turn, Walk) == boards, turn
+
+
 def test_a_rest_in_a_town_stays_there(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)
