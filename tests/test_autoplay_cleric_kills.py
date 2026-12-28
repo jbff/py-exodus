@@ -128,3 +128,74 @@ def test_no_reservation_in_castle_exodus(monkeypatch):
     action = choose_auto_combat_action(arena, 0)
     assert action.type == ActionType.ATTACK
     assert action.direction == Direction.EAST
+
+
+# The same rule with a bow in hand (user 2026-12-28): what the lagging member
+# would strike is what stands in its row or column, not only next to it.
+
+
+def _bow_arena(monster_count: int = 1) -> CombatArena:
+    """As ``_arena``, the lagging member a bowman at (9, 5), out of arm's
+    reach of the weak monster at (6, 5) but in line with it."""
+    arena = _arena(fighter_level=10, cleric_level=5, monster_count=monster_count)
+    arena.party.members[1].weapon = WeaponType.BOW
+    arena.player_positions[1] = (9, 5)
+    return arena
+
+
+def _choice(arena: CombatArena, member_idx: int):
+    action = choose_auto_combat_action(arena, member_idx)
+    return action.type, action.direction if action.type == ActionType.ATTACK else None
+
+
+def test_fighter_leaves_the_lagging_bowman_the_kill_in_its_line():
+    arena = _bow_arena()
+    assert _choice(arena, 0) == (ActionType.PASS, None)
+    assert _choice(arena, 1) == (ActionType.ATTACK, Direction.WEST)
+
+
+def test_lagging_bowman_shoots_the_weakest_in_line():
+    arena = _bow_arena(monster_count=2)
+    arena.monsters[1].x, arena.monsters[1].y = 9, 4  # strong, and nearer
+    assert _choice(arena, 1) == (ActionType.ATTACK, Direction.WEST)
+
+
+def test_lagging_bowman_cannot_shoot_past_a_monster():
+    arena = _bow_arena(monster_count=2)
+    arena.monsters[1].x, arena.monsters[1].y = 8, 5  # strong, in the way
+    assert _choice(arena, 0) == (ActionType.ATTACK, Direction.EAST)
+
+
+def test_a_bowman_leaves_the_lagging_member_its_kill_too():
+    arena = _arena(fighter_level=10, cleric_level=5)
+    arena.party.members[0].weapon = WeaponType.BOW
+    assert _choice(arena, 0) == (ActionType.PASS, None)
+
+
+def test_a_bowman_shoots_another_in_line_instead():
+    arena = _arena(fighter_level=10, cleric_level=5, monster_count=2)
+    arena.party.members[0].weapon = WeaponType.BOW
+    arena.monsters[1].x, arena.monsters[1].y = 5, 0
+    assert _choice(arena, 0) == (ActionType.ATTACK, Direction.NORTH)
+
+
+def test_a_bowman_in_a_balanced_party_shoots_the_nearest():
+    arena = _bow_arena(monster_count=2)
+    arena.party.members[1].level = 10
+    arena.monsters[1].x, arena.monsters[1].y = 9, 4
+    assert _choice(arena, 1) == (ActionType.ATTACK, Direction.NORTH)
+
+
+def test_nothing_is_left_to_the_bowman_while_somebody_is_nearly_dead():
+    arena = _bow_arena()
+    arena.party.members[0].hp = 60
+    assert _choice(arena, 0) == (ActionType.ATTACK, Direction.EAST)
+
+
+def test_only_the_one_kill_it_would_make_is_left_to_the_lagging_member():
+    """It strikes once a round: a second weak monster is nobody's to wait for."""
+    arena = _bow_arena(monster_count=2)
+    arena.monsters[0].hp = 12
+    arena.monsters[1].x, arena.monsters[1].y, arena.monsters[1].hp = 9, 0, 5
+    assert _choice(arena, 0) == (ActionType.ATTACK, Direction.EAST)
+    assert _choice(arena, 1) == (ActionType.ATTACK, Direction.NORTH)

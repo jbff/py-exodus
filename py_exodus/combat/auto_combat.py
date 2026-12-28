@@ -597,27 +597,43 @@ def _lagging_member_idx(arena: CombatArena) -> int | None:
     return low
 
 
-def _adjacent_monsters(
-    px: int, py: int, monsters: list[CombatMonster]
+def _casts_mittar(member: Any) -> bool:
+    """LairWare UltimaAutocombat.c:150-166 (A-07): a wizard-book caster with
+    5+ MP not holding a Bow +2 or +4 never strikes with its weapon."""
+    return (
+        _can_cast_spell(member, Spell.MITTAR)
+        and getattr(member, "weapon", WeaponType.NONE) not in _NO_MITTAR_WEAPONS
+    )
+
+
+def _weapon_targets(
+    member: Any, px: int, py: int, monsters: list[CombatMonster]
 ) -> list[tuple[Direction, CombatMonster]]:
-    """The monsters on the cardinal squares of ``(px, py)``, N, S, E, W."""
-    out = []
-    for d in _CARDINAL_DIRS:
-        for m in monsters:
-            if (m.x, m.y) == (px + d.dx, py + d.dy):
-                out.append((d, m))
-                break
-    return out
+    """What the weapon in ``member``'s hand can strike from ``(px, py)``, the
+    one it takes first in front. A hand weapon: the monsters on the four
+    squares around, N, S, E, W. A sling or bow (LairWare UltimaAutocombat.c:
+    155-169, A-09, user ruling 2026-11-25): the first monster each way along
+    the row and column, nearest first, at any range, adjacent included;
+    missiles fly over walls (B-06), so no wall test."""
+    if getattr(member, "weapon", WeaponType.NONE) not in _RANGED_WEAPON_TYPES:
+        at = {(m.x, m.y): m for m in reversed(monsters)}
+        squares = ((d, (px + d.dx, py + d.dy)) for d in _CARDINAL_DIRS)
+        return [(d, at[square]) for d, square in squares if square in at]
+    first: dict[Direction, CombatMonster] = {}
+    for m in sorted(monsters, key=lambda m: abs(m.x - px) + abs(m.y - py)):
+        way = _monster_lined_up_dir(px, py, [m])
+        if way is not None:
+            first.setdefault(way, m)
+    return list(first.items())
 
 
-def _reserved_kills(
+def _left_to_lagging(
     arena: CombatArena, lag_idx: int, monsters: list[CombatMonster]
-) -> tuple[list[CombatMonster], list[CombatMonster]]:
-    """The monsters left to the lagging member this round: those next to
-    it, and of them those within its best blow. None while anyone needs a
-    heal (the healer heals first), while it is nearly dead, when it would
-    not swing a hand weapon (Mittar, a bow or sling), or in Castle Exodus,
-    where only an Exotic strikes (B-21)."""
+) -> tuple[list[CombatMonster], CombatMonster | None]:
+    """What the lagging member's weapon can strike this round, and the one it
+    will strike if its best blow kills it. Nothing while anyone needs a heal
+    (the healer heals first), while it is nearly dead, when it would cast
+    Mittar instead, or in Castle Exodus, where only an Exotic strikes (B-21)."""
     from py_exodus.combat.resolver import player_damage_range
 
     lag = arena.party.members[lag_idx]
@@ -626,51 +642,49 @@ def _reserved_kills(
         (callable(is_exodus) and is_exodus())
         or getattr(lag, "hp", 0) < NEARLY_DEAD_HP
         or _find_lowest_hp_heal_target(arena.party) is not None
-        or getattr(lag, "weapon", WeaponType.NONE) in _RANGED_WEAPON_TYPES
-        or _can_cast_spell(lag, Spell.MITTAR)
+        or _casts_mittar(lag)
     ):
-        return [], []
-    _low, high = player_damage_range(lag)
-    lx, ly = arena.player_positions[lag_idx]
-    near = [m for _d, m in _adjacent_monsters(lx, ly, monsters)]
-    return near, [m for m in near if m.hp <= high]
+        return [], None
+    reach = [m for _d, m in _weapon_targets(lag, *arena.player_positions[lag_idx], monsters)]
+    kill = min(reach, key=lambda m: m.hp, default=None)
+    if kill is not None and kill.hp > player_damage_range(lag)[1]:
+        kill = None
+    return reach, kill
 
 
-def _melee_choice(
+def _weapon_choice(
     arena: CombatArena,
     member_idx: int,
     px: int,
     py: int,
     visible_monsters: list[CombatMonster],
 ) -> Action | None:
-    """The hand-weapon swing at a monster next to the member (N, S, E, W
-    first), or ``None`` when none is next to it.
+    """The blow or shot with the weapon in hand (``_weapon_targets``), or
+    ``None`` when it reaches no monster.
 
     With a lagging member (``_lagging_member_idx``), two narrow changes, so a
     balanced party plays exactly as before:
 
-    * the lagging member swings at its weakest neighbour, the likeliest kill;
-    * a member who acts before it this round strikes a neighbour that is
-      not next to the lagging member when it has one, else one the lagging
-      member's blow cannot kill; with only such kills next to it, it waits.
+    * the lagging member strikes the weakest it can reach, the likeliest kill;
+    * a member who acts before it this round strikes a monster the lagging
+      member cannot reach when it has one, else any but the one the lagging
+      member is about to kill; with only that one to strike, it waits.
       Nothing is left to the lagging member while anyone needs a heal (so
       the waiting member is above the heal line itself).
     """
-    adjacent = _adjacent_monsters(px, py, visible_monsters)
-    if not adjacent:
+    targets = _weapon_targets(arena.party.members[member_idx], px, py, visible_monsters)
+    if not targets:
         return None
     lag_idx = _lagging_member_idx(arena)
-    if lag_idx is None:
-        return Action.attack(adjacent[0][0])
     if lag_idx == member_idx:
-        return Action.attack(min(adjacent, key=lambda dm: dm[1].hp)[0])
-    if member_idx > lag_idx:
-        return Action.attack(adjacent[0][0])
-    near, killable = _reserved_kills(arena, lag_idx, visible_monsters)
-    for spare in (near, killable):
-        free = [(d, m) for d, m in adjacent if not any(m is r for r in spare)]
+        return Action.attack(min(targets, key=lambda dm: dm[1].hp)[0])
+    if lag_idx is None or member_idx > lag_idx:
+        return Action.attack(targets[0][0])
+    reach, kill = _left_to_lagging(arena, lag_idx, visible_monsters)
+    for spared in (reach, [kill]):
+        free = [d for d, m in targets if not any(m is r for r in spared)]
         if free:
-            return Action.attack(free[0][0])
+            return Action.attack(free[0])
     return Action.pass_turn()
 
 
@@ -735,13 +749,9 @@ def choose_auto_combat_action(
     px, py = pos
     visible_positions = {(m.x, m.y) for m in visible_monsters}
 
-    # LairWare UltimaAutocombat.c:150-166 (A-07): a wizard-book caster with
-    # 5+ MP not holding a Bow +2 or +4 never melees; it casts Mittar at the
-    # nearest monster lined up with it, at any range, adjacent included.
-    can_cast_mittar = (
-        _can_cast_spell(member, Spell.MITTAR)
-        and getattr(member, "weapon", WeaponType.NONE) not in _NO_MITTAR_WEAPONS
-    )
+    # A Mittar caster casts at the nearest monster lined up with it, at any
+    # range, adjacent included.
+    can_cast_mittar = _casts_mittar(member)
     effective_asset_mgr = asset_mgr if asset_mgr is not None else getattr(arena, "asset_mgr", None)
     if not can_cast_mittar:
         switch = _spare_bow_switch(
@@ -760,20 +770,10 @@ def choose_auto_combat_action(
             if getattr(arena, "ship_battle", False) and _can_cast_spell(member, Spell.FULGAR):
                 return Action.cast(Spell.FULGAR, direction=spell_dir)
             return Action.cast(Spell.MITTAR, direction=spell_dir)
-    elif getattr(member, "weapon", WeaponType.NONE) in _RANGED_WEAPON_TYPES:
-        # LairWare UltimaAutocombat.c:155-169 (A-09, user ruling
-        # 2026-11-25): a sling or bow shoots the nearest monster lined up on
-        # its row or column, any range, adjacent included; missiles fly over
-        # walls (B-06), so no wall test.
-        living_monsters = [m for m in arena.monsters if not m.is_dead]
-        shot_dir = _monster_lined_up_dir(px, py, living_monsters)
-        if shot_dir is not None:
-            return Action.attack(shot_dir)
     else:
-        # Adjacent cardinal melee attack
-        melee = _melee_choice(arena, member_idx, px, py, visible_monsters)
-        if melee is not None:
-            return melee
+        blow = _weapon_choice(arena, member_idx, px, py, visible_monsters)
+        if blow is not None:
+            return blow
 
     weapon_range, attack_through = _get_weapon_info(member, effective_asset_mgr)
 
