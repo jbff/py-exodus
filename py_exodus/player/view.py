@@ -73,7 +73,7 @@ def view(
         }
     signals = frozenset(name for name, up in said.items() if up)
     at = Spot(sight.map_id, sight.x, sight.y, sight.level)
-    ship = book is not None and sea.has_ship(sight, chart, book)
+    ship = book is not None and gates.has_ship(sight, chart, book)
     return view_of(
         party, at, signals, moored=ship, tolls=tolls, trips=trips, below=below, over=over, known=known,
         fed_for_gate=fed_for_gate,

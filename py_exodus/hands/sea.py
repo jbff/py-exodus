@@ -149,8 +149,8 @@ def _shore(chart: Chart, map_id: int, pirate: Square) -> dict[int, set[Square]]:
 
 def has_ship(sight: Sight, chart: Chart, book: Book) -> bool:
     """The party is aboard, or knows of a ship it can walk to, without a key,
-    and step onto. From a town or a dungeon the walk begins at its gate. For
-    the planner (player/view.py); asked at every look."""
+    and step onto. From a town or a dungeon the walk begins at its gate. The
+    planner counts those by a moongate too (``gates.has_ship``)."""
     if sight.craft != Transport.FOOT:
         return sight.craft == Transport.SHIP
     gates = chart.ways_in(sight.map_id)

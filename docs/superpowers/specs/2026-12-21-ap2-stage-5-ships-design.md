@@ -50,7 +50,7 @@ Sizes are my estimates, in lines.
 
 - **The planner is told:** "we have a ship" when the party is aboard, or knows of a frigate it can walk to and step onto. One function answers this, for the hands and the planner both.
 - **The memory** is the parked ship in the notebook, by map, as the approved hands design says. (The map in the head is not saved with the game.) A frigate seen is written down; one whose square is seen empty is struck out. Most parties need nothing more than this.
-- **A party with no ship** goes on with the hunts it needs for level 9 anyway, and takes the ship when one comes (user, 2026-12-21). In the tree, the hunt is the way that meets the `ship` need; if everything else is done, it hunts on for that alone.
+- **A party with no ship** goes on with the hunts it needs for level 9 anyway, and takes the ship when one comes (user, 2026-12-21). In the tree, the hunt is the way that meets the `ship` need; if everything else is done, it hunts on for that alone. Since 2026-12-28 a ship the moongates lead to is one it has (`gates.has_ship`), as the walker goes to it.
 - **A capture at a place** is needed in stage 6: on Ambrosia the only ships are won from pirates that stay where they are. It is built there, not here.
 - **Exists:** the hunt, the circuits, the pirate fight, the `ship` need. **New:** the memory.
 - **Not opened by accident:** the healer's passage by sea (`capture_hurt`, `pay_raise_sail`, `pay_recall_sail`) hangs on the same switch as `capture`; each is opened on purpose or stays shut.

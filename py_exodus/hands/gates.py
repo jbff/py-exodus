@@ -30,6 +30,7 @@ from types import MappingProxyType
 from typing import NamedTuple
 
 from py_exodus.constants import MOON_FACES, SOSARIA, Transport, sosaria_offset
+from py_exodus.hands import sea
 from py_exodus.hands.chart import Chart, Square
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.route import Route, Step, Ways
@@ -342,6 +343,16 @@ def linked(chart: Chart, table: Sites, start: Square, goals: Set[Square], sails:
     on = lands(chart, SOSARIA)
     known = {on.get(at) for at in table.values()} - {None}
     return not known.isdisjoint(_ashore(chart, start, sails)) and not known.isdisjoint(on.get(at) for at in goals)
+
+
+def has_ship(sight: Sight, chart: Chart, book: Book) -> bool:
+    """The party has a ship: at hand (``sea.has_ship``), or one it knows of
+    lies by a land the gates lead to, as the way there goes (``way_over``)."""
+    if sea.has_ship(sight, chart, book):
+        return True
+    start = (sight.x, sight.y) if sight.map_id == SOSARIA else next(iter(chart.ways_in(sight.map_id)), None)
+    known = sea.ships(book, SOSARIA)
+    return bool(start and known) and linked(chart, sites(book, SOSARIA), start, chart.beside(SOSARIA, known))
 
 
 def cut_off(chart: Chart, table: Sites, at: Square, grounds: Set[Square]) -> bool:

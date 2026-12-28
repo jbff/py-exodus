@@ -6,7 +6,7 @@ from itertools import pairwise
 import pytest
 
 from py_exodus.constants import SOSARIA, Direction, Transport
-from py_exodus.hands import gates
+from py_exodus.hands import gates, sea
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
@@ -16,6 +16,7 @@ from py_exodus.hands.route import find
 from py_exodus.hands.sea import lands
 from py_exodus.quest.book import Book
 from py_exodus.quest.fill import everything
+from py_exodus.quest.view import Spot
 from py_exodus.screens.overworld import moon_phases
 from py_exodus.world import moons
 from tests.play_driver import PlaySession
@@ -489,3 +490,18 @@ def test_every_square_of_a_sea_has_the_lands_worked_out_for_it_once(assets, monk
         told = {at: gates._ashore(chart, at) for at in water}
         assert len(floods) < len(water) / 10
         assert told == {at: {on[to] for to in chart.beside(SOSARIA, walks(SOSARIA, {at}, Transport.SHIP))} for at in water}
+
+
+@pytest.mark.parametrize("sites, has", [(SITES, True), ({}, False)])
+def test_a_ship_by_a_land_the_gates_lead_to_is_the_partys_too(play, full, sites, has):
+    """It hunted for another, some 600 turns a game, and walked to that one by
+    the gates as soon as it had a trip of its own (review, 2026-12-28)."""
+    ship, book = (10, 55), Book()
+    play.party.x, play.party.y = 46, 20
+    sight = look(play.sm)
+    book.note_ships(SOSARIA, (), {ship})
+    for number, at in sites.items():
+        book.add_gate(number, Spot(SOSARIA, *at))
+    assert not sea.has_ship(sight, full, book)
+    assert gates.has_ship(sight, full, book) == has
+    assert (gates.way_over(sight, full, (46, 20), {ship}, ships={ship}, sites=sites) is not None) == has  # as it would go
