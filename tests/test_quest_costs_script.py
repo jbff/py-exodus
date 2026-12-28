@@ -247,9 +247,8 @@ def test_the_castle_is_not_an_outing():
 
 def test_the_file_holds_what_the_script_has_by_hand():
     """Figures worked out or guessed at, not measured, need no recording to
-    be checked: the healing, the estimates and the game on paper's."""
+    be checked: the healing and the estimates."""
     data = costs.read()
-    assert data["paper"] == script.PAPER
     errands = data["errands"]
     assert set(errands) == {*script.KEYS, *script.RULES, *script.costs_towns.LONG_VISITS}
     assert {k for k, bands in errands.items() if "turns" not in bands["1-4"]} == set(script.RESTS)
@@ -276,9 +275,8 @@ def test_an_errand_with_no_words_is_not_written():
 def test_the_opening_is_a_record_not_applied(tmp_path):
     """The planner stays on the guessed table (the user, 2026-12-18). What
     Autoplay 2.0's own games showed at levels 1-4 is kept, and --apply puts
-    it in band 1-4 and on paper."""
+    it in band 1-4."""
     data = costs.read()
-    assert "opening" not in data["paper"]
     measured = script.opening(costs.read())
     for key, row in script.OPENING.items():
         assert row["n"] >= script.MIN_SAMPLES, key
@@ -290,8 +288,6 @@ def test_the_opening_is_a_record_not_applied(tmp_path):
         else:
             assert (now["1-4"]["turns"], now["1-4"]["counted"]) == (row["turns"], row["n"])
         assert all(now["1-4"][f] == row[f] for f in script.OUTCOME_FIELDS), key
-        assert measured["paper"]["opening"].get(key) == ({"hurt": row["hurt"], "died": row["died"]}
-                                                         if key in script.PAPER_OPENING else None)
         assert now["5-9"] == was["5-9"]
     # The gold a step earns there: all the hunts' gold over all their steps.
     assert measured["gold_per_1000_turns"]["1-4"] == script.OPENING["hunt"]["rate"]
@@ -372,7 +368,7 @@ def test_a_touch_is_priced_without_its_way_and_a_visit_with_it():
 
 def test_a_table_measured_anew_is_a_file_the_planner_can_read(tmp_path):
     walk = row("hunt", 7, 10) + row("raid", 7, 10)
-    data = {"bands": list(script.LABELS), **script.table(walk), "gates": script.gates(), "travel": script.TRAVEL, "paper": script.PAPER}
+    data = {"bands": list(script.LABELS), **script.table(walk), "gates": script.gates(), "travel": script.TRAVEL}
     out = tmp_path / "new.toml"
     out.write_text(script._file(script._own(data)), encoding="utf-8")
     assert costs.load(out).do_ == costs.load().do_  # the turns are its own games', whatever the recordings say

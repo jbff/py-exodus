@@ -38,7 +38,7 @@ Each line is one trip, by the party's level: that of its second-lowest living me
   died       trips in 1,000 in which somebody died
 
 What is left out is 0. Food matters to the planner on shopping trips only. It doesn't look at hp,
-poisoned or died: they are for the game on paper (scripts/quest_paper.py).
+poisoned or died: they are a record of what the trips did.
 
 "Its own games" are 600 whole games of Autoplay 2.0 (2026-12-26), 100 each of three kinds of party,
 in Walkthrough and in Discovery. "Autoplay 1.0's" are 300 recorded games of the old one
@@ -182,21 +182,6 @@ TRAVEL = {
     "level": "Turns for each dungeon level, where the way down is not known. A guess.",
     "fight_hp": "Hit points a fight takes from the party, on dungeon levels 1 to 8. Measured: 100 fights on\neach, at level 9 (scripts/fights_below.py), and for levels 6 to 8 whole games.",
 }
-PAPER = {
-    "": """\
-Guesses for the game on paper only (scripts/quest_paper.py, py_exodus/quest/sim.py). The planner
-never reads them. All but "weakened" are chances in 1,000.
-""",
-    "risky": "The errands that are dangerous.",
-    "hurt": "On one of them, a member is left with a quarter of the HP or much less: for each of the four\nranges of levels. In 60 recorded games it was 0 to 31.",
-    "died": "On one of them, a member dies. It is the least: an errand's own \"died\" counts if it is more.\nIn 60 recorded games it was 0 to 2.",
-    "road_hurt": "The same two for 100 steps of walking. Recorded: 0 to 2, and 0 to 0.5.",
-    "weakened": "Times as likely with someone dead.",
-    "follows": "Each of the others dies with the first.",
-    "fails": "Tries that come to nothing. For \"talk\": one person not reached. For \"explore\": that part of\nSosaria not looked over.",
-    "castle": "The last visit, besides its fails, which drive the party back.",
-    "opening": "Measured in the real game at levels 1 to 4 (OPENING in scripts/costs_figures.py): an errand of\nthese is risky there with these chances, the way there included.",
-}
 _RULE = "# " + "=" * 96
 
 
@@ -261,4 +246,4 @@ def write(data: dict[str, Any], more: str = "", names: dict[str, str] | None = N
     out += "\n" + _comment(GATES) + "[gates]\n"
     for number, gate in data["gates"].items():
         out += f"{number:2} = {_value(gate)}" + (f"  # {names[number]}" if names else "") + "\n"
-    return out + _heading("The game on paper") + _part("paper", data["paper"], PAPER)
+    return out

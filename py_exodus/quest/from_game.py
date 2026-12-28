@@ -1,7 +1,6 @@
 """The one place the quest planner reads a real Party."""
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Callable, Collection
 from functools import cache, lru_cache
 from typing import Any
@@ -87,14 +86,6 @@ def holders(living: list[Any], smith: str) -> dict[int, Holder]:
         )
         for i, c in enumerate(living)
     }
-
-
-def equip(living: list[Any], smith: str, after: dict[int, Holder]) -> None:
-    """Each has what ``after`` says: the paper game's readying."""
-    _, used, pack = _HELD[smith]
-    for i, h in after.items():
-        setattr(living[i], used, h.used)
-        setattr(living[i], pack, dict(Counter(h.pack)))
 
 
 @lru_cache(maxsize=64)

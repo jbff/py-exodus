@@ -1,7 +1,7 @@
 """How often a hunt leaves the party a ship: its one home.
 
 Not run on its own. ``scripts/quest_costs.py`` puts it in the table the
-planner and the game on paper read (``--below``, and every time it
+planner reads (``--below``, and every time it
 measures), as the figure ``ship`` of the hunt: of 1000 outings, how many
 leave a frigate the party can walk to and step onto.
 

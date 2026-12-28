@@ -78,8 +78,8 @@ import costs_ships  # noqa: E402
 import costs_towns  # noqa: E402
 import costs_words  # noqa: E402
 from costs_figures import (  # noqa: E402
-    ESTIMATES, HEALED, KEYS, MIN_SAMPLES, OPENING, OPENING_NOTE, OUTCOME_FIELDS, PAPER,
-    PAPER_OPENING, RESTS, TRAVEL,
+    ESTIMATES, HEALED, KEYS, MIN_SAMPLES, OPENING, OPENING_NOTE, OUTCOME_FIELDS,
+    RESTS, TRAVEL,
 )  # fmt: skip
 from costs_recordings import AMBROSIA, BANDS, LABELS, TOWNS, Outing, Scan, band_of, read  # noqa: E402
 
@@ -181,9 +181,6 @@ def opening(data: dict) -> dict:
     a step earns there as measured: all the hunts' gold over all their steps.
     A record only: the file the planner reads does not have them."""
     label = LABELS[0]
-    data["paper"] = {**data["paper"], "opening": {
-        k: {"hurt": OPENING[k]["hurt"], "died": OPENING[k]["died"]} for k in PAPER_OPENING
-    }}
     for key, row in OPENING.items():
         if row["n"] < MIN_SAMPLES:
             continue
@@ -283,7 +280,6 @@ def build(walk_dir: Path, disc_dirs: list[Path]) -> tuple[dict, str]:
         **table((o for g in walk for o in g.outings), (o for g in disc for o in g.outings)),
         "gates": gates(),
         "travel": TRAVEL,
-        "paper": PAPER,
     }
     return _own(data), "".join(exp_check(games, d.name) for d, games in [(walk_dir, walk), *discs])
 
@@ -316,7 +312,7 @@ def main(argv: list[str]) -> None:
         sys.stdout.write(_file(_own(costs.read(Path(args[1])))))
         return
     if args[:1] == ["--apply"]:  # the record: OPENING over the table there is
-        sys.stdout.write(_file(opening({**costs.read(Path(args[1])), "paper": PAPER}), OPENING_NOTE))
+        sys.stdout.write(_file(opening(costs.read(Path(args[1]))), OPENING_NOTE))
         return
     disc: list[Path] = []
     while "--discovery" in args:

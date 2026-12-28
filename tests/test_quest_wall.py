@@ -1,6 +1,6 @@
 """The wall: the planner's side of Autoplay 2.0 never sees the game's maps,
-its screens or the old autoplay; ``fill`` and ``sim``, which see the maps,
-read nothing of the old one either; and the planner knows no node by name."""
+its screens or the old autoplay; ``fill``, which sees the maps,
+reads nothing of the old one either; and the planner knows no node by name."""
 import ast
 from pathlib import Path
 
@@ -44,8 +44,8 @@ def test_nothing_reads_the_old_autoplay(name):
     assert _barred((QUEST / f"{name}.py").read_text(encoding="utf-8"), (OLD,)) == []
 
 
-def test_the_notebooks_filler_and_the_paper_game_are_looked_at():
-    assert {"fill", "sim", *WALLED} <= set(EVERY)
+def test_the_notebooks_filler_is_looked_at():
+    assert {"fill", *WALLED} <= set(EVERY)
 
 
 @pytest.mark.parametrize(

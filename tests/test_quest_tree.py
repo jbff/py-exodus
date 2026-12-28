@@ -14,7 +14,7 @@ from py_exodus.entities import risk
 from py_exodus.entities.character import max_hp_at
 from py_exodus.entities.gear import SMITH_KINDS
 from py_exodus.hands.jobs import JOBS
-from py_exodus.quest import costs, fill, sim, tree
+from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS
 from py_exodus.quest.planner import Errand
 from py_exodus.quest.tree import REST, Ask
@@ -27,7 +27,7 @@ from py_exodus.quest.view import (
 from py_exodus.special_commands import BRIBE
 from py_exodus.world.dungeon import ROD_HURT
 from py_exodus.world.shots import SURFACE_MOST
-from tests.quest_helpers import discovery_book, eaten, everyone, paper_game, view
+from tests.quest_helpers import discovery_book, eaten, everyone, view
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -1110,23 +1110,14 @@ def test_a_chest_brings_less_by_hand_than_by_the_spell():
 
 def test_top_levels_has_one_home(t, slip):
     """How many levels the top of a dungeon is: the tree's line. The short
-    raid and the exploration of the top carry it as their depth, and the
-    paper game explores by it: with another figure on that one line, each
-    of them has the other figure."""
+    raid and the exploration of the top carry it as their depth: with
+    another figure on that one line, each of them has the other figure."""
     assert t.top_levels == 3
     assert {i for i, w in t.ways.items() if w.depth is not None} == {"raid_short", "explore_dungeon"}
     other = slip(lambda d: d.update(top_levels=2))
     for tree_ in (t, other):
         assert tree_.ways["raid_short"].depth == tree_.ways["explore_dungeon"].depth == tree_.top_levels
     assert other.top_levels == 2
-    game = paper_game(0, False)
-    game.planner.tree = other
-    dungeon = game.book.spots("dungeon")[0]
-    for _ in range(other.top_levels):
-        game.at = dungeon
-        for _ in game._explore_dungeon(Errand("explore_dungeon", "learn", dungeon, 100, out=True)):
-            pass
-    assert {z for _, z in game._levels} == set(range(other.top_levels))  # the top looked over: two levels, not three
 
 
 @pytest.mark.parametrize("bad", [0, -1, "deep", 1.5])
@@ -1159,7 +1150,7 @@ def test_in_the_dark_a_torch_or_the_way_out(t):
 
 
 def test_the_region_is_the_trees(t):
-    assert t.region == 16 and not hasattr(sim, "REGION")
+    assert t.region == 16
 
 
 def test_the_gate_is_the_last_emergency(t):

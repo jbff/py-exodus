@@ -104,7 +104,6 @@ def _slip(tmp_path, old, new):
     ("[travel]", "[travle]", "its top: unknown name 'travle'"),
     ("\"1-4\"   = 678", "", "gold_per_1000_turns: '1-4' is missing"),
     ("x = 45, ", "", "gate 1: 'x' is missing"),
-    ("risky = [\"ambrosia\"", "risky = [\"ambrosai\"", "risky: unknown name 'ambrosai'"),
 ])
 def test_a_slip_in_the_file_is_refused(tmp_path, old, new, said):
     with pytest.raises(ValueError, match=said):

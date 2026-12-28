@@ -30,7 +30,7 @@ bands = ["1-4", "5-9", "10-17", "18-25"]
 #   died       trips in 1,000 in which somebody died
 #
 # What is left out is 0. Food matters to the planner on shopping trips only. It doesn't look at hp,
-# poisoned or died: they are for the game on paper (scripts/quest_paper.py).
+# poisoned or died: they are a record of what the trips did.
 #
 # "Its own games" are 600 whole games of Autoplay 2.0 (2026-12-26), 100 each of three kinds of party,
 # in Walkthrough and in Discovery. "Autoplay 1.0's" are 300 recorded games of the old one
@@ -370,31 +370,3 @@ fight_hp = [13, 27, 49, 50, 101, 110, 115, 122]
 18 = { x = 19, y = 57, sea = false }  # Dungeon of Doom
 19 = { x = 58, y = 44, sea = true }  # Dungeon of the Snake
 20 = { x = 58, y = 30, sea = true }  # Dungeon of Time
-
-
-# ================================================================================================
-# The game on paper
-# ================================================================================================
-# Guesses for the game on paper only (scripts/quest_paper.py, py_exodus/quest/sim.py). The planner
-# never reads them. All but "weakened" are chances in 1,000.
-[paper]
-# The errands that are dangerous.
-risky = ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short", "explore_dungeon", "explore_depths"]
-# On one of them, a member is left with a quarter of the HP or much less: for each of the four
-# ranges of levels. In 60 recorded games it was 0 to 31.
-hurt = [10, 10, 30, 30]
-# On one of them, a member dies. It is the least: an errand's own "died" counts if it is more.
-# In 60 recorded games it was 0 to 2.
-died = [4, 3, 2, 2]
-# The same two for 100 steps of walking. Recorded: 0 to 2, and 0 to 0.5.
-road_hurt = 5
-road_died = 0.5
-# Times as likely with someone dead.
-weakened = 3
-# Each of the others dies with the first.
-follows = 250
-# Tries that come to nothing. For "talk": one person not reached. For "explore": that part of
-# Sosaria not looked over.
-fails = { ambrosia = 100, castle = 250, dawn = 250, dawn_found = 900, dig = 100, explore = 400, mark = 100, raid = 100, set_out = 150, talk = 300 }
-# The last visit, besides its fails, which drive the party back.
-castle = { died = 200, hurt = 500, wiped = 50 }

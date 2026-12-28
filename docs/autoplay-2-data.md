@@ -46,12 +46,6 @@ An errand that has set out is finished. Only a higher emergency interrupts it. A
 
 Work on a copy of the repository, or undo with `git checkout assets`. The files are read when the program starts, so restart the game after a change. A slip in the tree or the prices stops the program with an error that names the place, such as `buy_weapons: Way.__init__() got an unexpected keyword argument 'buyz'`.
 
-**See the plan on paper.** This plays a whole game in a few seconds, without the real game, and prints each errand:
-
-```
-uv run python scripts/quest_paper.py --seed 0
-```
-
 **See the real game.** This plays the opening, up to level 2, without a window:
 
 ```
@@ -62,11 +56,11 @@ Three changes to try, each on its own:
 
 | Change | What you see |
 |---|---|
-| In `quest_tree.toml`, in the needs of `enter_castle`, move `"outfitted:weapons"` and `"outfitted:armour"` to just before `"mark:kings"` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
-| In `quest_tree.toml`, change `stock` in the way `grocer` from 800 to 200 | More trips to the grocer: 229 a game on paper instead of 135, over seeds 0 to 19 (`--seeds 0-19`) |
+| In `quest_tree.toml`, in the needs of `enter_castle`, move `"outfitted:weapons"` and `"outfitted:armour"` to just before `"mark:kings"` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. The command shows it in its first lines. |
+| In `quest_tree.toml`, change `stock` in the way `grocer` from 800 to 200 | More trips to the grocer |
 | In `quest_costs.toml`, multiply every `turns` of `errands.raid` and `errands.raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
-**The game on paper tests choices, not fights.** Its wins and losses are rolled from rough guesses. To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
+To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
 
 The test suite checks many of these numbers, so some tests fail after a change. That is expected while you try things out.
 
@@ -343,9 +337,8 @@ The price list. Costs are in the game's turns, not in keys pressed: a step is on
 | `gold_per_1000_turns` | What a party earns, by range. It turns a price in gold into turns. | The planner |
 | `travel` | Extra turns and HP of a journey | The planner |
 | `gates` | Where each map opens on Sosaria, by map number. `sea`: it can't be walked to from the start. | The planner |
-| `paper` | Dangers for the game on paper, in 1,000 | `quest_paper.py` only |
 
-A comment over each errand says what it is, and which of its figures were measured and which are guesses. The comments over `travel` and `paper` do the same.
+A comment over each errand says what it is, and which of its figures were measured and which are guesses. The comments over `travel` do the same.
 
 **On an errand's line:**
 
@@ -359,8 +352,8 @@ A comment over each errand says what it is, and which of its figures were measur
 | `healed` | Healing, in percent of one member's HP, all members together | Yes |
 | `ship` | Trips in 1,000 that leave the party a ship | Yes |
 | `food` | Food used by all four | For shopping trips |
-| `hp` | HP change of all four | No, only the game on paper |
-| `poisoned`, `died` | Trips in 1,000 where someone was poisoned or died | No, only the game on paper |
+| `hp` | HP change of all four | No, only a record |
+| `poisoned`, `died` | Trips in 1,000 where someone was poisoned or died | No, only a record |
 
 A figure left out is 0. The rests have no `turns`: how long they take is the game's rule. A raid is priced by its line only in part: where the party knows the dungeon, its length and gold are worked out from the chests it knows, scaled to these.
 

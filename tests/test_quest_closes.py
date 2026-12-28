@@ -23,7 +23,7 @@ from py_exodus.hands.eyes import MONSTERS, Figure, Sight
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import GUARD
 from py_exodus.player.pen import Pen
-from py_exodus.quest import clues, fill, sim, tree
+from py_exodus.quest import clues, fill, tree
 from py_exodus.quest.book import DIG_SITES, SPOT_KINDS
 from py_exodus.quest.clues import FACTS
 from py_exodus.quest.planner import LEARN
@@ -241,7 +241,7 @@ class Learner:
         people = load_map(dawn, self.assets).npcs
         behind = next(n for n in people if n.conversation == self.book.ISLES_SAID)
         blocking = [n.conversation for n in people if (n.x - behind.x, n.y - behind.y) in BESIDE]
-        for line in (min(blocking, key=lambda said: len(sim.facts_in(said))), behind.conversation):
+        for line in (min(blocking, key=lambda said: len({f for _, facts in clues.read(said) for f in facts})), behind.conversation):
             self.look(dawn, said=(line,))
         self.look(SOSARIA, Order(way.does, LEARN.need, spot, shop=way.spot, memory={"no_more": True}), place="other")
 

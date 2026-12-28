@@ -1,6 +1,7 @@
 """What a party carries, as the planner sees it: is everyone's best in use, and
 what is there to sell? The hands must say the same."""
 import random
+from collections import Counter
 from types import SimpleNamespace
 
 import pytest
@@ -15,7 +16,7 @@ from py_exodus.hands.eyes import _letters, _member
 from py_exodus.hands.order import Order
 from py_exodus.hands.shops import SMITHS
 from py_exodus.hands.town_jobs import ready
-from py_exodus.quest.from_game import equip, holders, view_of
+from py_exodus.quest.from_game import holders, view_of
 from py_exodus.quest.view import Spot, Test, measure
 
 W, A = WeaponType, ArmorType
@@ -160,7 +161,7 @@ def test_the_need_is_met_when_the_gold_buys_nothing_better():
     assert not measure(v, Test("outfitted:weapons")) and measure(v, Test("outfitted:armour"))
 
 
-# --- one rule for the planner, the hands and the paper game: entities/gear -----------
+# --- one rule for the planner and the hands: entities/gear -----------
 
 
 def test_a_gift_that_helps_is_made_and_the_giver_keeps_their_best():
@@ -172,14 +173,17 @@ def test_a_gift_that_helps_is_made_and_the_giver_keeps_their_best():
     assert gift(ranked, after) is None
 
 
-def test_the_paper_party_readies_and_hands_on_as_the_hands_do():
-    """What its "ready" leaves is what the hands would leave: nothing to do."""
+def test_a_party_settled_by_the_rule_has_nothing_left_for_the_hands_to_ready():
     r = random.Random(2)
     for _ in range(500):
         p = _random_party(r)
         living = [m for m in p.members if not m.is_disabled()]
         for smith in SMITH_KINDS:
-            equip(living, smith, settled(best_first(smith), holders(living, smith)))
+            after = settled(best_first(smith), holders(living, smith))
+            for i, h in after.items():
+                used, pack = ("weapon", "weapons") if smith == SMITH_KINDS[0] else ("armor", "armors")
+                setattr(living[i], used, h.used)
+                setattr(living[i], pack, dict(Counter(h.pack)))
         assert view_of(p, AT).kitted
         members = tuple(_member(c, {}, {}) for c in p.members)
         sight = SimpleNamespace(map_id=AT.map_id, members=members, living={i: m for i, m in enumerate(members, 1) if m.alive})

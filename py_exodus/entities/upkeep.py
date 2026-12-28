@@ -1,5 +1,5 @@
-"""What keeping the party costs, said once for the planner, the hands and
-the paper game: the healer's prices, the gold kept back for the dead, the
+"""What keeping the party costs, said once for the planner and the
+hands: the healer's prices, the gold kept back for the dead, the
 food bought at a grocer and eaten on the way, how a poisoned member counts
 as hurt, and the gold a chest brings.
 

@@ -69,9 +69,8 @@ HEALED = {
 #: price and the need met are counted apart); gold and experience only
 #: where CREDITED (a fight on the way to a town, or in a rest, is not the
 #: town's or the rest's); ``poisoned`` and ``died`` outings in 1000; ``healed``
-#: where it is given (the rest keep the rule in HEALED). ``hurt`` (someone
-#: fell to a quarter of the HP or less) and ``died`` go to the game on
-#: paper too, for every key here. ``rate``: the hunt's gold a thousand
+#: where it is given (the rest keep the rule in HEALED). ``hurt``: someone
+#: fell to a quarter of the HP or less. ``rate``: the hunt's gold a thousand
 #: steps, all its gold over all its steps; it is the band's
 #: ``gold_per_1000_turns``. Fewer than MIN_SAMPLES outings and the guess
 #: stays. A rest's length is the game's (RESTS): what a measured rest did
@@ -80,7 +79,6 @@ HEALED = {
 #: A sale brought a mean 84 gold, but it stays at none: the View says that
 #: there is spare gear, not what it brings. The hunt's row
 #: has no turns here: their one home is scripts/costs_games.py.
-PAPER_OPENING = ("hunt", "town", "rest", "rest_heal", "cast_heal", "sell")
 OPENING = {
     "hunt": {"n": 4808, "gold": 33, "food": -23, "hp": -24, "exp": 4, "poisoned": 38, "died": 27,
              "hurt": 95, "rate": 495},
@@ -92,23 +90,6 @@ OPENING = {
     "cast_heal": {"n": 629, "turns": 7, "gold": 0, "food": 0, "hp": 33, "exp": 0, "poisoned": 2, "died": 6, "hurt": 0,
                   "healed": 15},
     "sell": {"n": 49, "turns": 58, "gold": 0, "food": -4, "hp": -76, "exp": 0, "poisoned": 0, "died": 286, "hurt": 0},
-}
-#: For the game on paper (py_exodus/quest/sim.py) only. ``hurt`` and ``died``
-#: are by band, per 1000 outings of a ``risky`` key; the rest per 1000 tries.
-PAPER = {
-    "risky": ["ambrosia", "castle", "dawn", "explore", "hunt", "mark", "mark_kings", "raid", "raid_short",
-              "explore_dungeon", "explore_depths"],
-    "hurt": [10, 10, 30, 30],
-    "died": [4, 3, 2, 2],
-    "road_hurt": 5,
-    "road_died": 0.5,
-    "weakened": 3,
-    "follows": 250,
-    "fails": {
-        "ambrosia": 100, "castle": 250, "dawn": 250, "dawn_found": 900, "dig": 100,
-        "explore": 400, "mark": 100, "raid": 100, "set_out": 150, "talk": 300,
-    },
-    "castle": {"hurt": 500, "died": 200, "wiped": 50},
 }
 KEYS = tuple(sorted({*ESTIMATES, *RESTS}))
 OUTCOME_FIELDS = ("gold", "food", "hp", "exp", "poisoned", "died")

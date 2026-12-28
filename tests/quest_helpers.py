@@ -6,18 +6,18 @@ from dataclasses import replace
 from functools import cache
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
-from py_exodus.autoplay.batch import build_party
 from py_exodus.constants import MARK_LEVEL, SOSARIA, TOP_LEVEL
-from py_exodus.entities.upkeep import bill
-from py_exodus.quest import fill, sim
+from py_exodus.entities.upkeep import bill, equal_share, lots_sold, pieces_for
+from py_exodus.quest import fill
 from py_exodus.quest.book import Book
 from py_exodus.quest.costs import Costs
 from py_exodus.quest.planner import Errand, Planner
 from py_exodus.quest.tree import Ask, Tree, Way
 from py_exodus.quest.tree import load as load_tree
-from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, View
+from py_exodus.quest.view import CARDS, EXOTIC_KINDS, Member, Spot, Test, View, shortfall
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE
 from py_exodus.world.loader import load_map
+from py_exodus.world.shrine import POINT
 
 #: Where the party stands on coming into a dungeon (level 1 counted from 0),
 #: as the hands write a square below ground: x, y, level, facing.
@@ -97,7 +97,7 @@ def view(*, levels=None, dead=(), food=None, hp=None, mp=None, max_mp=None, **kw
         for i in range(4)
     )
     kw.setdefault("at", Spot(0, 42, 20))
-    kw.setdefault("done", frozenset({"cure_learnt", "castle_plan"}))  # the Castle's plan, as on paper
+    kw.setdefault("done", frozenset({"cure_learnt", "castle_plan"}))  # the Castle's plan
     return View(members=members, **kw)
 
 
@@ -127,6 +127,31 @@ def discovery_book() -> Book:
     return book
 
 
+def units(view: View, test: Test, item: str) -> int:
+    """How many of ``item`` are bought at the counter: up to the test's bar,
+    in the whole lots it is sold in, as far as the gold goes."""
+    size, _ = lots_sold()[item]
+    return min(-(-shortfall(view, test) // size) * size, pieces_for(item, view.gold))
+
+
+def shared_out(food: list[int], living: list[int], rations: int = 0) -> list[int]:
+    """The food of each after ``rations`` more, all of it handed round until
+    the living have equal shares. The dead give what they carry."""
+    held = [*food, rations]
+    each = equal_share(held, len(living))
+    over = sum(held) - each * len(living)
+    return [each + (living.index(i) < over) if i in living else 0 for i in range(len(food))]
+
+
+def points_given(short: list[int], points: int) -> list[int]:
+    """Points bought for each who is short of some, the furthest short first."""
+    given = [0] * len(short)
+    for i in sorted(range(len(short)), key=lambda i: -short[i]):
+        given[i] = min(short[i], points)
+        points -= given[i]
+    return given
+
+
 def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     """The party after errand ``e`` has gone well, as the game would leave it:
     it stands where the errand was, what was paid is gone and what the way
@@ -138,18 +163,18 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
     way = tree.ways[e.way]
     v = replace(v, at=e.spot or v.at)
     if way.buys:
-        units = sim.units(v, tree.test_of(Ask(e.need, e.amount)), way.buys)
-        v = replace(v, gold=v.gold - bill(way.buys, units, 0))
+        bought = units(v, tree.test_of(Ask(e.need, e.amount)), way.buys)
+        v = replace(v, gold=v.gold - bill(way.buys, bought, 0))
         if e.need in ("armed", "armoured"):
             return everyone(v, **{e.need: True})
         if way.buys != "food":
-            return replace(v, **{e.need: getattr(v, e.need) + units})
+            return replace(v, **{e.need: getattr(v, e.need) + bought})
         living = [i for i, m in enumerate(v.members) if m.alive]
-        food = sim.shared_out([m.food for m in v.members], living, units)
+        food = shared_out([m.food for m in v.members], living, bought)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does == "share_food":
         living = [i for i, m in enumerate(v.members) if m.alive]
-        food = sim.shared_out([m.food for m in v.members], living)
+        food = shared_out([m.food for m in v.members], living)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
     if way.does == "ready":
         return replace(v, kitted=True)
@@ -162,12 +187,12 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         v = replace(v, gold=v.gold + earned, ship=v.ship or e.need == "ship")
         return replace(v, members=tuple(replace(m, ready_to_rise=int(m.alive and m.level < TOP_LEVEL), held_back=m.alive and m.level >= MARK_LEVEL and "kings" not in m.marks) for m in v.members))
     if "stats" in way.yields:
-        given = sim.points_given([m.stats_short for m in v.members], v.gold // sim.POINT)
+        given = points_given([m.stats_short for m in v.members], v.gold // POINT)
         members = [replace(m, stats_short=m.stats_short - n) for m, n in zip(v.members, given)]
         found = [card for card in CARDS if card not in v.cards][:1]
-        return replace(v, members=tuple(members), gold=v.gold - sum(given) * sim.POINT, cards=v.cards | set(found))
+        return replace(v, members=tuple(members), gold=v.gold - sum(given) * POINT, cards=v.cards | set(found))
     if "alive" in way.yields:
-        food = sim.shared_out([m.food for m in v.members], list(range(len(v.members))))  # just before
+        food = shared_out([m.food for m in v.members], list(range(len(v.members))))  # just before
         fed = [replace(m, food=f) for m, f in zip(v.members, food)]
         return replace(v, members=tuple(m if m.alive else replace(m, alive=True, hp=1) for m in fed))
     if {"level", "risen", "top_level"} & set(way.yields):
@@ -221,16 +246,6 @@ def eaten(outside: int, inside: int = 0) -> int:
         party.age_chars(sosaria=turn < outside)
     return start - party.members[0].food
 
-
-
-def paper_game(seed: int, discovering: bool) -> sim.Game:
-    """A game on paper of the standard new party."""
-    return sim.Game(seed, discovering, build_party())
-
-
-def paper_play(seed: int, discovering: bool, **how) -> sim.Log:
-    """The same, played to its end."""
-    return sim.play(seed, discovering, build_party(), **how)
 
 
 def nearest_ground(p, book: Book, spot: Spot) -> Spot:

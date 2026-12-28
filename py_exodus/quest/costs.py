@@ -25,7 +25,7 @@ VISIT, HERE = "town", "here"
 DEFAULT_PATH = AssetManager().resolve_path("data", "quest_costs.toml")
 #: What an errand's line may say it brings. One left out is 0.
 EFFECTS = ("gold", "exp", "food", "hp", "healed", "ship", "poisoned", "died")
-_PARTS = ("bands", "errands", "gold_per_1000_turns", "travel", "gates", "paper")
+_PARTS = ("bands", "errands", "gold_per_1000_turns", "travel", "gates")
 _TRAVEL = ("sea", "whirlpool", "way_out", "level", "fight_hp")
 
 
@@ -186,7 +186,6 @@ def read(path: Path | None = None) -> dict[str, Any]:
     _names("travel", data["travel"], _TRAVEL, _TRAVEL)
     for number, gate in data["gates"].items():
         _names(f"gate {number}", gate, ("x", "y", "sea"), ("x", "y", "sea"))
-    _names("paper, risky", data["paper"]["risky"], data["errands"])
     return data
 
 

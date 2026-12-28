@@ -13,7 +13,7 @@ from py_exodus.hands.order import Order
 from py_exodus.hands.sea import lands
 from py_exodus.player.pen import Pen
 from py_exodus.player.player import Player
-from py_exodus.quest import fill, sim, tree
+from py_exodus.quest import fill, tree
 from py_exodus.quest.book import DIG_SITES, Book
 from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.special_commands import PRAY_SQUARE
@@ -112,11 +112,12 @@ def test_the_shops_of_a_town_entered_are_where_the_full_book_has_them(assets, pl
     book.add("town", Spot(SOSARIA, *services.GATES[town]))
     chart.enter(town)
     pen(book, chart).write(at(look(play.sm), town))
-    behind = sim.world().behind
+    portal = next(p for p in load_map(SOSARIA, assets).portals if p.dest_map_id == town)
+    free = fill.towns()[0].walks(town, {(portal.start_x, portal.start_y)})  # with no key
     for kind in fill.SHOPS:
         mine = {s for s in book.spots(kind) if s.map_id == town}
         assert mine <= set(full_book.spots(kind)), kind
-        assert not mine & behind, kind
+        assert all((s.x, s.y) in free for s in mine), kind
 
 
 def test_a_shop_behind_a_door_is_written_once_the_door_is_seen_open(assets, play, full):
