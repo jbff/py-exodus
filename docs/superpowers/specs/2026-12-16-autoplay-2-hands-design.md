@@ -293,7 +293,7 @@ paper ones (user, 2026-12-16), on seeds the winner has not seen.
   thrown in between keys. It must still end in done or failed.
 - **Rules as tests.** The hands import nothing from the planner or the old
   autoplay. Only the keyboard sends keys. No part reads another's memory.
-- **Size.** A limit on the lines in all, which is an alarm and not a wall: the figure is in [the stage 6 design](2026-12-21-ap2-stage-6-ambrosia-castle-design.md), section 10. No file over 400.
+- **Size.** Something to watch, not a limit (user, 2026-12-24): the figures, and today's sizes, are in [the stage 6 design](2026-12-21-ap2-stage-6-ambrosia-castle-design.md), section 10.
 
 ## 11. The order of building
 

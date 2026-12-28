@@ -36,7 +36,7 @@ Before the dungeons, the two pieces held over from stage 3 **(user, order agreed
 
 ## Constraints
 
-Everything in stage 3's `constraints.md` carries over, among them: shots are a route cost, never a wall, and there is no shooter emergency; nobody passes a turn in a shot's reach, nor ever without a named end; food is packed only for outings that leave a town a while, never for a shop errand; only the keyboard sends keys; at most two counts in the hands (the order's tries and Go's headway); no file over 400 lines; `planner.py` no bigger than 520; the game's rules, messages and dice unchanged; tests only of what the game can produce; push only on the full suite's exit code 0.
+Everything in stage 3's `constraints.md` carries over, among them: shots are a route cost, never a wall, and there is no shooter emergency; nobody passes a turn in a shot's reach, nor ever without a named end; food is packed only for outings that leave a town a while, never for a shop errand; only the keyboard sends keys; at most two counts in the hands (the order's tries and Go's headway); no file over 400 lines and `planner.py` no bigger than 520 (guides since, not limits: [the stage 6 design](2026-12-21-ap2-stage-6-ambrosia-castle-design.md), section 10); the game's rules, messages and dice unchanged; tests only of what the game can produce; push only on the full suite's exit code 0.
 
 ## Approaches
 
@@ -66,7 +66,7 @@ A **second opinion from AP1**: when AP2 makes a doubtful decision on Sosaria, sa
 - **When a round lands:** it is measured (100 real games) and its lost seeds traced. A drop is traced, never chased; it blocks the round only if the trace shows something stupid (user rule).
 - **Pricing a death:** a member's death costs what bringing them back costs (the raising's gold, through the cost table's steps for earning it, and the walk to a healer); a whole party's death is the game lost. A risk is weighed by its chance against the chance of what the other choice costs, so a chance of a wipe beats a sure starvation (user: "a chance of death beats a sure one").
 - **Counts in the dungeon hands:** the same two as everywhere (the order's tries and Go's headway). A design that needs a third stops and comes to the user.
-- **Where new rules live:** needs, ways, packs and lines in the tree's JSON; the planner names no node and stays within 520 lines.
+- **Where new rules live:** needs, ways, packs and lines in the tree's JSON; the planner names no node.
 - **The AP1 second opinion:** optional, built in the round that first wants it.
 
 ## Left to the builder
