@@ -20,7 +20,6 @@ from py_exodus.audio import SONG_SHRINE, cue, play_song
 from py_exodus.constants import MACHINE_TILE, Direction
 from py_exodus.entities.party import PartyDeathException
 from py_exodus.screens.base import BaseScreen
-from py_exodus.state_machine import MODIFIER_KEYS
 from py_exodus.special_commands import CANCELLED, INCAPACITATED, INVALID_DIRECTION, NOT_HERE
 from py_exodus.ui.hit_orb import HIT_ORB_COLOURS, draw_hit_orb
 from py_exodus.ui.pixel_font import BLOCK, LOGO, SERIF, TINY, render_banner
@@ -35,9 +34,6 @@ if TYPE_CHECKING:
     from py_exodus.world.map import GameMap
 
 TICK = 1 / 60.0  # a LairWare tick
-
-#: Keys that turn no page of the ending: a modifier, a screenshot, the notebook.
-_NO_ANSWER = MODIFIER_KEYS | {pygame.K_PRINTSCREEN, pygame.K_F5}
 
 # The congratulations (UltimaMisc.c:2363-2379): Messages 255 (the modern
 # appearance's wording), the move count, then Message 242.
@@ -435,8 +431,10 @@ class FinalScreen(BaseScreen):
             return
         if event.type == pygame.MOUSEBUTTONDOWN and getattr(event, "button", 1) not in (1, 2, 3):
             return  # buttons 4 and 5 are the wheel's legacy events, not clicks
-        if event.type == pygame.KEYDOWN and event.key in _NO_ANSWER:
-            return
+        from py_exodus.state_machine import MODIFIER_KEYS
+
+        if event.type == pygame.KEYDOWN and event.key in MODIFIER_KEYS | {pygame.K_PRINTSCREEN, pygame.K_F5}:
+            return  # a modifier, a screenshot, the notebook's key: no answer
         if self.phase == "page":
             self._enter("fade_in")
             self.grey = 0
