@@ -143,8 +143,8 @@ class Player:
         reasons = self.planner.reasons()
         if not reasons:
             return [("Goal", ""), ("Need", ""), ("Now", "")]
-        way = self.planner.tree.ways[self.planner.errands[-1].way]
-        now = way.short or way.label
+        doing = self.planner.errands[-1]
+        now = self.planner.tree.ways[doing.way].words(doing.need)
         plights = dict.fromkeys(r.state for r in reasons[1:] if getattr(r, "state", None))
         problem = [("Problem", " › ".join(plights), "alarm")] if plights else []
         return [("Goal", _short(reasons[-1])), *problem, ("Need", _short(reasons[0])), ("Now", now)]

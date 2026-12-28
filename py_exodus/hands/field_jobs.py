@@ -192,7 +192,8 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     """One fight, on the hunting circuit ``order.spot`` names: the square it
     begins at, as the planner picked it from the book, or else any square of
     Sosaria, which stands for the circuit nearest to it. Any fight counts,
-    one on the way there too.
+    one on the way there too. A hunt for a ship is over as well once the party
+    is aboard one on Sosaria, as it comes back from Ambrosia.
 
     Its prey is every monster in sight it may fight (fire.foes), on Sosaria a
     pirate or a dragon as any other (the user, 2026-12-19). It attacks any beside it, even one in the
@@ -221,7 +222,7 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     way out and looks round for one (look_round.way_out), and with nothing
     left to look at waits there for one to come into sight, out of every
     shot's reach if it can (``_wait``)."""
-    if order.memory.get("fought"):
+    if order.memory.get("fought") or order.need == "ship" and sight.map_id == SOSARIA and sight.craft == Transport.SHIP:
         return Done()
     prey = {(f.x, f.y) for f in foes(sight) if not (order.shy and f.name in SHOOTERS)}
     way = enter(order, sight, chart, SOSARIA)

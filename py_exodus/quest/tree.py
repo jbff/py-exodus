@@ -139,11 +139,16 @@ class Way:
     #: danger needs that gold: a chance of death beats a sure one.
     risks: tuple[str, ...] = ()
     short: str | None = None  # for the panel, where the label is too long
+    shorts: dict[str, str] | None = None  # the same, for a need it has other words for
     ends_in_rest: bool = False  # as long as the rest it ends in, though it doesn't pack the food for all of it
 
     def place(self, need: str | None) -> str | None:
         """The kind of place it is done at for ``need``."""
         return (self.where or {}).get(need, self.spot)
+
+    def words(self, need: str | None) -> str:
+        """What the panel calls it when it is done for ``need``."""
+        return (self.shorts or {}).get(need) or self.short or self.label
 
     @property
     def rests(self) -> bool:

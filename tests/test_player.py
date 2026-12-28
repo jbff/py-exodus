@@ -161,6 +161,8 @@ def test_a_new_party_readies_its_gear_then_buys_better_weapons(assets, seed):
     ("hunt", ["gold", "death", "experience", "level"],
      [("Goal", "Higher level"), ("Problem", "Someone dead", "alarm"), ("Need", "Gold"), ("Now", "Hunting near town")]),
     ("hunt", ["experience", "level"], [("Goal", "Higher level"), ("Need", "Experience"), ("Now", "Hunting near town")]),
+    # A hunt for a ship is called one (the user, 2026-12-27).
+    ("hunt", ["ship", "at_castle"], [("Goal", "Way to the Castle of Death"), ("Need", "Ship"), ("Now", "Hunting for a ship")]),
     # Poison shows once.
     ("pay_cure", ["cured", "poisoned_held_in", "poisoned", "win"],
      [("Goal", "Fall of Exodus"), ("Problem", "Poisoned", "alarm"), ("Need", "Cure"), ("Now", "Paying a healer")]),

@@ -97,7 +97,7 @@ def _check_way(tree: Tree, way: Way) -> None:
     _known(way.id, "job", [way.does], JOBS)
     if way.spot is not None:
         _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
-    _known(way.id, "need", way.where or (), way.yields)
+    _known(way.id, "need", (*(way.where or ()), *(way.shorts or ())), way.yields)
     _known(way.id, "spot kind", (way.where or {}).values(), SPOT_KINDS)
     _known(way.id, "fact", way.knows, FACTS)
     _known(way.id, "need", way.yields, tree.needs)

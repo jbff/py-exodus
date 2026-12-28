@@ -177,6 +177,7 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `label`, `short` | Its words, as for a need |
+| `shorts` | Other words for the panel for one need: a hunt for a ship says so |
 | `does` | The job of the hands that carries it out. [All the jobs](#jobs) are below; a new one needs code. |
 | `cost` | Its row in [`quest_costs.toml`](#quest_coststoml) |
 | `yields` | The needs it meets |

@@ -112,6 +112,23 @@ def test_a_hunt_there_attacks_only_a_pirate_beside_it(play, full, kind, fights):
     assert any(isinstance(d, Do) and d.key == "a" for d in does) == fights
 
 
+@pytest.mark.parametrize("need, there, aboard, over", (
+    ("ship", SOSARIA, True, True),  # as it comes back: it has what it went for
+    ("ship", SOSARIA, False, False),
+    ("ship", AMBROSIA, True, False),  # not home yet
+    ("gold", SOSARIA, True, False),
+))
+def test_a_hunt_for_a_ship_is_over_aboard_one_on_sosaria(play, full, need, there, aboard, over):
+    """Seen by the user, 2026-12-27: the party came back from Ambrosia aboard,
+    and went on hunting for a ship until it had a fight."""
+    if there == AMBROSIA:
+        on_ambrosia(play)
+    if aboard:
+        play.party.transport = Transport.SHIP
+    answer = JOBS["hunt"](Order("hunt", need, Spot(SOSARIA, *START)), look(play.sm), full)
+    assert (answer == Done()) == over
+
+
 def test_a_hunt_with_no_way_out_waits_out_of_reach(play, full):
     """Where no way out is known, it passes its turns, but never in a shot's
     reach while there is somewhere else to stand. For a hunt from the square
