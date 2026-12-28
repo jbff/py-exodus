@@ -283,6 +283,11 @@ class AudioManager:
         self._to_make: queue.LifoQueue[str] = queue.LifoQueue()
         self._maker: threading.Thread | None = None
         self._mixer_initialized: bool = False
+        # The mixer would not start (no sound device): asking again takes a
+        # tenth of a second, so it is asked again only when the player turns
+        # the sound, the music or the sound effects on.
+        self._mixer_failed: bool = False
+        self._fallback_failed: bool = False  # nor would sounddevice play
         # One sound effect at a time, never behind the game (see
         # _request_sfx): when the one playing ends, its channel, and those
         # waiting: (name, sound, volume, deadline), deadline None for a
@@ -320,6 +325,8 @@ class AudioManager:
         value = bool(value)
         if self._enabled and not value:
             self.clear_sfx()
+        if value and not self._enabled:
+            self._ask_for_a_device_again()
         self._enabled = value
 
     @property
@@ -340,6 +347,7 @@ class AudioManager:
             self._music_on = False
             return
         self._music_on = True
+        self._ask_for_a_device_again()
         held, self._held_song = self._held_song, None
         if held is not None and held != SONG_SILENCE and self.enabled:
             self.play_song(held)
@@ -355,6 +363,8 @@ class AudioManager:
         value = bool(value)
         if self._sfx_on and not value:
             self.clear_sfx()
+        if value and not self._sfx_on:
+            self._ask_for_a_device_again()
         self._sfx_on = value
 
 
@@ -370,6 +380,9 @@ class AudioManager:
             return self.next_song
         return self.current_song
 
+    def _ask_for_a_device_again(self) -> None:
+        self._mixer_failed = self._fallback_failed = False
+
     def _ensure_mixer(self) -> bool:
         """Ensure pygame.mixer is initialized safely without failing in headless mode."""
         if not self.enabled:
@@ -382,12 +395,16 @@ class AudioManager:
                 return False
             if mixer.get_init() is not None:
                 self._mixer_initialized = True
+                self._mixer_failed = False
                 return True
+            if self._mixer_failed:
+                return False
             mixer.init()
             self._mixer_initialized = True
             return True
         except (NotImplementedError, AttributeError, ModuleNotFoundError, pygame.error, Exception):
             self._mixer_initialized = False
+            self._mixer_failed = True
             return False
 
     def resolve_sound_file(self, filename_or_name: str) -> Path | None:
@@ -483,10 +500,13 @@ class AudioManager:
             except (NotImplementedError, AttributeError, pygame.error, Exception):
                 pass
 
-        if (fallback := _sounddevice()) is not None:
+        if not self._fallback_failed and (fallback := _sounddevice()) is not None:
             sd, sf = fallback
             try:
                 data, fs = sf.read(str(file_path))
+            except Exception:
+                return False  # the file, not the device
+            try:
                 sd.stop()
                 sd.play(data * vol, fs, loop=(loops != 0))
                 self.current_track = str(file_path)
@@ -500,7 +520,7 @@ class AudioManager:
                 )
                 return True
             except Exception:
-                pass
+                self._fallback_failed = True
 
         return False
 
@@ -798,12 +818,13 @@ class AudioManager:
 
     def _play_fallback(self, samples: Any, vol: float) -> bool:
         """Without a mixer: the samples through sounddevice."""
-        if self._fallback_song_plays() or (fallback := _sounddevice()) is None:
+        if self._fallback_failed or self._fallback_song_plays() or (fallback := _sounddevice()) is None:
             return False
         try:
             fallback[0].play(samples / 32768 * vol, SAMPLE_RATE)
             return True
         except Exception:
+            self._fallback_failed = True
             return False
 
     def _fallback_song_plays(self) -> bool:
@@ -974,9 +995,11 @@ class AudioManager:
 
     @property
     def sfx_audible(self) -> bool:
-        """Whether sound effects can be heard (sound on, sound effects on):
-        what waits on a sound's length waits only then."""
-        return self.enabled and self._sfx_on
+        """Whether sound effects can be heard (sound on, sound effects on,
+        and a device to play them): what waits on a sound's length waits
+        only then."""
+        deaf = self._mixer_failed and (self._fallback_failed or _sounddevice() is None)
+        return self.enabled and self._sfx_on and not deaf
 
     def sfx_length(self, name: str) -> float:
         """Seconds sound effect ``name`` plays: the very take that plays
