@@ -92,6 +92,7 @@ class Need:
     piece: int = 1
     spare: int = 0  # percent bought beyond the bar, to be eaten on the way
     short: str | None = None  # for the panel, where the label is too long
+    heard: tuple[str, ...] = ()  # facts, for the panel: with none of them it is no goal to name; none: named always
 
 
 @dataclass(frozen=True)
@@ -393,7 +394,7 @@ _READ = {
     "pack": lambda v, bars: tuple(_ask(a, bars, WORDS) for a in v),
     "brings": lambda v, bars: {need: _number(n, bars) for need, n in v.items()},
     **dict.fromkeys(("piece", "near", "depth", "up_to", "stakes", "prey"), _number),
-    **dict.fromkeys(("ways", "knows", "risks", "yields"), lambda v, bars: tuple(v)),
+    **dict.fromkeys(("ways", "knows", "risks", "yields", "heard"), lambda v, bars: tuple(v)),
 }
 
 

@@ -145,6 +145,7 @@ A name with a colon goes in quotes: `[needs."mark:fire"]`.
 |---|---|
 | `label` | Its words in the chain on the panel |
 | `short` | Shorter words for the panel |
+| `heard` | Facts, any one of which tells the party there is such a thing. Until then the panel's goal is to find out more. Display only. |
 | `test` | When it is met: a [condition](#conditions) |
 | `sort` | `earned`: a state to reach. `packed`: supplies, gold or health to have in hand when a trip sets out. `learned`: something to find out, with no test. |
 | `ways` | The ways to meet it. Cost chooses among them; the order only settles a tie. With no ways, nothing is done about it: it just closes the ways that ask for it while it is unmet. |

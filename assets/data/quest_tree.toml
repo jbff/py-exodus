@@ -14,6 +14,10 @@
 # The labels are put together in the game's panel: way, need, need of the quest, as in "Walking to
 # the fountain, to heal, for the Mark of Fire". So a need is "to do something", or a thing that
 # goes after "for".
+#
+# "heard" names the facts any one of which tells the party that there is such a thing. Until it has
+# heard one, the panel does not name the need as its goal. It is for the panel alone: what the
+# party does does not hang on it (the user, 2026-12-28).
 
 
 # ================================================================================================
@@ -219,6 +223,7 @@ label = "the way to the Castle of Death"
 sort = "earned"
 test = "done:at_castle"
 ways = ["set_out"]
+heard = ["snake", "insert"]
 
 # The magic and the HP for the Castle of Death are packed before the party sails: a rest inside
 # costs more HP than it heals, so there only a cast heals.
@@ -254,6 +259,7 @@ short = "Castle's plan"
 sort = "earned"
 test = "done:castle_plan"
 ways = ["explore_castle"]
+heard = ["snake", "insert"]
 
 [ways.explore_castle]
 label = "Looking over the Castle of Death"
@@ -419,6 +425,7 @@ label = "the Mark of Kings"
 sort = "earned"
 test = "mark:kings for everyone"
 ways = ["touch_kings"]
+heard = ["mark_kings", "mark_names"]
 
 # "fit" is for the fights of the walk there. It also leaves every member more HP than the rod
 # takes (world/dungeon.ROD_HURT), even at level 1.
@@ -443,6 +450,7 @@ label = "the Mark of Fire"
 sort = "earned"
 test = "mark:fire for everyone"
 ways = ["touch_fire"]
+heard = ["marks_dungeons", "mark_names"]
 
 [ways.touch_fire]
 label = "Going to the rod of Fire"
@@ -459,6 +467,7 @@ label = "the Mark of Force"
 sort = "earned"
 test = "mark:force for everyone"
 ways = ["touch_force"]
+heard = ["marks_dungeons", "mark_names"]
 
 [ways.touch_force]
 label = "Going to the rod of Force"
@@ -475,6 +484,7 @@ label = "the Mark of the Snake"
 sort = "earned"
 test = "mark:snake for everyone"
 ways = ["touch_snake"]
+heard = ["marks_dungeons", "mark_names"]
 
 [ways.touch_snake]
 label = "Going to the rod of the Snake"
@@ -504,6 +514,7 @@ label = "the Exotic weapons"
 sort = "earned"
 test = "exotic:weapon for everyone"
 ways = ["dig_weapon"]
+heard = ["exotics"]
 
 [ways.dig_weapon]
 label = "Digging for the Exotic weapons"
@@ -521,6 +532,7 @@ label = "the Exotic armour"
 sort = "earned"
 test = "exotic:armour for everyone"
 ways = ["dig_armour"]
+heard = ["exotics"]
 
 [ways.dig_armour]
 label = "Digging for the Exotic armour"
@@ -606,24 +618,28 @@ label = "the Card of Love"
 sort = "earned"
 test = "card:love"
 ways = ["ambrosia_cards"]
+heard = ["search", "insert", "card_names", "card_order"]
 
 [needs."card:sol"]
 label = "the Card of Sol"
 sort = "earned"
 test = "card:sol"
 ways = ["ambrosia_cards"]
+heard = ["search", "insert", "card_names", "card_order"]
 
 [needs."card:moons"]
 label = "the Card of Moons"
 sort = "earned"
 test = "card:moons"
 ways = ["ambrosia_cards"]
+heard = ["search", "insert", "card_names", "card_order"]
 
 [needs."card:death"]
 label = "the Card of Death"
 sort = "earned"
 test = "card:death"
 ways = ["ambrosia_cards"]
+heard = ["search", "insert", "card_names", "card_order"]
 
 [ways.ambrosia_cards]
 label = "Searching Ambrosia's shrines"

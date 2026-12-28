@@ -72,6 +72,7 @@ def _check_test(tree: Tree, node: str, test: Test, said: str) -> None:
 def _check_need(tree: Tree, need: Need) -> None:
     _known(need.id, "sort", [need.sort], SORTS)
     _known(need.id, "way", need.ways, tree.ways)
+    _known(need.id, "fact", need.heard, FACTS)
     if (need.test is None) != (need.sort == "learned"):
         raise ValueError(f"{need.id}: only a learned need has no test")
     if need.test:

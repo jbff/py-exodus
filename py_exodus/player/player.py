@@ -46,8 +46,8 @@ from py_exodus.player.trips import Trips
 from py_exodus.player.view import view
 from py_exodus.quest import costs, fill, tree
 from py_exodus.quest.book import COAST, GROUND, Book
-from py_exodus.quest.planner import Errand, Planner
-from py_exodus.quest.tree import Ask
+from py_exodus.quest.planner import LEARN, Errand, Planner
+from py_exodus.quest.tree import Ask, Emergency, Need
 from py_exodus.constants import Transport
 from py_exodus.quest.view import Spot, View, measure
 
@@ -133,13 +133,18 @@ class Player:
     def why(self) -> str:
         """The goal, and the way as what is done now: for the window's title."""
         way, *reasons = self.planner.why().split(", ")
-        return f"{_short(reasons[-1])}. Now: {way.lower()}" if reasons else way
+        if not reasons:
+            return way
+        goal = reasons[-1] if self._heard_of(self.planner.reasons()[-1]) else self._learn.label
+        return f"{_short(goal)}. Now: {way.lower()}"
 
     def said(self) -> list[tuple[str, ...]]:
         """For the panel, from the planner's chain of reasons: the goal; the
         plights of the emergencies above the first reason, in red; that
         reason, the need the way serves; and the way. Short words, display
-        only: the tree's ``short`` and ``state`` where it has them."""
+        only: the tree's ``short`` and ``state`` where it has them. A goal
+        the party has not heard of is not named: it finds out more (the
+        user, 2026-12-28)."""
         reasons = self.planner.reasons()
         if not reasons:
             return [("Goal", ""), ("Need", ""), ("Now", "")]
@@ -147,7 +152,29 @@ class Player:
         now = self.planner.tree.ways[doing.way].words(doing.need)
         plights = dict.fromkeys(r.state for r in reasons[1:] if getattr(r, "state", None))
         problem = [("Problem", " › ".join(plights), "alarm")] if plights else []
-        return [("Goal", _short(reasons[-1])), *problem, ("Need", _short(reasons[0])), ("Now", now)]
+        need = [("Need", self._to_learn() if reasons[0] is self._learn else _short(reasons[0]))]
+        if self._heard_of(reasons[-1]):
+            goal = reasons[-1]
+        else:
+            goal, need = self._learn, [] if reasons[0] is self._learn else need
+        return [("Goal", _short(goal)), *problem, *need, ("Now", now)]
+
+    @property
+    def _learn(self) -> Need:
+        return self.planner.tree.needs[LEARN.need]
+
+    def _heard_of(self, reason: Need | Emergency) -> bool:
+        """Whether the party knows there is such a thing (the tree's ``heard``)."""
+        heard = getattr(reason, "heard", ())
+        return not heard or any(map(self.book.knows, heard))
+
+    def _to_learn(self) -> str:
+        """What it finds out for the way that waits for it, if that is for
+        the goal itself: how it is done, or, knowing that, where."""
+        if len(self.planner.errands) != 2:
+            return _short(self._learn)
+        way = self.planner.tree.ways[self.planner.errands[0].way]
+        return "Find out where" if self.book.knows(*way.knows) else "Find out how"
 
     # --- the errands and their orders ---
     def _ask(self, sm: Any, sight: Sight) -> None:

@@ -178,6 +178,38 @@ def test_the_panel_has_goal_problem_need_and_now(assets, way, reasons, said):
     assert player.said() == said
 
 
+@pytest.mark.parametrize("facts, way, reasons, under, said, title", [
+    # Not heard of: no word of it, and the Need would say the same as the Goal.
+    ((), "talk", ["learn", "exotic:weapon"], "dig_weapon", [("Goal", "Find out more"), ("Now", "Talking to the townspeople")],
+     "Find out more. Now: talking to the townspeople"),
+    ((), "hunt", ["gold", "learn", "exotic:weapon"], "dig_weapon",
+     [("Goal", "Find out more"), ("Need", "Gold"), ("Now", "Hunting near town")], "Find out more. Now: hunting near a town"),
+    # Digging says nothing of what is dug up.
+    (("dig_isles",), "talk", ["learn", "exotic:armour"], "dig_armour",
+     [("Goal", "Find out more"), ("Now", "Talking to the townspeople")], "Find out more. Now: talking to the townspeople"),
+    # Heard of, but not that they are dug up, and then not where.
+    (("exotics",), "talk", ["learn", "exotic:weapon"], "dig_weapon",
+     [("Goal", "Exotic weapons"), ("Need", "Find out how"), ("Now", "Talking to the townspeople")],
+     "Exotic weapons. Now: talking to the townspeople"),
+    (("exotics", "dig", "dig_isles"), "talk", ["learn", "exotic:weapon"], "dig_weapon",
+     [("Goal", "Exotic weapons"), ("Need", "Find out where"), ("Now", "Talking to the townspeople")],
+     "Exotic weapons. Now: talking to the townspeople"),
+    # What everybody knows of needs no clue.
+    ((), "talk", ["learn", "outfitted:weapons"], "buy_weapons",
+     [("Goal", "Weapons"), ("Need", "Find out where"), ("Now", "Talking to the townspeople")],
+     "Better weapons. Now: talking to the townspeople"),
+])
+def test_the_goal_is_nothing_the_party_has_not_heard_of(assets, facts, way, reasons, under, said, title):
+    """The user, 2026-12-28: in Discovery the goal said "Exotic weapons" to
+    a party that had never heard of them."""
+    player = Player.new(assets, discovery=True)
+    for fact in facts:
+        player.book.learn(fact)
+    player.planner.errands = [Errand(way=under, need=n, spot=None, steps=0) for n in reversed(reasons)]
+    player.planner.errands[-1].way = way
+    assert (player.said(), player.why()) == (said, title)
+
+
 def test_the_panel_before_any_errand(assets):
     assert Player(assets, everything()).said() == [("Goal", ""), ("Need", ""), ("Now", "")]
 
