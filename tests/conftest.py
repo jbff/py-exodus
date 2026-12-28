@@ -3,6 +3,7 @@ import os
 
 # No test is to be heard, or to touch the machine's sound system.
 os.environ["SDL_AUDIODRIVER"] = "dummy"
+os.environ["SDL_VIDEODRIVER"] = "dummy"  # no test opens a window on the screen of who runs it
 
 import pytest
 import pygame
