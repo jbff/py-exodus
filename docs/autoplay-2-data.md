@@ -63,7 +63,7 @@ Three changes to try, each on its own:
 | Change | What you see |
 |---|---|
 | In `quest_tree.toml`, in the needs of `enter_castle`, move `"outfitted:weapons"` and `"outfitted:armour"` to just before `"mark:kings"` | The party goes hunting at once, with the weapons it started with. Before, it bought weapons first. Both commands show it in their first lines. |
-| In `quest_tree.toml`, change `stock` in the way `grocer` from 400 to 100 | More trips to the grocer: 399 a game on paper instead of 290, over seeds 0 to 19 |
+| In `quest_tree.toml`, change `stock` in the way `grocer` from 800 to 200 | More trips to the grocer: 229 a game on paper instead of 135, over seeds 0 to 19 (`--seeds 0-19`) |
 | In `quest_costs.toml`, multiply every `turns` of `errands.raid` and `errands.raid_short` by 10 | Raids look dear, so the party hunts for its gold instead |
 
 **The game on paper tests choices, not fights.** Its wins and losses are rolled from rough guesses. To learn whether a change plays *better*, play real games before and after it: see [Play a hundred games](tinkering.md#play-a-hundred-games).
@@ -168,7 +168,7 @@ cost = "town"
 spot = "grocer"
 pack = ["gold"]
 buys = "food"
-stock = 400
+stock = 800
 yields = ["food", "rations"]
 ```
 
@@ -411,7 +411,7 @@ What the party has found out in a game is not in any of these. It is saved with 
 Some were measured in recorded games, some were carried over from Autoplay 1.0, some were chosen by the author, and some are plain guesses. [`docs/analysis/ap2-tunables.md`](analysis/ap2-tunables.md) says which is which, setting by setting, and what would measure it. A few to know about:
 
 - **Measured:** the `turns` with a `counted` of 10 or more, and `fight_hp`.
-- **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for Ambrosia.
+- **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for the first trip to Ambrosia.
 - **Guesses:** `starving`, `fed`, `top_levels`, `share_gain`, `taster_pct`, `sea` and `level`. These are good ones to try changing.
 
 The reasons for the design are in the [design document](superpowers/specs/2026-12-16-autoplay-2-design.md).

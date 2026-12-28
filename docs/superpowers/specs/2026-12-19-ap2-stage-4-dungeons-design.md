@@ -1,6 +1,6 @@
 # Autoplay 2.0, stage 4: dungeons (design)
 
-Date: 2026-12-19. Branch `autoplay-2`. Follows stage 3, "the opening" (closed at f222fd8: a new party reaches level 5 in about 98 games of 100).
+Date: 2026-12-19. Status: built, and on `master` since 2026-12-26; the gates as they are now are in [the main design](2026-12-16-autoplay-2-design.md), section 5. Branch `autoplay-2`. Follows stage 3, "the opening" (closed at f222fd8: a new party reaches level 5 in about 98 games of 100).
 Text marked **(user)** was decided by the user; the rest is the writer's call, open to correction.
 
 ## Intent

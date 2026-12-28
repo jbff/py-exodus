@@ -4,7 +4,14 @@ Date: 2026-12-20. Branch `autoplay-2`. Task D of
 [the stage 4 plan](../plans/2026-12-19-ap2-stage-4-dungeons.md); goes with
 [the stage 4 design](2026-12-19-ap2-stage-4-dungeons-design.md) and
 [the hands' design](2026-12-16-autoplay-2-hands-design.md).
-On paper only: no code was changed for it. Status: for the builder's check, then the user.
+Status: built (stage 4b). Written on paper first: where the build differs, "As built"
+in section 8 says so. Section 13 is what was seen on 2026-12-19. Since then: the
+tree is `assets/data/quest_tree.toml`; the costs named here have been measured anew
+in whole games ([the settings](../../analysis/ap2-tunables.md)) and are in turns; the
+Mark of Kings packs four torches and health; every way into a dungeon but a
+fountain's packs full magic (user, 2026-12-25); all who lack a rod's Mark touch it at
+the first visit, an exploration's too (user, 2026-12-26); and a raid opens the chests
+it comes to itself (2026-12-28).
 
 Text marked **(game)** was read in the game's code (`screens/dungeon_screen.py`,
 `world/dungeon.py`, `world/map.py`, `world/chests.py`, `combat/magic.py`,
@@ -339,7 +346,7 @@ walks the party out. Lord British then raises past level 5.
 - `chest`: below ground, a chest under the party.
 - Nothing new for a death, hunger or poison: the view has them.
 
-### Tree changes (data only, in `assets/data/quest_tree.json`)
+### Tree changes (data only, in the quest tree)
 
 1. The dark is two emergencies: `unlit`, way `light_torch`, which comes before hunger,
    poison and wounds, as a party that left for those walked out in the dark with torches

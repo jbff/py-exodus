@@ -1,6 +1,6 @@
 # Autoplay 2.0's settings, and what measures each
 
-Written on 2026-12-24, the numbers as they are in the code on 2026-12-25 (user: "build anything you need to to collect the data
+Written on 2026-12-24, the numbers as they are in the code on 2026-12-28 (user: "build anything you need to to collect the data
 for tuning from real games"). Every number of Autoplay 2.0 that is a choice
 and not a rule of the game, where it came from, and what the games of a batch
 say about it. Nothing here is a proposal to change one.
@@ -64,25 +64,29 @@ The values are not kept up to date here: the script reads them where they live
 
 ## The cost table (`assets/data/quest_costs.toml`)
 
-By band of levels. The old autoplay's games gave most of it, and those play
-otherwise than Autoplay 2.0; the script sets every row beside what the new
-games did, in turns and in gold, food, HP, experience, poison and deaths.
+By band of levels. The turns are from Autoplay 2.0's own games. Much of what a
+trip does to the party is still from the old autoplay's, which played
+otherwise; the script sets every row beside what the new games did, in turns
+and in gold, food, HP, experience, poison and deaths. "Its own games" are 600 of
+2026-12-26. The rows that were clearly off in the party tournament's 5,850
+games were taken from those on 2026-12-27; `scripts/costs_games.py` lists them.
 
 | setting | from | logged |
 |---|---|---|
-| hunt | turns and what it brings, the chests of its own fight counted in: measured in 600 of its own games, 2026-12-26 | new |
+| hunt | turns and what it brings, the chests of its own fight counted in: measured in the tournament's 5,850 games, 2026-12-27 | new |
 | raid | turns, gold and experience: measured in 600 of its own games, 2026-12-26; to level 4 a guess; what else it does to the party: old | new |
 | raid_short | turns and gold: measured in 600 of its own games, 2026-12-26; the rest 30 trial raids at level 5 to 9, guesses from there in the other bands | new |
 | mark, mark_kings | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: 90 and 30 trials, one band; the rest guesses | new |
-| fight, leave, castle, set_out | turns: measured in 600 of its own games, 2026-12-26 | new |
+| fight, leave | turns: measured in 600 of its own games, 2026-12-26 | new |
+| castle, set_out | turns: measured in the tournament's games, 2026-12-27; below level 18 a guess | new |
 | fountain | turns: measured in 600 of its own games, 2026-12-26; what it brings: 134 errands, one band | new |
-| town, talk, sell | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: old, sell a guess | new |
-| ambrosia, explore, explore_dungeon | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: old | new |
+| town, talk, sell | turns: measured in 600 of its own games, 2026-12-26, but sell to level 4 in the tournament's; what they do to the party: old, sell a guess | new |
+| ambrosia, explore, explore_dungeon | turns: measured in 600 of its own games, 2026-12-26, but explore from level 10 in the tournament's; what they do to the party: old | new |
 | explore_depths | turns: 1,128, measured: the median of 1,587 dungeons in the discovery games won of 300, all the visits to one together, 2026-12-26; what it does to the party: a guess, the old autoplay's trips to the rods | new |
-| talk_locked, dawn | turns: measured in 600 of its own games, 2026-12-26; what they do to the party: 20 and 10 trials a band | new |
+| talk_locked, dawn | turns: measured in 600 of its own games, 2026-12-26; talk_locked was off in the tournament's too, and keeps its price, as an errand's time limit is four times that and a whole round of the cells needs it; what they do to the party: 20 and 10 trials a band | new |
 | `packed`, what the food of a long visit is packed for | measured in the same games: the turns on Sosaria and off it of a visit at the 90th percentile of what it ate | new |
 | cast_heal | the casting: a turn, measured in 600 of its own games, 2026-12-26; the wait for its magic is the game's own rule, added at the look | new |
-| cast, open_cast, open_hand, light_torch, dig, here | turns: measured in 600 of its own games, 2026-12-26 | new |
+| cast, open_cast, open_hand, light_torch, dig, here | turns: measured in 600 of its own games, 2026-12-26, but dig at levels 5 to 9 in the tournament's | new |
 | step | one turn, the game's rule | new |
 | gate, explore_gate | worked out from the moons, not a choice | new |
 | ship, how often a hunt leaves one | measured: 48 games, levels 1 to 4; the same rate above is a guess. They are of the time before a hunt for a ship went round the coasts (2026-12-25) | new |
@@ -91,7 +95,7 @@ games did, in turns and in gold, food, HP, experience, poison and deaths.
 | travel: way_out, from inside Ambrosia with no way home known | 1,800, measured: the middle of 8 visits in 200 discovery games | new |
 | travel: level, only where the way below is not known | 20, guess | *play* |
 | travel: whirlpool | 400, measured: 47,918 searches; the user asked for the 85th to 90th percentile | new |
-| travel: fight_hp, by dungeon level | measured: 100 staged fights a level, at level 9 | new |
+| travel: fight_hp, by dungeon level | measured: 100 staged fights a level, at level 9; dungeon levels 6 to 8 from the tournament's games, 2026-12-27 | new |
 
 `paper` in the same file is read by the game on paper alone, and is left out.
 

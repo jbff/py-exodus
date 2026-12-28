@@ -1,6 +1,6 @@
 # Autoplay 2.0: the hands
 
-Status: approved by the user, 2026-12-16. Goes with
+Status: approved by the user, 2026-12-16, and built. Goes with
 [the design of Autoplay 2.0](2026-12-16-autoplay-2-design.md). It replaces that
 design's "Borrowed for a while" (section 7), its stages 2 to 5 (section 9) and
 the two risks about borrowed routines and the size of the hands (section 10).
@@ -61,7 +61,7 @@ remembered values. Nothing of it is used, not even for a while.
 | Part | Does | Never |
 |---|---|---|
 | **Eyes** | Reads the game into one picture: where, what is waiting for a key, who and what is in sight, the light, the wind, the moons, the party | Remembers; decides |
-| **Note-taker** | Writes what the eyes see into the notebook, and says when an emergency's signal is on (under fire, pinned, shut in, dark) | Presses a key |
+| **Note-taker** | Writes what the eyes see into the notebook, and says when an emergency's signal is on (under fire, shut in, dark, and the others of the tree) | Presses a key |
 | **Jobs** | One for each `does` in the tree. Says which part is next | Chooses another job |
 | **Parts** | *Go*, *command*, *visit*: the three things every job is made of | Know what they are for |
 | **Keyboard** | The only place a key is sent. Refuses Q, V, Tab and the function keys | Changes a key |
@@ -121,7 +121,7 @@ has seen. So in discovery the castle's plan is a need of its own. **It starts
 with one way, exploring (user, 2026-12-16): "i'd like to see discovery parties explore
 the castle - but if that fails a bunch, we can make the gem the canonical way".** The
 gem (75 gold, bought before setting out) is then a line of data to add, judged on real
-games. In walkthrough the need is met from the start. It goes into the tree at stage 6.
+games. In walkthrough the need is met from the start. It went into the tree at stage 7.
 
 The route is worked out on the map in the head. What is in sight now corrects it
 step by step.
@@ -224,18 +224,18 @@ In the old autoplay these are what interrupts a trip. Each has one place here:
 
 | Thing | Where it goes |
 |---|---|
-| A chest dropped in a fight | Part of ending a fight: the party takes it if it can be reached in a few steps. Always, short of an emergency (the user's rule) |
-| A ship's cannons | A way to get out of danger, in the tree |
+| A chest dropped in a fight | The emergency `chest`, the last but one of the list: always, short of a higher one (the user's rule). A raid opens those it comes to itself (2026-12-28) |
+| A ship's cannons | *Go*'s: in a calm, at a monster in line |
 | Putting on better gear, evening out food | Ways in the tree that cost nothing and are done on the spot |
-| A whirlpool near the ship | Danger, in the tree |
-| A monster in the only way through | Pinned, in the tree |
+| A whirlpool near the ship | *Go*'s: it sails out of its sight first, and no ship is boarded beside it (the main design, last section) |
+| A monster in the only way through | *Go* fights it on Sosaria and in the Castle of Death. "Pinned" is gone (the main design, 4.6) |
 
 If something new turns up that belongs nowhere, it becomes a node or it waits. It
 does not become an exception.
 
 ## 6. Small changes to the game
 
-On the 2.0 branch only. Reading aids; nothing a player sees or any rule changes,
+Reading aids; nothing a player sees or any rule changes,
 and a recorded game must replay key for key.
 
 - Every question on the screen gets a name. Only the shops' have one now.
@@ -293,7 +293,7 @@ paper ones (user, 2026-12-16), on seeds the winner has not seen.
   thrown in between keys. It must still end in done or failed.
 - **Rules as tests.** The hands import nothing from the planner or the old
   autoplay. Only the keyboard sends keys. No part reads another's memory.
-- **Size.** Under 3,500 lines in all (3,000 until 2026-12-21, raised by the user for ships and moongates); no file over 400.
+- **Size.** A limit on the lines in all, which is an alarm and not a wall: the figure is in [the stage 6 design](2026-12-21-ap2-stage-6-ambrosia-castle-design.md), section 10. No file over 400.
 
 ## 11. The order of building
 
@@ -310,7 +310,7 @@ Each stage ends in something to watch on your own machine.
 5. **Ships and moongates.** Captures, the other Marks, the dig sites.
 6. **Ambrosia and the Castle of Death.** The first whole walkthrough.
 7. **Discovery.** The same code with an empty notebook.
-8. **The change-over,** when the user is content. The old autoplay goes.
+8. **The change-over,** when the user is content. Made on 2026-12-26: 2.0 is the default, and the old autoplay stays to choose, as Autoplay 1.0 (it was to go).
 
 After stage 3, and again after 6, the paper game's guesses are replaced with what
 real games show.

@@ -1,6 +1,6 @@
 # Autoplay 2.0, stage 5: ships and moongates design
 
-2026-12-20, corrected 2026-12-21 after a check against the game's code and a count of ships in 48 real games. Your rulings of 2026-12-21 are in (section 7). Nothing is built from this until you approve it.
+2026-12-20, corrected 2026-12-21 after a check against the game's code and a count of ships in 48 real games. Your rulings of 2026-12-21 are in (section 7). Built, and on `master` since 2026-12-26. Changed later: a hunt for a ship goes round the coasts (2026-12-25), and is over once the party is aboard one on Sosaria (2026-12-27).
 
 **(user)** marks a ruling of yours. **(map)** marks something I worked out on the game's map, without playing a game. The rest is my call. Code references are in the appendix.
 
@@ -100,7 +100,7 @@ Cheapest ways in, one way **(map)**:
 
 - **Two Marks in one visit is not worth building.** In the Dungeon of Fire the two rods are 112 keys apart, past gremlins. Two clean trips are better.
 - **A flaw to fix:** the planner compares rods by distance and by what the dangers cost in gold. It does not see how long the way below is. Today it picks the Dungeon of Fire for the Mark of Fire (182 keys, where Mines takes 45). The hands' route knows the true cost, and the trip estimate should pass it on **in place of** the flat charge by level, not on top of it.
-- **The Snake's way asks for a ship** today. Once gates are built it needs none.
+- **The Snake's way asked for a ship** until the gates were built; it asks for none now.
 - **Size:** hands 0, outside 30, and data.
 
 ### 3.6 The digs
@@ -121,7 +121,7 @@ Cheapest ways in, one way **(map)**:
 | Moongates | about +80 |
 | **Hands after stage 5** | **about 3,185** |
 
-**No, not in 3,000**, even without gates (about 3,105). Stage 6 may need 250 more, plus the capture. The limit is now 3,500 (section 7).
+**No, not in 3,000**, even without gates (about 3,105). Stage 6 may need 250 more, plus the capture. The limit went to 3,500 (section 7), and has been raised since: see the stage 6 design, section 10.
 
 - `planner.py`: no growth. A round that finds it must grow stops and comes to you.
 - New jobs get a file of their own, as two hands files are near their 400. `quest/view.py` is at 389.
@@ -163,7 +163,7 @@ The "sea day" is a set of trials like the dungeon day's: a party at a set place 
 2. **The Exotics:** as soon as the party has a ship; in discovery, also only with all the clues to find and dig them.
 3. **A full calm:** fire the cannon if a monster is in line, else wait for the wind.
 4. **Moongates:** in this stage, as the last building round.
-5. **The hands' limit:** 3,500 lines. The 3,000 was a goal, set to keep the new code much smaller than the old.
+5. **The hands' limit:** 3,500 lines, that day. The 3,000 was a goal, set to keep the new code much smaller than the old.
 6. **The ship:** only when there is no way by land. A party already aboard lands where the whole way left is cheapest.
 
 ### Already answered before

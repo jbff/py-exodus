@@ -1,7 +1,12 @@
 # Autoplay 2.0, stage 7: discovery
 
 2026-12-21. Design, from the draft `.superpowers/sdd/stage-7-draft-design.md` and the
-user's six rulings at its end. Read against the code at c8ffdd5a. Nothing is built.
+user's six rulings at its end. Read against the code at c8ffdd5a. Built since, and on
+`master` since 2026-12-26. Changed later: Dawn packs three ways to stop time and gold
+for two bribes, not 1,000 gold (user, 2026-12-22); the search for the whirlpool is
+priced from Autoplay 2.0's own games (`whirlpool` in the cost table); and a rod found
+to give a Mark is touched at once by all who lack it, not by one member (user,
+2026-12-26). The tree is `assets/data/quest_tree.toml` now, `quest_tree.json` below.
 
 ## 1. Summary
 
@@ -157,7 +162,7 @@ answer" (user, 2026-12-08). The rule is the planner's own, unchanged:
    outing's steps from the cost table, the trip's risk, and its gold as the steps to
    earn it (`planner.py:423`). The cheapest wins.
 3. The tree's gates keep the dear and deadly ones late: level 3 to explore a region,
-   the Mark of Kings and level 9 for the depths, level 12 and 1,000 gold for Dawn,
+   the Mark of Kings and level 9 for the depths, level 12 and what it packs for Dawn,
    keys and a bribe for locked doors.
 4. A spot with no more to tell is crossed off. A spot with no known way there is
    closed. When no way to learn is open, the need is closed and the next need of the
@@ -516,5 +521,4 @@ six rulings on the draft: (1) the loop is known, (2) a gem for each level not ma
 (3) isles of any size, (4) nothing of its own for old chests, (5) the tree's order for
 the Exotics' clues, (6) a gate in sight is stepped through by a healthy, fed party.
 
-When it is built the README changes: it still says discovery starts with the cloth
-map's land and knows the moongates.
+The README was changed with it: 2.0 finds the moongates for itself.

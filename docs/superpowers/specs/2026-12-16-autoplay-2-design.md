@@ -1,7 +1,7 @@
 # Autoplay 2.0: needs and ways
 
 **Date:** 2026-12-16
-**Status:** design, second draft, for the user's approval. Revised after an independent review the same day (section 12). No code yet. Plans go on `master`; the code gets its own branch, so nothing of 2.0 but the plans is in 1.0 or its `rc1` tag **(user)**.
+**Status:** built. Approved and revised after an independent review the same day (section 12); written on a branch of its own, on `master` and the default autoplay since 2026-12-26 (version 1.1.0b1), with Autoplay 1.0 still to choose. What was changed since is said where it stands, with its date. Sections 1, 3, 8 and 9 are as they were written: "today" there is 2026-12-16.
 
 Text marked **(user)** was decided by the user. Text marked **(proposed)** is the writer's call, open to correction.
 
@@ -200,20 +200,20 @@ Below the errand is the part that presses the keys: routes, boarding, moongates,
 
 ## 5. The gates
 
-Starting values come from today's numbers. The user expects this to be the hard part: the right gates at the right times.
+Starting values came from the old autoplay's numbers. The user expected this to be the hard part: the right gates at the right times. The table is the tree's as of 2026-12-28; the tree file has them all, and is their home.
 
 | Before | Earned | Packed |
 |---|---|---|
-| A hunt | nothing; which monsters it takes on depends on level | nothing |
-| A raid to the bottom | level for the floors it goes to | everyone alive, 20 torches, 100 food each, HP |
-| Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 10 torches, food for the trip |
-| Other dungeon Marks | level for the floor (9 for the deepest) | everyone alive, 30 torches (20 to explore the depths), full HP, full MP |
+| A hunt | nobody near death; which monsters it takes on depends on level | HP to the `fit` line, food for what its steps eat |
+| A raid to the bottom | level for the floors it goes to | everyone alive, 20 torches, 100 food each, HP to the `fit` line, full magic |
+| Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 4 torches, 100 food each, HP to the `fit` line, full magic |
+| Other dungeon Marks | Mark of Kings, level 9 for all the living | everyone alive, 30 torches (20 to explore the depths), 100 food each, full HP, full magic |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
-| Dawn's wizard (discovery) | level 12 | 1,000 gold for the guards |
-| Ambrosia, for stats | Mark of Kings, HP for the sea fights | everyone alive, 150 food each, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
+| Dawn's wizard (discovery) | Mark of Kings, level 12 (all but two) | everyone alive, three ways to stop time and gold for two bribes (user, 2026-12-22), food for the trip |
+| Ambrosia, for stats | Mark of Kings, a ship, 450 max HP for the sea fights | everyone alive, HP to the `fit` line, food for the trip, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
 | Ambrosia, for Cards still missing | the same | the same without the gold |
-| Setting out for Exodus | level 25 **(user)**, the shrine stats bought | everyone alive, 200 food each |
-| Entering the castle | Marks, Cards, Exotics, the snake passed | full HP and MP **(user)** |
+| Setting out for Exodus | level 25 **(user)**, the shrine stats bought, Marks, Cards, Exotics, a ship | everyone alive, 200 food each, full HP and MP **(user)** |
+| Entering the castle | all of the quest, and the castle's plan known | nothing: HP and MP are asked for at setting out, as a rest inside loses HP (stage 6) |
 
 Gates are data in the tree, so changing one means changing a number, and a set of games says whether it helped.
 
@@ -221,16 +221,16 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 
 - **Food is packed only for outings that leave a town for a while** (raids, hunts, the rods, digging, exploring, searching), never for a shop errand (user, 2026-12-19).
 - **A way's gold is reserved from the moment it is chosen,** also while its gates are seen to (the rule that gold reserved for one errand is never counted on by another): a grocer's stock-up only uses gold beyond it. Its gates are still planned with the gold they were chosen with. **While that gold is still being earned** (user, 2026-12-24), what earns it is stocked with food and torches from the gold in hand, up to the shop's stock; once the party has the gold, it stays untouched. Powders and gems still take only gold no errand has reserved.
-- **At a guild for anything else, the party tops up its powders to 2** (user, 2026-12-23: "I'm at a guild, do i have extra money? i do? great, let me pick up a powder or two"), against guards in any town. It is the shop's `stock` in the tree, as the grocer's food is, paid with the gold no errand has reserved: an Ambrosia trip that is chosen keeps its 4,500. ALTAIR counts as one, as it does for Dawn. No trip is made for them, nothing is reserved or remembered, and in an emergency none are bought. Torches up to 30 are topped up the same way, after the powders, with what is left (they have a `stock` since 2026-12-24).
+- **At a guild for anything else, the party tops up its powders to 2** (user, 2026-12-23: "I'm at a guild, do i have extra money? i do? great, let me pick up a powder or two"), against guards in any town. It is the shop's `stock` in the tree, as the grocer's food is, paid with the gold no errand has reserved: an Ambrosia trip that is chosen keeps its gold. ALTAIR counts as one, as it does for Dawn. No trip is made for them, nothing is reserved or remembered, and in an emergency none are bought. Torches up to 30 are topped up the same way, after the powders, with what is left (they have a `stock` since 2026-12-24).
 - **An exploration packs the food that the gremlins it knows of on its way will take (2026-12-24),** on top of its own: 100 for each such square, shared among the living. They are back on every visit, and one dungeon has 27 in a row: with nothing packed for them the party turned back at the same square for 170,000 turns (discovery seeds 808 and 911).
 - **Nobody goes down with less than full magic** (user, 2026-12-25). It comes back every turn on Sosaria and every fourth below, so every way into a dungeon but the walk to a fountain packs it: the party rests for what the walk to the door does not bring by itself, everyone with magic counted. It is asked at the door, not of a party that is in the dungeon already.
 - **What time uses up is packed last:** food after torches, gold, keys, HP and MP. Packed sooner, it is eaten while the rest is fetched, and fetched again.
-- **Every fountain trip packs a torch,** and the Mark of the Snake wants a ship: its dungeon is reached only by sea.
+- **A fountain is for a party that holds a torch** already; none is fetched for it (2026-12-20). The Mark of the Snake asks for no ship of its own: its dungeon is reached by ship or by moongate, whichever the party has (stage 5).
 - **Levels past 5 wait for the Mark of Kings** ("the highest level"), not for experience, which nobody can use without it.
-- **Levels earned are fetched** when the max HP they would add is worth the walk, 10 steps for each percent (the weighing is the user's, 2026-12-23, the 10 is not; until then: once two members were ready). It is the first need of the quest, so it is seen whenever an errand ends (4.5), and no other way asks for it.
+- **Levels earned are fetched** when the max HP they would add is worth the walk, 10 steps for each percent (the weighing is the user's, 2026-12-23, the 10 is not; until then: once two members were ready). It is the second need of the quest, after the best gear in use, so it is seen whenever an errand ends (4.5), and no other way asks for it.
 - **Finding out never waits for finding out.** A way to learn that lacks a fact or a place itself is closed, also to an errand that came to lack one while it waited. The party then finds out by the cheapest open way.
 - **Food is shared out** (H, Hand), free and on the spot: all the party carries, the dead included, in equal shares for the living. The way is open while the hungriest would gain the tree's share_gain (10) or more, whether or not that is enough; a hunt near death waits for it too; then the grocer is next. He only sells: what he sells is in one pack, and the planner shares it out the same way (list B, 2026-12-19). How much he sells is the planner's, never the hands': as the errand sets out, the need's bar, and up to the grocer's stock (800 each, in the tree; user, 2026-12-25 and 27: at 150 a grown party bought food 44 times a game) as far as the gold no other errand has reserved goes (fix round 1, 2026-12-19: the hands spent all the gold on food, and the armour was never bought).
-- **A short raid:** the top three levels of a dungeon, which the recordings tell from a full raid by what the party said on the way in. It has its own row of costs and a light pack (4 torches, 45 food each), so that a poor party need not hunt for what a full raid wants. It earns experience as well as gold (user, 2026-12-24).
+- **A short raid:** the top three levels of a dungeon, which the recordings tell from a full raid by what the party said on the way in. It has its own row of costs and a light pack (4 torches, food for the trip), so that a poor party need not hunt for what a full raid wants. It earns experience as well as gold (user, 2026-12-24).
 - **Nobody hunts near death while anything cheaper is open:** a hunt wants a quarter of the HP from every living member, the mark at which "dying" begins, so the party heals first, for free if it can. The last resort is a hunt that stakes the game ("stakes" in the tree: a lost game by the risk rule, `entities/risk`), which is part of its price. The planner compares it with every other way out, and takes it only from a danger that would cost more than that if nothing were done: a party that starves or is poisoned whole, not one member of four. It is closed while someone holds the magic for a heal, and while there is gear to sell. (Until 2026-12-20 a hidden measure, "stranded", worked out beforehand who could pay for a rest.)
 - **Spare gear is sold one way, near death or not (2026-12-26;** until then a sale near death was a way of its own, which staked a healing). At any time, only a party that carries gear nobody has readied, which a shop would buy, sets out to sell. If the sale fails and every way to gold is closed, the hunt is still the last resort.
 - **Hungry, with too little gold for the whole bill, the party buys what its gold reaches** when the rest of it could only be earned by a way with stakes, or not at all. **A party that starves now buys before it hunts or raids** (user, 2026-12-23: "if they have gold they should buy food, not hunt"), as soon as its gold brings the hungriest share_gain (10) more food, what the walk eats counted; with less it hunts. A chest at hand is still opened first, and gear nobody uses still sold.
@@ -243,7 +243,7 @@ Changed **(after the game on paper, 2026-12-16)**, all in the tree file:
 - **Healing is counted by how much one outing heals.** A rest and a spell no longer look as good as a fountain.
 - **Ashes are not a body.** A resurrection, cast or paid for, wants a body; a recall from ashes costs 900 gold.
 - **Lord British is asked about the Mark** once a member past level 4 has earned a level he will not give; he says nothing of it sooner.
-- **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5, two keys, 100 gold.
+- **Talking in a town has no level gate,** as that is where the grocers are found. Those behind locked doors are a trip of their own: level 5 (all but two), 8 keys, gold for six bribes, food for the trip.
 - **A rod is touched by all who lack its Mark, at the first visit (user, 2026-12-26).** An exploration has one member touch a rod to learn what it is. As soon as it is known to give a Mark that others of the living lack, each of them touches it there and then, but nobody it could kill. Until then the others walked on, and the party came back another time for their Marks. Nothing is remembered: on a rod, whoever lacks what it can give touches it.
 - **Finding out has an end.** Each place there is something to learn is crossed off when there is no more: towns, locked rooms, Lord British, parts of Sosaria by land and by ship, the top three levels of a dungeon (level 3) and the five below (level 9). So are the pubs, the oracles, the Circle of Light and Dawn once they have told everything, or the party pays Dawn's guards again for nothing. Whoever carries out the errands must write these down.
 - **A prisoner's cell is done with once he has been heard (2026-12-27).** Its door stays shut on every later visit, unless more is known behind it: another door, someone not yet heard, or ground that goes on. That was so only while one errand lasted. The next opened the cell again to see its corners, and the prisoner, who follows the party, stood in his doorway: it waited, gave up and came back up to 20 times in one game (5 of 150 in discovery).
@@ -257,19 +257,19 @@ Changed **(after the hands, 2026-12-17)**:
 - **The healer raises, then cures, then heals.** Before the party sets out to raise anyone, it has the gold or the magic, and then food: 25 for each, the dead counted, from a grocer if it is short. The raising itself, by a healer or a spell, begins with an equal share of the food for everyone, the dead too. The hands do that at the last moment, so it doesn't matter what was shared or eaten on the way. The hungry raise nobody: if that share would leave less than 25 each, the starving line, the raising ends with "too little food", nothing shared and nothing paid, and the planner sends the party for food first. A party too poor to raise anyone is healed all the same.
 - **The poisoned need ten points less of health,** for the poison takes a point again before the others are served. The line at which "dying" begins is the same for all. A hunt and a sale are simply closed below it.
 - **Gold in hand is free to an emergency.** Only what must still be earned counts as steps. If several are hurt, only the fees that gold pays count, one at least: the worst off is healed where the party stands.
-- **There is no second visit to the town the party is in:** only the counter counts, ten steps. Lord British has no counter: the next level always takes a hunt first.
-- **The grocer leaves 500 gold for a raising** when the party stocks up beyond its need.
+- **There is no second visit to the town the party is in:** only the counter and the walk to it count (the row `here` of the cost table). Lord British has no counter: the next level always takes a hunt first.
+- **The grocer leaves the gold for the dead** when the party stocks up beyond its need: the healer's fee for each of them, and nothing while all live (2026-12-18; until then 500 gold, always).
 - **A bribe comes out of one living member's purse.** Nobody has the time to collect 100 gold.
 
 ## 6. The tree file
 
-The tree is one data file. Each node has an id, a label, a sentence about it, what it needs (all of these, any one of those), its sort (earned, packed or learned) and its gates. It starts from the 51 boxes of the published quest tree, plus the strength and supply nodes.
+The tree is one data file, `assets/data/quest_tree.toml`; [Autoplay 2.0's data files](../../autoplay-2-data.md) explains it and the cost table. Each node has an id, a label, a sentence about it, what it needs (all of these, any one of those), its sort (earned, packed or learned) and its gates. It starts from the 51 boxes of the published quest tree, plus the strength and supply nodes.
 
 The planner and the game's screen read it. The published drawing can follow once it plays. The party panel shows the live chain: "Walking to the fountain, to heal, for the Mark of Fire."
 
 ## 7. What is kept, learned and left
 
-**Kept**, because it states facts or does one job: the shop map (`services.py`), the clue table, the tracer, the batch runner and the moments. Combat is untouched. Route finding, the trip planner, gear choices, threat tiles, dungeon sight and the note taker are written new ([the Handz design](2026-12-16-autoplay-2-hands-design.md), section 7).
+**Kept**, because it states facts or does one job: the shop map (`services.py`), the clue table (since 2026-12-21 a file of 2.0's own, `assets/data/clues.json`), the tracer, the batch runner and the moments. Combat is untouched. Route finding, the trip planner, gear choices, threat tiles, dungeon sight and the note taker are written new ([the Handz design](2026-12-16-autoplay-2-hands-design.md), section 7).
 
 **Learned from, not copied:**
 - The user's rulings, gathered into one short list in the plan: no town fights except Dawn and a prisoner shut in; every dropped chest is picked up short of an emergency; a dungeon visit takes the gold it passes; a healthy party crosses a firing lane and moves on; and so on.
@@ -277,7 +277,7 @@ The planner and the game's screen read it. The published drawing can follow once
 
 **Nothing is borrowed (user, 2026-12-16).** This design first let the old controller's key-pressing routines stand in for a while. [The Handz design](2026-12-16-autoplay-2-hands-design.md) replaces that: the hands are new from the start.
 
-**Left:** `controller.py` as a whole, the goal ladder in `planner.py`, and `discovery.gate`. The planner is written from this design with those files closed. They are opened afterwards, to ask what was forgotten.
+**Left** (to Autoplay 1.0, which stays to choose): `controller.py` as a whole, the goal ladder in `planner.py`, and `discovery.gate`. The planner is written from this design with those files closed. They are opened afterwards, to ask what was forgotten.
 
 ## 8. How we will know
 
@@ -306,7 +306,7 @@ The old autoplay gets bug fixes only while this goes on.
 ## 10. Risks
 
 - **The costs could be wrong enough to make silly choices.** Stage 1 shows that before any game is played.
-- **Finishing errands could kill a party that should have turned back.** The emergency list is where that gets settled. It has eight entries and should grow slowly; each is tested by itself.
+- **Finishing errands could kill a party that should have turned back.** The emergency list is where that gets settled. It had eight entries when this was written, and should grow slowly; each is tested by itself.
 - **Searching has no known cost.** Nobody can say how long an unheard clue will take. Searches get a plain estimate and a budget, and the recordings correct them.
 - **The hands are a large part of the old controller:** counters, locked doors, ships, crowds. Rewriting them will take longer than the planner. Simplicity has to be defended there too.
 - **The level 25 and stats gates set the pace.** In the recorded games every quest item was in hand at about half the game. If 2.0 is to be faster, the gain is in how gold and levels are earned, and perhaps in those gates.
@@ -321,7 +321,7 @@ An independent reviewer read the first draft against the code and the recordings
 
 ## Proposed from the 25 lost games of the 400 (for J. B. to settle)
 
-Tried one by one at the user's word (2026-12-25, "try them all"), each on the games it was meant for and on fresh seeds, where none lost a game. None adds a flag, a counter or a number of its own.
+In the code since 2026-12-25, and on `master`. Tried one by one at the user's word ("try them all"), each on the games it was meant for and on fresh seeds, where none lost a game. None adds a flag, a counter or a number of its own.
 
 - **The whirlpool and a ship.** Aboard with the whirlpool in sight, the ship gets out of its sight before anything else and passes no turn (no rest, no cast; a head wind is gone round). When the wind lets it go no way at all, it passes the turn there as anywhere (user, 2026-12-27). No ship is boarded that the whirlpool is beside, nor any in a calm with it in sight: with no other way the party waits ashore until it can. Its square and those beside it are no way for a ship but as the goal. From the losing moments of six games: taken to Ambrosia 20 times in 48 without it, 2 with it.
 - **On foot, round a shooter's reach.** A party two shots could kill (the line of `shot_proof`) goes round a shooter's reach where there is a way round, and does not hunt it; where there is none it walks on. Aboard it does not go round: a ship can't get away from a ship, and turned about in the fire.

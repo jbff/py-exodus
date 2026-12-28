@@ -1,6 +1,8 @@
 # Autoplay 2.0, stage 6: Ambrosia and the Castle of Death
 
-2026-12-21. The design, with the user's rulings of today in it. Approved by the user on 2026-12-21.
+2026-12-21. The design, with the user's rulings of today in it. Approved by the user on 2026-12-21. Built, and on `master` since 2026-12-26.
+
+**Changed since.** Trips for stats go with 9,000 gold, and only the first, for the cure, with 4,500 (user, 2026-12-27). In the Castle a death does call the party out while it does not know the way to Exodus (user, 2026-12-24), and a monster in the only way on is fought (user, 2026-12-26): the main design, 4.6. The "standard party" here is the one of that day, a Thief, a Fighter, a Cleric and a Wizard, which Autoplay 1.0 keeps; Autoplay 2.0's own is a Thief, a Barbarian, a Thief and a Druid since 2026-12-27.
 
 **(user)** marks a ruling of yours. **(map)** marks something I worked out on the game's maps with a flood fill, without playing. **(odds)** marks arithmetic from the game's formulas, not a played game. **(drift)** marks a simulation of the whirlpool's drift alone on the game's map, with no game played. The rest is my call. `OW` is `py_exodus/screens/overworld.py`.
 
@@ -184,7 +186,7 @@ The standard party: the same 443 points, member by member.
 
 ## 4. The tree
 
-Everything here is data in `quest_tree.json` unless said.
+Everything here is data in the quest tree (`assets/data/quest_tree.toml`) unless said.
 
 **Needs**
 - `win`: met when the game says Exodus has fallen. Today its test is a word only the paper game sets (`from_game.py`, one line).
