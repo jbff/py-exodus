@@ -317,9 +317,10 @@ def test_the_total_is_what_is_carried_and_what_is_bought(p, full):
 
 
 def test_three_things_are_bought_one_after_another(t, c, full):
-    """With the exact price in hand, down to the last coin."""
+    """With the exact price in hand, down to the last coin; food last, as its
+    counter takes the whole purse."""
     fire = t.ways["touch_fire"]
-    t = replace(t, ways={**t.ways, "touch_fire": replace(fire, pack=(*fire.pack, Ask("keys", KEYS)))})
+    t = replace(t, ways={**t.ways, "touch_fire": replace(fire, pack=(Ask("keys", KEYS), *fire.pack))})
     p = Planner(t, c)
     v = grown(marks=("kings", "force", "snake"), torches=0, keys=0, food=(87, 87, 87, 88), gold=DEPTHS_TORCHES * PIECE["torch"] + 51 + KEYS * PIECE["key"])
     # In the guild's town: what it eats on the way to a grocer depends on where it stands.
@@ -329,7 +330,7 @@ def test_three_things_are_bought_one_after_another(t, c, full):
     short = play(Planner(t, c), replace(v, gold=v.gold - 1), full, 1)[1]
     assert short[0] in t.needs["gold"].ways  # one coin less, and gold comes first
     v, taken = play(p, v, full, 3)
-    assert taken == ["buy_torches", "grocer", "buy_keys"] and v.gold == extra  # here nothing was eaten on the way
+    assert taken == ["buy_keys", "buy_torches", "grocer"] and v.gold == extra  # here nothing was eaten on the way
     assert p.now(v, full).way == "touch_fire" and p.errands[-1].out
 
 
@@ -1933,8 +1934,7 @@ def test_an_errand_is_packed_again_when_the_party_has_left_the_place(p, full, lo
 def test_the_planner_says_how_much_food_the_grocer_sells(p, full, gold, dead, amount):
     """The hands spend no gold of their own choosing (the user, 2026-12-19):
     as the errand sets out, its amount is the need's bar, and up to the
-    stock as far as the gold no other errand has reserved goes, the dead's
-    raising kept."""
+    stock as far as the gold goes, the dead's raising kept."""
     p.now(everyone(view(food=(10,) * 4, gold=gold, dead=dead), armed=True, armoured=True), full)
     assert (p.errands[0].way, p.errands[0].amount) == ("grocer", amount)
 
@@ -1948,13 +1948,12 @@ def test_what_earns_a_trips_gold_is_stocked_from_the_gold_in_hand(p, full):
     assert (e.amount, e.out) == (125, True) and 4 * (e.amount - 30) <= v.gold < 4 * (e.amount - 30) + 40
 
 
-def test_a_trip_that_has_its_gold_keeps_it_through_a_food_pack(p, full):
-    """With the trip's gold in hand it stays untouched: no more food is bought than
-    the gold beyond them pays for."""
+def test_food_is_bought_from_the_whole_purse(p, full):
+    """Up to the stock, from the gold saved for a trip too (the user, 2026-12-28)."""
     v = seafarer(gold=AMBROSIA_GOLD + 300, food=(30,) * 4)
     e = p.now(v, full)
     assert (ways(p), e.out, p.errands[0].reserved) == (["ambrosia_stats", "grocer"], True, AMBROSIA_GOLD)
-    assert e.amount < 150 and v.gold - 4 * (e.amount - 30) >= AMBROSIA_GOLD
+    assert e.amount == 800
 
 
 def test_an_emergency_is_served_up_to_its_fill_line(p, full):
