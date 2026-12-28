@@ -803,6 +803,11 @@ class RosterScreen(BaseScreen):
         if not self.party.members:
             self.text_log.add_message("Cannot embark! Form a party with at least 1 member.")
             return
+        if self.party.is_party_dead():
+            # A party of the dead would end the game at its first step and
+            # leave a dead party in use.
+            self.text_log.add_message("Cannot embark! Nobody in the party is alive.")
+            return
 
         # Save roster and party: embark persists before the overworld opens.
         try:
