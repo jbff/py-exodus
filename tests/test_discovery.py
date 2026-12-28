@@ -461,6 +461,25 @@ def test_the_quest_page_groups_facts_by_topic():
     assert ("dim", "? Dig where?", "") in blocks["Exotics and Dawn"]
 
 
+def test_the_jester_is_a_lead_until_he_is_heard():
+    """Nothing in the line says what he knows, so it stands with the leads,
+    and its question closes once he has spoken (user, 2026-12-28)."""
+    from py_exodus.ui import notebook
+
+    nb, asked = discovery.new_notebook(), ("dim", "? What does the jester know?", "")
+    discovery.learn(nb, "SEEK THE JESTER IN CASTLE FIRE!", "MONTOR WEST")
+    assert dict(notebook.quest_blocks(nb)) == {
+        "Leads to Follow": [("fact", "Seek the jester in Castle Fire", "(Montor West)"), asked]
+    }
+    discovery.learn(nb, "WEST-8, SOUTH-35, AND AWAIT DAWN!", "CASTLE")
+    assert asked not in dict(notebook.quest_blocks(nb))["Leads to Follow"]
+
+
+def test_a_line_that_tells_nothing_is_no_clue():
+    """It only announces the writings below it (user, 2026-12-28)."""
+    assert discovery.learn(discovery.new_notebook(), "CLUES TO FOLLOW!", "SNAKE") == []
+
+
 def test_each_new_entry_pops_up_in_turn(am):
     from py_exodus.screens.overworld import OverworldScreen
     from py_exodus.ui import notebook

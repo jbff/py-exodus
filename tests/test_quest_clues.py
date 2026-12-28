@@ -1,5 +1,5 @@
 """The clue table's one home (py_exodus/quest/clues.py, assets/data/clues.json):
-the same table as the old autoplay's, read the same way, and every fact told
+the same table as the old autoplay's but for what is only noted, read the same way, and every fact told
 somewhere in the game."""
 from functools import cache
 
@@ -33,15 +33,18 @@ def every_line_of_the_game() -> tuple[str, ...]:
 
 
 def test_the_clue_table_is_the_old_autoplays():
-    assert clues.NOTES == discovery.FACT_NOTES and list(clues.NOTES) == list(discovery.FACT_NOTES)
-    assert clues.FACTS == tuple(discovery.FACT_NOTES)
-    assert tuple((f, tuple(facts)) for f, facts in clues.CLUES) == discovery.CLUES
+    """But for the clues of the notebook alone, which nothing is done about."""
+    notes = {f: note for f, note in discovery.FACT_NOTES.items() if f not in discovery.NOTED}
+    assert clues.NOTES == notes and list(clues.NOTES) == list(notes)
+    assert clues.FACTS == tuple(notes)
+    acted_on = tuple(c for c in discovery.CLUES if not discovery.NOTED.keys() >= set(c[1]))
+    assert tuple((f, tuple(facts)) for f, facts in clues.CLUES) == acted_on
 
 
 @pytest.mark.parametrize("line", every_line_of_the_game())
 def test_every_line_gives_its_facts(line):
     told = list(dict.fromkeys(f for _, facts in clues.read(line) for f in facts))  # each once, in the table's order
-    assert told == discovery.learn(discovery.new_notebook(), line, "")
+    assert told == [f for f in discovery.learn(discovery.new_notebook(), line, "") if f not in discovery.NOTED]
 
 
 def test_a_line_the_log_broke_is_still_read():

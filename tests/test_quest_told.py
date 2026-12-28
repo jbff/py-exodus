@@ -56,7 +56,7 @@ def told() -> set[str]:
 
 def test_every_fact_is_told_somewhere():
     """A fact no one tells would end the game."""
-    assert told() == set(discovery.FACT_NOTES)
+    assert told() == set(clues.FACTS)
 
 
 def test_every_fact_a_way_asks_for_can_be_heard():

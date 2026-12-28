@@ -117,12 +117,15 @@ def draw_toast(surface: pygame.Surface, screen: Any, now_ms: int | None = None) 
 #: The quest page's topics, each with the facts it gathers (user 2026-12-14:
 #: "what do I know about exotics? marks?" at a glance).
 TOPICS: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("Exodus and the Snake", ("snake", "invoke", "mark_snake", "pray", "circle", "evocare")),
-    ("Marks", ("mark_kings", "marks_dungeons", "mark_names", "devil_guard", "fire_dungeon")),
-    ("Exotics and Dawn", ("exotics", "exotics_dawn", "dig", "dig_isles", "dawn", "dawn_where")),
-    ("Ambrosia and the Cards", ("ambrosia", "whirlpool", "shrines", "search", "card_names", "insert", "card_order")),
+    ("Exodus and the Snake", ("snake", "invoke", "mark_snake", "pray", "circle", "evocare", "four_as_one")),
+    ("Marks", ("mark_kings", "marks_dungeons", "mark_names", "devil_guard", "fire_dungeon", "fire_chamber", "marks_useful")),
+    ("Exotics and Dawn", ("exotics", "exotics_dawn", "dig", "dig_isles", "dawn", "dawn_where", "dawn_brief")),
+    ("Ambrosia and the Cards", ("ambrosia", "whirlpool", "shrines", "search", "card_names", "insert", "card_order", "cards_useful")),
     ("Time", ("time_lord", "time_dungeon")),
     ("Getting About", ("moongates", "bribe")),
+    ("Dungeons", ("dungeons_aid", "fountains", "dont_drink")),
+    # What is told without a word of what it is about (user, 2026-12-28).
+    ("Leads to Follow", ("jester", "montors", "to_learn", "seek_find", "round_back")),
 )
 OTHER_TOPIC = "Other"
 #: discovery.open_questions' wording -> its topic.
@@ -132,6 +135,7 @@ QUESTION_TOPIC = {
     "what order?": "Ambrosia and the Cards",
     "what invocation?": "Exodus and the Snake",
     "how past the snake?": "Exodus and the Snake",
+    "what does the jester know?": "Leads to Follow",
 }
 PAGES = ("Quest", "Places", "Dungeons", "Log")
 

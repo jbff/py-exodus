@@ -5,7 +5,7 @@ import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID, AssetManager
 from py_exodus.autoplay import discovery, services
-from py_exodus.quest import fill, tree
+from py_exodus.quest import clues, fill, tree
 from py_exodus.quest.book import OPEN_KINDS, SPOT_KINDS, Book
 from py_exodus.quest.view import Spot
 from py_exodus.world.grounds import WHIRLPOOL_LOOP
@@ -56,7 +56,7 @@ def test_spots_keep_the_order_they_were_added_in():
 
 def test_the_walkthrough_knows_everything(full):
     b = full
-    assert b.knows(*discovery.FACT_NOTES)
+    assert b.knows(*clues.FACTS)
     assert {s.map_id for s in b.spots("healer")} == set(services.HEALERS) - {discovery.DAWN_MAP}
     assert {s.map_id for s in b.spots("grocer")} == set(services.GROCERS) - {discovery.DAWN_MAP}
     assert {s.map_id for s in b.spots("rod:snake")} == {19}

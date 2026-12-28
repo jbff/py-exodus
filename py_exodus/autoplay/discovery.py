@@ -45,6 +45,25 @@ if TYPE_CHECKING:
 
 # --- facts -----------------------------------------------------------------
 
+#: The facts for the notebook alone (user, 2026-12-28: "audit for all other
+#: clues that aren't treated as such"): no autoplay acts on them, and Autoplay
+#: 2.0's table (assets/data/clues.json) leaves them out.
+NOTED: dict[str, str] = {
+    "jester": "seek the jester in Castle Fire",
+    "four_as_one": "Exodus is four as one",
+    "marks_useful": "marks are useful",
+    "fire_chamber": "a chamber of fire, eight levels down",
+    "dawn_brief": "Dawn lasts but a brief moment",
+    "cards_useful": "cards are useful",
+    "fountains": "fountains, fair and foul, in dungeons",
+    "dont_drink": "a writing warns: don't drink",
+    "dungeons_aid": "the dungeons aid the search",
+    "montors": "the Montors give guidance",
+    "to_learn": "marks, cards and hidden shrines to learn of",
+    "seek_find": "search, and ye shall find",
+    "round_back": "look round back",
+}
+
 #: Fact -> the notebook's short note for it (and the pop-up).
 FACT_NOTES: dict[str, str] = {
     "mark_kings": "past level 5, the Mark of Kings",
@@ -75,6 +94,7 @@ FACT_NOTES: dict[str, str] = {
     "time_dungeon": "the Dungeon of Time",
     "card_order": "love, sol, moons, death",
     "dawn_where": "Dawn lies west 8, south 35 of the castle",
+    **NOTED,
 }
 
 #: (fragment of a line as shown, facts it carries). Matched upper-case with
@@ -136,6 +156,20 @@ CLUES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("THERE SEEK OUT THE LORD OF TIME", ("time_lord",)),
     ("TIME AWAITS", ("time_dungeon",)),
     ("WAY IS LOVE, SOL, MOONS & DEATH", ("card_order",)),
+    # for the notebook alone (NOTED)
+    ("SEEK THE JESTER IN CASTLE FIRE", ("jester",)),
+    ("EXODUS IS FOUR AS ONE", ("four_as_one",)),
+    ("'MARKS' ARE USEFUL", ("marks_useful",)),
+    ("CHAMBER OF FIRE", ("fire_chamber",)),
+    ("DAWN LASTS BUT A BRIEF MOMENT", ("dawn_brief",)),
+    ("'CARDS' ARE USEFUL", ("cards_useful",)),
+    ("FOUNTAINS FAIR & FOUNTAINS FOUL", ("fountains",)),
+    ("DON'T DRINK!", ("dont_drink",)),
+    ("TO DUNGEONS THOU MUST FARE", ("dungeons_aid",)),
+    ("UNTO THE MONTORS THOU MUST GO", ("montors",)),
+    ("LEARN OF MARKS & PLAYING CARDS", ("to_learn",)),
+    ("SEARCH, AND YE SHALL FIND", ("seek_find",)),
+    ("ROUND BACK!", ("round_back",)),
 )
 
 _WS = re.compile(r"\s+")
@@ -950,6 +984,8 @@ def open_questions(nb: dict) -> list[str]:
         out.append("how past the snake?")
     if has(nb, "dawn") and not place_known(nb, DAWN_MAP):
         out.append("where is Dawn?")
+    if has(nb, "jester") and not has(nb, "dawn_where"):
+        out.append("what does the jester know?")
     return out
 
 
