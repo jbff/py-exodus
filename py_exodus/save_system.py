@@ -116,7 +116,16 @@ def sync_roster(party: Any, path: str | Path | None = None) -> None:
     if not members:
         return
     p = Path(path)
-    roster = SaveSystem.load_roster(p) if p.exists() else []
+    try:
+        roster = SaveSystem.load_roster(p) if p.exists() else []
+    except Exception:
+        # A roster that cannot be read is left as it is (the roster screen
+        # sets it aside and says so): the party's own save, written just
+        # before, did not fail, and Q must not say it did.
+        from py_exodus.errors import report
+
+        report(f"the roster {p} could not be read; it is left as it is:")
+        return
     for char in members:
         idx = next(
             (i for i, r in enumerate(roster) if getattr(r, "roster_slot", 0) == char.roster_slot),
