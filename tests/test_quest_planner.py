@@ -3313,3 +3313,39 @@ def test_a_raid_goes_where_the_chests_known_pay_its_gold_soonest(t, c, full):
     e = Planner(t, c).now(poor, full)
     assert e.need == "gold" and e.spot == far and e.way in ("raid", "raid_short")
     assert e.steps == c.travel(poor.at, far) + 900 + 80 * c.do("open_hand", 12)
+
+
+def raiding(p, level=8):
+    """A poisoned party with nobody to cure it and too little gold for a
+    healer, on a raid for that gold, as it stands on a chest below ground."""
+    v, book = poisoned(grown(level=level, gold=0, at=Spot(0, 56, 6))), no_fountains()
+    e = p.now(v, book)
+    assert (e.way, p.errands[0].emergency) == ("raid_short", "poisoned")
+    return replace(v, at=Spot(FIRE, 5, 5, 0)), e, book
+
+
+def test_a_raid_opens_its_chests_whatever_it_is_for(p):
+    """Discovery 3475 and three like it (2026-12-28): the chest in sight is a
+    lower emergency than the poison, and a poisoned party walked over the
+    chests it raided for, 30 visits long."""
+    v, raid, book = raiding(p)
+    assert p.now(v, book) is raid
+    chest = replace(v, signals=frozenset({"chest"}))
+    e = p.now(replace(chest, tolls=trap(chest)), book)
+    assert (e.way, e.need, p.errands[-2]) == ("open_by_hand", "opened", raid)
+    p.over("done", v, book, 2)
+    assert p.now(v, book) is raid  # and it goes on with the same visit
+
+
+def test_but_none_whose_trap_may_cost_more_than_its_gold(p):
+    v, raid, book = raiding(p)
+    chest = replace(v, signals=frozenset({"chest"}), members=tuple(replace(m, hp=40) for m in v.members))
+    assert p.now(replace(chest, tolls=trap(chest)), book).way != "open_by_hand"
+
+
+def test_a_chest_it_could_not_open_is_passed_by(p):
+    v, raid, book = raiding(p)
+    chest = replace(v, signals=frozenset({"chest"}))
+    assert p.now(chest, book).way == "open_by_hand"
+    p.over("failed", chest, book, 1)
+    assert p.now(chest, book) is raid

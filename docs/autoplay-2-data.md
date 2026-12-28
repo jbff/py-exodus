@@ -213,6 +213,7 @@ yields = ["food", "rations"]
 | `gain_steps` | How many turns a visit to Lord British may cost for each percent of maximum HP the waiting levels would add |
 | `prey` | The gold that reaching a monster is worth, weighed against its shots on the way |
 | `shares` | What it shares out among the members |
+| `takes` | The need it meets again and again as it goes, whatever it is for: a raid opens the chests it comes to |
 | `ends_in_rest` | It may end in a rest, so it packs food for one |
 
 #### Jobs

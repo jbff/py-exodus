@@ -107,6 +107,8 @@ class Way:
     needs: tuple[Ask, ...] = ()  # earned gates, in order
     pack: tuple[Ask, ...] = ()  # checked once, at the door
     yields: tuple[str, ...] = ()  # need ids
+    #: The need it meets again and again as it goes, whatever it is for: a raid opens the chests it comes to.
+    takes: str | None = None
     near: int | None = None  # steps; farther than this, the way is closed
     #: The steps each percent of max HP that the levels due would add is worth
     #: walking (View.hp_gain): farther than they come to, the way is closed.

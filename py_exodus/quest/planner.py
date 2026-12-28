@@ -113,7 +113,7 @@ class Planner:
 
         The loop must end. A pass that chooses sends out an errand, which is
         returned unless a higher emergency puts its own on top, of which there
-        are only so many, or it had waited and is over its budget already
+        are only so many, or it takes what is here, each once, or it had waited and is over its budget already
         (ticks between two errands go to the one that waits). An errand is put
         back at its door once for each time it was interrupted. Every other
         pass takes an errand or an emergency off the stack and puts none on."""
@@ -134,7 +134,8 @@ class Planner:
                 self.errands[-1] = replace(errand, out=False, inside=None)
             elif errand.out:
                 errand.inside = None
-                return errand
+                if not self._takes(errand):
+                    return errand
             else:
                 self._go_on()
 
@@ -214,6 +215,19 @@ class Planner:
                 self._send(self._ask_of(emergency), plan)
                 return True
         return False
+
+    def _takes(self, errand: Errand) -> bool:
+        """Something its way takes as it goes is here: the errand for that is
+        on top. Unlike an emergency's, it is part of the errand, whatever
+        that is for."""
+        takes = self.tree.ways[errand.way].takes
+        if takes is None or not self._unmet(ask := Ask(takes)):
+            return False
+        plan = self._choose(ask, NO_PATH, self._purse(), self._served[-1][0] if self._served else None)
+        if plan:
+            errand.inside = self._view.at.map_id
+            self._send(ask, plan)
+        return plan is not None
 
     def _begin(self) -> None:
         """Nothing is being done, for the emergency served or for the quest: choose afresh."""

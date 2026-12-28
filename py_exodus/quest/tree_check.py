@@ -101,6 +101,7 @@ def _check_way(tree: Tree, way: Way) -> None:
     _known(way.id, "spot kind", (way.where or {}).values(), SPOT_KINDS)
     _known(way.id, "fact", way.knows, FACTS)
     _known(way.id, "need", way.yields, tree.needs)
+    _known(way.id, "need", [way.takes] if way.takes else [], tree.needs)
     _check_asks(tree, way.id, way.needs + way.pack)
     if any(a.outing == LINE for a in way.pack) and way.spot not in LINE_SELLERS:
         raise ValueError(f"{way.id}: only a pub or an oracle sells a line")

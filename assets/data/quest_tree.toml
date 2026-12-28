@@ -866,6 +866,7 @@ label = "Raiding a dungeon"
 does = "raid"
 cost = "raid"
 spot = "dungeon"
+takes = "opened"
 needs = ["level at least depths_level for the living"]
 pack = ["alive", "torches", "hp at least fit for the living", "full_mp at least full", "food"]
 yields = ["gold", "experience"]
@@ -875,6 +876,7 @@ label = "Raiding the top of a dungeon"
 does = "raid"
 cost = "raid_short"
 spot = "dungeon"
+takes = "opened"
 depth = "top_levels"
 needs = ["level at least mark_level for all but one"]
 pack = [
@@ -920,7 +922,7 @@ yields = ["gold"]
 # ================================================================================================
 
 [needs.opened]
-label = "the chest in sight opened"
+label = "to open the chest in sight"
 short = "Chest"
 sort = "earned"
 test = "opened"
