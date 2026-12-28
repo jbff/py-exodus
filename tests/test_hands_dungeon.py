@@ -550,17 +550,17 @@ def test_with_no_gem_the_visit_goes_on(play, assets):
 
 def test_the_fittest_over_sixty_percent_tastes(play, assets):
     """One step from a poisoning fountain of Perinian's, its kind not known.
-    The poisoned member 1 has the most HP, but a poisoned taster is told
-    nothing by such a fountain: member 2, the fittest of the rest, over 60
-    percent, tastes it, once; the Levels learn what it is."""
+    Member 1 has the most HP, over 60 percent, and tastes it, once; the
+    Levels learn what it is. Poisoned already, member 1 is told all the
+    same (user, 2026-12-28), and nobody else is poisoned."""
     chart = seen_chart(assets)
     beside(play, DungeonTile.FOUNTAIN_POISON, PERINIAN, level=0)
     health(play, (150, 120, 95, 110))
     play.party.members[0].status = Status.POISONED
     end, keys = run(play, given(chart, explore(chart)), quiet(play), upto=8)
     assert chart.levels.tile(PERINIAN, 0, 12, 8) == DungeonTile.FOUNTAIN_POISON
-    assert keys.count("space") == 1 and keys[keys.index("space") + 1] == "2"
-    assert [m.status for m in play.party.members][1:] == [Status.POISONED, Status.GOOD, Status.GOOD]
+    assert keys.count("space") == 1 and keys[keys.index("space") + 1] == "1"
+    assert [m.status for m in play.party.members] == [Status.POISONED, Status.GOOD, Status.GOOD, Status.GOOD]
 
 
 def test_nobody_tastes_under_sixty_percent(play, assets):

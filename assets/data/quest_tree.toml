@@ -159,8 +159,8 @@ fountain_near = 84
 # The food an equal share must bring the hungriest, for the food to be uneven.
 share_gain = 10
 
-# Percent of their most HP: over it, the fittest member who is not poisoned tastes a fountain of
-# an unknown kind. Nobody under it does (docs/analysis/hands-what-was-forgotten.md).
+# Percent of their most HP: over it, the fittest member tastes a fountain of an unknown kind,
+# poisoned or not. Nobody under it does (docs/analysis/hands-what-was-forgotten.md).
 taster_pct = 60
 
 # Squares across each part of Sosaria that is looked over as one: a region of the Book, "unseen"

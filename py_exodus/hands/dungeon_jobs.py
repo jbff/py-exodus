@@ -141,9 +141,9 @@ def explore_dungeon(order: Order, sight: Sight, chart: Chart) -> Next:
 
 def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     """On a level whose plan is not known, a member who holds a gem peers.
-    On a fountain of no known kind the fittest member who is not poisoned
-    (a poisoned one is told nothing by a poisoning fountain) tastes it, if
-    over the order's ``taster`` percent of their most HP. On a rod one member
+    On a fountain of no known kind the fittest member tastes it, if
+    over the order's ``taster`` percent of their most HP: a poisoned one is
+    told what it is as well as any. On a rod one member
     touches it whom it would not kill and who lacks a Mark it can be
     (``_rod_tells``): of those, the one with the fewest Marks, whom any Mark
     tells most, and of them the one with the most HP. Asked again after each
@@ -153,8 +153,7 @@ def _learn(order: Order, sight: Sight, chart: Chart) -> Do | None:
     levels, at = chart.levels, (sight.map_id, sight.level, sight.x, sight.y)
     tile, square = levels.tile(*at), f"{sight.x},{sight.y},{sight.level}"
     living = sight.living
-    fit = [i for i, m in living.items() if m.status == "good"]
-    taster = max(fit, key=lambda i: living[i].hp, default=None)
+    taster = max(living, key=lambda i: living[i].hp, default=None)
     able = [i for i, m in living.items() if m.hp > ROD_HURT and _rod_tells(levels, at, [m])]
     toucher = min(able, key=lambda i: (len(living[i].marks), -living[i].hp), default=None)
     parts: list[Next] = []

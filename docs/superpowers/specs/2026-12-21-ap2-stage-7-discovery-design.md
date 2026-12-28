@@ -351,7 +351,7 @@ in by the Time Lord's order, the first at the westmost panel (section 3).
 each level of the visit whose plan the Levels do not know (`levels.plan_known`), bought
 at a guild before setting out. On each such level a member peers first. The count is
 read from the Levels and the tree's `top_levels`; no new number. An unknown fountain is
-tasted by the fittest member over 60 percent
+tasted by the fittest member over 60 percent, poisoned or not (2026-12-28)
 (`docs/analysis/hands-what-was-forgotten.md:385`); an unknown rod is touched by one
 member whom it would not kill. The Mark it gives opens the tree's own way to that rod
 for the others. The depths wait for the Mark of Kings, as ruled.
