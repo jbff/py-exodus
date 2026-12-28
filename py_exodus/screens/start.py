@@ -246,8 +246,9 @@ class StartScreen(BaseScreen):
         """Raise ValueError for a save the game cannot play: a member's
         number that is no number, or a Sosaria block the surface
         cannot rebuild (a whirlpool without its four numbers, a monster
-        without a place or of a kind the game does not have, as saves from
-        before 1.0 hold). A block that is no dict counts as none."""
+        without a place). A monster of a kind the game does not have, as
+        saves from before 1.0 hold, is left out on load. A block that is no
+        dict counts as none."""
         def whole(v: Any) -> bool:
             return isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -272,7 +273,7 @@ class StartScreen(BaseScreen):
             if not (whole(mon.get("x", 0)) and whole(mon.get("y", 0)) and whole(mon.get("hp", 0) or 0)):
                 raise ValueError("a monster's numbers are not numbers")
             if asset_mgr is not None and asset_mgr.get_creature(tile) is None:
-                raise ValueError(f"no such monster: {tile}")
+                continue  # a kind the game no longer has: skipped on load
 
     @classmethod
     def saved_journey(cls, asset_mgr: Any = None) -> tuple[Party | None, dict[str, Any] | None, bool]:

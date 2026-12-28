@@ -2474,6 +2474,8 @@ class OverworldScreen(BaseScreen):
             tile_name = str(m.get("tile_name", "")).lower()
             if not tile_name:
                 continue
+            if self.asset_mgr is not None and self.asset_mgr.get_creature(tile_name) is None:
+                continue  # a kind the game no longer has (an old save)
             creature = {
                 "name": str(m.get("name", "")),
                 "tile_name": tile_name,
