@@ -10,7 +10,7 @@ from py_exodus.hands.jobs import JOBS
 from py_exodus.quest import costs
 from py_exodus.quest.book import SPOT_KINDS
 from py_exodus.quest.clues import FACTS
-from py_exodus.quest.tree import LAST_RESORT, LINE, LINES, SORTS, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import LAST_RESORT, LINE, LINES, SORTS, UNMAPPED, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import SIGNALS, TOLLS, Test, check
 
 
@@ -114,8 +114,8 @@ def _check_way(tree: Tree, way: Way) -> None:
         raise ValueError(f"{way.id}: 'gain_steps' is a whole number")
     if way.depth is not None and (type(way.depth) is not int or way.depth < 1):
         raise ValueError(f"{way.id}: 'depth' is a whole number of levels")
-    if way.stock is not None and (way.buys is None or type(way.stock) is not int):
-        raise ValueError(f"{way.id}: 'stock' is a whole number, for what is bought by the piece")
+    if way.stock is not None and (way.buys is None or type(way.stock) is not int and way.stock != UNMAPPED):
+        raise ValueError(f"{way.id}: 'stock' is a whole number or {UNMAPPED!r}, for what is bought by the piece")
     if type(way.stakes) is not int or way.stakes < 0:
         raise ValueError(f"{way.id}: 'stakes' is a whole number of gold")
     if type(way.prey) is not int or (way.prey > 0) != (way.does == "hunt"):

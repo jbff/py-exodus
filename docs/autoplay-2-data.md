@@ -199,7 +199,7 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `buys` | The thing bought, priced from the shops. It goes with a bare `"gold"` in `pack`, which is then the price of what is short. |
-| `stock` | With gold to spare, buy on up to this much |
+| `stock` | With gold to spare, buy on up to this much. For the gems it is `"unmapped"`: as many as the dungeon visit takes that wants the most of them |
 | `each` | The fee is paid for each member who needs it |
 | `up_to` | How far it helps. Past this amount it does not meet the need. |
 | `brings` | What one outing brings, where the game itself says so. It replaces the cost table's figure. |

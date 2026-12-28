@@ -3260,6 +3260,21 @@ def test_a_party_at_a_guild_tops_up_its_powders_with_gold_to_spare(p, c, full, s
     assert saved(p).errands[-1] == e
 
 
+@pytest.mark.parametrize("level, marks, wanted", [(2, (), 0), (6, (), 3), (DEPTHS_LEVEL, ("kings",), 5)])
+def test_the_gems_stocked_are_those_of_the_visit_that_wants_the_most(p, level, marks, wanted):
+    """The user, 2026-12-28. Of the visits the party is ready for: at level 2
+    it is for none, at 6 for the top of a dungeon, with the Mark for the depths."""
+    book, door = discovery_book(), Spot(0, 58, 30)
+    book.add("unexplored", door)
+    book.add("undelved", door)
+    p._look(grown(level, marks, unmapped=lambda spot, depth: (spot == door) * (3 if depth else 5)), book)
+    assert p._stock(p.tree.ways["buy_gems"]) == wanted
+
+
+def test_no_gems_are_stocked_where_every_plan_is_known(p, full):
+    assert "gems" not in dict(at_the_guild(p, full, 3000, powders=2).also)
+
+
 def test_powders_are_not_paid_from_another_errands_gold(p, c, full):
     """A trip to Ambrosia that is chosen keeps its gold; what is beyond it is to spare."""
     bill, trip = p.tree.needs["gems"].test.at_least * c.price("gem"), [("ambrosia_stats", "stats", AMBROSIA_GOLD)]

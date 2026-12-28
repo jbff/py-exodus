@@ -21,7 +21,7 @@ from py_exodus.entities.upkeep import FOOD, LINE_SELLERS, bill, chest_gold_hand,
 from py_exodus.lots import Lots
 from py_exodus.quest.book import GROUND, TOLD, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
-from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
+from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, UNMAPPED, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import (
     AMBROSIA, Spot, View, at_stake, bar_reached, heads, kept, measure, rest_turns, shared_out, shortfall, unmet, worth,
 )  # fmt: skip
@@ -606,8 +606,16 @@ class Planner:
         """The bar it buys up to as it sets out: what its plan pays for, and on up to its stock with gold to spare."""
         test, used = self.tree.test_of(ask), self._used(way, spot)
         bar = bar_reached(self._view, test, 0, test.at_least, pieces_for(way.buys, paid) - used)
-        top = max(bar, way.stock or 0) if bar == test.at_least else bar
+        top = max(bar, self._stock(way)) if bar == test.at_least else bar
         return bar_reached(self._view, test, bar, top, pieces_for(way.buys, self._spare(gold)) - used)
+
+    def _stock(self, way: Way) -> int:
+        """How many of what it sells the party keeps. Of the gems: as many as
+        the visit takes that wants the most, of those the party is ready for."""
+        if way.stock != UNMAPPED:
+            return way.stock or 0
+        visits = [w for w in self.tree.ways.values() if any(a.outing == UNMAPPED for a in w.pack) and not any(map(self._unmet, w.needs))]
+        return max((self._view.unmapped(s, w.depth) for w in visits for s in self._book.spots(w.spot)), default=0)
 
     def _beside(self, way: Way, gold: int) -> list[list]:
         """What else the shop sells to stock, each with the bar it buys up to
@@ -617,7 +625,7 @@ class Planner:
         for other in self.tree.ways.values() if way.spot and not self._served else ():
             if other.stock and other.spot == way.spot and other is not way:
                 test = self.tree.test_of(Ask(other.yields[0]))
-                test = replace(test, at_least=bar_reached(self._view, test, 0, other.stock, pieces_for(other.buys, max(0, gold))))
+                test = replace(test, at_least=bar_reached(self._view, test, 0, self._stock(other), pieces_for(other.buys, max(0, gold))))
                 if short := shortfall(self._view, test):
                     also.append([other.yields[0], test.at_least])
                     gold -= bill(other.buys, short, 0)

@@ -284,7 +284,7 @@ def test_what_is_bought_to_stock(t):
     """Food, more than ends starving; torches for one raid and the next; and,
     the user's word (2026-12-23), 2 powders: for a party that is there with
     gold to spare."""
-    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 800, "powder": 2, "torch": 30} and t.ways["grocer"].stock > t.fed
+    assert {w.buys: w.stock for w in t.ways.values() if w.stock} == {"food": 800, "powder": 2, "torch": 30, "gem": tree.UNMAPPED} and t.ways["grocer"].stock > t.fed
 
 
 def test_the_bars_the_game_has_are_read_from_it(t):
@@ -791,8 +791,8 @@ def test_only_what_is_learned_may_leave_out_its_test(slip, t):
 
 
 def test_a_guild_sells_powders_to_stock_before_torches(t):
-    """The planner spends the gold to spare in the order the ways stand in."""
-    assert [w.id for w in t.ways.values() if w.stock and w.spot == "guild"] == ["buy_powders", "buy_torches"]
+    """The planner spends the gold to spare in the order the ways stand in; gems last."""
+    assert [w.id for w in t.ways.values() if w.stock and w.spot == "guild"] == ["buy_powders", "buy_torches", "buy_gems"]
 
 
 @pytest.mark.parametrize("said, ask", [

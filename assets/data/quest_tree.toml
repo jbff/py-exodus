@@ -1446,7 +1446,7 @@ yields = ["ashore"]
 # Supplies
 # ================================================================================================
 # A party in a guild with gold to spare stocks up on everything that has a "stock", in the order
-# the ways stand in this file: powders before torches.
+# the ways stand in this file: powders before torches, torches before gems.
 
 [needs.time_stops]
 label = "to be able to stop time"
@@ -1506,6 +1506,7 @@ cost = "town"
 spot = "guild"
 pack = ["gold"]
 buys = "gem"
+stock = "unmapped"  # what the visit takes that wants the most of them: none where every plan is known
 yields = ["gems"]
 
 [needs.keys]
