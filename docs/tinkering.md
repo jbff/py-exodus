@@ -44,7 +44,6 @@ There are two autoplays, and most tools work with only one of them:
 | Read one game | A batch's game: open its file. A game you recorded: `examples/read_trace.py` | `examples/read_trace.py` |
 | Step into a game | `scripts/ap2_moment.py` | `python -m py_exodus.autoplay.moment` |
 | Film a game | `examples/film_game.py` | `examples/film_game.py --autoplay 1.0` |
-| Play without the game, on paper | `scripts/quest_paper.py` | None |
 | Watch the ambush | `examples/ambush.py` | `examples/ambush.py 1.0` |
 
 **The two kinds of batch don't mix.** They write different files, and the summary and reading tools for Autoplay 1.0's can't read Autoplay 2.0's. They also count differently: Autoplay 1.0's batches in *steps* (keys, waits and the rounds of a fight), Autoplay 2.0's in the game's *turns*. To set the two autoplays side by side, play both with `ap2_batch.py`, the old one with `--ap1`: then both are counted in turns.
@@ -462,7 +461,6 @@ The second column says which autoplay a script plays, measures or reads: 2.0, 1.
 | Script | Autoplay | What it does | Needs |
 |---|---|---|---|
 | `autoplay_atlas.py` | 1.0's batches; recorded games of both | Summarizes a folder of traces | |
-| `quest_paper.py` | 2.0 | Plays Autoplay 2.0 on paper, where no key is pressed: one game, or the totals of many | |
 | `watch_hands.py` | 2.0 | Watches Autoplay 2.0's hands press the keys in the real game: a party walks to Lord British and is raised. `--day` sends it shopping and to the healer instead, `--door` to a grocer behind a locked door. `--seeds 0-99 --headless` plays many | |
 | `watch_dungeon.py` | 2.0 | The dungeon day: the 24 trials of the hands below ground (lighting a torch, the rod of Kings, fountains, a raid, chests, traps, gremlins, strange winds, a gem, exploring, leaving), each from a party walked to its start, and the last with fights thrown in. `--trial 4` shows one in the window, `--headless` plays the day and says which ended as written; `--raids 0-29` measures a short raid for the cost table instead | |
 | `dungeon_trials.py` | 2.0 | Not run on its own: the trials of `watch_dungeon.py` | |
@@ -814,7 +812,7 @@ The default music is the OGG files in `assets/sound/`, named for where they play
 | `py_exodus/screens/` | Each screen: the surface, towns, dungeons, fights, the menus |
 | `py_exodus/world/` | Maps, line of sight, what each tile does |
 | `py_exodus/combat/` | Fights and Auto-Combat |
-| `py_exodus/quest/` | Autoplay 2.0's planner: the quest tree, the costs, what the party knows, and the game on paper |
+| `py_exodus/quest/` | Autoplay 2.0's planner: the quest tree, the costs and what the party knows |
 | `py_exodus/hands/` | Autoplay 2.0's hands: they look at the game and press the keys |
 | `py_exodus/player/` | What joins the two: each errand of the planner's becomes an order for the hands |
 | `py_exodus/ap2_controller.py` | Autoplay 2.0 in the game's window: `F9`, `F8`, the speed keys and the panel |
