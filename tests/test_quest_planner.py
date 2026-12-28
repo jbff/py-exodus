@@ -3139,16 +3139,32 @@ def test_nobody_rests_for_a_heal_with_the_poison_on(t, c, hp):
     assert e.way in ("hunt", "hunt_hurt"), (e.way, e.need, e.emergency)
 
 
-@pytest.mark.parametrize("level", (12, 25))
-def test_a_healer_short_of_the_cure_rests_for_it_poisoned(t, c, level):
-    """The cure's magic is rested for with the poison on: a rest for magic
-    needs nobody cured first (only a rest to heal does), so it is not
-    priced as the healer's visit and a rest after it (seeds 0 and 1,
-    2026-12-21: the healer was paid with a Cleric of 99 MP at 5)."""
+def short_of_the_cure(level, hp=100, mp=5):
+    """Out of doors, one of four poisoned, at ``hp`` percent; who can cure holds ``mp``."""
     v = view(levels=(level,) * 4, dead=(), gold=3000, at=Spot(0, 40, 30))
     v = everyone(v, max_hp=max_hp_at(level), hp=max_hp_at(level), food=400, armed=True, armoured=True, max_mp=99)
-    v = replace(v, members=(replace(v.members[0], mp=5, can_heal=True, can_cure=True), *v.members[1:]))
-    e = Planner(t, c).now(poisoned(v), no_fountains())
+    sick = replace(v.members[0], hp=max_hp_at(level) * hp // 100, poisoned=True)
+    return replace(v, members=(sick, *v.members[1:3], replace(v.members[3], mp=mp, can_heal=True, can_cure=True)))
+
+
+@pytest.mark.parametrize("level", (12, 25))
+def test_the_cure_is_cast_when_the_magic_is_there_and_not_rested_for(t, c, level):
+    """The user, 2026-12-28: the party goes on, poisoned, while the magic for
+    the cure comes back on the way; once it is in hand the cure comes first."""
+    p = Planner(t, c)
+    e = p.now(short_of_the_cure(level), no_fountains())
+    assert e.emergency is None and "rest_to_cure" not in ways(p), e
+    e = p.now(short_of_the_cure(level, mp=Spell.ALCORT.cost), no_fountains())
+    assert (e.way, e.emergency) == ("cast_cure", "poisoned")
+
+
+@pytest.mark.parametrize("level", (12, 25))
+def test_who_would_not_live_till_the_magic_is_back_is_seen_to_first(t, c, level):
+    """The poison would bring them near death before that: the cure's magic
+    is rested for with the poison on, as a rest for magic needs nobody cured
+    first (only a rest to heal does), so it is not priced as the healer's
+    visit and a rest after it (seeds 0 and 1, 2026-12-21)."""
+    e = Planner(t, c).now(short_of_the_cure(level, hp=t.near_death), no_fountains())
     assert (e.way, e.need) == ("rest_to_cure", "cure_mp")
 
 

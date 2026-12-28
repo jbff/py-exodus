@@ -274,10 +274,19 @@ def _in_town(view: View) -> bool:
     return view.at.map_id not in (SOSARIA, AMBROSIA, CASTLE, *DUNGEONS)
 
 
-def _poison_waits(view: View) -> bool:
-    """In a dungeon, and somebody living has a pool deep enough for the cure
-    (ALCORT): whoever is poisoned can be cured by it on the way out."""
-    return view.at.map_id in DUNGEONS and any(m.alive and m.can_cure for m in view.members)
+def _poison_waits(view: View, near_death: int) -> bool:
+    """Somebody living has a pool deep enough for the cure (ALCORT), and it
+    is cast later: in a dungeon, on the way out; elsewhere, once the magic
+    for it has come back on the way (it is not rested for, the user,
+    2026-12-28), if by then the poison has brought nobody ``near_death``."""
+    casters = [m for m in view.members if m.alive and m.can_cure]
+    if not casters or view.at.map_id in HOLDS:
+        return False
+    if view.at.map_id in DUNGEONS:
+        return True
+    turns = min(math.ceil((Spell.ALCORT.cost - m.mp) / m.mp_a_turn) for m in casters)
+    poisoned = [m for m in view.members if m.alive and m.poisoned]
+    return turns > 0 and all(_pct(m.hp - POISON_HURT * turns, m.max_hp) >= near_death for m in poisoned)
 
 
 # Party measures: (view, at_least) -> units.
@@ -309,8 +318,8 @@ _PARTY: dict[str, Callable[[View, int], int]] = {
     "dungeon_open": lambda v, n: int(v.at.map_id in DUNGEONS or all(m.alive for m in v.members)),
     "in_town": lambda v, n: int(_in_town(v)),
     "held_in": lambda v, n: int(v.at.map_id in HOLDS),
-    "poison_waits": lambda v, n: int(_poison_waits(v)),
-    "free_to_cure": lambda v, n: int(v.at.map_id not in HOLDS and not _poison_waits(v)),
+    "poison_waits": lambda v, n: n * _poison_waits(v, n),  # the bar is near death
+    "free_to_cure": lambda v, n: n * (v.at.map_id not in HOLDS and not _poison_waits(v, n)),
     "free_to_go": lambda v, n: int(v.at.map_id not in HOLDS),
     # Who knows the way to Exodus goes on: one living member can win (the user, 2026-12-24).
     "free_to_raise": lambda v, n: int(v.at.map_id not in HOLDS or v.at.map_id == CASTLE and "castle_plan" not in v.done),

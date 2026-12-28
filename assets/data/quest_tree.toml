@@ -85,7 +85,8 @@
 #     dungeon_open                   nobody is dead, or it is in a dungeon already
 #     held_in, free_to_go            it is in Dawn or the Castle of Death; it is in neither
 #     free_to_raise                  free_to_go, or in the Castle of Death without its plan
-#     poison_waits                   it is in a dungeon, with somebody who can cast the cure
+#     poison_waits                   somebody can cast the cure, and it is in a dungeon, or the
+#                                    magic comes back before the poison brings anyone under AMOUNT
 #     free_to_cure                   free_to_go, and not poison_waits
 #     fed_for_gate                   it has food for a moongate, and for the way home after it
 #     done:NEED                      that need of this file, such as done:win, is over with
@@ -1234,15 +1235,15 @@ pack = ["out_of_reach"]
 yields = ["lasting"]
 
 [needs.poison_waits]
-label = "a party in a dungeon that can cast the cure on the way out"
+label = "a party that can cast the cure later, and lives till then"
 sort = "earned"
-test = "poison_waits"
+test = "poison_waits at least near_death"
 ways = []
 
 [needs.free_to_cure]
 label = "a party free to walk off, and with no better time to cure"
 sort = "earned"
-test = "free_to_cure"
+test = "free_to_cure at least near_death"
 ways = []
 
 
