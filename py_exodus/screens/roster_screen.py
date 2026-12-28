@@ -383,8 +383,28 @@ class RosterScreen(BaseScreen):
         # A party in use is already saved, with its world; writing it again
         # from here would drop the world (user ruling Q2).
         if not self.party_formed:
+            self._set_aside_unreadable_party(party_save_path())
             SaveSystem.save_game(self.party, party_save_path())
         SaveSystem.save_roster(self.roster, roster_save_path())
+
+    def _set_aside_unreadable_party(self, path: Path) -> None:
+        """Keep a saved game that could not be read under another name
+        before a new party's save takes its place, as the roster's is."""
+        if not path.exists():
+            return
+        from py_exodus.screens.start import StartScreen
+
+        if not StartScreen.saved_journey(self.asset_mgr)[2]:
+            return
+        aside = path.with_name("party.unreadable.json")
+        n = 2
+        while aside.exists():
+            aside = path.with_name(f"party.unreadable{n}.json")
+            n += 1
+        try:
+            path.rename(aside)
+        except OSError:
+            pass
 
     def _save_party_formations(self) -> None:
         """Save the formed party and roster, then return to the title screen.
