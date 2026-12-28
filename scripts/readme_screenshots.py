@@ -284,8 +284,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--seed", type=int, default=12)
     ap.add_argument("--out", type=Path, default=OUT, help="the folder to write them to (docs/screenshots)")
-    ap.add_argument("--sosaria-turn", type=int, default=36_044)
-    ap.add_argument("--dungeon-turn", type=int, default=29_213)
+    ap.add_argument("--sosaria-turn", type=int, default=54_649)
+    ap.add_argument("--dungeon-turn", type=int, default=49_302)
     ap.add_argument("--only", help="comma-separated shot names to write (default: all)")
     args = ap.parse_args()
 
