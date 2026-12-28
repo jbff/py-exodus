@@ -304,8 +304,16 @@ def prompt_hand(text_log: TextLog, party: Party) -> None:
                 text_log.add_message("IN USE!" if getattr(giver, readied_attr) == kind else "NONE!")
                 cue(sfx.ERROR)
                 return
+            # A taker whose stack is full keeps the giver's item with the
+            # giver: add_item's cap would otherwise swallow it.
+            held = getattr(taker, stacks_attr)
+            before = int(held.get(kind, 0))
+            add_item(held, kind, getattr(taker, readied_attr))
+            if int(held.get(kind, 0)) == before:
+                text_log.add_message("TOO MUCH!")
+                cue(sfx.ERROR)
+                return
             stacks[kind] -= 1
-            add_item(getattr(taker, stacks_attr), kind, getattr(taker, readied_attr))
             text_log.add_message("DONE!")
 
         def _on_what(what: str) -> None:
