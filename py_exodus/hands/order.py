@@ -92,6 +92,7 @@ class Walk:
     off: frozenset[Square] = frozenset()  # never stepped on
     wary: frozenset[Square] = frozenset()  # a step counts route._WARY
     prey: frozenset[Square] = frozenset()  # monsters it goes up to: their shots are no cost on the way
+    ships: frozenset[Square] | None = None  # those it may board; None: all the party knows of
     trip: str = ""  # only so a walk can be another with the same goals: a new Go, new patience
     depth: int = DungeonMap.levels  # in a dungeon: the levels it keeps to, from the top
     instead: Walk | Do | None = None  # with no way there, this: so what it is after has the turns to come to it

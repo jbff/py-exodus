@@ -21,7 +21,6 @@ from py_exodus.hands.fire import foes, in_reach, met, shot_in_sight, toll, under
 from py_exodus.hands.go import KEYS, adrift
 from py_exodus.hands.order import Next, Order, Walk, attempt, enter, forget_served
 from py_exodus.hands.route import CHANGES, Route, find
-from py_exodus.hands.sea import afloat
 from py_exodus.hands.shops import LACKS, ashes, hurt, poisoned
 from py_exodus.hands.town_jobs import fed_first
 from py_exodus.world import grounds
@@ -250,10 +249,17 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
     return replace(leg, instead=seek or leg.instead)
 
 
-def _stands(sight: Sight, chart: Chart, prey: Set[Square]) -> set[Square]:
+def _stands(sight: Sight, chart: Chart, prey: Set[Square], boards: bool = False) -> set[Square]:
     """Where the party can fight ``prey`` from as it goes now, on foot or
-    aboard: beside it, but not where another ship lies, which none sails onto."""
-    return chart.beside(sight.map_id, prey, Transport(sight.craft)) - {(f.x, f.y) for f in sight.figures if f.name == "frigate"}
+    aboard, and if it ``boards`` a ship on the way or leaves one, either:
+    beside it, but not where another ship lies, which none sails onto."""
+    crafts = {Transport(sight.craft)} | ({Transport.FOOT, Transport.SHIP} if boards else set())
+    return set().union(*(chart.beside(sight.map_id, prey, craft) for craft in crafts)) - _ships(sight)
+
+
+def _ships(sight: Sight) -> frozenset[Square]:
+    """The empty ships in sight."""
+    return frozenset((f.x, f.y) for f in sight.figures if f.name == "frigate")
 
 
 def _last_seen(order: Order, sight: Sight) -> set[Square]:
@@ -276,11 +282,12 @@ def engage(order: Order, sight: Sight, chart: Chart) -> Next:
 
 
 def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: Set[Square] = frozenset()) -> Walk | Do | None:
-    """The attack on a pirate or a dragon in sight, or the walk up to one,
-    as the party goes now: ashore to a pirate that lies by the coast; and
-    on foot on a ship's square also as aboard, or a party that changes
-    ships on its way to one would think better of it in between. As on
-    a hunt, whoever stands beside the party is fought on the way. Never
+    """The attack on a pirate or a dragon in sight, or the walk up to one:
+    on foot, also ashore to a pirate that lies by the coast, or with a ship,
+    its own or one in sight. The walk may board the ships it was found with
+    and no others: one that changed ships where this saw no way was called
+    off a step later, and begun again, a thousand turns long (walkthrough
+    seed 3411). As on a hunt, whoever stands beside the party is fought on the way. Never
     onto ``off``, the moongates' sites. Its shots are no reason against it:
     it is no hazard, but prey (the user, 2026-12-23). With none
     in sight, to where one was ``last_seen``. None: there is none it can
@@ -288,15 +295,12 @@ def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: 
     if sight.place != "surface":
         return None
     prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) or frozenset(last_seen)
-    crafts = [sight.craft]
-    if sight.craft != Transport.SHIP and afloat(chart, sight.map_id, (sight.x, sight.y)):
-        crafts.append(Transport.SHIP)
-    for going in (replace(sight, craft=craft) for craft in crafts):
-        goals = _stands(going, chart, prey) - off
-        if _way(going, chart, goals, off, prey=prey):
-            attack = _attack(sight, chart, {(f.x, f.y) for f in foes(sight)})
-            return attack or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, trip="shooter")
-    return None
+    ships = _ships(sight)
+    goals = _stands(sight, chart, prey, bool(ships) or sight.craft == Transport.SHIP) - off
+    if not _way(sight, chart, goals, off, prey=prey, ships=ships):
+        return None
+    attack = _attack(sight, chart, {(f.x, f.y) for f in foes(sight)})
+    return attack or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, ships=ships, trip="shooter")
 
 
 def _or_else(walk: Walk, last: Walk | Do) -> Walk:
@@ -382,7 +386,8 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
     other = fight or step_out(order, sight, chart)
     towns = order.towns - off if sight.map_id == SOSARIA else frozenset()
     prey, stands = (other.prey, set(other.goals)) if isinstance(other, Walk) else (frozenset(), {(sight.x, sight.y)})
-    into, up = (_way(sight, chart, goals, off, prey=prey) for goals in (set(towns), stands))
+    into = _way(sight, chart, set(towns), off, prey=prey)
+    up = _way(sight, chart, stands, off, prey=prey, ships=other.ships if isinstance(other, Walk) else None)
     if not into or up and isinstance(other, (Walk, Do)) and len(into.squares) > len(up.squares) + bool(fight):
         return other  # who is fought is a step on from where it is fought from
     order.memory["to_town"] = True

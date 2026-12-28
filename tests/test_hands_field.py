@@ -1461,8 +1461,44 @@ def test_it_changes_ships_to_get_at_a_pirate_and_does_not_think_better_of_it(pla
         play.sm.update(1 / 60)
         if play.screen is not screen or isinstance(answer, (Done, Failed)):
             break
-    assert keys[0] == "x" and play.screen is not screen, (answer, keys)
+    assert play.screen is not screen, (answer, keys)
 
+
+# Walkthrough seeds 3411 and 3448 (2026-12-28): the party on foot, the pirate, the ships in sight.
+ASHORE = [((55, 26), (59, 26), [(57, 27), (54, 26), (53, 25)]), ((56, 42), (59, 42), [(58, 42)])]
+
+
+@pytest.mark.parametrize("stand, pirate, ships", ASHORE)
+def test_ashore_a_pirate_it_can_get_at_with_a_ship_in_sight_is_gone_for(play, full, stand, pirate, ships):
+    """The walk to the pirate left the ship for another one, and a step ashore
+    he could not be got at any more: to and fro, a thousand turns long."""
+    at(play, *stand)
+    monsters(play, ("pirate", *pirate))
+    assert "shooter" not in view_at(look(play.sm), play.party, full).signals
+    play.party.dynamic_objects = [{"tile": "frigate", "x": x, "y": y} for x, y in ships]
+    sight = look(play.sm)
+    assert "shooter" in view_at(sight, play.party, full).signals
+    walk = engaging(Order("engage", "shooter", None), sight, full)
+    assert walk.ships == frozenset(ships)
+    for m in play.party.members:
+        m.character.max_hp = m.hp = 2000
+    hands, screen = Hands(full), play.screen
+    hands.give(Order("engage", "shooter", None))
+    for _ in range(2000):
+        answer = hands.step(play.sm)
+        play.sm.update(1 / 60)
+        if play.screen is not screen or isinstance(answer, (Done, Failed)):
+            break
+    assert play.screen is not screen, answer
+
+
+def test_the_walk_to_a_shooter_boards_only_the_ships_it_was_judged_by(play, full):
+    """One the party knows of, far off, is no way to the pirate in sight."""
+    at(play, 56, 42)
+    monsters(play, ("pirate", 59, 42))
+    book = everything()
+    book.note_ships(SOSARIA, (), {(20, 20)})
+    assert "shooter" not in view_at(look(play.sm), play.party, full, book=book).signals
 
 # --- near death out of a shooter's reach: it does not walk into it (the user, 2026-12-24) ---
 

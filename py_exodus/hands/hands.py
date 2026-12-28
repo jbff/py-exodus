@@ -168,7 +168,7 @@ class Hands:
         self._go.off, self._go.wary, self._go.prey, self._go.depth = part.off, part.wary, part.prey, part.depth
         self._go.closed = self.closed
         self._go.shunned = self.shunned
-        self._go.ships = sea.ships(self._book, part.map_id)
+        self._go.ships = sea.ships(self._book, part.map_id) if part.ships is None else part.ships
         self._go.pirates = sea.pirates(self._book, part.map_id)
         self._go.sites, self._go.word = gates.sites(self._book, part.map_id), word
         self._go.grounds = self._book.grounds()
