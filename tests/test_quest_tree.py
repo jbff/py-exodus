@@ -134,7 +134,7 @@ FOR_CURE, FOR_STATS = (
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 3), Ask("gold", 2 * BRIBE), TRIP_FOOD))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("experience"),), ())),
-        ("rise", ((), (Ask("mark:kings"), Ask("experience")), ())),
+        ("rise", ((), (Ask("mark:kings"), Ask("experience_top")), ())),
         ("talk", ((), (), ())),
         ("talk_locked", ((), (Ask("level", MARK_LEVEL, "all_but_two"),), (Ask("gold", 6 * BRIBE), Ask("keys"), TRIP_FOOD))),
         ("oracle_line", ((), (), (Ask("gold", outing=tree.LINE), Ask("keys", 1)))),
@@ -396,7 +396,7 @@ def test_a_price_by_the_piece_names_the_thing_bought(t):
 
 def test_what_is_met_in_pieces_is_counted_as_the_cost_table_does(t):
     assert {n.id: (n.counted, n.piece) for n in t.needs.values() if n.counted} == {
-        "gold": ("gold", 1), "experience": ("exp", 100), "hp": ("healed", 1), "ship": ("ship", 1000),
+        "gold": ("gold", 1), "experience": ("exp", 100), "experience_top": ("exp", 100), "hp": ("healed", 1), "ship": ("ship", 1000),
     }  # fmt: skip
     outcomes = costs.load().outcomes
     for need in t.needs.values():
@@ -710,7 +710,11 @@ def test_the_highest_level_waits_for_the_mark_of_kings(t):
     """Not experience first: nobody past the Mark of Kings' level can have
     any without it."""
     assert t.needs["top_level"].ways == ("rise",) and t.needs["top_level"].test == Test("level", TOP_LEVEL, "everyone")
-    assert [a.need for a in t.ways["rise"].needs] == ["mark:kings", "experience"]
+    assert [a.need for a in t.ways["rise"].needs] == ["mark:kings", "experience_top"]
+    waiting = t.needs["experience_top"].test  # and then one visit, with all of it earned
+    for due, met in ((15, True), (14, False)):
+        members = tuple(replace(m, level=10, ready_to_rise=due) for m in view().members)
+        assert measure(replace(view(), members=members), waiting) == met
     assert Ask("level") not in [a for w in t.ways.values() for a in w.needs]
 
 

@@ -77,7 +77,7 @@ The quest is the list of needs of one way, `enter_castle`. **The order of that l
 | | Need | What it asks |
 |---|---|---|
 | 1 | `kitted` | The best gear in the packs is in use |
-| 2 | `risen` | The levels it has earned are taken from Lord British, when the visit is worth the walk |
+| 2 | `risen` | The levels it has earned are taken from Lord British, when the gain is worth the visit |
 | 3 | `armed`, `armoured` | A weapon and armour for everyone |
 | 4 | `outfitted:weapons`, `outfitted:armour` | Better ones |
 | 5 | `exotic:weapon`, `exotic:armour` | The Exotics. Passed over until the party has a ship. |

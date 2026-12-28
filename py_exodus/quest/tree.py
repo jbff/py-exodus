@@ -110,8 +110,8 @@ class Way:
     #: The need it meets again and again as it goes, whatever it is for: a raid opens the chests it comes to.
     takes: str | None = None
     near: int | None = None  # steps; farther than this, the way is closed
-    #: The steps each percent of max HP that the levels due would add is worth
-    #: walking (View.hp_gain): farther than they come to, the way is closed.
+    #: The turns each percent of max HP that the levels due would add is worth
+    #: (View.hp_gain): where the visit takes more, its walk and all, the way is closed.
     gain_steps: int | None = None
     depth: int | None = None  # the levels of a dungeon its visit walks, from the top; none: all of them
     prey: int = 0  # gold: what a hunt's walk up to its prey is worth, for the shots on the way

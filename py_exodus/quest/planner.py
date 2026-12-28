@@ -414,7 +414,8 @@ class Planner:
         if key in self._looks:
             return self._looks[key]
         look, known, near = None, self._known(way, need), self._reach_of(way)
-        free = [s for s in known if not self._is_aside(way, s) and self._travel(s, way.spot) <= near]
+        far = self._travel if way.gain_steps is None else lambda s, _: self._steps(way, s)  # the levels due pay for the whole visit
+        free = [s for s in known if not self._is_aside(way, s) and far(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
             look = self._look_for(way, known, free, self._nearest(way, free))
@@ -457,7 +458,7 @@ class Planner:
         return walk + chests * self.costs.do("open_hand", self._level), chests
 
     def _reach_of(self, way: Way) -> float:
-        """The most steps the way is walked: its own bar, or what the levels due are worth."""
+        """The most steps the way is walked, by its own bar, or the most turns its visit takes, by what the levels due are worth."""
         if way.gain_steps is not None:
             return way.gain_steps * self._view.hp_gain
         return math.inf if way.near is None else way.near

@@ -45,6 +45,7 @@
 #     lasts                          the same for the poisoned; 100 for all others
 #     full_mp                        magic; a member whose most is less need only be full
 #     rise_seen                      the levels Lord British would raise them now
+#     level_seen                     the level he would raise them to
 #     alive, cured                   not dead; not poisoned
 #     body                           dead, but not ashes
 #     armed, armoured                has a weapon; has armour
@@ -379,7 +380,7 @@ label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
-needs = ["mark:kings", "experience"]
+needs = ["mark:kings", "experience_top"]
 yields = ["top_level"]
 
 # A need met over several outings is "counted" by a figure of the lines in quest_costs.toml.
@@ -388,6 +389,15 @@ yields = ["top_level"]
 label = "experience"
 sort = "earned"
 test = "rise_seen for anyone"
+counted = "exp"
+piece = "exp_a_level"
+ways = ["raid", "raid_short", "hunt"]
+
+# All of it, before anybody walks to him for the highest level: experience isn't lost by waiting.
+[needs.experience_top]
+label = "experience"
+sort = "earned"
+test = "level_seen at least top_level for everyone"
 counted = "exp"
 piece = "exp_a_level"
 ways = ["raid", "raid_short", "hunt"]
@@ -840,7 +850,7 @@ where = { ship = "coast" }
 needs = ["not_dying"]
 pack = ["hp at least fit for the living", "food at least steps for the living"]
 prey = "chest_gold_spell"
-yields = ["gold", "experience", "held_back", "ship"]
+yields = ["gold", "experience", "experience_top", "held_back", "ship"]
 
 # "stakes" is the gold one outing puts at risk, whatever its trip may cost. It is part of the
 # price. A hunt near death stakes the game itself. So it is taken when no cheaper way is open, and
@@ -875,7 +885,7 @@ pack = [
     "full_mp at least full",
     "food at least robbed",
 ]
-yields = ["gold", "experience"]
+yields = ["gold", "experience", "experience_top"]
 
 [ways.raid_short]
 label = "Raiding the top of a dungeon"
@@ -892,7 +902,7 @@ pack = [
     "full_mp at least full",
     "food at least trip for the living",
 ]
-yields = ["gold", "experience"]
+yields = ["gold", "experience", "experience_top"]
 
 [needs.spare_weapons]
 label = "spare weapons to sell"

@@ -411,14 +411,14 @@ def test_experience_is_counted_in_outings_too(t, c, full):
     v = everyone(grown(level=12, marks=MARKS), exotics=ARMS, max_hp=1200, hp=1200)
     v = replace(v, cards=frozenset(CARDS))
     p = Planner(t, costing(c, raid=2000, hunt=100))
-    assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience"
+    assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience_top"
     p = Planner(t, costing(c, raid=200, hunt=100))
-    assert p.now(v, full).way == "raid" and p.errands[-1].need == "experience"
+    assert p.now(v, full).way == "raid" and p.errands[-1].need == "experience_top"
     # And so does a short raid, where it brings the most for its steps.
     short = tuple({**band, "exp": 48} for band in c.outcomes["raid_short"])
     c = costing(c, raid=2000, raid_short=200, hunt=2000)
     p = Planner(t, replace(c, outcomes={**c.outcomes, "raid_short": short}))
-    assert p.now(v, full).way == "raid_short" and p.errands[-1].need == "experience"
+    assert p.now(v, full).way == "raid_short" and p.errands[-1].need == "experience_top"
 
 
 def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
@@ -561,7 +561,8 @@ def test_a_need_earlier_in_the_quest_is_seen_when_an_errand_ends(t, c):
 
 def test_a_level_due_is_fetched_when_the_hp_it_adds_is_worth_the_walk(t, c):
     """The user, 2026-12-23: no patrol goes on with 67% more max HP to be
-    had, and no walk across the land is made for 4%."""
+    had, and no walk across the land is made for 4%. It pays for the whole
+    visit, not the walk alone (2026-12-28)."""
 
     def goes(at, level, due):
         v, book = searching(level)
@@ -571,7 +572,7 @@ def test_a_level_due_is_fetched_when_the_hp_it_adds_is_worth_the_walk(t, c):
 
     gate, far = Spot(0, *BRITAIN_GATE), Spot(0, 8, 56)
     assert goes(gate, 1, 1) and goes(far, 1, 1)
-    assert goes(gate, 24, 1) and not goes(far, 24, 1)
+    assert goes(gate, 10, 2) and not goes(gate, 10, 1) and not goes(far, 24, 2)
     assert goes(far, 10, 15)  # one member alone, far behind
     assert not goes(gate, 10, 0)
 
@@ -2535,7 +2536,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         spots = book.spots(way.place(ask.need)) if way.spot else ()
         spots = spots or ((v.at,) if name == "hunt" else ())
         near = [p.costs.travel(v.at, s) for s in spots]
-        most = way.near if way.gain_steps is None else way.gain_steps * v.hp_gain
+        most = way.near if way.gain_steps is None else way.gain_steps * v.hp_gain - p.costs.do(way.cost, level)
         near = [n for n in near if most is None or n <= most]
         if name in path or (way.near is not None and not near) or (spots and not near):
             continue

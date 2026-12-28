@@ -179,6 +179,7 @@ _MEMBER: dict[str, Callable[[Member, int], int]] = {
     "armoured": lambda m, n: int(m.armoured),
     "stats": lambda m, n: int(m.stats_short == 0),
     "rise_seen": lambda m, n: m.ready_to_rise,
+    "level_seen": lambda m, n: m.level + m.ready_to_rise,
     "risen": lambda m, n: int(not m.ready_to_rise),
     "held_back": lambda m, n: int(m.held_back),
     "can_heal": lambda m, n: int(m.alive and m.can_heal),
