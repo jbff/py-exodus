@@ -132,8 +132,13 @@ def rest_safe(order: Order, sight: Sight, chart: Chart) -> Next:
     living = sight.living.values()
     turns = HEAL_EVERY * max(hp_at(order.amount, m.max_hp, poisoned(m)) - m.hp for m in living)
     off = frozenset((x, y) for _, x, y in order.sites)
-    way = _way(sight, chart, set(order.towns - off), off)
-    return _into(order, sight, chart, way, off) if way and len(way.squares) < turns else end
+    walk = _to_town(order, off)
+    way = _way(walk, sight, chart, order.ships)
+    return _into(order, walk, way) if way and len(way.squares) < turns else end
+
+
+def _to_town(order: Order, off: frozenset[Square]) -> Walk:
+    return Walk(SOSARIA, tuple(sorted(order.towns - off)), off=off)
 
 
 def rest_here(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -238,23 +243,28 @@ def hunt(order: Order, sight: Sight, chart: Chart) -> Next:
         return attacked
     hidden = _last_seen(order, sight)  # asked at every look: prey in sight that is passed by is forgotten
     prey = prey or hidden
-    goals = _stands(sight, chart, prey) - off
-    route = _way(sight, chart, goals, off, shore, frozenset(prey))
+    walk = _up_to(prey, sight, chart, off, "prey", shore)
+    route = _way(walk, sight, chart)
     if route and risk.worth(toll(sight, route.squares, chart), order.prey):
         order.memory["prey_seen"] = sorted(map(list, prey))
-        return Walk(SOSARIA, tuple(sorted(goals)), off=off, wary=shore, prey=frozenset(prey), trip="prey")
+        return walk
     leg = leg_of(order, (sight.x, sight.y), grounds.circuit((order.spot.x, order.spot.y)).waypoints, off, shore)
     edge = look_round.frontier(chart, SOSARIA, Transport.FOOT, sight.seen)
     seek = look_round.walk(sight, chart, edge, towards=leg.goals[0], off=off, wary=shore, instead=leg.instead)
     return replace(leg, instead=seek or leg.instead)
 
 
-def _stands(sight: Sight, chart: Chart, prey: Set[Square], boards: bool = False) -> set[Square]:
-    """Where the party can fight ``prey`` from as it goes now, on foot or
-    aboard, and if it ``boards`` a ship on the way or leaves one, either:
-    beside it, but not where another ship lies, which none sails onto."""
-    crafts = {Transport(sight.craft)} | ({Transport.FOOT, Transport.SHIP} if boards else set())
-    return set().union(*(chart.beside(sight.map_id, prey, craft) for craft in crafts)) - _ships(sight)
+def _up_to(
+    prey: Set[Square], sight: Sight, chart: Chart, off: frozenset[Square], trip: str, wary: frozenset[Square] = frozenset()
+) -> Walk:
+    """The walk up to ``prey``, to where the party can fight it from: beside
+    it, on foot, or aboard if it is or may board a ship in sight, but not where
+    a ship lies, which none sails onto. It boards the ships in sight and no
+    others."""
+    ships = _ships(sight)
+    crafts = {Transport.FOOT, Transport.SHIP} if ships or sight.craft == Transport.SHIP else {Transport(sight.craft)}
+    stands = set().union(*(chart.beside(sight.map_id, prey, craft) for craft in crafts)) - ships - off
+    return Walk(sight.map_id, tuple(sorted(stands)), off=off, wary=wary, prey=frozenset(prey), ships=ships, trip=trip)
 
 
 def _ships(sight: Sight) -> frozenset[Square]:
@@ -295,12 +305,10 @@ def to_a_shooter(sight: Sight, chart: Chart, off: frozenset[Square], last_seen: 
     if sight.place != "surface":
         return None
     prey = frozenset((f.x, f.y) for f in foes(sight) if f.name in SHOOTERS) or frozenset(last_seen)
-    ships = _ships(sight)
-    goals = _stands(sight, chart, prey, bool(ships) or sight.craft == Transport.SHIP) - off
-    if not _way(sight, chart, goals, off, prey=prey, ships=ships):
+    walk = _up_to(prey, sight, chart, off, "shooter")
+    if not _way(walk, sight, chart):
         return None
-    attack = _attack(sight, chart, {(f.x, f.y) for f in foes(sight)})
-    return attack or Walk(sight.map_id, tuple(sorted(goals)), off=off, prey=prey, ships=ships, trip="shooter")
+    return _attack(sight, chart, {(f.x, f.y) for f in foes(sight)}) or walk
 
 
 def _or_else(walk: Walk, last: Walk | Do) -> Walk:
@@ -378,27 +386,27 @@ def end_shooting(order: Order, sight: Sight, chart: Chart) -> Next:
         no_rest = any(map(poisoned, living)) or any(m.food < order.starving for m in living)
         return Done() if no_rest else rest(order, sight, chart)
     off = frozenset((x, y) for _, x, y in order.sites) if sight.map_id == SOSARIA else frozenset()
+    town = _to_town(order, off) if sight.map_id == SOSARIA else Walk(SOSARIA, ())
     if not shot_in_sight(sight, chart):
-        on = order.memory.get("to_town") and _way(sight, chart, set(order.towns - off), off)
-        return _into(order, sight, chart, on, off) if on else Done()
+        on = order.memory.get("to_town") and _way(town, sight, chart, order.ships)
+        return _into(order, town, on) if on else Done()
     order.memory["to_town"] = False
     fight = to_a_shooter(sight, chart, off)
     other = fight or step_out(order, sight, chart)
-    towns = order.towns - off if sight.map_id == SOSARIA else frozenset()
-    prey, stands = (other.prey, set(other.goals)) if isinstance(other, Walk) else (frozenset(), {(sight.x, sight.y)})
-    into = _way(sight, chart, set(towns), off, prey=prey)
-    up = _way(sight, chart, stands, off, prey=prey, ships=other.ships if isinstance(other, Walk) else None)
+    walk = other if isinstance(other, Walk) else Walk(sight.map_id, ((sight.x, sight.y),))
+    # Both ways past the same shooter: what is gone for is no danger to either.
+    into, up = _way(replace(town, prey=walk.prey), sight, chart, order.ships), _way(walk, sight, chart, order.ships)
     if not into or up and isinstance(other, (Walk, Do)) and len(into.squares) > len(up.squares) + bool(fight):
         return other  # who is fought is a step on from where it is fought from
     order.memory["to_town"] = True
-    return _into(order, sight, chart, into, off)
+    return _into(order, town, into)
 
 
-def _into(order: Order, sight: Sight, chart: Chart, way: Route, off: frozenset[Square]) -> Next:
-    """On to the nearest town by ``way``, or in, at its gate: the game gives
-    Sosaria no turn for the going in, so no shot flies."""
+def _into(order: Order, walk: Walk, way: Route) -> Next:
+    """On to the nearest town by its ``walk``, whose way is ``way``, or in, at
+    its gate: the game gives Sosaria no turn for the going in, so no shot flies."""
     if way.squares:
-        return Walk(SOSARIA, tuple(sorted(order.towns - off)), off=off)
+        return walk
     return attempt(order, Do("e", trial="enter"), "shut")
 
 
@@ -423,37 +431,39 @@ def _attack(sight: Sight, chart: Chart, prey: set[Square]) -> Do | None:
 
 def to_a_chest(sight: Sight, chart: Chart, hidden: Square | None = None) -> Route | None:
     """The cheapest way onto a chest lying on Sosaria in sight, or on
-    ``hidden``, where one was seen and the way hides it now: from aboard,
-    ashore too, but not with the whirlpool in sight, which would find the
-    ship empty (``adrift``). A chest in a town is the town's. Whether its shots are worth the chest is the
-    planner's to weigh (fire.toll). Below ground the chest in reach is the
-    one seen underfoot: G and the chest spell open no other."""
+    ``hidden``, where one was seen and the way hides it now: with a ship in
+    sight too, and from aboard ashore, but not with the whirlpool in sight,
+    which would find the ship empty (``adrift``). A chest in a town is the
+    town's. Whether its shots are worth the chest is the planner's to weigh
+    (fire.toll). Below ground the chest in reach is the one seen underfoot: G
+    and the chest spell open no other."""
     if sight.place == "dungeon":
         return Route((), 0) if sight.underfoot == "chest" else None
     chests = {at for at, name in sight.seen.items() if name == "chest"} if sight.place == "surface" else set()
     if hidden and sight.place == "surface" and hidden not in sight.seen:
         chests.add(hidden)
-    while (route := _way(sight, chart, chests, ships=frozenset())) and adrift(sight) and CHANGES[Transport.SHIP] in route.squares:
+    to = lambda: Walk(sight.map_id, tuple(sorted(chests)), ships=_ships(sight))  # noqa: E731
+    while (route := _way(to(), sight, chart)) and adrift(sight) and CHANGES[Transport.SHIP] in route.squares:
         chests.discard(route.squares[-1])
     return route
 
 
-def _way(
-    sight: Sight, chart: Chart, goals: set[Square], off: frozenset[Square] = frozenset(),
-    wary: frozenset[Square] = frozenset(), prey: frozenset[Square] = frozenset(),
-    ships: frozenset[Square] | None = None,
-) -> Route | None:  # fmt: skip
-    """The cheapest way to one of ``goals``, never on ``off``, as Go counts
-    it for a walk up to the monsters on ``prey``. It keeps to the craft the party is in; given ``ships``, those it
-    may board, it goes by sea where that craft has no way."""
-    if (sight.x, sight.y) in goals:
+def _way(walk: Walk, sight: Sight, chart: Chart, known: frozenset[Square] = frozenset()) -> Route | None:
+    """The way Go takes on this very ``walk`` (go.py), so that what a job
+    decides by is what the party then does: by land if there is any, else
+    with one of the ships it may board (``walk.ships``, or if it names none,
+    those ``known``), and from aboard the cheapest. It has no moongate: these
+    walks keep ``off`` their sites, or go no further than the party sees."""
+    if (sight.x, sight.y) in walk.goals:
         return Route((), 0)
-    if not goals:
+    if not walk.goals:
         return None
-    here, fire = (sight.x, sight.y), under_fire(sight, chart, prey)
-    look = partial(find, chart, sight.map_id, here, goals, craft=sight.craft, blocked=off, wary=wary, fire=fire)
-    by_sea = bool(ships) or ships is not None and sight.craft == Transport.SHIP
-    return look() or (look(ships=ships) if by_sea else None)
+    ships = known if walk.ships is None else walk.ships
+    look = partial(find, chart, sight.map_id, (sight.x, sight.y), walk.goals, craft=sight.craft, blocked=walk.off,
+                   wary=walk.wary, fire=under_fire(sight, chart, walk.prey), marks=sight.marks)  # fmt: skip
+    if sight.craft == Transport.SHIP:
+        return look(ships=ships)
+    return look() or (look(ships=ships) if ships else None)
 
 
 _OPEN = "open"  # the trial of the one try at a chest
@@ -500,7 +510,7 @@ def _open(order: Order, sight: Sight, chart: Chart, opening: Do | Failed) -> Nex
         return opening
     goal = route.squares[-1]
     order.memory["chest"] = list(goal)  # plain data, so the order can be saved
-    return Walk(sight.map_id, (goal,))
+    return Walk(sight.map_id, (goal,), ships=_ships(sight))
 
 
 def step_through(order: Order, sight: Sight, chart: Chart) -> Next:

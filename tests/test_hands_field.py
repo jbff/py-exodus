@@ -373,6 +373,22 @@ def test_a_short_rest_near_death_is_taken_where_it_stands(play, full):
     assert end == Done() and look(play.sm).place == "surface" and set(keys) == {"space"}
 
 
+@pytest.mark.parametrize("does, need", [("rest_safe", "hp"), ("end_shooting", "hp")])
+@pytest.mark.parametrize("ship", [True, False])
+def test_a_town_across_the_water_counts_with_the_ship_beside_the_party(play, full, does, need, ship):
+    """The walker would have gone aboard, but the job looked for a way on foot
+    only, and rested in the open (review, 2026-12-28)."""
+    at(play, 29, 4)
+    fed(play, 2000)
+    hps(play, 120, 100, 100, 120)
+    if does == "end_shooting":
+        monsters(play, ("pirate", 29, 7))
+    play.party.dynamic_objects = [{"tile": "frigate", "x": 29, "y": 3}] if ship else []
+    book = everything()
+    order = Order(does, need, None, 100, towns=book.towns(), ships=frozenset({(29, 3)} if ship else ()))
+    turn = jobs.JOBS[does](order, look(play.sm), full)
+    assert (isinstance(turn, Walk) and set(turn.goals) == book.towns()) == ship, turn
+
 def test_a_rest_in_a_town_stays_there(play, full):
     fed(play)
     magic_of(play, CLERIC, 5)
@@ -994,7 +1010,7 @@ def test_where_another_ship_lies_is_no_place_to_fight_from(play, full):
     play.screen._update_creatures = lambda: None
     fair = lambda n: setattr(play.party, "wind_direction", Direction.EAST)  # noqa: E731
     end, keys = run(play, ordered(full, hunt()), before_each=fair, upto=12)
-    assert keys.count("x") == 0 and "a" in keys, keys
+    assert keys.count("b") + keys.count("x") <= 1 and "a" in keys, keys
 
 
 # --- the shooter in sight (the user, 2026-12-23) ------------------------------
@@ -1252,7 +1268,7 @@ def test_near_death_under_fire_with_no_way_to_a_square_out_of_reach_it_goes_to_t
     at(play, 56, 60)
     monsters(play, ("pirate", 56, 63))
     order, sight, way = Order("end_shooting", "under_fire", None, towns=frozenset({BRITAIN, CASTLE})), look(play.sm), field_jobs._way
-    monkeypatch.setattr(field_jobs, "_way", lambda s, c, goals, *a, **k: way(s, c, goals, *a, **k) if goals == order.towns else None)
+    monkeypatch.setattr(field_jobs, "_way", lambda walk, *a: way(walk, *a) if set(walk.goals) == order.towns else None)
     turn = jobs.JOBS["end_shooting"](order, sight, full)
     assert isinstance(turn, Walk) and set(turn.goals) == order.towns
 
@@ -1538,9 +1554,9 @@ def test_aboard_a_shooter_out_of_reach_is_searched_for_once(play, full, monkeypa
     at(play, *next((x, y) for x in range(64) for y in range(64) if full.tile(SOSARIA, x, y) == "water"))
     play.party.transport = Transport.SHIP
     sight, tried = look(play.sm), []
-    monkeypatch.setattr("py_exodus.hands.field_jobs._way", lambda going, *a, **k: tried.append(going.craft))
+    monkeypatch.setattr("py_exodus.hands.field_jobs._way", lambda walk, *a: tried.append(walk.trip))
     assert to_a_shooter(sight, full, frozenset(), frozenset({(38, 30)})) is None
-    assert tried == [Transport.SHIP]
+    assert tried == ["shooter"]
 
 
 def test_a_walk_goes_round_what_is_closed_or_not_at_all(play, full):
