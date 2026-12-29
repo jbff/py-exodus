@@ -903,7 +903,13 @@ class TextLog:
             prompt = prompt[-max(1, self.visible_rows - 1):]
         self.prompt_rows = max(1, len(prompt))
         rows_hist = self._history_rows()
-        lines = [(line, text_color) for line in self.visible_line_texts(rows_hist)]
+        # Lines logged in the other font, before Settings changed it, are
+        # wider than the C64's columns.
+        shown = [
+            row for line in self.visible_line_texts(rows_hist)
+            for row in ([line] if len(line) <= self.C64_COLS else self._wrap_c64(line))
+        ]
+        lines = [(line, text_color) for line in shown[-rows_hist:]]
         lines += [(line, prompt_color) for line in prompt]
         x, y = target_rect.x + self._margin(target_rect.width), target_rect.y + 2
         for idx, (text, col) in enumerate(lines):

@@ -292,7 +292,7 @@ Load the game and press `F9`. From then on it is that autoplay's, also without t
 
 ## Choose a party
 
-Each autoplay has its standard party: a Thief, a Barbarian, a Thief and a Druid for 2.0, a Thief, a Fighter, a Cleric and a Wizard for 1.0. **Autoplay 2.0's batches** have two other kinds. `--party randomish` is a sensible random party for each seed, the same one that `--random-party` gives. `--party TFCW` is four classes of your choice, in the order of the slots, by their first letters: here those of 1.0's standard party, a good second test because it has all the magic. Each class has one ideal character, with a race and stats to suit it; `scripts/tournament.py pool` lists them.
+There are two tested parties, and the game's Roster starts either: the **Optimized Party**, a Thief, a Barbarian, a Thief and a Druid, and the **Standard Party**, a Thief, a Fighter, a Cleric and a Wizard. In the batches' options `--party standard` is the one that goes with the autoplay that plays: the Optimized Party for 2.0, the Standard Party for 1.0. **Autoplay 2.0's batches** have two other kinds. `--party randomish` is a sensible random party for each seed, the same one that `--random-party` gives. `--party TFCW` is four classes of your choice, in the order of the slots, by their first letters: here those of the Standard Party, a good second test because it has all the magic. Each class has one ideal character, with a race and stats to suit it; `scripts/tournament.py pool` lists them.
 
 `scripts/tournament.py` plays every such party that has a healer, 875 of them, on the same seeds, and ranks them:
 
@@ -301,7 +301,7 @@ uv run python scripts/tournament.py play --seeds 0-1 --workers 8 --out traces/ro
 uv run python scripts/tournament.py rank traces/round1 --best 200 --to round2.txt
 ```
 
-`play --line-ups round2.txt` then plays only the best 200, on other seeds. 2.0's standard party was found this way in December 2026: it won all 121 of its games.
+`play --line-ups round2.txt` then plays only the best 200, on other seeds. The Optimized Party was found this way in December 2026: it won all 121 of its games.
 
 **Autoplay 1.0's batches** have more:
 
@@ -489,7 +489,7 @@ The second column says which autoplay a script plays, measures or reads: 2.0, 1.
 | `opening_figures.py` | 2.0 | Plays the opening as `watch_ap2.py --headless` does (or reads games it saved with `--save`) and prints the deaths by cause and the cost rows of the opening's errands at levels 1-4; with `--level 6` also the rows of the trips below ground | |
 | `quest_costs.py` | 2.0, from 1.0's games | Measures Autoplay 2.0's cost table from recorded games and prints it as the file to put in place, comments and all; `--apply` prints it with the opening's measured rows in, a record the planner does not use yet; `--below` prints it with the trips below ground as Autoplay 2.0 makes them, which needs no recording | Traces of whole games |
 | `generate_random_party.py`, `generate_truly_random_party.py` | 1.0's batches; your own game with either | Make parties | |
-| `reset_new_game.py` | Both | **Deletes your saved game** and puts 2.0's standard party on the roster, or 1.0's with `--autoplay-version 1.0` | |
+| `reset_new_game.py` | Both | **Deletes your saved game** and puts the Optimized Party on the roster, or the Standard Party with `--autoplay-version 1.0` | |
 | `render_maps.py` | Neither | Draws every map as a PNG, into `maps_rendered/` | |
 | `readme_screenshots.py` | 2.0 | Takes the README's screenshots from a real game of Autoplay 2.0 (`--out DIR` to look at them first) | |
 | `render_sid_music.py` | Neither | Records the C64's music as loops | A SID file from your own copy of the game, and `sidplayfp` |

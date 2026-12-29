@@ -4,7 +4,8 @@ THE PARTY: up to four party cards along the top (a dashed "Open place"
 card for a free place), the roster as one list of 20 rows that scrolls with
 the selection, a detail card for the chosen character (sprite, stats as bars
 with the race maximum marked, readied and worn gear, Marks) and the real
-keys as chips along the bottom.
+keys as chips along the bottom, the two quick starts on a row of their own.
+While a quick start asks first, its question takes the detail card's place.
 
 A NEW ADVENTURER: the five creation steps (name, sex, race, class, stats)
 beside a preview card that fills in as the choices are made.
@@ -60,6 +61,9 @@ ROSTER_KEYS = (
     ("Enter", "set out"),
     ("Esc", "back"),
 )
+
+#: Before the quick starts' chips (``quick_starts``).
+QUICK_HEAD = "Start now, autoplay on:"
 
 VISIBLE_ROWS = 10
 CREATION_STEPS = ("Name", "Sex", "Race", "Class", "Stats")
@@ -267,7 +271,7 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
     # Party cards along the top.
     members = scr.party.members
     for i in range(4):
-        r = pygame.Rect(32 + i * 228, 64, 214, 96)
+        r = pygame.Rect(32 + i * 228, 58, 214, 96)
         if i < len(members):
             m = members[i]
             ch = getattr(m, "character", m)
@@ -295,7 +299,7 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
             cv.text(hint, r.centerx, r.y + 54, 14, DIM, align="center", box=r.inflate(-8, 0))
 
     # The roster: one list of 20 rows, ten shown, scrolling with the selection.
-    lx, ly = 32, 180
+    lx, ly = 32, 162
     count = len(scr.roster)
     cv.text(f"ROSTER  {count}/20", lx, ly, 14, DIM)
     offset = scr.roster_scroll_offset
@@ -334,10 +338,12 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
         cv.text(below, lx + 40, ly + 24 + VISIBLE_ROWS * 34 + 2, 13, FAINT)
 
     # The detail card.
-    card = pygame.Rect(486, 200, 442, 318)
+    card = pygame.Rect(486, 182, 442, 318)
     pygame.draw.rect(s, PANEL, card, border_radius=8)
     who = _detail_subject(scr)
-    if who is None:
+    if scr.quick is not None:
+        _quick_card(cv, scr, card)
+    elif who is None:
         msg = "No one here yet." if not scr.roster else "An open place."
         cv.text(msg, card.centerx, card.y + 120, 22, DIM, align="center", box=card.inflate(-24, 0))
         cv.text("C creates a new adventurer.", card.centerx, card.y + 156, 16, DIM,
@@ -351,13 +357,57 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
         cv.text(msg, card.x + 4, card.bottom + 10, 15, GOLD if asking else DIM,
                 box=pygame.Rect(card.x, card.bottom + 6, card.width, 26))
 
-    # The real keys, as chips.
+    # The quick starts, then the real keys, as chips.
+    foot = pygame.Rect(0, 546, 960, 54)
     x = 32
-    foot = pygame.Rect(0, 560, 960, 40)
+    x += cv.text(QUICK_HEAD, x, 548, 15, DIM, box=foot).width + 16
+    for k, name, classes in quick_starts():
+        x += cv.chip(x, 546, k, True, GOLD, 14, box=foot, h=22) + 6
+        x += cv.text(name, x, 547, 16, FG, box=foot).width + 8
+        x += cv.text(classes, x, 548, 15, DIM, box=foot).width + 20
+    x = 32
     for k, lab in ROSTER_KEYS:
-        x += cv.chip(x, 560, k, True, CYAN, 14, box=foot) + 6
-        x += cv.text(lab, x, 562, 15, DIM, box=foot).width + 14
+        x += cv.chip(x, 573, k, True, CYAN, 14, box=foot, h=22) + 6
+        x += cv.text(lab, x, 574, 15, DIM, box=foot).width + 14
     return cv
+
+
+def quick_starts() -> list[tuple[str, str, str]]:
+    """The quick starts' (key, name, classes)."""
+    from py_exodus.autoplay.party_gen import PARTY_LABELS, party_classes
+    from py_exodus.screens.roster_screen import QUICK_STARTS
+
+    return [(key, PARTY_LABELS[whose], ", ".join(party_classes(whose))) for key, whose in QUICK_STARTS]
+
+
+def _quick_card(cv: Canvas, scr: Any, card: pygame.Rect) -> None:
+    """The question before a quick start takes a party's place: who sets
+    out, who plays them, and what becomes of the party there is."""
+    from py_exodus.autoplay.party_gen import PARTY_LABELS, party_classes
+    from py_exodus.settings import display_name
+
+    inner = card.inflate(-36, 0)
+    cv.text(f"Start the {PARTY_LABELS[scr.quick]}?", card.centerx, card.y + 16, 26, GOLD, align="center",
+            bold=True, box=inner)
+    wide = inner.width // 4
+    for i, name in enumerate(party_classes(scr.quick)):
+        place = pygame.Rect(inner.x + i * wide, card.y + 62, wide, 80)
+        _blit_sprite(cv.s, scr.asset_mgr, Profession[name.upper()], 48, place.centerx - 24, place.y)
+        cv.text(name, place.centerx, place.y + 54, 16, FG, align="center", box=place)
+    manager = scr.manager
+    version = getattr(manager, "autoplay_version", None)
+    if version is not None:
+        mode = "discovery" if getattr(manager.autoplay_controller, "discovery", False) else "walkthrough"
+        cv.text(f"<  {display_name('autoplay_version', version)}  >", card.centerx, card.y + 156, 20, GOLD,
+                align="center", box=inner)
+        cv.text(f"plays, in {display_name('autoplay_mode', mode)} mode. Left/Right: the other autoplay.",
+                card.centerx, card.y + 184, 15, DIM, align="center", box=inner)
+    cv.text(scr.quick_note, card.centerx, card.y + 224, 17, FG, align="center", box=inner)
+    x = card.x + 118
+    x += cv.chip(x, card.y + 266, "Y", box=card) + 8
+    x += cv.text("yes, set out", x, card.y + 268, 16, FG, box=card).width + 24
+    x += cv.chip(x, card.y + 266, "N", box=card) + 8
+    cv.text("no", x, card.y + 268, 16, FG, box=card)
 
 
 def as_in_party(scr: Any, ch: Any) -> Any:
@@ -480,15 +530,16 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
         else:
             cv.text("·  empty", 26, y, 10, EMPTY_INK)
     above, below = scroll_hints(offset, count)
-    hint = "  ".join(t for t in (above, below) if t)
+    hint = scr.quick_note if scr.quick is not None else "  ".join(t for t in (above, below) if t)
     y = top + VISIBLE_ROWS * rh + 1
     if hint:
         cv.text(hint, 22, y, 9, FAINT)
     msg, asking = _message_line(scr)
     if msg:
         cv.text(msg, 4, y + 11, 10, GOLD if asking else DIM, box=pygame.Rect(2, y + 10, w - 4, 12))
-    keys1 = "A add  R remove  C create  D delete  X disperse"
-    keys2 = "P save  Tab party/roster  Enter set out  Esc back"
+    keys1 = "A add  R remove  C create  D delete  X disperse  P save"
+    keys2 = "  ".join(f"{k} {name.split()[0]}" for k, name, _ in quick_starts())
+    keys2 += "  Tab party/roster  Enter set out  Esc back"
     cv.text(keys1, 4, h - 25, 10, CYAN, box=pygame.Rect(2, h - 26, w - 4, 12))
     cv.text(keys2, 4, h - 13, 10, CYAN, box=pygame.Rect(2, h - 14, w - 4, 12))
     return cv

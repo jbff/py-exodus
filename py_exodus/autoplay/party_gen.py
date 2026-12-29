@@ -30,6 +30,11 @@ STANDARD_PARTIES = {
     ),
 }
 
+#: What the player reads: the roster screen starts a game with either (user
+#: 2026-12-29). In the scripts' options a "standard" party is still that of
+#: the autoplay that plays it.
+PARTY_LABELS = {"2.0": "Optimized Party", "1.0": "Standard Party"}
+
 TOTAL_POINTS = 50
 MIN_STAT = 5
 MAX_STAT = 25
@@ -221,11 +226,15 @@ def generate_standard_party(autoplay: str) -> list[Character]:
     return roster
 
 
-def generate_reference_party(rng: random.Random) -> list[Character]:
-    """Autoplay 1.0's standard party, a Thief, a Fighter, a Cleric and a
-    Wizard, for either autoplay to play, with names drawn as the random
-    parties' are (user 2026-12-27)."""
-    roster = generate_standard_party("1.0")
+def party_classes(whose: str) -> list[str]:
+    """The classes of one of the ``STANDARD_PARTIES``, in order: "Thief"."""
+    return [row[3].title() for row in STANDARD_PARTIES[whose]]
+
+
+def generate_renamed_party(whose: str, rng: random.Random) -> list[Character]:
+    """One of the ``STANDARD_PARTIES``, for either autoplay to play, with
+    names drawn as the random parties' are (user 2026-12-27, 2026-12-29)."""
+    roster = generate_standard_party(whose)
     for c, name in zip(roster, rng.sample(_NAMES, len(roster))):
         c.name = name
     return roster
@@ -257,8 +266,7 @@ def can_cast_sanctu(c: Character) -> bool:
 
 def generate_truly_random_party_with_healer(rng: random.Random) -> list[Character]:
     """A truly random party, dealt again until someone in it can cast
-    Sanctu (user 2026-12-15). What the batches play, and a choice on the
-    Autoplay screen: a party with nobody who
+    Sanctu (user 2026-12-15). What the batches play: a party with nobody who
     can won 3 of 63 discovery games, so it measured the deal. A seed whose
     first deal has a healer keeps that party."""
     while True:
@@ -297,6 +305,23 @@ def generate_truly_random_party(rng: random.Random) -> list[Character]:
 
 class RosterFull(Exception):
     """The roster has no room for a new party's characters."""
+
+
+def _homeless(roster: list[Character], members: list[Character]) -> list[Character]:
+    """The party's members with no record of their own in the roster."""
+    from py_exodus.screens.roster_screen import same_record
+
+    return [c for c in members if not (c.roster_slot and any(same_record(r, c) for r in roster))]
+
+
+def check_room(roster: list[Character], members: list[Character], new: int) -> None:
+    """Raise :class:`RosterFull` when the roster can't hold ``new`` more
+    characters once the party's ``members`` are back in it."""
+    from py_exodus.screens.roster_screen import ROSTER_SLOTS
+
+    room = max(0, ROSTER_SLOTS - len(roster) - len(_homeless(roster, members)))
+    if new > room:
+        raise RosterFull(f"The roster has room for {room} more, not {new}: delete some adventurers first.")
 
 
 def install_new_party(
@@ -348,16 +373,7 @@ def install_new_party(
         used = {c.roster_slot for c in roster} | {c.roster_slot for c in members}
         return next(s for s in range(1, ROSTER_SLOTS * 3 + 1) if s not in used)
 
-    homeless = [
-        c for c in members
-        if not (c.roster_slot and any(same_record(r, c) for r in roster))
-    ]
-    if len(roster) + len(homeless) + len(new_chars) > ROSTER_SLOTS:
-        room = max(0, ROSTER_SLOTS - len(roster) - len(homeless))
-        raise RosterFull(
-            f"The roster has room for {room} more, not {len(new_chars)}: "
-            "delete some adventurers first."
-        )
+    check_room(roster, members, len(new_chars))
 
     for char in members:
         idx = next(

@@ -113,7 +113,9 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The main menu's **Settings** screen sets the look and sound options in the game (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets the **Autoplay Version**, **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts a watched game in one press: the current party, or a new standard, reference (1.0's standard classes), randomish or truly random one, the last also with a healer guaranteed. A new party's four join the roster and the party you had goes back to it (it asks first if a game is in progress, and changes nothing if the roster has no room for four more).
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound options (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets the **Autoplay Version**, **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts watching the current party in one press.
+
+The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, and there you can also choose which autoplay plays; the old party goes back to the roster. It changes nothing if the roster has no room for four more.
 
 ## Controls
 
@@ -127,7 +129,7 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 - **The strip under the quest tracker** keeps your latest clue and find on screen.
 - **The messages** show each command after a yellow prompt; a step repeated is counted on its line (`North x6`).
 - **The mini-map** beside the messages shows the map you are on, land, town, castle or dungeon level. It fills in as you explore, or all at once when you peer at a gem, and is remembered for your next visit.
-- **`F10`**: cheats (no fights, no damage, full MP, endless supplies, heal all). Cheats are never saved.
+- **`F10`:** Settings, over the game: it waits, and goes on where it was. The cheats are there too (no fights, no damage, full MP, endless supplies, heal all). They last for this run only and are never saved.
 
 **Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
 
@@ -145,12 +147,12 @@ For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choic
 
 | Party | 2.0 Walkthrough | 2.0 Discovery | 1.0 Walkthrough | 1.0 Discovery |
 |---|---|---|---|---|
-| 2.0's standard party: two Thieves, a Barbarian and a Druid | 97 | 100 | | |
-| 1.0's standard party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
+| Optimized Party: two Thieves, a Barbarian and a Druid | 97 | 100 | | |
+| Standard Party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
 | Random, with a sensible mix of classes and good stats | 96 | 91 | 98 | 92 |
 | Fully random (any race, class and stats), with at least one member who can heal | 94 | 65 | 97 | 86 |
 
-For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with its standard party typically takes about 40,000 turns, or 80,000 in Discovery. Most losses are weak young parties. 2.0's standard party won a tournament of all 875 line-ups of four classes with a healer. Both versions were tuned with 1.0's. `scripts/reset_new_game.py` writes 2.0's to the roster, or 1.0's with `--autoplay-version 1.0`. A party with no healer has a much harder time.
+For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with the Optimized Party typically takes about 40,000 turns, or 80,000 in Discovery. Most losses are weak young parties. The Optimized Party won a tournament of all 875 line-ups of four classes with a healer. Both versions were tuned with the Standard Party. `scripts/reset_new_game.py` writes the Optimized Party to the roster, or the Standard Party with `--autoplay-version 1.0`. A party with no healer has a much harder time.
 
 **Headless batches** play many games without a window, and a seed replays the same game every time. For 2.0: `uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 4 --out traces/batch` (`--discovery`, `--party randomish`). For 1.0: `uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 4 --out-dir traces/batch`, with more kinds of party to choose from.
 

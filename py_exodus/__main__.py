@@ -257,7 +257,8 @@ class GameApp:
             self._hangwatch = None
         if self.tracer is None or self.tracer.path is None:
             return
-        party = getattr(self.state_machine.current_screen, "party", None)
+        # With Settings or the Book up it is the game's beneath.
+        party = getattr(self.state_machine.current_screen, "party", None) or self.state_machine.game_party()
         outcome = default
         if party is not None and getattr(party, "exodus_defeated", 0) > 0:
             outcome = "WON"
@@ -367,7 +368,7 @@ class GameApp:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse CLI flags.
 
-    F10 opens the cheat menu on the game screens with no flag (user
+    The cheats need no flag: they are in Settings, F10 in the game (user
     2026-12-09: ``--debug`` removed; see ``py_exodus.debug``).
     """
     parser = argparse.ArgumentParser(

@@ -366,13 +366,6 @@ class CombatScreen(BaseScreen):
                 self._log_turn_marker()
             return
 
-        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
-        # Every cheat starts off and is never saved (user 2026-12-09: no
-        # --debug flag; the menu itself is the opt-in).
-        if event.key == pygame.K_F10:
-            debug.open_cheat_menu(self.text_log, self.party)
-            return
-
         # A won fight closes by itself after the warbles (update); a key
         # meanwhile is ignored, as the original's synchronous warble ignores
         # it. A wipe waits for Enter/Space/Esc (LairWare CheckAllDead's

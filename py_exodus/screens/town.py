@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import c64_text, debug
+from py_exodus import c64_text
 from py_exodus.combat.magic import prompt_cast_party
 from py_exodus.constants import (
     EVOCARE_ROWS,
@@ -322,13 +322,6 @@ class TownScreen(BaseScreen):
         if self.text_log.is_waiting_for_input:
             self.text_log.handle_event(event)
             self._settle_letter_turn()
-            return
-
-        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
-        # Every cheat starts off and is never saved (user 2026-12-09: no
-        # --debug flag; the menu itself is the opt-in).
-        if event.key == pygame.K_F10:
-            debug.open_cheat_menu(self.text_log, self.party)
             return
 
         # PageUp/PageDown always scroll the text log back (arrow keys scroll

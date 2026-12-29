@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 import pygame
 
-from py_exodus import c64_text, debug
+from py_exodus import c64_text
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import (
     TORCH_TURNS,
@@ -173,6 +173,10 @@ class DungeonScreen(BaseScreen):
         if not self.overlay_return:
             self._dark_line()  # on entry, and back from a fight
 
+    def look_changed(self) -> None:
+        super().look_changed()
+        self.camera.look_changed()
+
     def _dark_line(self) -> None:
         """``IT'S DARK!`` (C64 $8B3D; LairWare message 150 at dungstart,
         UltimaDngn.c:102-105): at each command wait while no torch burns.
@@ -270,13 +274,6 @@ class DungeonScreen(BaseScreen):
                 self._picture = None  # the question is over: ImageGoAway
             self._run_fixture()
             self._dark_line()
-            return
-
-        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
-        # Every cheat starts off and is never saved (user 2026-12-09: no
-        # --debug flag; the menu itself is the opt-in).
-        if event.key == pygame.K_F10:
-            debug.open_cheat_menu(self.text_log, self.party)
             return
 
         self._dispatch_command(event)

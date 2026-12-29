@@ -369,6 +369,13 @@ class DungeonCamera:
         self._background: pygame.Surface | None = None
         self._closeups: dict[str, pygame.Surface] = {}
 
+    def look_changed(self) -> None:
+        """Settings changed the view, the pictures or the tile set: the
+        view asked for now, and no picture kept from before."""
+        self.view = getattr(self.asset_mgr, "dungeon_view", None) or "stone"
+        self._scene_key = None
+        self._closeups.clear()
+
     # --- rules ---------------------------------------------------------------
 
 

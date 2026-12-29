@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Reset the save (party.json) and write a standard party at Level 1 to the
-roster, in the game's save folder (py_exodus.paths.save_dir): Autoplay 2.0's,
-or with ``--autoplay-version 1.0`` Autoplay 1.0's."""
+"""Reset the save (party.json) and write a tested party at Level 1 to the
+roster, in the game's save folder (py_exodus.paths.save_dir): the Optimized
+Party, which goes with Autoplay 2.0, or with ``--autoplay-version 1.0`` the
+Standard Party."""
 from __future__ import annotations
 
 import argparse
@@ -12,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from py_exodus.autoplay.party_gen import STANDARD_PARTIES, generate_standard_party
+from py_exodus.autoplay.party_gen import PARTY_LABELS, STANDARD_PARTIES, generate_standard_party
 from py_exodus.save_system import SaveSystem
 from py_exodus.settings import OPTION_BY_KEY
 
@@ -36,7 +37,7 @@ def reset_new_game(saves_dir: Path | None = None, autoplay: str = DEFAULT) -> No
     roster = generate_standard_party(autoplay)
     roster_file = target_dir / "roster.json"
     SaveSystem.save_roster(roster, roster_file)
-    print(f"Wrote the standard party of Autoplay {autoplay} to {roster_file}:")
+    print(f"Wrote the {PARTY_LABELS[autoplay]} to {roster_file}:")
     for i, c in enumerate(roster, start=1):
         print(
             f"  {i}. {c.name} ({c.race.value} {c.profession.value}) "

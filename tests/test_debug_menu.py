@@ -1,12 +1,13 @@
-"""The F10 cheat menu (grew out of GBC cheat.c:414-825 docheat).
+"""The cheats (grew out of GBC cheat.c:414-825 docheat).
 
 Since 2026-12-02: NOFIGHT (surface and dungeon), NOHURT (also no poison),
 FULL MP, SUPPLIES (keys, gems, torches, powder, food) and the one-shot
-HEAL ALL. The menu asks again after each answer until Esc.
+HEAL ALL. Since 2026-12-29 they are rows of the Settings screen
+(``test_settings_in_game.py``).
 
 The cheat state is runtime-only: nothing may reach a ``to_dict()``/save path
-(tested below). F10 opens the menu with no command-line flag (user
-2026-12-09: ``--debug`` removed).
+(tested below). No command-line flag is needed (user 2026-12-09:
+``--debug`` removed).
 """
 from __future__ import annotations
 
@@ -14,7 +15,6 @@ import dataclasses
 import json
 from typing import Any
 
-import pygame
 import pytest
 
 from py_exodus import debug
@@ -90,76 +90,20 @@ class TestNoDebugFlag:
         assert not hasattr(debug, "DEBUG_MODE") and not hasattr(debug, "set_debug")
 
 
-class TestCheatMenu:
-    def test_menu_lists_the_five_items(self, text_log: TextLog, cheat_state: Any) -> None:
-        debug.open_cheat_menu(text_log)
-        assert text_log.history[-5:] == [
-            "1. NOFIGHT - MONSTERS NEVER ATTACK [OFF]",
-            "2. NOHURT - HP NEVER DROPS, NO POISON [OFF]",
-            "3. FULL MP - MP NEVER DROPS [OFF]",
-            "4. SUPPLIES - KEYS GEMS TORCHES POWDER FOOD [OFF]",
-            "5. HEAL ALL - REVIVE, CURE, FILL HP AND MP",
-        ]
-        assert text_log.current_prompt == "Cheat? (1-5, Esc=done):"
-
-    def test_removed_cheats_are_gone(self, text_log: TextLog, cheat_state: Any) -> None:
+class TestCheatList:
+    def test_the_four_toggles(self) -> None:
         """2026-12-02: XRAY, NOBLOCK, NOCLASS, PEER and MAXALL were removed."""
-        debug.open_cheat_menu(text_log)
-        blob = "\n".join(text_log.history)
-        for label in ("XRAY", "NOBLOCK", "NOCLASS", "PEER", "MAX", "MUSIC", "AUTO WIN"):
-            assert label not in blob
         names = {f.name for f in dataclasses.fields(debug.CHEATS)}
         assert names == {"nofight", "nohurt", "full_mp", "supplies"}
+        assert {c.attr for c in debug.CHEAT_LIST} == names
         assert not hasattr(debug, "max_all")
 
-    def test_digit_toggles_then_resets(self, text_log: TextLog, cheat_state: Any) -> None:
-        """One menu visit: FULL MP on, then off, echoed each time."""
-        assert debug.CHEATS.full_mp is False
-        debug.open_cheat_menu(text_log)
-        text_log.submit_input("3")
-        assert debug.CHEATS.full_mp is True
-        assert text_log.history[-1] == "FULL MP ON"
-        assert text_log.is_waiting_for_input  # asks again
-        text_log.submit_input("3")
-        assert debug.CHEATS.full_mp is False
-        assert text_log.history[-1] == "FULL MP OFF"
-
-    def test_several_cheats_in_one_visit_until_esc(
-        self, text_log: TextLog, cheat_state: Any
-    ) -> None:
-        debug.open_cheat_menu(text_log)
-        listed = len(text_log.history)
-        for key in ("1", "2", "4"):
-            text_log.submit_input(key)
-            assert text_log.is_waiting_for_input
-        assert debug.active_cheats() == ["NOFIGHT", "NOHURT", "SUPPLIES"]
-        echoes = [line for line in text_log.history[listed:] if not line.startswith("Cheat?")]
-        assert echoes == ["NOFIGHT ON", "NOHURT ON", "SUPPLIES ON"]
-        # The list printed once, not once per answer.
-        assert sum("1. NOFIGHT" in line for line in text_log.history) == 1
-        text_log.handle_escape()
-        assert not text_log.is_waiting_for_input
-        assert debug.CHEATS.supplies is True
-
-    def test_escape_cancels_without_change(self, text_log: TextLog, cheat_state: Any) -> None:
-        saved = dataclasses.replace(debug.CHEATS)
-        debug.open_cheat_menu(text_log)
-        text_log.handle_escape()
-        assert not text_log.is_waiting_for_input
-        assert debug.CHEATS == saved
-
-    def test_invalid_entry_changes_nothing_and_asks_again(
-        self, text_log: TextLog, cheat_state: Any
-    ) -> None:
-        party = make_party()
-        party.members[0].hp = 1
-        saved = dataclasses.replace(debug.CHEATS)
-        debug.open_cheat_menu(text_log, party)
-        for key in ("0", "6", "M", "X"):
-            text_log.submit_input(key)
-            assert text_log.is_waiting_for_input
-        assert debug.CHEATS == saved
-        assert party.members[0].hp == 1
+    def test_toggles_then_resets(self, cheat_state: Any) -> None:
+        debug.toggle("supplies")
+        debug.toggle("full_mp")
+        assert debug.active_cheats() == ["FULLMP", "SUPPLIES"]
+        debug.toggle("full_mp")
+        assert debug.active_cheats() == ["SUPPLIES"]
 
 
 class TestNohurt:
@@ -262,22 +206,6 @@ class TestFullMp:
         prompt_cast_party(text_log, party)
         text_log.submit_input("2")
         assert mage.character.mp == 5
-
-
-class TestCheatMenuViaF10:
-    def test_f10_opens_the_menu(
-        self, asset_mgr: AssetManager, cheat_state: Any
-    ) -> None:
-        o = OverworldScreen(
-            party=make_party(),
-            map_id=0,
-            asset_mgr=asset_mgr,
-            start_x=10,
-            start_y=10,
-            random_encounters=False,
-        )
-        o.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_F10, unicode=""))
-        assert o.text_log.is_waiting_for_input
 
 
 class TestCheatNeverSaved:
@@ -430,16 +358,15 @@ class TestSupplies:
 
 
 class TestNohurtPoison:
-    def test_turning_nohurt_on_cures_poison(self, text_log: TextLog, cheat_state: Any) -> None:
+    def test_turning_nohurt_on_cures_poison(self, cheat_state: Any) -> None:
         from py_exodus.constants import Status
 
         party = make_party()
         party.members[1].status = Status.POISONED
-        debug.open_cheat_menu(text_log, party)
-        text_log.submit_input("2")
+        debug.toggle("nohurt", party)
         assert debug.CHEATS.nohurt is True
         assert party.members[1].status == Status.GOOD
-        text_log.submit_input("2")  # off again: nobody is re-poisoned
+        debug.toggle("nohurt", party)  # off again: nobody is re-poisoned
         assert debug.CHEATS.nohurt is False
         assert party.members[1].status == Status.GOOD
 
@@ -521,7 +448,7 @@ class TestNofightDungeon:
 
 
 class TestHealAll:
-    def test_heal_all_revives_cures_and_fills(self, text_log: TextLog, cheat_state: Any) -> None:
+    def test_heal_all_revives_cures_and_fills(self) -> None:
         from py_exodus.constants import Status
 
         party = make_party()
@@ -539,10 +466,7 @@ class TestHealAll:
             ]
 
         before = frozen()
-        debug.open_cheat_menu(text_log, party)
-        text_log.submit_input("5")
-        assert text_log.history[-1] == "HEAL ALL: everyone revived, cured and healed."
-        assert text_log.is_waiting_for_input
+        assert debug.heal_all(party) == "Everyone is revived, cured and healed."
         for pm in party.members:
             assert pm.status == Status.GOOD
             assert pm.hp == pm.max_hp

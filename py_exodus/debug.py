@@ -1,8 +1,9 @@
-"""The cheat menu (F10); runtime-only state.
+"""The cheats; runtime-only state.
 
-F10 opens it on any game screen. There was a ``--debug`` flag that had to be
-given first; the user dropped it on 2026-12-09, since every cheat starts off
-and is turned on in the menu anyway.
+They are the last rows of the Settings screen (F10 in the game, user
+2026-12-29; before that a numbered menu in the message log). There was a
+``--debug`` flag that had to be given first; the user dropped it on
+2026-12-09, since every cheat starts off and is turned on by hand anyway.
 
 Grew out of the GBC port's ``u3/cheat.c:414-825`` ``docheat`` menu. Since
 2026-12-02 it keeps only what a real player would want: four toggles
@@ -11,9 +12,9 @@ U3 Gold trainer) and the one-shot HEAL ALL. GBC's XRAY, NOBLOCK, NOCLASS
 and MAXALL, and the port's free PEER, were removed.
 
 Runtime-only guarantee: nothing in this module is referenced by any
-``to_dict()``/save serializer, and loading a save never touches it: the
-cheat state dies with the process, exactly like GBC's ``cheat_*`` bytes
-never entering the SRAM image. Tests pin that contract
+``to_dict()``/save serializer or by ``settings.json``, and loading a save
+never touches it: the cheat state dies with the process, exactly like GBC's
+``cheat_*`` bytes never entering the SRAM image. Tests pin that contract
 (``tests/test_debug_menu.py::TestCheatNeverSaved``).
 
 USER-DIRECTED GBC-RULES DEVIATION (2026-11-14): debug cheat harness
@@ -59,9 +60,31 @@ def blocks_poison() -> bool:
     return CHEATS.nohurt
 
 
+@dataclass(frozen=True)
+class Cheat:
+    """One toggle: its field of ``CheatState``, the word the panel shows
+    while it is on, and its Settings row's label and line."""
+
+    attr: str
+    word: str
+    label: str
+    about: str
+
+
+CHEAT_LIST: tuple[Cheat, ...] = (
+    Cheat("nofight", "NOFIGHT", "No Fights", "monsters never attack; you can still attack them"),
+    Cheat("nohurt", "NOHURT", "No Damage", "HP never drops, and nothing poisons the party"),
+    Cheat("full_mp", "FULLMP", "Full MP", "MP never drops"),
+    Cheat("supplies", "SUPPLIES", "Endless Supplies", "keys, gems, torches, powder and food never run out"),
+)
+
+HEAL_ALL_LABEL = "Heal All"
+HEAL_ALL_ABOUT = "once, now: raises the dead, cures everyone, and fills HP and MP"
+
+
 def active_cheats() -> list[str]:
-    """Menu labels of the toggles that are on, in menu order."""
-    return [label for label, _desc, attr in _MENU_ITEMS if getattr(CHEATS, attr)]
+    """The words of the toggles that are on, in the Settings screen's order."""
+    return [c.word for c in CHEAT_LIST if getattr(CHEATS, c.attr)]
 
 
 def assert_no_cheats() -> None:
@@ -70,53 +93,6 @@ def assert_no_cheats() -> None:
     on = active_cheats()
     if on:
         raise RuntimeError(f"cheats are on ({', '.join(on)}); a batch must run clean")
-
-
-_MENU_ITEMS: list[tuple[str, str, str]] = [
-    ("NOFIGHT", "MONSTERS NEVER ATTACK", "nofight"),
-    ("NOHURT", "HP NEVER DROPS, NO POISON", "nohurt"),
-    ("FULL MP", "MP NEVER DROPS", "full_mp"),
-    ("SUPPLIES", "KEYS GEMS TORCHES POWDER FOOD", "supplies"),
-]
-
-HEAL_ALL_LABEL = "HEAL ALL"
-HEAL_ALL_DESC = "REVIVE, CURE, FILL HP AND MP"
-HEAL_ALL_KEY = str(len(_MENU_ITEMS) + 1)
-
-
-def open_cheat_menu(text_log: Any, party: Any = None) -> None:
-    """Open the F10 cheat menu as a numbered text_log prompt (GBC docheat).
-
-    The list prints once; each answer echoes the new state (``NOHURT ON``)
-    and the prompt asks again, so one visit can set several cheats. Esc
-    closes it.
-    """
-    for idx, (label, desc, attr) in enumerate(_MENU_ITEMS):
-        state = "ON" if getattr(CHEATS, attr) else "OFF"
-        text_log.add_message(f"{idx + 1}. {label} - {desc} [{state}]")
-    text_log.add_message(f"{HEAL_ALL_KEY}. {HEAL_ALL_LABEL} - {HEAL_ALL_DESC}")
-    _ask(text_log, party)
-
-
-def _ask(text_log: Any, party: Any) -> None:
-    text_log.prompt(
-        f"Cheat? (1-{HEAL_ALL_KEY}, Esc=done):",
-        callback=lambda choice: _on_cheat_choice(text_log, party, choice),
-        single_char=True,
-        tag="cheat:choice",
-    )
-
-
-def _on_cheat_choice(text_log: Any, party: Any, choice: str) -> None:
-    key = choice.strip()
-    if key == HEAL_ALL_KEY:
-        text_log.add_message(heal_all(party))
-    for idx, (label, _desc, attr) in enumerate(_MENU_ITEMS):
-        if key == str(idx + 1):
-            toggle(attr, party)
-            text_log.add_message(f"{label} {'ON' if getattr(CHEATS, attr) else 'OFF'}")
-    # Anything else just asks again; only Esc closes the menu.
-    _ask(text_log, party)
 
 
 def toggle(attr: str, party: Any = None) -> None:
@@ -141,7 +117,7 @@ def heal_all(party: Any) -> str:
         char.status = Status.GOOD
         char.hp = char.max_hp
         char.mp = char.max_mp
-    return "HEAL ALL: everyone revived, cured and healed."
+    return "Everyone is revived, cured and healed."
 
 
 def apply_full_mp(member: Any) -> None:

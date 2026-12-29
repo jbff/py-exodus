@@ -814,10 +814,10 @@ class AutoPlayController:
                 # The player's notebook goes on while walkthrough plays, each
                 # step of it (several may fall in one frame). Written only.
                 self.notes.watch(screen, quiet=True)
-        # The Book or a quick-reference card is up over the game (the player
+        # The Book, Settings or a quick-reference card is up over the game (the player
         # opened it): nothing is typed into it, and the queued keys wait for
         # the game screen to come back.
-        if screen_name in ("BookScreen", "QuickRefScreen", "NotebookScreen"):
+        if screen_name in ("BookScreen", "QuickRefScreen", "NotebookScreen", "SettingsScreen"):
             return None
         # The player's Ztats window is up (modal, any key closes it): leave
         # it for the player rather than closing it with a queued key.

@@ -541,6 +541,10 @@ class OverworldScreen(BaseScreen):
         ]
         self._run_pending_turn()
 
+    def look_changed(self) -> None:
+        super().look_changed()
+        self._shrine_pic = None  # drawn from the tile set, in the C64's scenes
+
     def place_song(self) -> int | None:
         """Sosaria's song; Ambrosia's ($0B: C64 $76A7, LairWare GoWhirlPool
         ``gSongNext = 0x0B``)."""
@@ -626,13 +630,6 @@ class OverworldScreen(BaseScreen):
         if self.text_log.handle_scroll_key(event.key):
             return
         self.text_log.begin_command()
-
-        # The cheat menu (GBC cheat.c:768-825 docheat): F10 opens it.
-        # Every cheat starts off and is never saved (user 2026-12-09: no
-        # --debug flag; the menu itself is the opt-in).
-        if event.key == pygame.K_F10:
-            debug.open_cheat_menu(self.text_log, self.party)
-            return
 
         # Directional Movement: Arrow keys and Keypad ONLY (no WASD)
         # LairWare main loop (UltimaMain.c:1057-1059): ``LetterCommand();

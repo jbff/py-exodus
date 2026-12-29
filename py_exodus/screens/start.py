@@ -340,6 +340,26 @@ class StartScreen(BaseScreen):
             self.next_screen = overworld
             self.is_finished = True
 
+    @classmethod
+    def watch(cls, screen: BaseScreen, party: Party, world_state: dict[str, Any] | None) -> None:
+        """Journey Onward with ``party`` from ``screen``, a menu over the
+        title, with Full Autoplay on (as F9 turns it on)."""
+        manager = screen.manager
+        start = screen.return_screen
+        if not isinstance(start, cls):
+            start = cls(asset_mgr=screen.asset_mgr, audio=screen.audio, manager=manager)
+        start.game_over = start.won = False
+        start.journey_onward(party, world_state)
+        turn_on = getattr(manager, "start_full_autoplay", None)
+        if callable(turn_on):
+            turn_on()
+            return
+        ctrl = getattr(manager, "autoplay_controller", None)
+        if ctrl is not None and not ctrl.enabled:
+            ctrl.toggle()
+        if manager is not None:
+            manager.autoplay_enabled = True
+
     def _new_game(self, note: str | None = None) -> None:
         """Open Roster and Party formation screen to select and assemble
         party; ``note`` is said there (why Journey Onward came here)."""

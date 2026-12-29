@@ -239,7 +239,7 @@ def test_a_game_by_hand_and_a_walkthrough_keep_their_finds(assets):
         assert "lies at" in discovery.last_finds(screen.party.discovery)[0][0]
 
 
-def test_the_debug_tag_takes_the_strips_second_row(assets, monkeypatch):
+def test_the_cheats_tag_takes_the_strips_second_row(assets, monkeypatch):
     from py_exodus import debug
     from py_exodus.ui.stats_panel import StatsPanel
 
@@ -250,7 +250,7 @@ def test_the_debug_tag_takes_the_strips_second_row(assets, monkeypatch):
         surface.subsurface(strip), (255, 85, 85), (30, 30, 30, 255)).count()
     screen.render(surface)
     assert red() == 0
-    monkeypatch.setattr(debug.CHEATS, debug._MENU_ITEMS[0][2], True)
+    monkeypatch.setattr(debug.CHEATS, debug.CHEAT_LIST[0].attr, True)
     assert StatsPanel._cheats()
     screen.render(surface)
     assert red() > 0

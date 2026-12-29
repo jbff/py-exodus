@@ -78,6 +78,12 @@ class BaseScreen(ABC):
     def render(self, surface: pygame.Surface) -> None:
         """Draw the screen contents onto the target display surface."""
 
+    def look_changed(self) -> None:
+        """Settings changed the look while this screen waits under it: what
+        it took from the assets when it was made is taken afresh."""
+        if self.text_log is not None:
+            self.text_log.face = getattr(getattr(self, "asset_mgr", None), "ui_font", None)
+
     def exit_screen(self) -> None:
         """Mark screen as finished and schedule return to previous screen."""
         self.is_finished = True

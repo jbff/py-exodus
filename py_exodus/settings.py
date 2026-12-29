@@ -228,6 +228,17 @@ def save_settings(values: dict[str, str], path: Path | None = None) -> bool:
     return True
 
 
+def keep_setting(key: str, value: str, manager: Any) -> None:
+    """Save one setting a screen changed: with what was saved, no defaults
+    pinned. It is the player's now, no longer the command line's."""
+    saved = load_saved()
+    saved[key] = value
+    save_settings(saved)
+    cli = getattr(manager, "cli_settings", None)
+    if isinstance(cli, set):
+        cli.discard(key)
+
+
 def resolve_args(args: Any, saved: dict[str, str] | None = None) -> set[str]:
     """Fill each setting the command line left out (None on ``args``) from
     ``saved`` (default: the settings file). Returns the keys the command

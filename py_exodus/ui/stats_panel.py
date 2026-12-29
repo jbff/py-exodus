@@ -440,31 +440,23 @@ class StatsPanel:
                 self._render_debug(surface, f_text, x_left, curr_y, target_rect, is_large)
 
     @staticmethod
-    def _cheats() -> list[tuple[int, str]]:
-        """The debug cheats that are on: (number, name)."""
+    def _cheats() -> list[str]:
+        """The cheats that are on, by their words."""
         from py_exodus import debug as _dbg
 
-        return [
-            (idx + 1, label.replace(" ", ""))
-            for idx, (label, _, attr) in enumerate(_dbg._MENU_ITEMS)
-            if getattr(_dbg.CHEATS, attr, False)
-        ]
+        return _dbg.active_cheats()
 
     @staticmethod
     def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
-        """The DEBUG tag and the active cheat flags, when any are on."""
+        """The CHEATS tag and those that are on, when any are."""
         active_cheats = StatsPanel._cheats()
         if not active_cheats:
             return
         if curr_y + f_text.get_linesize() > target_rect.bottom:
             return
-        dbg_surf = f_text.render("DEBUG", True, EGA_BRIGHT_RED)
+        dbg_surf = f_text.render("CHEATS", True, EGA_BRIGHT_RED)
         surface.blit(dbg_surf, (x_left, curr_y))
         if active_cheats:
-            flags_txt = (
-                " " + " ".join(f"{num}:{lbl}" for num, lbl in active_cheats)
-                if is_large
-                else " " + "".join(str(num) for num, _ in active_cheats)
-            )
+            flags_txt = " " + (" ".join(active_cheats) if is_large else str(len(active_cheats)))
             flags_surf = f_text.render(flags_txt, True, EGA_YELLOW)
             surface.blit(flags_surf, (x_left + dbg_surf.get_width(), curr_y))

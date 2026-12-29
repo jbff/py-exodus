@@ -120,7 +120,7 @@ def run_seed(
     from py_exodus import debug
 
     # A batch always plays clean: refuse (outside the CRASHED catch) when
-    # any F10 cheat is on.
+    # any cheat is on.
     debug.assert_no_cheats()
 
     import pygame

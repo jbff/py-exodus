@@ -252,6 +252,22 @@ class StateMachine:
                     self.push_screen(NotebookScreen(party, return_screen=cur, manager=self))
                 return
 
+        # F10: Settings, the cheats with them, over any game screen; F10
+        # again (or Esc) goes back to it (user 2026-12-29).
+        if event.type == pygame.KEYDOWN and event.key == pygame.K_F10:
+            from py_exodus.screens.settings_screen import SettingsScreen
+
+            if isinstance(cur, SettingsScreen):
+                cur.exit_screen()
+                self._check_screen_transition(cur)
+                return
+            if getattr(cur, "allows_quick_reference", False) and not cur.is_finished:
+                self.push_screen(SettingsScreen(
+                    asset_mgr=self.asset_mgr, audio=self.audio, return_screen=cur, manager=self,
+                    party=self.game_party(),
+                ))
+                return
+
         if event.type == pygame.KEYDOWN and event.key == pygame.K_F1:
             from py_exodus.screens.book import BookScreen
 

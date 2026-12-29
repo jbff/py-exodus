@@ -33,6 +33,9 @@ CREATION_MAX_POINTS = 50
 # Name length: the 1983 Book of Lore allows 13 letters (user ruling
 # 2026-12-04; LairWare UltimaMacIF.c:2430-2432 keeps 12).
 CREATION_MAX_NAME = 13
+#: The quick starts (user 2026-12-29): the key, and whose party it is
+#: (``party_gen.STANDARD_PARTIES``; ``PARTY_LABELS`` names them).
+QUICK_STARTS = (("1", "2.0"), ("2", "1.0"))
 
 
 def same_record(a: Any, b: Any) -> bool:
@@ -126,6 +129,11 @@ class RosterScreen(BaseScreen):
         if self._roster_note:
             self.text_log.add_message(self._roster_note)
 
+        #: The quick start waiting for Y/N (``QUICK_STARTS``' second), and
+        #: what becomes of the party there is.
+        self.quick: str | None = None
+        self.quick_note: str = ""
+
         # Creation wizard state: the step (0 name .. 4 stats, None when not
         # creating), the highlighted choice of a choosing step, the stat the
         # arrows adjust and the last note the wizard gave.
@@ -206,6 +214,11 @@ class RosterScreen(BaseScreen):
         if self._create_step is not None and self._handle_create_key(event):
             return
 
+        # Before a new party starts, Left/Right choose who plays it.
+        if self.quick is not None and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
+            self._other_autoplay(1 if event.key == pygame.K_RIGHT else -1)
+            return
+
         # If text_log prompt is active (e.g. during character creation)
         if self.text_log.is_waiting_for_input:
             self.text_log.handle_event(event)
@@ -249,6 +262,10 @@ class RosterScreen(BaseScreen):
             self._embark()
         elif event.key == pygame.K_ESCAPE:  # Exit to start screen
             self.exit_screen()
+        elif event.key in (pygame.K_1, pygame.K_KP1) or getattr(event, "unicode", "") == "1":
+            self._quick_start(QUICK_STARTS[0][1])
+        elif event.key in (pygame.K_2, pygame.K_KP2) or getattr(event, "unicode", "") == "2":
+            self._quick_start(QUICK_STARTS[1][1])
         self._follow_selection()
 
     def _follow_selection(self) -> None:
@@ -852,6 +869,78 @@ class RosterScreen(BaseScreen):
         else:
             self.next_screen = overworld
             self.is_finished = True
+
+    # -- the quick starts (user 2026-12-29) ----------------------------------
+
+    def _quick_start(self, whose: str) -> None:
+        """A new Level 1 party of a tested kind, with random names, sets out
+        with Full Autoplay on. Any party there is goes back to the roster
+        first: that is asked (Y/N). With no room in the roster for four more
+        nothing changes, and it says so."""
+        from py_exodus.autoplay.party_gen import PARTY_LABELS, STANDARD_PARTIES, RosterFull, check_room
+        from py_exodus.screens.start import StartScreen
+
+        members = [m.character for m in self.party.members]
+        try:
+            check_room(self.roster, members, len(STANDARD_PARTIES[whose]))
+        except RosterFull as exc:
+            self.text_log.add_message(str(exc))
+            return
+        if not members:
+            self._start_quick(whose)
+            return
+        if not self.party_formed:
+            self.quick_note = "The party you were choosing goes back to the roster."
+        elif StartScreen.saved_journey(self.asset_mgr)[0] is not None:
+            self.quick_note = "Your game in progress ends, and its party goes back to the roster."
+        else:
+            self.quick_note = "Your party goes back to the roster."
+        self.quick = whose
+
+        def _answer(answer: str = "") -> None:
+            self.quick = None
+            if answer.strip().upper() == "Y":
+                self._start_quick(whose)
+            else:
+                self.text_log.add_message("Nothing is changed.")
+
+        self.text_log.prompt(
+            f"Start the {PARTY_LABELS[whose]}? (Y/N):", _answer, single_char=True,
+            on_cancel=_answer, tag="quick:confirm", echo=False,
+        )
+
+    def _other_autoplay(self, step: int) -> None:
+        """The Autoplay Version setting, changed here for the game to come:
+        the Autoplay screen's row is the saved game's once it has one."""
+        from py_exodus import settings as cfg
+
+        if self.manager is None:
+            return
+        names = list(cfg.OPTION_BY_KEY["autoplay_version"].choices)
+        version = names[(names.index(self.manager.autoplay_version) + step) % len(names)]
+        self.manager.autoplay_version = version
+        cfg.keep_setting("autoplay_version", version, self.manager)
+
+    def _start_quick(self, whose: str) -> None:
+        import random
+
+        from py_exodus.autoplay.party_gen import RosterFull, generate_renamed_party, install_new_party
+        from py_exodus.save_system import SaveChecksumError
+        from py_exodus.screens.start import StartScreen
+
+        try:
+            install_new_party(generate_renamed_party(whose, random.Random()))
+        except RosterFull as exc:
+            self.text_log.add_message(str(exc))
+            return
+        except (SaveChecksumError, OSError, ValueError):
+            self.text_log.add_message("No party started: the roster or the saved game can't be read or written!")
+            return
+        party, world_state, _unreadable = StartScreen.saved_journey(self.asset_mgr)
+        if party is None:  # the save just written can't be read back
+            self.text_log.add_message("The new party could not be started!")
+            return
+        StartScreen.watch(self, party, world_state)
 
     # LairWare DrawOrganizeMenu's row words.
     _STATUS_WORD = {"P": "Poisoned ", "D": "Dead ", "A": "Ashes "}

@@ -174,21 +174,6 @@ def test_the_row_is_free_before_that(app):
     assert a.state_machine.autoplay_version == "1.0"
 
 
-def test_a_new_party_can_have_the_other_autoplay(app):
-    _save_a_game("1.0")
-    a = app()
-    screen = _screen(a)
-    screen.trigger_action("watch_standard")
-    assert "Autoplay 2.0" in screen.status_message and not screen._greyed(0)  # the setting, not the old game's
-    _press(a, pygame.K_RIGHT)
-    assert "Autoplay 1.0" in screen.status_message
-    _press(a, pygame.K_LEFT)
-    screen.render(pygame.Surface((960, 600)))
-    _press(a, pygame.K_y)
-    party = a.state_machine.current_screen.party
-    assert type(a.autoplay) is Ap2Controller and a.autoplay.enabled and party.autoplay_version == "2.0"
-
-
 def test_watch_the_current_party_goes_on_with_its_own(app):
     _save_a_game("1.0")
     a = app()
