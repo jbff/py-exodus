@@ -248,7 +248,7 @@ def test_roster_rows_follow_lairware_organize_party(pygame_setup):
     drawn = [t for t, _, _ in roster_view.render_roster(surf, scr).log]
     assert drawn.count("Party") == 2  # the heading and one chip
     assert "Dead" in drawn
-    assert drawn.count("Empty") == 8
+    assert drawn.count("Empty") == 3 + 8  # party places, roster rows
 
 
 def _create(scr, name="NEWBIE"):
