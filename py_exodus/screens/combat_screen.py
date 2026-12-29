@@ -399,13 +399,6 @@ class CombatScreen(BaseScreen):
             self._toggle_auto_combat()
             return
 
-        if self.auto_combat and event.key == pygame.K_ESCAPE:
-            self.auto_combat = False
-            if self.manager is not None:
-                self.manager.auto_combat_enabled = False
-            self.text_log.add_message("Auto-combat OFF.")
-            return
-
         if event.key == pygame.K_z:
             # LairWare combat Z (UltimaSpellCombat.c:1066-1069): ``Stats(1,
             # chnum + 1)`` shows the active member (no question), then
