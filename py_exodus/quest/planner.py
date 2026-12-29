@@ -391,15 +391,21 @@ class Planner:
         """Its one way, unless another of the need's costs less: the first
         that does settles it, and the rest are not looked at. One done where
         the party stands comes before any walk is worked out: it may cost
-        less than the one way does at the least."""
-        way, moongates = self.tree.ways[e.best], self._book.gates().values()
+        less than the one way does with no walk at all, or with the least."""
+        way = self.tree.ways[e.best]
         others = [self.tree.ways[w] for w in self.tree.needs[ask.need].ways if w != way.id]
-        walk = min((self.costs.at_least(self._view.at, s, moongates) for s in self._known(way, ask.need) if s), default=0)
-        least = self.costs.do(way.cost, self._level) + walk
-        if any(self._plan(w, ask, NO_PATH, gold, e, least) for w in others if w.spot is None):
-            return None
+        least = self.costs.do(way.cost, self._level)
+        for walk in (lambda: 0, lambda: self._least_walk(way, ask)):
+            least += walk()
+            if any(self._plan(w, ask, NO_PATH, gold, e, least) for w in others if w.spot is None):
+                return None
         plan = self._plan(way, ask, NO_PATH, gold, e)
         return None if plan and any(self._plan(w, ask, NO_PATH, gold, e, plan.cost) for w in others) else plan
+
+    def _least_walk(self, way: Way, ask: Ask) -> int:
+        """No walk to a place known for the way is shorter."""
+        moongates = self._book.gates().values()
+        return min((self.costs.at_least(self._view.at, s, moongates) for s in self._known(way, ask.need) if s), default=0)
 
     # --- needs and ways ---
     def _look(self, view: View, book: Book) -> None:
