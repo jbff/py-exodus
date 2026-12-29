@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from py_exodus.assets import AssetManager
-from py_exodus.constants import SOSARIA, sosaria_steps
+from py_exodus.constants import DUNGEON_SIZE, SOSARIA, sosaria_steps
 from py_exodus.entities.upkeep import FOOD, piece_prices, rations_eaten, spare_rations
 from py_exodus.quest.view import AMBROSIA, Spot
 
@@ -154,6 +154,21 @@ class Costs:
         steps = _wrapped(Spot(SOSARIA, *self.gate(a)), Spot(SOSARIA, *self.gate(b))) + (self.sea if by_sea else 0)
         guess = self.per_level * (a.z + b.z) + self.leaving(a, b)
         return (steps if over is None else over) + search + (guess if below is None else below)
+
+    def at_least(self, a: Spot, b: Spot, moongates: Iterable[Spot]) -> int:
+        """No way between the two takes fewer steps, and none has to be worked
+        out for it: ``travel`` as the crow flies, below ground too, or no
+        further over Sosaria than into the nearest of its ``moongates``."""
+        if a.map_id == b.map_id != SOSARIA:
+            return self.travel(a, b, abs(a.z - b.z) + _across(a.x, b.x) + _across(a.y, b.y))
+        door = Spot(SOSARIA, *self.gate(a))
+        over = min((_wrapped(door, Spot(SOSARIA, *self.gate(b))), *(_wrapped(door, g) + 1 for g in moongates)))
+        return self.travel(a, b, a.z + b.z, over)
+
+
+def _across(a: int, b: int) -> int:
+    """The steps from the one column or row of a dungeon's level to the other: its edges meet."""
+    return min((a - b) % DUNGEON_SIZE, (b - a) % DUNGEON_SIZE)
 
 
 def _wrapped(a: Spot, b: Spot) -> int:

@@ -23,7 +23,7 @@ from py_exodus.quest.book import GROUND, TOLD, TOWN, Book
 from py_exodus.quest.costs import HERE, Costs, at_the_counter, level_of
 from py_exodus.quest.tree import FULL, LAST_RESORT, PER_ASK, POISON_TOLL, Ask, Emergency, Need, Tree, Way
 from py_exodus.quest.view import (
-    Spot, View, at_stake, bar_reached, heads, kept, measure, rest_turns, shared_out, shortfall, unmet, worth,
+    AMBROSIA, Spot, View, at_stake, bar_reached, heads, kept, measure, rest_turns, shared_out, shortfall, unmet, worth,
 )  # fmt: skip
 
 GOLD = "gold"
@@ -391,10 +391,11 @@ class Planner:
         """Its one way, unless another of the need's costs less: the first
         that does settles it, and the rest are not looked at. One done where
         the party stands comes before any walk is worked out: it may cost
-        less than the one way does with no walk at all."""
-        way = self.tree.ways[e.best]
+        less than the one way does at the least."""
+        way, moongates = self.tree.ways[e.best], self._book.gates().values()
         others = [self.tree.ways[w] for w in self.tree.needs[ask.need].ways if w != way.id]
-        least = self.costs.do(way.cost, self._level)
+        walk = min((self.costs.at_least(self._view.at, s, moongates) for s in self._known(way, ask.need) if s), default=0)
+        least = self.costs.do(way.cost, self._level) + walk
         if any(self._plan(w, ask, NO_PATH, gold, e, least) for w in others if w.spot is None):
             return None
         plan = self._plan(way, ask, NO_PATH, gold, e)
@@ -673,7 +674,8 @@ class Planner:
         return min(near, key=lambda s: (gates.index(self.costs.gate(s)), self._travel(s, way.spot)), default=None)
 
     def _leaving(self, spot: Spot | None) -> int:
-        return self.costs.leaving((v := self._view).at, spot, v.below(spot))
+        on_ambrosia = (v := self._view).at.map_id == AMBROSIA  # from anywhere else no way has to be worked out
+        return self.costs.leaving(v.at, spot, v.below(spot) if on_ambrosia else None)
 
     def _travel(self, spot: Spot | None, kind: str | None = None) -> int:
         return self.costs.travel((v := self._view).at, spot, v.below(spot), v.over(spot, kind)) if spot else 0

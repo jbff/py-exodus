@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import TYPE_CHECKING, Any
 
-from py_exodus.constants import MapType
+from py_exodus.constants import DUNGEON_SIZE, MapType
 
 if TYPE_CHECKING:
     from py_exodus.assets import TileDef
@@ -186,8 +186,8 @@ class DungeonMap:
     name: str = ""
     fname: str = ""
     map_type: MapType = MapType.DUNGEON
-    width: int = 16
-    height: int = 16
+    width: int = DUNGEON_SIZE
+    height: int = DUNGEON_SIZE
     levels: int = 8
     border_behavior: str = "exit"
     level_texts: list[str] = field(default_factory=list)

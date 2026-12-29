@@ -1747,6 +1747,23 @@ def test_below_ground_a_known_cure_fountain_is_gone_to_when_it_is_the_cheapest_c
     assert (e.way == "cure_fountain" and e.emergency == "poisoned_by_fountain") == drinks, e
 
 
+@pytest.mark.parametrize("across, looked", [(8, False), (0, True)])
+def test_a_way_to_a_cure_fountain_is_worked_out_only_if_it_may_cost_less_than_the_cast(p, across, looked):
+    """Asked at every step while the poison is carried. Here the magic for
+    the cast is back in a few turns: more than a drink takes, and fewer than
+    the crow flies to a fountain on the level's other side."""
+    book, walked = no_fountains(), []
+    book.add("fountain:cure", near := Spot(14, 5, 5, 3))
+    at = Spot(near.map_id, (near.x + across) % 16, (near.y + across) % 16, near.z)
+    v = poisoned(view(at=at, gold=600, torches=9, below=lambda s: walked.append(s) or 30))
+    v = replace(v, members=(*v.members[:3], replace(v.members[3], can_cure=True, mp=33, max_mp=50, poisoned=False)))
+    e, cast = next(e for e in p.tree.emergencies if e.best), p.tree.ways["cast_cure"]
+    p._look(v, book)
+    assert p.costs.do("fountain", 1) < p._plan(cast, Ask("cured"), frozenset(), 600, e).cost < 16
+    assert not walked  # the price of a rest asks for no way either
+    assert p._relief(e) is None and bool(walked) == looked
+
+
 @pytest.mark.parametrize("mp", (0, 20))
 @pytest.mark.parametrize("trap, way", [(5, "open_by_hand"), (5000, "cast_open")])
 def test_below_ground_by_hand_while_the_trap_may_cost_less_than_the_chest_brings(p, full, trap, way, mp):

@@ -43,6 +43,17 @@ def test_travel_wraps_round_the_world():
     assert c.travel(Spot(0, 1, 10), Spot(0, 63, 10)) == 2
 
 
+def test_no_way_takes_fewer_steps_than_the_crow(table):
+    here, fountain, door = Spot(20, 1, 1, 2), Spot(20, 15, 1, 5), Spot(0, 40, 40)
+    assert table.at_least(here, fountain, ()) == 5  # over the level's edge, and three down
+    there = Spot(14, 3, 3, 4)
+    straight = table.at_least(here, there, ())
+    assert straight == table.travel(here, there, below=2 + 4) - table.sea * table.gates[20][2]
+    gate = Spot(0, *table.gate(here))
+    assert table.at_least(here, there, (door, gate)) == 1 + 2 + 4  # a moongate at the door may lead beside the other
+    assert straight <= table.travel(here, there)
+
+
 def test_every_cost_key_in_the_tree_has_a_row_for_every_band(table):
     """A rest has an outcome and no steps: its length is the game's (quest/tree rest_length)."""
     ways = tree.load().ways.values()

@@ -34,6 +34,7 @@ START = (44, 20)  # where a new party stands on Sosaria, beside Lord British's c
 MOON_FACES = 8  # of Trammel and of Felucca each, and as many moongates (world/moons.py)
 EVOCARE_ROWS = 3  # how far a yell carries the party, past the Great Earth Serpent
 SIZE = 64  # squares each way of Sosaria, a town and a castle; Sosaria wraps
+DUNGEON_SIZE = 16  # and of a level of a dungeon, which wraps
 
 
 def sosaria_offset(a: tuple[int, int], b: tuple[int, int]) -> tuple[int, int]:
