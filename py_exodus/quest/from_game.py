@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection
 from functools import cache, lru_cache
-from typing import Any
+from typing import Any, NamedTuple
 
 from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import ArmorType, Spell, Transport, WeaponType
-from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS
+from py_exodus.entities.character import CARD_SLOTS, MARK_SLOTS, while_unchanged
 from py_exodus.entities.party import mana_a_tick
 from py_exodus.entities.gear import (
     SMITH_GEAR,
@@ -115,6 +115,26 @@ def _better(
     return to_buy(best_first(smith, castle).index, smith_prices(smith), members, gold)
 
 
+class _People(NamedTuple):
+    """What the view has of the members alone."""
+
+    seen: tuple[Member, ...]
+    held: dict[str, tuple[Holder, ...]]  # by smith, what the living have of it
+    cards: frozenset[str]
+    cure_learnt: bool
+
+
+@while_unchanged
+def _people(members: Any) -> _People:
+    living = [m for m in members if not m.is_disabled()]
+    return _People(
+        seen=tuple(map(_member, members, stats_short(members))),
+        held={smith: tuple(holders(living, smith).values()) for smith in SMITH_KINDS},
+        cards=frozenset(n for n in CARDS if any(m.cards[CARD_SLOTS.index(n)] > 0 for m in living)),
+        cure_learnt=not cure_to_come(members),
+    )
+
+
 def view_of(
     party: Any, at: Spot, signals: frozenset[str] = frozenset(), *, moored: bool = False,
     tolls: dict[str, int] | None = None, trips: Callable[[str, Spot | None], float] = no_trips,
@@ -130,19 +150,17 @@ def view_of(
     by moongate (View.over). ``fed_for_gate``: whether it has the food for a
     step through one (View.fed_for_gate)."""
     # Asked of the characters, not through the party's hold on them: at every look.
-    members = tuple(getattr(m, "character", m) for m in party.members)
-    seen = tuple(map(_member, members, stats_short(members)))
-    living, gold = [m for m in members if not m.is_disabled()], int(party.gold) - kept(seen)
-    gear = {smith: _gear(tuple(holders(living, smith).values()), smith, gold, at.map_id == _CASTLE) for smith in SMITH_KINDS}
-    done = {"win": party.exodus_defeated, "at_castle": at.map_id == _CASTLE, "cure_learnt": not cure_to_come(members)}
+    people, gold = _people([getattr(m, "character", m) for m in party.members]), int(party.gold)
+    gear = {smith: _gear(held, smith, gold - kept(people.seen), at.map_id == _CASTLE) for smith, held in people.held.items()}
+    done = {"win": party.exodus_defeated, "at_castle": at.map_id == _CASTLE, "cure_learnt": people.cure_learnt}
     return View(
-        members=seen,
-        gold=int(party.gold),
+        members=people.seen,
+        gold=gold,
         torches=int(party.torches),
         keys=int(party.keys),
         gems=int(party.gems),
         powders=int(party.powder),
-        cards=frozenset(n for n in CARDS if any(m.cards[CARD_SLOTS.index(n)] > 0 for m in living)),
+        cards=people.cards,
         ship=moored or party.transport == Transport.SHIP,
         kitted=all(kitted for kitted, _, _ in gear.values()),
         spares=frozenset(smith for smith, (_, spare, _) in gear.items() if spare),
