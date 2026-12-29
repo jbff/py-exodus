@@ -1,5 +1,5 @@
 """Autoplay 2.0 in the game's own window, behind the old autoplay's
-keys (F9, [ and ], F8, the Autoplay screen's Watch actions)."""
+keys (F9, [ and ], F8, the roster's quick starts)."""
 import gzip
 import json
 import random
