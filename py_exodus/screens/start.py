@@ -168,9 +168,9 @@ class StartScreen(BaseScreen):
         layout["tagline"] = (top, y)
         tag_bottom = y
 
-        # The footer: the key hint and the credits, at the bottom.
+        # The footer: the credits, at the bottom.
         small = get_hud_font(size=px(14))
-        lines = [f"Arrows and Enter, or 1-{len(self.options)}"] + list(self.CREDITS)
+        lines = list(self.CREDITS)
         yb = h - px(8) - len(lines) * small.get_linesize()
         layout["footer"] = (yb, yb + len(lines) * small.get_linesize())
 
@@ -205,7 +205,7 @@ class StartScreen(BaseScreen):
         layout["menu"] = (top, y - row_gap)
 
         for i, line in enumerate(lines):
-            t = small.render(line, True, EGA_DARK_GRAY if i == 0 else EGA_LIGHT_GRAY)
+            t = small.render(line, True, EGA_LIGHT_GRAY)
             surface.blit(t, ((w - t.get_width()) // 2, yb + i * small.get_linesize()))
 
         from py_exodus import display_version

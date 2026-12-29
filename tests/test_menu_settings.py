@@ -305,7 +305,7 @@ def _restore(asset_mgr):
 def test_look_is_the_top_row_and_pyexodus_by_default(pygame_setup, asset_mgr):
     screen = SettingsScreen(asset_mgr=asset_mgr, audio=_Audio())
     assert screen.options[0].key == "look"
-    assert screen.options[0].label == "Look and sound"
+    assert screen.options[0].label == "Look and Sound"
     assert list(screen.options[0].choices) == ["c64", "pyexodus", "custom"]
     assert screen.values["look"] == "pyexodus"
     assert all(screen.locked(k) for k in C64_LOOK)
@@ -534,7 +534,7 @@ def test_main_menu_marks_the_choice_with_a_bar_not_an_arrow(pygame_setup, asset_
 
 def test_save_at_a_death_defaults_on_and_is_kept(tmp_path):
     assert cfg.defaults()["death_save"] == "on"
-    assert cfg.OPTION_BY_KEY["death_save"].label == "Save on death"
+    assert cfg.OPTION_BY_KEY["death_save"].label == "Save on Death"
     assert "death_save" not in cfg.C64_VALUES
     assert StateMachine().death_save is True
     path = tmp_path / "settings.json"

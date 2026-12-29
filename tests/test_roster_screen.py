@@ -241,14 +241,14 @@ def test_roster_rows_follow_lairware_organize_party(pygame_setup):
     surf = pygame.Surface((960, 600))
     scr.render(surf)
     # The roster redesign (L&F item 8) replaced LairWare's green bands with
-    # one 20-row list: the party member's row carries a "party" chip, the
-    # dead one a "dead" tag, and empty rows follow the two characters.
+    # one 20-row list: the party member's row carries a "Party" chip, the
+    # dead one a "Dead" tag, and empty rows follow the two characters.
     from py_exodus.ui import roster_view
 
     drawn = [t for t, _, _ in roster_view.render_roster(surf, scr).log]
-    assert drawn.count("party") == 1
-    assert "dead" in drawn
-    assert drawn.count("empty") == 8
+    assert drawn.count("Party") == 2  # the heading and one chip
+    assert "Dead" in drawn
+    assert drawn.count("Empty") == 8
 
 
 def _create(scr, name="NEWBIE"):

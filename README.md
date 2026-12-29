@@ -13,7 +13,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 ## Features
 
 - **The complete game:** Sosaria and Ambrosia, towns, castles, dungeons, moongates, ships, the whirlpool, the Marks, the Exotics, the Cards and the Castle of Death.
-- **The original's look and sound, or py-exodus's:** the music and sound effects are the original game's, and py-exodus has its own interface, title art, dungeon view and event pictures over the PC EGA tiles. One setting (**Settings → Look and sound**, or `--look`) picks py-exodus's look, the C64 original's (C64 tiles, SID music, wireframe dungeon, scenes and font; `--c64` for short), or Custom, where each of the five is set on its own.
+- **The original's look and sound, or py-exodus's:** the music and sound effects are the original game's, and py-exodus has its own interface, title art, dungeon view and event pictures over the PC EGA tiles. One setting (**Settings → Look and Sound**, or `--look`) picks py-exodus's look, the C64 original's (C64 tiles, SID music, wireframe dungeon, scenes and font; `--c64` for short), or Custom, where each of the five is set on its own.
 - **Auto-Combat (`TAB`):** fights battles for you; take back control at any moment.
 - **Full Autoplay (`F9`):** plays the whole game through the real interface, pressing the same keys you would, either knowing the way (Walkthrough) or finding it out (Discovery). **`F8`** plays just until the next goal, to skip a dull stretch.
 - **A map that fills in:** a mini-map of wherever you are, land, town, castle or dungeon level, drawn as you explore and remembered. New to the game? Switch the quest tracker off (`F6`) and nothing on screen gives the quest away.
@@ -35,7 +35,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Settings | Settings with the C64 original's look |
 |---|---|
-| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with Look and sound at C64, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
+| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with Look and Sound at C64, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
 
 | The party and roster | A new character |
 |---|---|
@@ -113,7 +113,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound, **Save on death**, the **Quest tracker** and whether **Autoplay** plays as Walkthrough or Discovery (that one from the main menu only). Settings are kept for next time, and a flag on the command line wins for that run. The other autoplay flags and `--trace` are on the command line only.
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound, **Save on Death**, the **Quest Tracker** and whether **Autoplay** plays as Walkthrough or Discovery (that one from the main menu only). Settings are kept for next time, and a flag on the command line wins for that run. The other autoplay flags and `--trace` are on the command line only.
 
 The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, and the old party goes back to the roster. It changes nothing if the roster has no room for four more. To watch the party you have, choose Journey Onward and press `F9`.
 
@@ -131,7 +131,7 @@ The **Roster** starts a new party in one press, with autoplay on: `1` is the **O
 - **The mini-map** beside the messages shows the map you are on, land, town, castle or dungeon level. It fills in as you explore, or all at once when you peer at a gem, and is remembered for your next visit.
 - **`F10`:** Settings, over the game: it waits, and goes on where it was. The cheats are there too (no fights, no damage, unlimited MP, unlimited supplies, heal party). They last for this run only and are never saved.
 
-**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save on death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
+**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save on Death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
 
 ## Autoplay
 

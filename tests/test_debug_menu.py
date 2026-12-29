@@ -101,9 +101,9 @@ class TestCheatList:
     def test_toggles_then_resets(self, cheat_state: Any) -> None:
         debug.toggle("supplies")
         debug.toggle("full_mp")
-        assert debug.active_cheats() == ["Unlimited MP", "Unlimited supplies"]
+        assert debug.active_cheats() == ["Unlimited MP", "Unlimited Supplies"]
         debug.toggle("full_mp")
-        assert debug.active_cheats() == ["Unlimited supplies"]
+        assert debug.active_cheats() == ["Unlimited Supplies"]
 
 
 class TestNohurt:
@@ -483,7 +483,7 @@ class TestBatchRefusesCheats:
             setattr(debug.CHEATS, f.name, False)
         debug.assert_no_cheats()  # clean: no error
         debug.CHEATS.supplies = True
-        with pytest.raises(RuntimeError, match="Unlimited supplies"):
+        with pytest.raises(RuntimeError, match="Unlimited Supplies"):
             run_seed(0, tmp_path, max_steps=1)
         assert not list(tmp_path.iterdir())  # no trace was written
 

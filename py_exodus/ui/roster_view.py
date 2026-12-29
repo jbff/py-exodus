@@ -45,21 +45,20 @@ BLOCK_OFF = (44, 40, 34)
 CHIP_INK = (20, 16, 10)
 
 TITLE_MAIN = "Party"
-SUBTITLE_MAIN = "Choose up to four"
-SUBTITLE_IN_USE = "In use"
-TITLE_CREATE = "New character"
+SUBTITLE_IN_USE = "In Use"
+TITLE_CREATE = "New Character"
 
 # The roster screen's real keys (RosterScreen.handle_event), in chip order.
 ROSTER_KEYS = (
-    ("A", "add"),
-    ("R", "remove"),
-    ("C", "create"),
-    ("D", "delete"),
-    ("X", "disperse"),
-    ("P", "save"),
-    ("Tab", "switch"),
-    ("Enter", "embark"),
-    ("Esc", "back"),
+    ("A", "Add"),
+    ("R", "Remove"),
+    ("C", "Create"),
+    ("D", "Delete"),
+    ("X", "Disperse"),
+    ("P", "Save"),
+    ("Tab", "Switch"),
+    ("Enter", "Embark"),
+    ("Esc", "Back"),
 )
 
 #: Before the quick starts' chips (``quick_starts``).
@@ -71,9 +70,9 @@ STAT_LABELS = ("Strength", "Dexterity", "Intelligence", "Wisdom")
 STAT_SHORT = ("STR", "DEX", "INT", "WIS")
 # What each stat does (combat/resolver.py: STR the weapon damage, DEX the
 # to-hit roll; Character.mp_max_parts: INT and WIS the MP max).
-STAT_WHAT = ("weapon damage", "to hit", "Wizard magic", "Cleric magic")
-TAG_LOOK = {Status.DEAD: ("dead", RED), Status.ASH: ("ashes", (190, 190, 190)),
-            Status.POISONED: ("poisoned", GREEN)}
+STAT_WHAT = ("Weapon Damage", "To Hit", "Wizard Magic", "Cleric Magic")
+TAG_LOOK = {Status.DEAD: ("Dead", RED), Status.ASH: ("Ashes", (190, 190, 190)),
+            Status.POISONED: ("Poisoned", GREEN)}
 MARK_NAMES = ("Kings", "Fire", "Snake", "Force")
 SEX_WORD = {"M": "Male", "F": "Female", "O": "Other"}
 
@@ -102,7 +101,7 @@ def scroll_hints(offset: int, count: int, rows: int = VISIBLE_ROWS) -> tuple[str
 
 
 def status_tag(char: Any) -> tuple[str, tuple[int, int, int]] | None:
-    """("dead" | "ashes" | "poisoned", colour), or None for a good one."""
+    """("Dead" | "Ashes" | "Poisoned", colour), or None for a good one."""
     return TAG_LOOK.get(getattr(char, "status", None))
 
 
@@ -258,8 +257,8 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
     cv = Canvas(s)
     am = scr.asset_mgr
     title = cv.text(TITLE_MAIN, 32, 18, 30, GOLD, bold=True)
-    sub = SUBTITLE_IN_USE if scr.party_formed else SUBTITLE_MAIN
-    cv.text(sub, title.right + 14, 26, 17, DIM, box=pygame.Rect(title.right + 14, 18, 928 - title.right - 14, 30))
+    if scr.party_formed:
+        cv.text(SUBTITLE_IN_USE, title.right + 14, 26, 17, DIM, box=pygame.Rect(title.right + 14, 18, 928 - title.right - 14, 30))
 
     # Party cards along the top.
     members = scr.party.members
@@ -316,12 +315,12 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
             cv.text(f"Lv {ch.level}", lx + 340, y + 6, 15, DIM, box=pygame.Rect(lx + 340, y, 36, 30))
             chip_x = lx + 378
             if scr._in_party(ch):
-                chip_x += cv.chip(chip_x, y + 4, "party", True, CYAN, 13, h=22) + 4
+                chip_x += cv.chip(chip_x, y + 4, "Party", True, CYAN, 13, h=22) + 4
             tag = status_tag(ch)
             if tag and chip_x < rr.right - 30:
                 cv.chip(chip_x, y + 4, tag[0], True, tag[1], 13, h=22)
         else:
-            cv.text("empty", lx + 40, y + 6, 15, EMPTY_INK)
+            cv.text("Empty", lx + 40, y + 6, 15, EMPTY_INK)
     above, below = scroll_hints(offset, count)
     if above:
         cv.text(above, lx + 260, ly, 13, FAINT)
@@ -337,8 +336,6 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
     elif who is None:
         msg = "The roster is empty" if not scr.roster else "Empty"
         cv.text(msg, card.centerx, card.y + 120, 22, DIM, align="center", box=card.inflate(-24, 0))
-        cv.text("C creates a character", card.centerx, card.y + 156, 16, DIM,
-                align="center", box=card.inflate(-24, 0))
     else:
         _detail_card(cv, scr, who, card, names)
 
@@ -387,9 +384,9 @@ def _quick_card(cv: Canvas, scr: Any, card: pygame.Rect) -> None:
     cv.text(scr.quick_note, card.centerx, card.y + 176, 17, FG, align="center", box=inner)
     x = card.centerx - 72
     x += cv.chip(x, card.y + 236, "Y", box=card) + 8
-    x += cv.text("yes", x, card.y + 238, 16, FG, box=card).width + 32
+    x += cv.text("Yes", x, card.y + 238, 16, FG, box=card).width + 32
     x += cv.chip(x, card.y + 236, "N", box=card) + 8
-    cv.text("no", x, card.y + 238, 16, FG, box=card)
+    cv.text("No", x, card.y + 238, 16, FG, box=card)
 
 
 def as_in_party(scr: Any, ch: Any) -> Any:
@@ -444,7 +441,7 @@ def _detail_card(cv: Canvas, scr: Any, ch: Any, card: pygame.Rect, names: tuple[
         fill = int(bw * min(v, 99) / 99)
         if fill > 0:
             pygame.draw.rect(s, BAR, (bx, y + 2, fill, 10), border_radius=3)
-        cv.text(f"max {cap}", card.right - 16, y - 3, 13, DIM, align="right", box=card)
+        cv.text(f"Max {cap}", card.right - 16, y - 3, 13, DIM, align="right", box=card)
     weapon_names, armor_names = names
     cv.text("Readied", dx + 18, dy + 262, 14, DIM, box=card)
     w1 = cv.chip(dx + 84, dy + 260, gear_name(ch.weapon, weapon_names), True, box=card)
@@ -476,7 +473,7 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
             label = f"{i + 1} {ch.name.upper()}"
             col = GOLD
         else:
-            label, col = f"{i + 1} open", EMPTY_INK
+            label, col = f"{i + 1} Empty", EMPTY_INK
         cell = pygame.Rect(4 + i * 78, 17, 76, 12)
         if scr.focus_panel == "party" and scr.selected_party_idx == i:
             pygame.draw.rect(s, SEL, cell)
@@ -502,7 +499,7 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
             cv.text(f"Lv {ch.level}", 218, y, 10, DIM, box=pygame.Rect(218, y, 30, rh))
             tags = []
             if scr._in_party(ch):
-                tags.append(("party", CYAN))
+                tags.append(("Party", CYAN))
             tag = status_tag(ch)
             if tag:
                 tags.append(tag)
@@ -510,7 +507,7 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
             for word, col in tags:
                 tx = cv.text(word, tx, y, 10, col, box=pygame.Rect(250, y, w - 254, rh)).right + 3
         else:
-            cv.text("empty", 26, y, 10, EMPTY_INK)
+            cv.text("Empty", 26, y, 10, EMPTY_INK)
     above, below = scroll_hints(offset, count)
     hint = scr.quick_note if scr.quick is not None else "  ".join(t for t in (above, below) if t)
     y = top + VISIBLE_ROWS * rh + 1
@@ -519,24 +516,15 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
     msg, asking = _message_line(scr)
     if msg:
         cv.text(msg, 4, y + 11, 10, GOLD if asking else DIM, box=pygame.Rect(2, y + 10, w - 4, 12))
-    keys1 = "A add  R remove  C create  D delete  X disperse  P save"
+    keys1 = "A Add  R Remove  C Create  D Delete  X Disperse  P Save"
     keys2 = "  ".join(f"{k} {name.split()[0]}" for k, name, _ in quick_starts())
-    keys2 += "  Tab switch  Enter embark  Esc back"
+    keys2 += "  Tab Switch  Enter Embark  Esc Back"
     cv.text(keys1, 4, h - 25, 10, CYAN, box=pygame.Rect(2, h - 26, w - 4, 12))
     cv.text(keys2, 4, h - 13, 10, CYAN, box=pygame.Rect(2, h - 14, w - 4, 12))
     return cv
 
 
 # -- New character ------------------------------------------------------
-
-
-def creation_hint(step: int) -> str:
-    """The key line under the title for creation step ``step`` (0-4)."""
-    if step == 0:
-        return "Enter next  ·  Esc cancel"
-    if step < 4:
-        return "Up/Down choose  ·  Enter next  ·  Esc back"
-    return "Up/Down choose  ·  Left/Right adjust  ·  Enter accept  ·  Esc back"
 
 
 def render_creation(surface: pygame.Surface, scr: Any, names: tuple[dict, dict] = ({}, {})) -> Canvas:
@@ -571,7 +559,6 @@ def _render_creation_full(s: pygame.Surface, scr: Any, view: dict, names: tuple[
     cv = Canvas(s)
     step = view["step"]
     cv.text(TITLE_CREATE, 32, 18, 30, GOLD, bold=True)
-    cv.text(creation_hint(step), 32, 56, 15, DIM, box=pygame.Rect(32, 50, 896, 24))
 
     # The preview card.
     card = pygame.Rect(32, 90, 260, 450)
@@ -594,12 +581,12 @@ def _render_creation_full(s: pygame.Surface, scr: Any, view: dict, names: tuple[
         sex_word(view["sex"]) if view["sex"] else "") if p)
     cv.text(who, card.centerx, 290, 17, FG if who else DIM, align="center", box=inner)
     weapon_names, armor_names = names
-    lines = [("Starts with", "150 HP, food and gold"),
+    lines = [("Starts With", "150 HP, food and gold"),
              ("Carries", f"{gear_name(WeaponType.DAGGER, weapon_names)}, "
                       f"{gear_name(ArmorType.CLOTH, armor_names)} ")]
     if prof is not None:
         bw, ba = best_gear(prof)
-        lines += [("Best weapon", gear_name(bw, weapon_names)), ("Best armour", gear_name(ba, armor_names))]
+        lines += [("Best Weapon", gear_name(bw, weapon_names)), ("Best Armour", gear_name(ba, armor_names))]
         pc = _preview_char(view)
         lines.append(("MP", str(pc.compute_max_mp())))
     for k, (a, b) in enumerate(lines):
@@ -655,7 +642,7 @@ def _choice_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
     step = view["step"]
     opts = view["options"]
     cur = view["cursor"]
-    heads = {1: "Sex", 2: "Race and highest stats", 3: "Class"}
+    heads = {1: "Sex", 2: "Race and Highest Stats", 3: "Class"}
     cv.text(heads[step], panel.x + 20, panel.y + 12, 17, FG, box=panel)
     cols = 2 if len(opts) > 6 else 1
     per_col = (len(opts) + cols - 1) // cols
@@ -682,7 +669,7 @@ def _stats_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
     left = view["left"]
     cv.text("50 points, 5 to 25 each", panel.x + 20, panel.y + 12, 17, FG,
             box=pygame.Rect(panel.x + 20, panel.y, panel.width - 140, 40))
-    cv.text(f"{left} left", panel.right - 20, panel.y + 12, 18, GREEN if left == 0 else GOLD,
+    cv.text(f"{left} Left", panel.right - 20, panel.y + 12, 18, GREEN if left == 0 else GOLD,
             align="right", box=panel)
     race = view["race"] or Race.HUMAN
     caps = (race.max_str, race.max_dex, race.max_int, race.max_wis)
@@ -700,7 +687,7 @@ def _stats_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
             pygame.draw.rect(s, col, (panel.x + 240 + b * 10, y + 6, 8, 12))
         tbox = pygame.Rect(panel.x + 496, y - 4, panel.right - 10 - (panel.x + 496), 40)
         cv.text(what, tbox.x, y + 2, 13, DIM, box=tbox)
-        cv.text(f"max {cap}", tbox.x, y + 18, 12, FAINT, box=tbox)
+        cv.text(f"Max {cap}", tbox.x, y + 18, 12, FAINT, box=tbox)
 
 
 def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
@@ -739,7 +726,7 @@ def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
             cv.text(text, cell.x + 2, cell.y, 10, GOLD if i == view["cursor"] else FG, box=cell)
     else:
         left = view["left"]
-        cv.text(f"50 points, 5 to 25 each: {left} left", 4, y, 10, GREEN if left == 0 else GOLD, box=box)
+        cv.text(f"50 points, 5 to 25 each: {left} Left", 4, y, 10, GREEN if left == 0 else GOLD, box=box)
         for k, (lab, v) in enumerate(zip(STAT_SHORT, view["stats"])):
             cell = pygame.Rect(box.x, y + 14 + k * 13, box.width, 12)
             if k == view["stat_sel"]:
@@ -748,7 +735,4 @@ def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
             pygame.draw.rect(s, BAR, (90, cell.y + 3, 4 * v, 6))
     if view["note"]:
         cv.text(view["note"], 4, h - 25, 10, GOLD, box=pygame.Rect(2, h - 26, w - 4, 12))
-    keys = ("Enter next  Esc cancel", "Up/Down choose  Enter next  Esc back",
-            "Up/Down choose  Left/Right adjust  Enter accept  Esc back")[0 if step == 0 else 2 if step == 4 else 1]
-    cv.text(keys, 4, h - 13, 10, CYAN, box=pygame.Rect(2, h - 14, w - 4, 12))
     return cv

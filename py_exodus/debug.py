@@ -71,13 +71,13 @@ class Cheat:
 
 
 CHEAT_LIST: tuple[Cheat, ...] = (
-    Cheat("nofight", "No fights", "Monsters never attack"),
-    Cheat("nohurt", "No damage", "No poison either"),
+    Cheat("nofight", "No Fights", "Monsters never attack"),
+    Cheat("nohurt", "No Damage", "No poison either"),
     Cheat("full_mp", "Unlimited MP"),
-    Cheat("supplies", "Unlimited supplies", "Food, keys, gems, torches and powders"),
+    Cheat("supplies", "Unlimited Supplies", "Food, keys, gems, torches and powders"),
 )
 
-HEAL_ALL_LABEL = "Heal party"
+HEAL_ALL_LABEL = "Heal Party"
 HEAL_ALL_ABOUT = "Revives the dead too"
 
 

@@ -336,10 +336,10 @@ def test_a_dead_character_is_tagged(pygame_setup):
     _key(scr, pygame.K_DOWN)
     surf = pygame.Surface((960, 600))
     cv = roster_view.render_roster(surf, scr)
-    tags = [r for t, r, _ in cv.log if t == "dead"]
+    tags = [r for t, r, _ in cv.log if t == "Dead"]
     assert len(tags) == 2  # its row and its detail card
-    assert roster_view.status_tag(dead)[0] == "dead"
-    assert roster_view.status_tag(_char("Ash", status=Status.ASH))[0] == "ashes"
+    assert roster_view.status_tag(dead)[0] == "Dead"
+    assert roster_view.status_tag(_char("Ash", status=Status.ASH))[0] == "Ashes"
     assert roster_view.status_tag(_char("ANN")) is None
 
 
@@ -349,4 +349,4 @@ def test_the_titles(pygame_setup):
     assert cv.log[0][0] == "Party"
     _key(scr, pygame.K_c)
     cv = roster_view.render_creation(pygame.Surface((960, 600)), scr)
-    assert cv.log[0][0] == "New character"
+    assert cv.log[0][0] == "New Character"

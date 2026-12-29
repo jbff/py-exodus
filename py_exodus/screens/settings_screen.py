@@ -16,7 +16,7 @@ gives it.
 The autoplay mode is greyed over a game: it is changed from the main menu
 (user 2026-12-29).
 
-"Look and sound" is a preset over five rows: C64 and py-exodus
+"Look and Sound" is a preset over five rows: C64 and py-exodus
 set them to their values and grey them out (Up/Down pass them by), except
 a row given by name on the command line; Custom puts back the values they
 had (their own saved settings) and lets each be changed.
@@ -61,7 +61,7 @@ PREVIEW_TILES = (
 CHEAT_OPTIONS = tuple(
     cfg.Option(c.attr, c.label, {"on": "", "off": ""}, "off") for c in debug.CHEAT_LIST
 )
-CHEATS_HEADING = "Cheats (not saved)"
+CHEATS_HEADING = "Cheats (Not Saved)"
 HEAL_ALL = "heal_all"
 
 
@@ -252,10 +252,7 @@ class SettingsScreen(BaseScreen):
         small = get_hud_font(size=px(16))
         small_h = small.get_linesize()
 
-        lines = []
-        if self.cli_keys & {*self.rows}:
-            lines.append("* set on the command line")
-        lines.append("Arrows  choose and change      Esc  back")
+        lines = ["* set on the command line"] if self.cli_keys & {*self.rows} else []
         foot = h - px(12) - len(lines) * small_h
 
         y = px(14)
@@ -316,8 +313,7 @@ class SettingsScreen(BaseScreen):
             self._render_preview(surface, y, tile, px(4))
 
         for i, line in enumerate(lines):
-            colour = EGA_DARK_GRAY if i == len(lines) - 1 else EGA_LIGHT_GRAY
-            t = self._fit(small, line, w - px(32)).render(line, True, colour)
+            t = self._fit(small, line, w - px(32)).render(line, True, EGA_DARK_GRAY)
             surface.blit(t, ((w - t.get_width()) // 2, foot + i * small_h))
 
     def _render_preview(self, surface: pygame.Surface, y: int, size: int, gap: int) -> None:

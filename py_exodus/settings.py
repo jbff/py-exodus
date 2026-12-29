@@ -7,15 +7,15 @@ on the command line wins for that run; otherwise the saved setting;
 otherwise the default. A missing, unreadable or corrupt file, or an unknown
 value in it, falls back to the defaults.
 
-"Look and sound" (``look``, the ``--look`` flag; ``--c64`` is short for
+"Look and Sound" (``look``, the ``--look`` flag; ``--c64`` is short for
 ``--look c64``) is a preset over five options (``LOOK_KEYS``): ``c64`` sets
 them to the C64 original's values and ``pyexodus`` to py-exodus's own
 (``LOOK_VALUES``), except one given by name on the command line;
 ``custom`` leaves each to its own setting. Their own saved values are kept
 apart, so choosing Custom brings them back. A settings file from before
 the preset (``c64`` on or off) reads as C64 or Custom. Music and Sound
-effects (``music_on``, ``sfx_on``), Save on death (``death_save``) and the
-Quest tracker have no flags. ``FLAG_OPTIONS`` are the other way round: on the
+effects (``music_on``, ``sfx_on``), Save on Death (``death_save``) and the
+Quest Tracker have no flags. ``FLAG_OPTIONS`` are the other way round: on the
 command line only, never in a menu, and never read from the file or saved.
 
 Only ``__main__.main`` reads the file: batches and tests that build a
@@ -70,29 +70,29 @@ LOOK_KEYS: tuple[str, ...] = tuple(C64_VALUES)
 
 #: The settings, in the Settings screen's order.
 OPTIONS: tuple[Option, ...] = (
-    Option("look", "Look and sound", {
+    Option("look", "Look and Sound", {
         "c64": "the C64 original's tiles, music, dungeon, pictures and font",
         "pyexodus": "the modern look: py-exodus's tiles, music, dungeon, pictures and font",
         "custom": "each look and sound option set on its own",
     }, "pyexodus"),
     Option("tiles", "Tiles", LAIRWARE_TILESETS, DEFAULT_TILESET),
     Option("music", "Soundtrack", SOUNDTRACKS, DEFAULT_SOUNDTRACK),
-    Option("dungeon", "Dungeon view", DUNGEON_VIEWS, DEFAULT_DUNGEON_VIEW),
+    Option("dungeon", "Dungeon View", DUNGEON_VIEWS, DEFAULT_DUNGEON_VIEW),
     Option("vignettes", "Pictures", VIGNETTE_SETS, DEFAULT_VIGNETTES),
     Option("font", "Font", UI_FONTS, DEFAULT_UI_FONT),
     Option("music_on", "Music", {
         "on": "", "off": "",
     }, "on"),
-    Option("sfx_on", "Sound effects", {
+    Option("sfx_on", "Sound Effects", {
         "on": "", "off": "",
     }, "on"),
     # User ruling 2026-12-04: the C64 saves when a member dies; off is the
     # old escape of popping the disk out (a wipe is the last death).
-    Option("death_save", "Save on death", {
+    Option("death_save", "Save on Death", {
         "on": "", "off": "",
     }, "on"),
     # User 2026-12-20: off for a first game, where its names give the quest away.
-    Option("quest_tracker", "Quest tracker", {
+    Option("quest_tracker", "Quest Tracker", {
         "on": "", "off": "",
     }, "on"),
     # Greyed while a game is in play (user 2026-12-29).
@@ -128,7 +128,6 @@ DISPLAY_NAMES: dict[str, dict[str, str]] = {
 
 #: The line under the rows, for a choice its label and name leave unclear.
 DESCRIPTIONS: dict[str, dict[str, str]] = {
-    "look": dict.fromkeys(LOOK_VALUES, "Custom unlocks the greyed rows"),
     "quest_tracker": dict.fromkeys(("on", "off"), "Marks, Cards and Exotics under the map (F6)"),
     "autoplay_mode": {
         "walkthrough": "Knows the whole game",
