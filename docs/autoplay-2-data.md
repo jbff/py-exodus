@@ -191,7 +191,7 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `knows` | Facts of [`clues.json`](#cluesjson) the party must have. Without them it goes to find out first, which matters in Discovery. |
-| `needs` | What must be true, in order: a list of [conditions](#conditions) |
+| `needs` | What must be true, in order: a list of [conditions](#conditions). "at least asked" is as much as the way itself is asked for, and for the same members: Lord British is visited once the experience for the level somebody has to have is there. |
 | `pack` | What to have in hand, a list of conditions too. It is checked once, as the errand sets out. |
 
 **What it buys, brings and risks:**

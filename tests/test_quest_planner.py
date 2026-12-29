@@ -132,7 +132,7 @@ def test_a_bare_party_buys_gear_then_hunts(p, full):
         p.over("done", v, full, 100)
         assert v.gold == left
     e = p.now(v, full)
-    assert (e.way, e.need) == ("hunt", "experience")
+    assert (e.way, e.need) == ("hunt", "level_earned")
     assert [(x.way, x.need) for x in p.errands[:-1]] == [("see_lord_british", "level")]
 
 
@@ -412,14 +412,29 @@ def test_experience_is_counted_in_outings_too(t, c, full):
     v = everyone(grown(level=12, marks=MARKS), exotics=ARMS, max_hp=1200, hp=1200)
     v = replace(v, cards=frozenset(CARDS))
     p = Planner(t, costing(c, raid=2000, hunt=100))
-    assert p.now(v, full).way == "hunt" and p.errands[-1].need == "experience_top"
+    assert p.now(v, full).way == "hunt" and p.errands[-1].need == "level_earned"
     p = Planner(t, costing(c, raid=200, hunt=100))
-    assert p.now(v, full).way == "raid" and p.errands[-1].need == "experience_top"
+    assert p.now(v, full).way == "raid" and p.errands[-1].need == "level_earned"
     # And so does a short raid, where it brings the most for its steps.
     short = tuple({**band, "exp": 48} for band in c.outcomes["raid_short"])
     c = costing(c, raid=2000, raid_short=200, hunt=2000)
     p = Planner(t, replace(c, outcomes={**c.outcomes, "raid_short": short}))
-    assert p.now(v, full).way == "raid_short" and p.errands[-1].need == "experience_top"
+    assert p.now(v, full).way == "raid_short" and p.errands[-1].need == "level_earned"
+
+
+def test_nobody_walks_to_him_before_the_level_asked_for_is_earned(p, full):
+    """One visit for all the levels to the one that is asked for, of those
+    it is asked for: experience isn't lost by waiting (user, 2026-12-28)."""
+    v = grown(level=5, marks=("kings",))
+    for asked, due, way in (
+        (Ask("level", 9, "living"), (4, 4, 4, 3), "level_earned"), (Ask("level", 9, "living"), (4, 4, 4, 4), None),
+        (Ask("level", 9, "all_but_two"), (4, 4, 3, 0), None), (Ask("level", 12, "all_but_two"), (4, 4, 4, 4), "level_earned"),
+    ):
+        p._look(replace(v, members=tuple(replace(m, ready_to_rise=n) for m, n in zip(v.members, due))), full)
+        plan = p._choose(asked, frozenset(), v.gold, None)
+        assert plan.way == "see_lord_british"
+        lacks = [a for a, _ in plan.needs]
+        assert lacks == ([Ask("level_earned", asked.at_least, asked.who, "asked")] if way else [])
 
 
 def test_a_way_that_earns_nothing_is_dear_but_open(t, c, full):
@@ -2610,7 +2625,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         pack = tuple(p.tree.packed(a, min(near, default=0), length, v, line=book.next_line(way.spot) if way.spot in LINE_SELLERS else 0,
                                     visit=p.costs.packed(way.cost, level)) for a in way.pack)
         pack = tuple(p.tree.rested(a, v, ask, way) for a in pack)  # a rest's food: for what it is asked
-        short = [a for a in way.needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
+        needs = tuple(p.tree.rested(a, v, ask, way) for a in way.needs)  # a gate for as much as it is asked
+        short = [a for a in needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
             short.insert(0, Ask("learn"))
         price = 0
@@ -2651,7 +2667,7 @@ def _work_out(p, v, book, ask, path, gold, seen):
         if cost == math.inf:
             continue  # a rest that never meets it (view.rest_turns)
         if best is None or cost < best[0]:
-            gates = sum(f[1] for a, f in found if a == Ask("learn") or a in way.needs)
+            gates = sum(f[1] for a, f in found if a == Ask("learn") or a in needs)
             best = (cost, total + gates, name)
     return best
 

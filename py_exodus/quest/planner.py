@@ -62,7 +62,7 @@ class _Look(NamedTuple):
 
     free: list[Spot | None]  # none, though it is open: the place is not known
     spot: Spot | None  # the nearest
-    needs: list[Ask]  # unmet
+    needs: list[Ask]  # unmet; and a gate sized per ask, met or not
     items: list[Ask]  # short, but for gold; and a bar sized per ask (tree.PER_ASK), short or not
     gold: list[Ask]
 
@@ -427,7 +427,7 @@ class Planner:
     def _look_for(self, way: Way, known: tuple[Spot | None, ...], free: list[Spot | None], spot: Spot | None) -> _Look:
         """The way as it is done at ``spot``."""
         learn = [] if known and self._book.knows(*way.knows) else [LEARN]
-        needs = [*learn, *filter(self._unmet, way.needs)]
+        needs = [*learn, *(a for a in way.needs if a.outing in PER_ASK or self._unmet(a))]
         steps = self._steps(way, spot)
         walk = self._travel(spot, way.spot)
         line = self._book.next_line(way.spot) if way.spot in LINE_SELLERS else 0
@@ -562,7 +562,8 @@ class Planner:
         plans = []
         out = self._leaving(MAINLAND) if way.rests else 0  # a rest on Ambrosia ends with the food to leave it
         items = [i for i in (self.tree.rested(a, self._view, ask, way, out) for a in look.items) if self._unmet(i)]
-        for lack in look.needs + items:
+        gates = [g for g in (self.tree.rested(a, self._view, ask, way) for a in look.needs) if self._unmet(g)]
+        for lack in gates + items:
             plan = self._choose(lack, below, gold, urgent, limit - cost)
             if plan and lack in items and ask.need == GOLD and self._kept_home(way, lack) and self._rest_eats(plan, lack) > brings:
                 continue  # a rest whose food costs more than the outing brings: it sets out as it is
@@ -570,9 +571,9 @@ class Planner:
                 return None  # but what may be lacking, with no way to it but the like, is gone without
             cost += plan.cost if plan else 0
             plans += [(lack, plan)] if plan else []
-        needs, shop = plans[: len(look.needs)], plans[len(look.needs) :]
+        needs, shop = plans[: len(gates)], plans[len(gates) :]
         total = price * (1 if urgent else fees) + sum(plan.spends for _, plan in shop)  # by the head: every head
-        gates = sum(plan.spends for _, plan in needs)
+        toll = sum(plan.spends for _, plan in needs)
         if ask.need == GOLD and total >= brings:
             return None  # it would earn no more than it spends, round and round
         if total > gold:
@@ -591,12 +592,12 @@ class Planner:
                 worth_it = self._set_off(urgent) and bar >= held + self.tree.share_gain
                 if short and (staked or worth_it):
                     total = rest + bill(way.buys, short, used)
-                    return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
+                    return _Plan(way.id, spot, cost, total, total + toll, needs, shop)
             if plan is None:
                 return None
             cost += plan.cost
             shop.insert(sum(a.outing == POISON_TOLL for a, _ in shop), (lack, plan))  # to live comes before the gold
-        return _Plan(way.id, spot, cost, total, total + gates, needs, shop)
+        return _Plan(way.id, spot, cost, total, total + toll, needs, shop)
 
     def _left_to_buy(self, way: Way, ask: Ask) -> int:
         """The gold for what an equal share of the food leaves short of what is asked."""

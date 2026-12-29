@@ -37,7 +37,8 @@
 #
 # NAME, in a way's or an emergency's "needs" and in a "pack", is a need of this file: look for
 # [needs.NAME]. What the condition leaves out is as in that need's own test, so "food" alone
-# means "food at least 100 for the living".
+# means "food at least 100 for the living". In a way's "needs", "at least asked" is as much as
+# the way itself is asked for, and for the same members.
 #
 # NAME, in a need's "test" and in an emergency's "off" and "fill", is something the program
 # measures. Without an amount, it is "at least 1", which for a yes or no is yes.
@@ -351,15 +352,23 @@ ways = ["see_lord_british"]
 label = "the strength for sea fights"
 sort = "earned"
 test = "max_hp at least 450 for the living"
-ways = ["see_lord_british"]
+ways = ["rise_for_hp"]
 
 [ways.see_lord_british]
 label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
+needs = ["level_earned at least asked"]
+yields = ["level"]
+
+[ways.rise_for_hp]
+label = "Visiting Lord British"
+does = "see_lord_british"
+cost = "town"
+spot = "lord_british"
 needs = ["experience"]
-yields = ["level", "max_hp"]
+yields = ["max_hp"]
 
 [needs.risen]
 label = "the levels it has earned"
@@ -387,7 +396,7 @@ label = "Visiting Lord British"
 does = "see_lord_british"
 cost = "town"
 spot = "lord_british"
-needs = ["mark:kings", "experience_top"]
+needs = ["mark:kings", "level_earned"]
 yields = ["top_level"]
 
 # A need met over several outings is "counted" by a figure of the lines in quest_costs.toml.
@@ -400,8 +409,8 @@ counted = "exp"
 piece = "exp_a_level"
 ways = ["raid", "raid_short", "hunt"]
 
-# All of it, before anybody walks to him for the highest level: experience isn't lost by waiting.
-[needs.experience_top]
+# All of it, before anybody walks to him for a level that is asked for: experience isn't lost by waiting.
+[needs.level_earned]
 label = "experience"
 sort = "earned"
 test = "level_seen at least top_level for everyone"
@@ -867,7 +876,7 @@ where = { ship = "coast" }
 needs = ["not_dying"]
 pack = ["hp at least fit for the living", "food at least steps for the living"]
 prey = "chest_gold_spell"
-yields = ["gold", "experience", "experience_top", "held_back", "ship"]
+yields = ["gold", "experience", "level_earned", "held_back", "ship"]
 
 # "stakes" is the gold one outing puts at risk, whatever its trip may cost. It is part of the
 # price. A hunt near death stakes the game itself. So it is taken when no cheaper way is open, and
@@ -902,7 +911,7 @@ pack = [
     "full_mp at least full",
     "food at least robbed",
 ]
-yields = ["gold", "experience", "experience_top"]
+yields = ["gold", "experience", "level_earned"]
 
 [ways.raid_short]
 label = "Raiding the top of a dungeon"
@@ -919,7 +928,7 @@ pack = [
     "full_mp at least full",
     "food at least trip for the living",
 ]
-yields = ["gold", "experience", "experience_top"]
+yields = ["gold", "experience", "level_earned"]
 
 [needs.spare_weapons]
 label = "spare weapons to sell"

@@ -94,7 +94,7 @@ def _party(party: Any) -> dict:
     told = {
         "hp": [0 if m.is_disabled() else m.hp for m in members], "max": [m.max_hp for m in members],
         "mp": [m.mp for m in members], "food": [int(m.food) for m in members], "gold": [m.gold for m in members],
-        "level": [m.level for m in members], "status": "".join(m.status.name[0] for m in members),
+        "level": [m.level for m in members], "due": [m.levels_due() for m in members], "status": "".join(m.status.name[0] for m in members),
     }  # fmt: skip
     return told | {c: sum(getattr(m, c) for m in members) for c in CARRIED}
 

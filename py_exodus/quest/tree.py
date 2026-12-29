@@ -56,8 +56,11 @@ HEALS = "heals"
 #: takes till there, over the line of near death; one with no magic in hand
 #: for a heal goes with what it has.
 POISON_TOLL = "poison"
+#: A gate's bar: what the way itself is asked for, as much and for whom: the
+#: experience for the level somebody has to have.
+ASKED = "asked"
 #: The bars sized for what the way is asked (Tree.rested), not by the way alone.
-PER_ASK = (REST, HEALS)
+PER_ASK = (REST, HEALS, ASKED)
 CHEST_MAGIC = "open_mp"  # the need of the magic for the chest spell
 
 
@@ -68,7 +71,7 @@ class Ask:
     need: str
     at_least: int | None = None
     who: str | None = None
-    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, BACK (packed), REST or HEALS (rested)
+    outing: str | None = None  # a bar's word: STEPS, TRIP, POISON_TOLL, UNMAPPED, ROBBED, FULL, LINE, BACK (packed), REST, HEALS or ASKED (rested)
     said: str = field(default="", compare=False, repr=False)  # as the file has it, for a slip
 
     @property
@@ -163,8 +166,8 @@ class Way:
     @property
     def sized(self) -> bool:
         """It costs more the more is asked of it: it buys by the piece, or
-        packs a bar sized for the ask."""
-        return bool(self.buys or self.shares) or any(a.outing in PER_ASK for a in self.pack)
+        has a bar sized for the ask."""
+        return bool(self.buys or self.shares) or any(a.outing in PER_ASK for a in self.needs + self.pack)
 
     @property
     def counter(self) -> bool:
@@ -261,7 +264,11 @@ class Tree:
         ``rest_turns``), and the starving line, to end over it; on Ambrosia
         that of the ``slow`` steps to its way out too (Costs.leaving), as the
         line is no food for a grocer that far off. A cast that
-        heals: the magic of the heals (quest/view ``heal_magic``)."""
+        heals: the magic of the heals (quest/view ``heal_magic``). A gate for
+        what the way is asked: as much of it, and for the same members."""
+        if ask.outing == ASKED:
+            test = self.test_of(asked, way)
+            return replace(ask, at_least=test.at_least, who=test.who)
         if ask.outing == HEALS:
             return replace(ask, at_least=heal_magic(view, self.test_of(asked, way)))
         if ask.outing != REST:
@@ -279,7 +286,7 @@ class Tree:
         as that rest eats it (``rested``). The one test of "could it rest?":
         the planner's own, for whoever else asks (the player, of the squares
         a shooter can hit)."""
-        asks = chain(way.needs, (self.rested(a, view, asked, way) for a in way.pack))  # a rest is worked out last
+        asks = (self.rested(a, view, asked, way) for a in chain(way.needs, way.pack))  # a rest is worked out last
         return all(measure(view, self.test_of(a)) for a in asks)
 
     def rest_length(self, way: Way, view: View, asked: Ask) -> float:
@@ -391,7 +398,7 @@ def _number(v: Any, bars: dict[str, int]) -> Any:
 # How a field is read, where the file's own value will not do.
 _READ = {
     **dict.fromkeys(("test", "off", "fill"), _test),
-    "needs": lambda v, bars: tuple(_ask(a, bars) for a in v),
+    "needs": lambda v, bars: tuple(_ask(a, bars, (ASKED,)) for a in v),
     "pack": lambda v, bars: tuple(_ask(a, bars, WORDS) for a in v),
     "brings": lambda v, bars: {need: _number(n, bars) for need, n in v.items()},
     **dict.fromkeys(("piece", "near", "depth", "up_to", "stakes", "prey"), _number),
