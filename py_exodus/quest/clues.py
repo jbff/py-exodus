@@ -19,6 +19,9 @@ NOTES: dict[str, str] = dict(_DATA["facts"])
 FACTS: tuple[str, ...] = tuple(NOTES)
 #: A fragment of a line as the game shows it, and the facts it carries.
 CLUES: tuple[tuple[str, tuple[str, ...]], ...] = tuple((frag, tuple(facts)) for frag, facts in _DATA["clues"])
+#: The facts that, all known, send the party somewhere, the place by its name on Sosaria
+#: (assets.MAP_NAME_TO_ID), and the kind of spot (book.SPOT_KINDS) it finds out about there.
+SENDS: tuple[tuple[tuple[str, ...], str, str], ...] = tuple((tuple(facts), name, kind) for facts, name, kind in _DATA["sends"])
 
 _WS = re.compile(r"\s+")
 

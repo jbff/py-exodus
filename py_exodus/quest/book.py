@@ -47,7 +47,7 @@ MOONGATES = tuple(f"moongate:{n}" for n in range(MOON_FACES))
 UNSEEN, UNSEEN_SEA = "unseen", "unseen_sea"
 #: A moongate's site whose gates lead to a number whose site is not known.
 UNSTEPPED = "unstepped"
-#: The town where somebody is whom a clue told the party to seek, till he is heard.
+#: A town or a dungeon where a clue sends the party (clues.SENDS), till what it is to find out about there is known.
 TOLD = "told"
 #: Every kind of spot. ``castle`` is the Castle of Death, ``circle`` the Circle
 #: of Light, ``ground`` a hunting circuit of Sosaria, at its first waypoint,

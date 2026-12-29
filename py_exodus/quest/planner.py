@@ -481,30 +481,15 @@ class Planner:
         difference, and that part is in the key. In an emergency the whole
         path is: it is looked at step by step and little is chosen twice, so
         finding that part takes far longer than it saves. A way found is the cheapest
-        whatever the limit; none found holds only up to the limit it had.
-
-        To find something out, where the party was told to go comes first, whatever it costs (``_told``)."""
+        whatever the limit; none found holds only up to the limit it had."""
         key = (ask if ask.need in self._sized else ask.need, gold, urgent, path if urgent else path and path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
-            found = self._told(ask, path, gold, urgent)
-            for name in self.tree.needs[ask.need].ways if found is None else ():
+            for name in self.tree.needs[ask.need].ways:
                 best = found.cost if found else limit
                 found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
             self._memo[key] = (found, limit)
         return found if found and found.cost < limit else None
-
-    def _told(self, ask: Ask, path: frozenset[str], gold: int, urgent: Emergency | None) -> _Plan | None:
-        """The way to find something out where somebody is whom a clue told
-        the party to seek, once it lacks nothing for them and has the gold in
-        hand, for all it packs too: it is not raised to a level for one
-        (design 4.5), nor does it earn for one."""
-        told = self._book.spots(TOLD) if ask.need == LEARN.need else ()
-        ways = [self.tree.ways[name] for name in self.tree.needs[ask.need].ways if told]
-        there = [way for way in ways if (look := self._look_at(way, ask.need)) and look.spot in told and not look.needs]
-        plans = filter(None, (self._plan(way, ask, path, gold, urgent) for way in there))
-        paid = [plan for plan in plans if not any(lack.need == GOLD for lack, _ in plan.shop)]
-        return min(paid, key=lambda plan: plan.cost, default=None)
 
     def _reachable(self, need: str) -> frozenset[str]:
         """Every way this need could come down to as things stand."""

@@ -92,6 +92,43 @@ def test_dawn_is_worked_out_from_the_line_and_the_castle(assets, play):
     assert book.spots("dawn") == (Spot(SOSARIA, 37, 53),) and book.knows("dawn_where", "dawn")
 
 
+@pytest.mark.parametrize("dungeon, facts, sought", [
+    ("TIME", ("time_lord",), "time_lord"),
+    ("SNAKE", ("marks_dungeons", "mark_snake"), "rod:snake"), ("SNAKE", ("marks_dungeons", "mark_names"), "rod:snake"),
+    ("FIRE", ("fire_dungeon",), "rod:fire"), ("FIRE", ("marks_dungeons", "mark_names"), "rod:fire"),
+])  # fmt: skip
+def test_the_clues_send_the_party_to_a_dungeon_known_by_name(assets, play, full_book, dungeon, facts, sought):
+    """The user, 2026-12-28: the name in the notebook and the clue, both; and
+    no more once what it seeks is known, wherever that is."""
+    book, chart, here = fill.new(), Chart.blank(assets), at(look(play.sm), MOON)
+    writer = pen(book, chart)
+    doors = {chart.leads_to(s.x, s.y): s for s in full_book.spots("dungeon")}
+    door = doors.pop(MAP_NAME_TO_ID[dungeon])
+    for fact in facts:
+        book.learn(fact)
+    for other in doors.values():
+        book.add("dungeon", other)
+    writer.write(here)
+    assert door not in book.spots("told")  # not seen yet
+    book.add("dungeon", door)
+    writer.write(here)
+    assert door in book.spots("told")
+    book.add(sought, Spot(MAP_NAME_TO_ID["PERINIAN"], 5, 5, 7))
+    writer.write(here)
+    assert door not in book.spots("told")
+
+
+def test_half_a_clue_sends_nobody(assets, play, full_book):
+    book, writer = fill.new(), None
+    for door in full_book.spots("dungeon"):
+        book.add("dungeon", door)
+    writer = pen(book, Chart.blank(assets))
+    for fact in ("marks_dungeons", "time_dungeon", "mark_kings"):
+        book.learn(fact)
+        writer.write(at(look(play.sm), MOON))
+    assert not book.spots("told")
+
+
 def test_the_castle_is_where_the_jester_is_till_he_is_heard(assets, play):
     """Told of, he is to be found there; once heard there is nobody to seek,
     nor is there if he was heard first (user, 2026-12-28)."""

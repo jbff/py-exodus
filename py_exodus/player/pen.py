@@ -21,8 +21,8 @@ What it writes (the stage 7 design, section 4):
 - below ground, a rod whose Mark is known, a fountain whose kind is, and
   the Time Lord;
 - from a fact: Dawn's square from the jester's line and the castle's; and
-  the castle as the place of somebody the party was ``told`` of, once it has
-  heard of its jester and till it has heard him.
+  the places the party was ``told`` to go to: the castle for its jester, a
+  dungeon for the Time Lord or a Mark, till what it seeks there is known.
 
 It crosses off what has no more to tell: a part of Sosaria known whole, a
 site whose gates all lead to known sites, Lord British once the Mark of
@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import re
 
+from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SIZE, SOSARIA, Transport
 from py_exodus.entities.upkeep import LINE_SELLERS, lines_sold
 from py_exodus.hands import gates, look_round, sea, sea_jobs, shops, talk_jobs
@@ -99,7 +100,8 @@ class Pen:
             self._ambrosia(sight)
         elif self._in_a_town(sight.map_id):
             self._town(sight)
-        self._jester(sight.turn)
+        self._dawn(sight.turn)
+        self._told(sight.turn)
 
     # --- what is heard ----------------------------------------------------------
 
@@ -116,19 +118,25 @@ class Pen:
             self._cross_off_all("unasked")
         if fact == "evocare":
             self._cross_off_all("circle")
-        if fact == "dawn_where":
-            self._cross_off_all(TOLD)
 
-    def _jester(self, turn: int) -> None:
-        """The castle's jester: he is to be found there, once somebody has
-        told of him; and Dawn's square, west and south of it by his own line."""
+    def _dawn(self, turn: int) -> None:
+        """Dawn's square, west and south of the castle by the jester's line."""
         castle = self._castle_town()
-        if not castle:
-            return
-        if self._book.knows("dawn_where"):
+        if self._book.knows("dawn_where") and castle:
             self._book.add("dawn", Spot(SOSARIA, (castle.x - _WEST) % SIZE, (castle.y + _SOUTH) % SIZE), turn)
-        elif self._book.knows("jester"):
-            self._book.add(TOLD, castle, turn)
+
+    def _told(self, turn: int) -> None:
+        """Where the clues send the party (clues.SENDS), of the places it has
+        seen, and so knows by name; no more once what it is to find out about
+        there is known, wherever that was."""
+        book = self._book
+        for facts, name, kind in clues.SENDS:
+            if not book.knows(*facts):
+                continue
+            known = book.spots(kind) or book.crossed(kind)
+            for at in book.spots(TOLD) if known else (*book.spots(TOWN), *book.spots("dungeon")):
+                if self._chart.leads_to(at.x, at.y) == MAP_NAME_TO_ID[name]:
+                    book.cross_off(TOLD, at) if known else book.add(TOLD, at, turn)
 
     # --- a job's notes -----------------------------------------------------------
 

@@ -1,5 +1,5 @@
 {
- "note": "The clue table, its one home (py_exodus/quest/clues.py reads it). facts: every fact there is to learn, in order, with the Book's short note for it. clues: a fragment of a line the game shows, and the facts it carries; a line is read upper-case with runs of white space as one space, so a line the log broke over two still matches. Copied from the old autoplay's table (autoplay/discovery.py FACT_NOTES and CLUES), which stays as it is.",
+ "note": "The clue table, its one home (py_exodus/quest/clues.py reads it). facts: every fact there is to learn, in order, with the Book's short note for it. clues: a fragment of a line the game shows, and the facts it carries; a line is read upper-case with runs of white space as one space, so a line the log broke over two still matches. sends: facts that, all known, send the party to the place of that name, and the kind of spot to be found out about there. Copied from the old autoplay's table (autoplay/discovery.py FACT_NOTES and CLUES), which stays as it is.",
  "facts": {
   "mark_kings": "past level 5, the Mark of Kings",
   "marks_dungeons": "marks come from hot metal, in dungeons",
@@ -85,5 +85,13 @@
   ["WAY IS LOVE, SOL, MOONS & DEATH", ["card_order"]],
   ["SEEK THE JESTER IN CASTLE FIRE", ["jester"]],
   ["DON'T DRINK!", ["dont_drink"]]
+ ],
+ "sends": [
+  [["jester"], "BRITISH", "dawn"],
+  [["time_lord"], "TIME", "time_lord"],
+  [["marks_dungeons", "mark_snake"], "SNAKE", "rod:snake"],
+  [["marks_dungeons", "mark_names"], "SNAKE", "rod:snake"],
+  [["fire_dungeon"], "FIRE", "rod:fire"],
+  [["marks_dungeons", "mark_names"], "FIRE", "rod:fire"]
  ]
 }

@@ -1878,48 +1878,27 @@ def test_an_interrupted_errand_is_not_weighed_again(p, full):
     assert p.now(v, full) is mark and mark.spent == 40
 
 
-def told_of_the_castle(full, *kinds):
-    """Yew, where the party stands, is not talked through, nor behind its
-    doors; Lord British's castle, where somebody is it was told of, has ``kinds``."""
+@pytest.mark.parametrize("kind, way", [
+    ("untalked", "talk"), ("locked", "talk_locked"), ("unexplored", "explore_dungeon"), ("undelved", "explore_depths"),
+])
+def test_where_a_clue_sends_the_party_comes_before_what_is_nearer(p, kind, way):
+    """The user, 2026-12-28: to the castle for the jester, to the dungeon of
+    its name for a Mark or the Time Lord. It only says which of them is the
+    first: finding out costs what it costs, and the other ways stay open."""
+    near, far = Spot(0, 46, 7), Spot(0, 58, 30)
     book = discovery_book()
-    yew, castle = Spot(0, *YEW_GATE), Spot(0, *BRITISH_GATE)
-    for kind, spot in (("untalked", yew), ("locked", yew), *((k, castle) for k in kinds), ("told", castle)):
+    for spot in (near, far):
         book.add(kind, spot)
-    return book, castle
-
-
-@pytest.mark.parametrize("kinds, way", [(("untalked",), "talk"), (("locked",), "talk_locked")])
-def test_where_the_party_was_told_to_go_comes_before_what_is_nearer(p, full, kinds, way):
-    """The user, 2026-12-28: to the castle's locked doors first, once it has
-    heard of the jester. Its streets come first, if it has not talked its way through them."""
-    book, castle = told_of_the_castle(full, *kinds)
-    v = grown(level=MARK_LEVEL, marks=(), gold=6 * BRIBE, at=Spot(0, *YEW_GATE))
-    e = p.now(v, book)
-    assert (e.way, e.need, e.spot) == (way, "learn", castle)
-    book.cross_off("told", castle)
-    p.errands.clear()
-    e = p.now(v, book)
-    assert e.need == "learn" and e.spot != castle
-
-
-@pytest.mark.parametrize("lacks", [{"level": MARK_LEVEL - 1}, {"gold": 6 * BRIBE - 1}, {"keys": 0}])
-def test_who_is_too_young_or_too_poor_for_the_locked_doors_finds_out_elsewhere_first(p, full, lacks):
-    """It is not raised to their level for somebody it was told of, and goes
-    on no hunt for the gold, of the bribes or of the keys: till then it finds
-    out as if it had not been."""
-    book, castle = told_of_the_castle(full, "locked")
-
-    def first(ready):
-        ample = {"level": MARK_LEVEL, "gold": 6 * BRIBE}
-        v = grown(marks=(), at=Spot(0, *YEW_GATE), **(ample if ready else ample | lacks))
-        p._look(v, book)
-        plan = p._choose(Ask("learn"), frozenset(), v.gold, None)
-        return plan.way, plan.spot
-
-    told = {ready: first(ready) for ready in (False, True)}
-    book.cross_off("told", castle)
-    assert told[False] == first(False) != ("talk_locked", castle)
-    assert told[True] == ("talk_locked", castle) != first(True)
+    v = grown(marks=("kings",), gold=3000, at=near)
+    p._look(v, book)
+    assert p._look_at(p.tree.ways[way], "learn").spot == near
+    other = p._choose(Ask("learn"), frozenset(), v.gold, None)
+    book.add("told", far)
+    p._look(v, book)
+    look = p._look_at(p.tree.ways[way], "learn")
+    assert look.spot == far and near in look.free
+    if other.way != way:
+        assert p._choose(Ask("learn"), frozenset(), v.gold, None)[:2] == other[:2]
 
 
 @pytest.mark.parametrize("way, kind, crossed", [
