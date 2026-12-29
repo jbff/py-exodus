@@ -71,11 +71,11 @@ def test_only_a_clue_that_sends_the_party_somewhere_has_a_box(am, party):
 def test_the_montors_are_ticked_once_everybody_in_both_is_heard(am, party):
     assert mark(party, am, "montors") == Mark(OPEN)
     town = look_over(party, am, EAST)
-    assert mark(party, am, "montors") == Mark(HALF, "East: someone's still to be heard, West: not been there yet")
+    assert mark(party, am, "montors") == Mark(HALF, "East: not all heard, West: not yet")
     hear(party, town, EAST)
     town = look_over(party, am, WEST)
     hear(party, town, WEST, skip=("<SEARCH> THE SHRINES!", "<SEARCH> FOR CARDS!"))
-    assert mark(party, am, "montors") == Mark(HALF, "East ✓, West: someone's still behind a door")
+    assert mark(party, am, "montors") == Mark(HALF, "East ✓, West: someone behind a door")
     hear(party, town, WEST)
     assert mark(party, am, "montors") == Mark(DONE)
 
@@ -92,7 +92,7 @@ def test_nothing_is_said_of_people_not_seen(am, party, map_id):
     NoteTaker().watch_map(screen)
     folk = party.discovery["folk"][str(map_id)]
     assert not folk["met"]
-    assert clue_marks._town(party, party.discovery, map_id, am) == Mark(HALF, "not all of it seen yet")
+    assert clue_marks._town(party, party.discovery, map_id, am) == Mark(HALF, "not all seen")
 
 
 def test_someone_with_no_way_to_them_at_all_is_not_waited_for(am, party):
@@ -138,7 +138,7 @@ def test_an_older_save_tells_whom_it_had_met_and_heard(am, party):
 
 def test_a_gem_shows_the_town_and_not_who_is_there(am, party):
     map_memory.note_mapped(party.discovery, EAST)
-    assert mark(party, am, "montors").note.startswith("East: not all of it seen yet")
+    assert mark(party, am, "montors").note.startswith("East: not all seen")
     screen = TownScreen(party=party, map_id=EAST, asset_mgr=am, start_x=7, start_y=29)
     NoteTaker().watch_map(screen)
     assert party.discovery["folk"][str(EAST)]["met"]
@@ -160,7 +160,7 @@ def test_a_place_is_ticked_once_the_party_has_been_there(am, party, fact, map_id
 
 def test_the_dungeon_of_fire_is_ticked_at_its_bottom(am, party):
     dk.record_sight(party.discovery, 17, 0, {(1, 1)})
-    assert mark(party, am, "fire_dungeon") == Mark(HALF, "been in, not to the bottom yet")
+    assert mark(party, am, "fire_dungeon") == Mark(HALF, "not to the bottom")
     dk.record_sight(party.discovery, 17, 7, {(1, 1)})
     assert mark(party, am, "fire_dungeon") == Mark(DONE)
 
@@ -169,7 +169,7 @@ def test_the_mark_of_kings_is_for_everybody(am, party):
     assert mark(party, am, "mark_kings") == Mark(OPEN)
     for m in party.members[:2]:
         m.marks[0] = 1
-    assert mark(party, am, "mark_kings") == Mark(HALF, "2 of 4 have it")
+    assert mark(party, am, "mark_kings") == Mark(HALF, "2 of 4")
     for m in party.members:
         m.marks[0] = 1
     assert mark(party, am, "mark_kings") == Mark(DONE)

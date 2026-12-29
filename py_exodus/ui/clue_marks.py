@@ -58,9 +58,9 @@ def _town(party: Any, nb: dict, map_id: int, assets: Any) -> Mark:
     gate = next(p for p in assets.map_defs[SOSARIA].portals if p.dest_map_id == map_id)
     left = town_folk.left(party, nb, map_id, load_map(map_id, assets), (gate.start_x, gate.start_y))
     for still, note in (
-        (left.people, "someone's still to be heard"),
-        (left.shut_in, "someone's still behind a door"),
-        (left.unseen, "not all of it seen yet"),
+        (left.people, "not all heard"),
+        (left.shut_in, "someone behind a door"),
+        (left.unseen, "not all seen"),
     ):
         if still:
             return Mark(HALF, note)
@@ -73,13 +73,13 @@ def _towns(party: Any, nb: dict, towns: dict[int, str], assets: Any) -> Mark:
         return next(iter(marks.values()))
     if all(m.state == OPEN for m in marks.values()):
         return Mark()
-    notes = (f"{name} {TICK}" if m.state == DONE else f"{name}: {m.note or 'not been there yet'}" for name, m in marks.items())
+    notes = (f"{name} {TICK}" if m.state == DONE else f"{name}: {m.note or 'not yet'}" for name, m in marks.items())
     return _so_far(all(m.state == DONE for m in marks.values()), True, ", ".join(notes))
 
 
 def _kings(members: list[Any]) -> Mark:
     have = sum(1 for m in members if m.marks[MARK_SLOTS.index("kings")] > 0)
-    return _so_far(bool(members) and have == len(members), have > 0, f"{have} of {len(members)} have it")
+    return _so_far(bool(members) and have == len(members), have > 0, f"{have} of {len(members)}")
 
 
 def _cards(nb: dict, members: list[Any]) -> Mark:
@@ -108,7 +108,7 @@ def marks(party: Any, nb: dict, assets: Any) -> dict[str, Mark]:
         "dawn_where": lambda: _so_far(been_in(nb, DAWN), False),
         "ambrosia": lambda: _so_far(ambrosia, False),
         "snake": lambda: _so_far(been_in(nb, EXODUS), False),
-        "fire_dungeon": lambda: _so_far(fire, str(FIRE) in nb.get("dseen", {}), "been in, not to the bottom yet"),
+        "fire_dungeon": lambda: _so_far(fire, str(FIRE) in nb.get("dseen", {}), "not to the bottom"),
         "mark_kings": lambda: _kings(members),
         "search": lambda: _cards(nb, members),
         "dig_isles": lambda: _exotics(nb, members),
