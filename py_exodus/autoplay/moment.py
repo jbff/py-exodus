@@ -34,6 +34,11 @@ def game_env(folder: Path | str) -> dict[str, str]:
     return {**_ENV, "PY_EXODUS_SAVE_DIR": str(folder)}
 
 
+def trace_flags(folder: Path) -> list[str]:
+    """The flags that record the game opened, in the moment's own folder."""
+    return ["--trace", "--trace-dir", str(folder / "traces")]
+
+
 def _on_the_surface(sm) -> bool:
     """The party stands on Sosaria with a command to give."""
     from py_exodus.screens.overworld import OverworldScreen
@@ -92,7 +97,6 @@ def make_moment(
     run_seed(seed, out, max_steps=max_steps, stop_at=stop_at, **party_args)
     if "folder" not in found:
         return None
-    settings["trace"] = "on"
     settings["autoplay_mode"] = "discovery" if party_args.get("discovery") else "walkthrough"
     save_settings(settings, found["folder"] / SETTINGS_FILE)
     del found["due"]
@@ -148,7 +152,7 @@ def main(argv: list[str] | None = None) -> int:
 def _open_game(folder: Path) -> int:
     print(f"Opening {folder.name}: choose Journey Onward in the game's window.", flush=True)
     command = [sys.executable, "-m", "py_exodus", "--autoplay-version", "1.0"]
-    return subprocess.run(command, env=game_env(folder)).returncode
+    return subprocess.run(command + trace_flags(folder), env=game_env(folder)).returncode
 
 
 if __name__ == "__main__":

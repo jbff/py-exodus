@@ -111,7 +111,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--dungeon NAME` | Dungeon view: `stone` (default) or `c64` (the C64's wireframe). |
 | `--vignettes NAME` | Event pictures: `ours` (default) or `c64` (the C64's scenes). |
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
-| `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
+| `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from), or to `--trace-dir DIR`. |
 
 For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound, **Save on Death**, the **Quest Tracker** and whether **Autoplay** plays as Walkthrough or Discovery (that one from the main menu only). Settings are kept for next time, and a flag on the command line wins for that run. The other autoplay flags and `--trace` are on the command line only.
 

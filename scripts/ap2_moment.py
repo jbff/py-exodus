@@ -40,7 +40,7 @@ from py_exodus.paths import PARTY_FILE, save_dir  # noqa: E402
 OWN = save_dir()
 
 # Before ap2_batch: it keeps the environment as it was given, for game_env.
-from py_exodus.autoplay.moment import _on_the_surface, game_env  # noqa: E402
+from py_exodus.autoplay.moment import _on_the_surface, game_env, trace_flags  # noqa: E402
 
 import ap2_batch  # noqa: E402
 import watch_ap2  # noqa: E402
@@ -92,7 +92,7 @@ def make_moment(
     game = watch_ap2.opening(seed, args, watch_ap2.load_assets(), lambda sm, pressed: None, stop_at=stop_at)
     if folder is not None:
         look = load_settings(OWN / SETTINGS_FILE)  # the player's look and sound
-        save_settings({**look, "trace": "on", "autoplay_mode": mode}, folder / SETTINGS_FILE)
+        save_settings({**look, "autoplay_mode": mode}, folder / SETTINGS_FILE)
     elif turn is None and game.dead and stood is not None:
         again = make_moment(seed, out, discovery=discovery, turn=stood, most=most, party=party)
         return Moment(again.game, again.folder, game.dead, before=True)
@@ -109,7 +109,8 @@ def death_line(death: dict) -> str:
 
 def open_game(folder: Path) -> int:
     print(f"Opening {folder.name}: choose Journey Onward in the game's window. F9 is Autoplay 2.0.", flush=True)
-    return subprocess.run([sys.executable, "-m", "py_exodus", "--autoplay-version", "2.0"], env=game_env(folder), cwd=ROOT).returncode
+    command = [sys.executable, "-m", "py_exodus", "--autoplay-version", "2.0", *trace_flags(folder)]
+    return subprocess.run(command, env=game_env(folder), cwd=ROOT).returncode
 
 
 def main(argv: list[str] | None = None) -> int:

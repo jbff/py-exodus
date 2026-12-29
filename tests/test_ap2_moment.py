@@ -88,7 +88,7 @@ def test_a_walkthrough_moment_and_the_players_own_files(tmp_path, own_saves):
     assert {p.name: p.read_bytes() for p in own_saves.iterdir()} == before
     settings = json.loads((got.folder / "settings.json").read_text())
     assert settings["tiles"] == "c64"  # the player's look
-    assert settings["trace"] == "on" and settings["autoplay_mode"] == "walkthrough"
+    assert settings["autoplay_mode"] == "walkthrough"
     assert "autoplay2" not in json.loads((got.folder / "party.json").read_text())["payload"]
 
 
@@ -129,7 +129,7 @@ def test_the_game_opens_with_autoplay_2_and_a_window(tmp_path, monkeypatch):
     monkeypatch.setattr(ap2_moment.subprocess, "run", lambda *a, **k: opened.append((a, k)) or SimpleNamespace(returncode=0))
     assert ap2_moment.open_game(tmp_path) == 0
     (command,), how = opened[0]
-    assert command[1:] == ["-m", "py_exodus", "--autoplay-version", "2.0"] and how["env"]["PY_EXODUS_SAVE_DIR"] == str(tmp_path)
+    assert command[1:] == ["-m", "py_exodus", "--autoplay-version", "2.0", *ap2_moment.trace_flags(tmp_path)] and how["env"]["PY_EXODUS_SAVE_DIR"] == str(tmp_path)
     monkeypatch.undo()
     # The batch's dummy drivers are not the game's; in a process of its own, as this one has them set.
     env = {k: v for k, v in os.environ.items() if not k.startswith("SDL_")} | {"PY_EXODUS_SAVE_DIR": "mine"}

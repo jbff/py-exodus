@@ -43,7 +43,6 @@ def test_the_players_own_files_are_left_alone(tmp_path, own_saves):
     assert {p.name: p.read_bytes() for p in own_saves.iterdir()} == before
     settings = json.loads((got["folder"] / "settings.json").read_text())
     assert settings["tiles"] == "c64"  # the player's look
-    assert settings["trace"] == "on"  # and the moment is recorded
 
 
 def test_the_players_save_folder_is_refused(own_saves):
@@ -97,7 +96,16 @@ def test_the_game_opened_is_autoplay_1s(tmp_path, monkeypatch):
     ran = []
     monkeypatch.setattr(moment.subprocess, "run", lambda c, **k: ran.append(c) or SimpleNamespace(returncode=0))
     assert moment._open_game(tmp_path) == 0
-    assert ran[0][1:] == ["-m", "py_exodus", "--autoplay-version", "1.0"]
+    assert ran[0][1:] == ["-m", "py_exodus", "--autoplay-version", "1.0", *moment.trace_flags(tmp_path)]
+
+
+def test_the_game_opened_is_recorded_beside_the_moment(tmp_path):
+    from py_exodus.__main__ import parse_args
+    from py_exodus.settings import resolve_args
+
+    args = parse_args(moment.trace_flags(tmp_path))
+    resolve_args(args, saved={})
+    assert args.trace == "on" and args.trace_dir == str(tmp_path / "traces")
 
 
 def test_resume_opens_the_last_moment_as_it_was_left(tmp_path, own_saves, monkeypatch, capsys):

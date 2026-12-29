@@ -390,6 +390,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "traces/trace_<time>.jsonl.gz.",
     )
     parser.add_argument(
+        "--trace-dir",
+        metavar="DIR",
+        default="traces",
+        help="The folder --trace writes to (default: traces, where you run the game).",
+    )
+    parser.add_argument(
         "--tiles",
         metavar="NAME",
         default=None,
@@ -542,7 +548,7 @@ def main(argv: list[str] | None = None) -> None:
     app = GameApp(
         autoplay=args.autoplay,
         trace=args.trace == "on",
-        trace_dir="traces" if "trace" in cli_settings else None,
+        trace_dir=args.trace_dir,
         tiles=args.tiles,
         music=args.music.lower() if args.music else None,
         dungeon=args.dungeon.lower() if args.dungeon else None,
