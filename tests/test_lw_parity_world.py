@@ -593,7 +593,7 @@ def test_autosave_on_a_party_wipe_before_game_over(autosaving):
 
 
 def test_save_at_a_death_is_on_by_default(autosaving):
-    """Settings -> Save at a death (user ruling 2026-12-04) starts on, as
+    """Settings -> Save on death (user ruling 2026-12-04) starts on, as
     on the C64, so a death saves."""
     sm, ow = autosaving()
     assert sm.death_save is True
@@ -717,7 +717,7 @@ def _roster_on_disk() -> dict[int, Character]:
 
 def test_after_victory_the_title_forgets_the_won_party(autosaving):
     """The won party in memory must not reach the roster screen as the
-    party in use: New Game / Roster reads the save from disk (the one made
+    party in use: the roster reads the save from disk (the one made
     on entering Castle Exodus), and that save survives."""
     from pathlib import Path
 

@@ -213,7 +213,7 @@ def test_journey_onward_says_when_the_save_cannot_be_read(pygame_setup):
 def test_game_over_manage_party_starts_with_empty_party(
     pygame_setup, asset_mgr, monkeypatch, tmp_path
 ):
-    """Item 43: selecting New Game / Roster after game over must start with an empty party."""
+    """Item 43: selecting the roster after game over must start with an empty party."""
     monkeypatch.chdir(tmp_path)
 
     from py_exodus.screens.roster_screen import RosterScreen
@@ -253,7 +253,7 @@ def test_journey_onward_with_all_dead_save_opens_the_roster_with_it_formed(
     assert len(roster.party.members) == 1 and roster.party.is_party_dead()
     assert roster.party_formed
     roster._embark()  # a formed party can't embark: disperse it first
-    assert "Party in use! Disperse it first with [X]." in roster.text_log.history
+    assert "Party in use! X disperses it." in roster.text_log.history
     roster._disperse_party()
     assert roster.party.members == [] and not roster.party_formed
 

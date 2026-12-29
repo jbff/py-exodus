@@ -146,7 +146,7 @@ def inspect_row_color(row: str) -> tuple[int, int, int]:
 
 def autoplay_mode_name(manager: object | None) -> str | None:
     """Which autoplay is playing, for the panel while it is on (user,
-    2026-12-20): the mode as Autoplay Settings names it."""
+    2026-12-20): the mode as Settings names it."""
     ctrl = getattr(manager, "autoplay_controller", None)
     if ctrl is None:
         return None
@@ -441,22 +441,22 @@ class StatsPanel:
 
     @staticmethod
     def _cheats() -> list[str]:
-        """The cheats that are on, by their words."""
+        """The cheats that are on, by their labels."""
         from py_exodus import debug as _dbg
 
         return _dbg.active_cheats()
 
     @staticmethod
     def _render_debug(surface, f_text, x_left, curr_y, target_rect, is_large) -> None:
-        """The CHEATS tag and those that are on, when any are."""
+        """The Cheats tag and those that are on, when any are."""
         active_cheats = StatsPanel._cheats()
         if not active_cheats:
             return
         if curr_y + f_text.get_linesize() > target_rect.bottom:
             return
-        dbg_surf = f_text.render("CHEATS", True, EGA_BRIGHT_RED)
+        dbg_surf = f_text.render("Cheats", True, EGA_BRIGHT_RED)
         surface.blit(dbg_surf, (x_left, curr_y))
         if active_cheats:
-            flags_txt = " " + (" ".join(active_cheats) if is_large else str(len(active_cheats)))
+            flags_txt = "  " + (", ".join(active_cheats) if is_large else str(len(active_cheats)))
             flags_surf = f_text.render(flags_txt, True, EGA_YELLOW)
             surface.blit(flags_surf, (x_left + dbg_surf.get_width(), curr_y))

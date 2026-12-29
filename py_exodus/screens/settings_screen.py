@@ -1,4 +1,5 @@
-"""The Settings screen: the look and sound options, and the cheats.
+"""The Settings screen: the look and sound options, the autoplay mode and
+the cheats.
 
 The main menu opens it, and F10 over any game screen (user 2026-12-29). In
 the game it is an overlay, as the Book is: the game waits beneath, autoplay
@@ -12,7 +13,10 @@ pictures and font, as every screen built from here on does) and is saved
 for the next start. A flag given on the command line still wins at each start that
 gives it.
 
-"Look and sound" is a preset over five rows: C64 original and py-exodus
+The autoplay mode is greyed over a game: it is changed from the main menu
+(user 2026-12-29).
+
+"Look and sound" is a preset over five rows: C64 and py-exodus
 set them to their values and grey them out (Up/Down pass them by), except
 a row given by name on the command line; Custom puts back the values they
 had (their own saved settings) and lets each be changed.
@@ -55,9 +59,9 @@ PREVIEW_TILES = (
 #: The cheats' rows, made like the settings' but kept apart from them:
 #: nothing here is ever written to ``settings.json``.
 CHEAT_OPTIONS = tuple(
-    cfg.Option(c.attr, c.label, {"on": c.about, "off": c.about}, "off") for c in debug.CHEAT_LIST
+    cfg.Option(c.attr, c.label, {"on": "", "off": ""}, "off") for c in debug.CHEAT_LIST
 )
-CHEATS_HEADING = "Cheats, for this run only: never saved"
+CHEATS_HEADING = "Cheats (not saved)"
 HEAL_ALL = "heal_all"
 
 
@@ -99,17 +103,20 @@ class SettingsScreen(BaseScreen):
             self.values["death_save"] = "on" if self.manager.death_save else "off"
         if self.manager is not None and hasattr(self.manager, "quest_tracker"):
             self.values["quest_tracker"] = "on" if self.manager.quest_tracker else "off"
-        # What is in effect this run (--trace may have set it).
+        # What is in effect this run (--autoplay-mode may have set it).
         ctrl = getattr(self.manager, "autoplay_controller", None)
-        if ctrl is not None and callable(getattr(self.manager, "set_trace", None)):
-            self.values["trace"] = "on" if ctrl.tracer is not None else "off"
+        if ctrl is not None:
+            self.values["autoplay_mode"] = "discovery" if ctrl.discovery else "walkthrough"
 
     @property
     def look(self) -> str:
         return self.values.get("look", cfg.OPTION_BY_KEY["look"].default)
 
     def locked(self, key: str) -> bool:
-        """A row the look preset holds: greyed out, not changed."""
+        """A row the look preset holds, or the autoplay mode over a game:
+        greyed out, not changed."""
+        if key == "autoplay_mode":
+            return self.is_overlay
         return (
             self.look in cfg.LOOK_VALUES
             and key in cfg.LOOK_KEYS
@@ -183,10 +190,10 @@ class SettingsScreen(BaseScreen):
                 screen.look_changed()
         if key in ("death_save", "quest_tracker") and self.manager is not None:
             setattr(self.manager, key, value == "on")
-        if key == "trace":
-            set_trace = getattr(self.manager, "set_trace", None)
-            if callable(set_trace):
-                set_trace(value == "on")
+        if key == "autoplay_mode":
+            ctrl = getattr(self.manager, "autoplay_controller", None)
+            if ctrl is not None:
+                ctrl.discovery = value == "discovery"
         self.values[key] = value
         cfg.keep_setting(key, value, self.manager)
         self.cli_keys.discard(key)
@@ -229,12 +236,10 @@ class SettingsScreen(BaseScreen):
             return self.done_message
         key = self.rows[self.selected_idx]
         if key == HEAL_ALL:
-            text = debug.HEAL_ALL_ABOUT
-        elif self.selected_idx >= len(self.options):
-            text = CHEAT_OPTIONS[self.selected_idx - len(self.options)].choices["on"]
-        else:
-            text = cfg.description(key, self.values.get(key, cfg.OPTION_BY_KEY[key].default))
-        return text[:1].upper() + text[1:]
+            return debug.HEAL_ALL_ABOUT
+        if self.selected_idx >= len(self.options):
+            return debug.CHEAT_LIST[self.selected_idx - len(self.options)].about
+        return cfg.description(key, self.values.get(key, cfg.OPTION_BY_KEY[key].default))
 
     def render(self, surface: pygame.Surface) -> None:
         w, h = surface.get_width(), surface.get_height()
@@ -247,16 +252,10 @@ class SettingsScreen(BaseScreen):
         small = get_hud_font(size=px(16))
         small_h = small.get_linesize()
 
-        lines = ["Changes apply now and are kept for next time, but for the cheats."]
-        if self.look in cfg.LOOK_VALUES:
-            lines.append(
-                f"Greyed rows are set by {cfg.display_name('look', self.look)}: "
-                "choose Custom to change them."
-            )
-        if self.cli_keys:
-            lines.append("* given on the command line for this run.")
-        back = "Esc or F10: back to the game" if self.is_overlay else "Esc: back"
-        lines.append(f"Up/Down: choose    Left/Right or Enter: change    {back}")
+        lines = []
+        if self.cli_keys & {*self.rows}:
+            lines.append("* set on the command line")
+        lines.append("Arrows  choose and change      Esc  back")
         foot = h - px(12) - len(lines) * small_h
 
         y = px(14)

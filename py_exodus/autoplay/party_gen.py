@@ -321,7 +321,7 @@ def check_room(roster: list[Character], members: list[Character], new: int) -> N
 
     room = max(0, ROSTER_SLOTS - len(roster) - len(_homeless(roster, members)))
     if new > room:
-        raise RosterFull(f"The roster has room for {room} more, not {new}: delete some adventurers first.")
+        raise RosterFull(f"No room for a new party! Delete {new - room} from the roster first.")
 
 
 def install_new_party(

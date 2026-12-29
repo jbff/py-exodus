@@ -109,7 +109,7 @@ def test_the_cheats_are_for_the_run_only(pygame_setup):
     for cheat in debug.CHEAT_LIST:
         _choose(screen, cheat.attr)
         _press(sm, pygame.K_RIGHT)
-    assert debug.active_cheats() == [c.word for c in debug.CHEAT_LIST]
+    assert debug.active_cheats() == [c.label for c in debug.CHEAT_LIST]
     assert party.members[0].status == Status.GOOD  # No Damage cures
     assert cfg.load_saved() == before
     _press(sm, pygame.K_RETURN)

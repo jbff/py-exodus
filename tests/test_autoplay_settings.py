@@ -1,5 +1,5 @@
-"""Tests for the main menu's Autoplay screen: its settings, and watching
-the party; and what a new party does to the roster."""
+"""The autoplay mode in Settings, the flags with no place in the menus, game
+traces, and what a new party does to the roster."""
 from __future__ import annotations
 
 import os
@@ -14,9 +14,7 @@ from py_exodus import settings as cfg
 from py_exodus.__main__ import GameApp, parse_args
 from py_exodus.paths import party_save_path, roster_save_path
 from py_exodus.save_system import SaveSystem
-from py_exodus.screens.autoplay_settings_screen import AutoplaySettingsScreen
 from py_exodus.screens.start import StartScreen
-from py_exodus.state_machine import StateMachine
 
 
 @pytest.fixture(autouse=True)
@@ -26,19 +24,6 @@ def _own_save_dir(tmp_path, monkeypatch):
 
 def _key(screen, key):
     screen.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key))
-
-
-def test_start_screen_opens_autoplay_settings_and_esc_returns(pygame_setup, asset_mgr):
-    sm = StateMachine(asset_mgr=asset_mgr, audio=None)
-    start = sm.current_screen
-    _key(start, pygame.K_6)
-    assert isinstance(sm.current_screen, AutoplaySettingsScreen)
-    sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
-    assert sm.current_screen is start
-
-    # Shortcut 'A' also opens the Autoplay screen
-    _key(start, pygame.K_a)
-    assert isinstance(sm.current_screen, AutoplaySettingsScreen)
 
 
 def test_no_raid_mode_setting(pygame_setup):
@@ -51,44 +36,50 @@ def test_no_raid_mode_setting(pygame_setup):
         parse_args(["--raid-strategy", "death-gulch"])
 
 
-def _autoplay_screen(app):
-    sm = app.state_machine
-    return AutoplaySettingsScreen(
-        asset_mgr=app.asset_mgr, audio=None, return_screen=sm.current_screen, manager=sm
-    )
-
-
-def test_stop_at_the_castle_row_sets_the_live_controller(pygame_setup):
-    """User 2026-12-09: what --stop-before-exodus does, in the menus too."""
-    app = GameApp(headless=True, sound_enabled=False)
-    screen = _autoplay_screen(app)
-    assert [o.key for o in screen.options] == ["autoplay_version", "stop_before_exodus", "autoplay_mode"]
-    assert screen.values["stop_before_exodus"] == "off" and not app.autoplay.stop_before_exodus
-    _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_RETURN)  # row 1
-    assert screen.values["stop_before_exodus"] == "on"
-    assert app.autoplay.stop_before_exodus
-    assert cfg.load_settings()["stop_before_exodus"] == "on"
-    screen.render(pygame.Surface((960, 600)))
-    # Kept for next time.
-    args = parse_args([])
-    cfg.resolve_args(args)
-    assert args.stop_before_exodus == "on"
-
-
 def test_autoplay_mode_row_switches_to_discovery(pygame_setup):
     """Two autoplay modes: walkthrough (the default) and discovery."""
     app = GameApp(headless=True, sound_enabled=False)
-    screen = _autoplay_screen(app)
+    screen = _settings_screen(app)
     assert screen.values["autoplay_mode"] == "walkthrough" and not app.autoplay.discovery
-    _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_DOWN)
-    _key(screen, pygame.K_RETURN)  # row 2
-    assert screen.values["autoplay_mode"] == "discovery"
-    assert app.autoplay.discovery
+    screen.selected_idx = screen.rows.index("autoplay_mode")
+    _key(screen, pygame.K_RETURN)
+    assert screen.values["autoplay_mode"] == "discovery" and app.autoplay.discovery
     assert cfg.load_settings()["autoplay_mode"] == "discovery"
     args = parse_args(["--autoplay-mode", "walkthrough"])
     assert args.autoplay_mode == "walkthrough"
+
+
+def test_the_mode_is_greyed_over_a_game_and_shows_what_is_on(pygame_setup):
+    """User 2026-12-29."""
+    app = GameApp(headless=True, sound_enabled=False, discovery=True)
+    _overworld_game(app)
+    _key(app.state_machine, pygame.K_F10)
+    screen = app.state_machine.current_screen
+    row = screen.rows.index("autoplay_mode")
+    assert screen.locked("autoplay_mode") and screen._row_words(row) == ("Autoplay", "Discovery", True)
+    screen.selected_idx = row
+    _key(screen, pygame.K_RIGHT)
+    assert app.autoplay.discovery and "autoplay_mode" not in cfg.load_saved()
+
+
+def test_three_flags_have_no_place_in_the_menus(pygame_setup):
+    """User 2026-12-29: Autoplay 1.0, the stop at the castle and the trace
+    are flags only. An older settings file's values for them do nothing,
+    and go at the next change."""
+    cfg.settings_path().parent.mkdir(parents=True, exist_ok=True)
+    cfg.settings_path().write_text(
+        '{"autoplay_version": "1.0", "stop_before_exodus": "on", "trace": "on", "music_on": "off"}')
+    args = parse_args([])
+    assert cfg.resolve_args(args) == set()
+    assert (args.autoplay_version, args.stop_before_exodus, args.trace, args.music_on) == ("2.0", "off", "off", "off")
+    app = GameApp(headless=True, sound_enabled=False)
+    screen = _settings_screen(app)
+    assert not {"autoplay_version", "stop_before_exodus", "trace"} & set(screen.rows)
+    screen.set_value("music_on", "on")
+    assert "1.0" not in cfg.settings_path().read_text()
+    args = parse_args(["--autoplay-version", "1.0", "--stop-before-exodus", "--trace"])
+    assert cfg.resolve_args(args) == {"autoplay_version", "stop_before_exodus", "trace"}
+    assert (args.autoplay_version, args.stop_before_exodus, args.trace) == ("1.0", "on", "on")
 
 
 def _settings_screen(app):
@@ -118,30 +109,19 @@ def _rows(path):
     return [json.loads(line) for line in gzip.open(path, "rt")]
 
 
-def test_record_game_trace_is_a_general_setting(pygame_setup):
-    """User 2026-12-15: Record Game Trace sits on the Settings screen, not
-    the Autoplay screen; the trace goes in the traces folder beside the
-    saves and opens at the game's first action, not at the menu."""
+def test_a_trace_opens_at_the_first_action_and_stops(pygame_setup):
+    """The trace opens at the game's first action, not at the menu."""
     from py_exodus.paths import save_dir
 
     app = GameApp(headless=True, sound_enabled=False)
-    screen = _settings_screen(app)
-    assert "trace" in [o.key for o in screen.options]
-    assert app.tracer is None and screen.values["trace"] == "off"
-    screen.selected_idx = [o.key for o in screen.options].index("trace")
-    screen.cycle(1)
-    assert screen.values["trace"] == "on" and cfg.load_settings()["trace"] == "on"
-    assert app.tracer is not None and app.autoplay.tracer is app.tracer
-    screen.render(pygame.Surface((960, 600)))
-    assert app.tracer.path is None  # nothing written at the menu
+    app.set_trace(True)
+    assert app.autoplay.tracer is app.tracer and app.tracer.path is None
     _overworld_game(app)
     app._trace_manual_key(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_UP, unicode=""))
     path = app.tracer.path
     assert path is not None and path.parent == save_dir() / "traces" and path.exists()
-    # Off: the trace so far is closed and kept, and nothing more is recorded.
-    screen.cycle(1)
+    app.set_trace(False)
     assert app.tracer is None and app.autoplay.tracer is None
-    assert screen.values["trace"] == "off"
     rows = _rows(path)
     assert rows[-1]["t"] == "end" and rows[-1]["outcome"].startswith("STOPPED")
 
@@ -186,21 +166,6 @@ def test_a_trace_picked_up_mid_game_opens_with_the_game_as_it_stood(pygame_setup
         {"name": "Whirlpool", "tile_name": "whirlpool", "x": 47, "y": 17, "dir": [1, 1]},
         {"name": "pirate", "tile_name": "frigate", "x": 50, "y": 20},
     ]
-
-
-def test_trace_flag_and_saved_setting():
-    """--trace wins for its run and keeps writing to traces/ where the game
-    runs; with no flag the saved setting decides."""
-    args = parse_args(["--trace"])
-    assert "trace" in cfg.resolve_args(args) and args.trace == "on"
-    cfg.settings_path().parent.mkdir(parents=True, exist_ok=True)
-    cfg.save_settings({"trace": "on"})
-    args = parse_args([])
-    assert "trace" not in cfg.resolve_args(args) and args.trace == "on"
-    cfg.save_settings({})
-    args = parse_args([])
-    cfg.resolve_args(args)
-    assert args.trace == "off"
 
 
 def test_a_settings_file_naming_the_raid_mode_still_loads():
@@ -259,66 +224,6 @@ def test_new_party_keeps_a_roster_written_without_slots(pygame_setup, asset_mgr)
         idx = next(i for i, r in enumerate(screen.roster) if r.roster_slot == member.character.roster_slot)
         assert screen.roster[idx].name == member.character.name
     assert [c.exp for c in screen.roster[:4]] == [100, 101, 102, 103]
-
-
-@pytest.mark.parametrize("size", [(640, 480), (960, 720), (1920, 1440)])
-def test_autoplay_settings_renders_cleanly_at_all_sizes(pygame_setup, asset_mgr, size):
-    screen = AutoplaySettingsScreen(asset_mgr=asset_mgr)
-    surface = pygame.Surface(size)
-    screen.render(surface)
-
-
-# --- the Watch actions (user 2026-12-09) ----------------------------------------
-
-
-def _menu_app():
-    """A game at the main menu, with the Autoplay screen open over it."""
-    app = GameApp(headless=True, sound_enabled=False)
-    sm = app.state_machine
-    start = StartScreen(asset_mgr=app.asset_mgr, audio=None, manager=sm)
-    sm.set_screen(start)
-    screen = AutoplaySettingsScreen(
-        asset_mgr=app.asset_mgr, audio=None, return_screen=start, manager=sm
-    )
-    sm.push_screen(screen)
-    return app, sm, screen
-
-
-def _select(screen, action_id):
-    ids = [a[0] for a in screen.actions]
-    screen.selected_idx = len(screen.options) + ids.index(action_id)
-    _key(screen, pygame.K_RETURN)
-
-
-def test_the_screen_only_watches_the_party_there_is(pygame_setup):
-    """User 2026-12-29: a new party is started from the roster screen."""
-    app, sm, screen = _menu_app()
-    assert [a[1] for a in screen.actions] == ["Watch the current party"]
-    assert screen.options[1].label == "Stop Before Castle of Death"
-
-
-def test_watch_the_current_party(pygame_setup):
-    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
-    from py_exodus.screens.overworld import OverworldScreen
-
-    app, sm, screen = _menu_app()
-    _select(screen, "watch_current")  # nothing saved: nothing to watch
-    assert sm.current_screen is screen and not app.autoplay.enabled
-    assert "no party" in screen.status_message.lower() and "Roster" in screen.status_detail
-    install_new_party(generate_standard_party("2.0"))
-    _select(screen, "watch_current")
-    assert isinstance(sm.current_screen, OverworldScreen) and app.autoplay.enabled
-    assert len(SaveSystem.load_roster(roster_save_path())) == 4  # no new party
-
-
-def test_watch_turns_a_one_goal_run_into_full_autoplay(pygame_setup):
-    from py_exodus.autoplay.party_gen import generate_standard_party, install_new_party
-
-    install_new_party(generate_standard_party("2.0"))
-    app, sm, screen = _menu_app()
-    app.autoplay.enabled, app.autoplay.one_goal_mode = True, True
-    _select(screen, "watch_current")
-    assert app.autoplay.enabled and not app.autoplay.one_goal_mode
 
 
 def test_each_game_gets_its_own_trace_file(pygame_setup):

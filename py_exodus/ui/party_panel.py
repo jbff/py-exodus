@@ -423,7 +423,7 @@ class PartyPanel:
         size. With ``tracker`` off the last clues heard take the quest
         tracker's place, and the goal autoplay would take up next, which
         names the quest, is not shown. ``spare_row`` leaves the strip's second
-        row empty (the CHEATS tag's). Returns the y below the strip's rows."""
+        row empty (the Cheats tag's). Returns the y below the strip's rows."""
         self._k, self._spread = 1.0, 0
         f_name, f_body, f_small, f_bold = self.fonts(432)
         line_h = f_body.get_linesize() + self._px(5, 2)

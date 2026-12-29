@@ -1,7 +1,7 @@
 """Game tracer: one gzipped JSONL per game, the player's keys and autoplay's,
 for post-mortem analysis.
 
-Used by the live game (``--trace``, Settings: Record Game Trace) and by the headless batch runner
+Used by the live game (``--trace``) and by the headless batch runner
 (``python -m py_exodus.autoplay.batch``), so both produce the same schema and
 ``scripts/autoplay_atlas.py`` reads either.
 
@@ -176,7 +176,7 @@ class RunTracer:
 
     def arm(self) -> None:
         """Trace the game being played from its next action on, manual or
-        autoplay (Record Game Trace): the file opens then."""
+        autoplay (``--trace``): the file opens then."""
         self._armed = True
 
     def _ready(self) -> bool:

@@ -184,7 +184,7 @@ def test_roster_screen_delete_refuses_in_party_member(pygame_setup, asset_mgr):
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_d))
     assert not scr.text_log.is_waiting_for_input
     assert len(scr.roster) == 2
-    assert any("in a party" in msg.lower() for msg in scr.text_log.history)
+    assert any("in the party" in msg.lower() for msg in scr.text_log.history)
 
 
 def test_roster_screen_embark_validation(pygame_setup, asset_mgr, monkeypatch, tmp_path):
@@ -248,7 +248,7 @@ def test_roster_rows_follow_lairware_organize_party(pygame_setup):
     drawn = [t for t, _, _ in roster_view.render_roster(surf, scr).log]
     assert drawn.count("party") == 1
     assert "dead" in drawn
-    assert drawn.count("·  empty") == 8
+    assert drawn.count("empty") == 8
 
 
 def _create(scr, name="NEWBIE"):
@@ -326,5 +326,5 @@ def test_an_unreadable_roster_is_kept_aside_not_overwritten(pygame_setup, asset_
     scr = RosterScreen(asset_mgr=asset_mgr)
     aside = path.with_name("roster.unreadable.json")
     assert not path.exists() and aside.read_text(encoding="utf-8") == "{ not json"
-    assert any("kept as roster.unreadable.json" in line for line in scr.text_log.history)
+    assert any("Kept as roster.unreadable.json" in line for line in scr.text_log.history)
     assert "could not be read" in capsys.readouterr().err

@@ -238,7 +238,7 @@ In `s` and `r` lines, `src` is `A` for a key autoplay pressed and `M` for yours,
 
 The full description is at the top of `py_exodus/autoplay/tracer.py`.
 
-**Record your own games** with `uv run exodus --trace`, or turn on **Record Game Trace** in the game's Settings. It works with both autoplays and with your own play.
+**Record your own games** with `uv run exodus --trace`. It works with both autoplays and with your own play.
 
 **Film it.** `examples/film_game.py` plays a batch's seed again and writes what it sees to a video, from any point to any other. It needs `ffmpeg`. It films either autoplay:
 
@@ -622,7 +622,7 @@ Weapons: `DAGGER`, `MACE`, `SLING`, `AXE`, `BOW`, `SWORD`, `SWORD_2H`, `AXE_P2`,
 
 ### Settings
 
-`settings.json` is a flat list of names and values, with no checksum. A missing or unknown value falls back to its default. The choices are the ones in the game's Settings and Autoplay screens, and are listed in `py_exodus/settings.py`.
+`settings.json` is a flat list of names and values, with no checksum. A missing or unknown value falls back to its default. The choices are the ones in the game's Settings, and are listed in `py_exodus/settings.py`.
 
 ```
 {"look": "pyexodus", "tiles": "ega", "music": "midi", "dungeon": "stone", "trace": "off", ...}

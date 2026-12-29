@@ -62,29 +62,28 @@ def blocks_poison() -> bool:
 
 @dataclass(frozen=True)
 class Cheat:
-    """One toggle: its field of ``CheatState``, the word the panel shows
-    while it is on, and its Settings row's label and line."""
+    """One toggle: its field of ``CheatState``, its label (in Settings, and
+    under the map while it is on) and the line about it, if it needs one."""
 
     attr: str
-    word: str
     label: str
-    about: str
+    about: str = ""
 
 
 CHEAT_LIST: tuple[Cheat, ...] = (
-    Cheat("nofight", "NOFIGHT", "No Fights", "monsters never attack; you can still attack them"),
-    Cheat("nohurt", "NOHURT", "No Damage", "HP never drops, and nothing poisons the party"),
-    Cheat("full_mp", "FULLMP", "Full MP", "MP never drops"),
-    Cheat("supplies", "SUPPLIES", "Endless Supplies", "keys, gems, torches, powder and food never run out"),
+    Cheat("nofight", "No fights", "Monsters never attack"),
+    Cheat("nohurt", "No damage", "No poison either"),
+    Cheat("full_mp", "Unlimited MP"),
+    Cheat("supplies", "Unlimited supplies", "Food, keys, gems, torches and powders"),
 )
 
-HEAL_ALL_LABEL = "Heal All"
-HEAL_ALL_ABOUT = "once, now: raises the dead, cures everyone, and fills HP and MP"
+HEAL_ALL_LABEL = "Heal party"
+HEAL_ALL_ABOUT = "Revives the dead too"
 
 
 def active_cheats() -> list[str]:
-    """The words of the toggles that are on, in the Settings screen's order."""
-    return [c.word for c in CHEAT_LIST if getattr(CHEATS, c.attr)]
+    """The labels of the toggles that are on, in the Settings screen's order."""
+    return [c.label for c in CHEAT_LIST if getattr(CHEATS, c.attr)]
 
 
 def assert_no_cheats() -> None:
@@ -117,7 +116,7 @@ def heal_all(party: Any) -> str:
         char.status = Status.GOOD
         char.hp = char.max_hp
         char.mp = char.max_mp
-    return "Everyone is revived, cured and healed."
+    return "Party healed"
 
 
 def apply_full_mp(member: Any) -> None:

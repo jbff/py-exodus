@@ -55,13 +55,13 @@ class StateMachine:
         # player's own windowed game turns it on (GameApp); headless runs,
         # batches and tests never write the save (save_system.autosave_allowed).
         self.autosave_enabled: bool = False
-        # Settings -> Save at a death (user ruling 2026-12-04): whether a
+        # Settings -> Save on death (user ruling 2026-12-04): whether a
         # death or a wipe runs that autosave. On, as on the C64.
         self.death_save: bool = True
-        # Settings -> Quest Tracker, F6 in the game (user 2026-12-20): the
+        # Settings -> Quest tracker, F6 in the game (user 2026-12-20): the
         # player's own choice; what is on screen is ``tracker_shown``.
         self.quest_tracker: bool = True
-        # The Autoplay screen's Autoplay Version (or --autoplay-version), for
+        # --autoplay-version, for
         # a game no autoplay has played yet (``autoplay_for``).
         from py_exodus.settings import OPTION_BY_KEY
 

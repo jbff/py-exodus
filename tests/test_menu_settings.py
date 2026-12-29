@@ -40,9 +40,9 @@ C64_LOOK = {"tiles": "c64", "music": "sid", "dungeon": "c64", "vignettes": "c64"
 
 def test_main_menu_has_settings_and_quit(pygame_setup, asset_mgr):
     labels = [label for label, _ in StartScreen(asset_mgr=asset_mgr).options]
-    assert labels[-3:] == ["Settings", "Autoplay", "Quit"]
+    assert labels[-2:] == ["Settings", "Quit"]
     # The four items before them keep their places (and number keys).
-    assert labels[:4] == ["Journey Onward", "New Game / Roster", "Book of Lore",
+    assert labels[:4] == ["Journey Onward", "Roster", "Book of Lore",
                           "Return to the View"]
 
 
@@ -83,11 +83,9 @@ def test_q_key_quits(pygame_setup, asset_mgr):
 def test_settings_round_trip(tmp_path):
     path = tmp_path / "settings.json"
     values = {**C64_LOOK, "look": "c64", "music_on": "off", "sfx_on": "off",
-              "death_save": "off", "stop_before_exodus": "on", "trace": "on",
-              "quest_tracker": "off",
-              "autoplay_version": "1.0", "autoplay_mode": "discovery"}
+              "death_save": "off", "quest_tracker": "off", "autoplay_mode": "discovery"}
     assert cfg.save_settings(values, path)
-    assert cfg.load_settings(path) == values
+    assert cfg.load_saved(path) == values
 
 
 def test_settings_file_lives_in_the_save_dir(tmp_path):
@@ -449,7 +447,7 @@ def test_c64_flag_shows_the_toggle_on_with_the_command_line_mark(pygame_setup, a
 
     with um.patch.object(mod, "get_hud_font", spy):
         screen.render(pygame.Surface((960, 720)))
-    assert any(t.startswith("<  C64 original *") for t in seen)
+    assert any(t.startswith("<  C64 *") for t in seen)
     # Another look puts its values in (here the defaults); the mark goes.
     screen.selected_idx = 0
     _key(screen, pygame.K_RETURN)
@@ -531,12 +529,12 @@ def test_main_menu_marks_the_choice_with_a_bar_not_an_arrow(pygame_setup, asset_
     assert abs((min(xs) + max(xs)) / 2 - 480) <= 4
 
 
-# --- Save at a death (user ruling 2026-12-04) ------------------------------------
+# --- Save on death (user ruling 2026-12-04) ------------------------------------
 
 
 def test_save_at_a_death_defaults_on_and_is_kept(tmp_path):
     assert cfg.defaults()["death_save"] == "on"
-    assert cfg.OPTION_BY_KEY["death_save"].label == "Save at a death"
+    assert cfg.OPTION_BY_KEY["death_save"].label == "Save on death"
     assert "death_save" not in cfg.C64_VALUES
     assert StateMachine().death_save is True
     path = tmp_path / "settings.json"

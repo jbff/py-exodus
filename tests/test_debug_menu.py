@@ -101,9 +101,9 @@ class TestCheatList:
     def test_toggles_then_resets(self, cheat_state: Any) -> None:
         debug.toggle("supplies")
         debug.toggle("full_mp")
-        assert debug.active_cheats() == ["FULLMP", "SUPPLIES"]
+        assert debug.active_cheats() == ["Unlimited MP", "Unlimited supplies"]
         debug.toggle("full_mp")
-        assert debug.active_cheats() == ["SUPPLIES"]
+        assert debug.active_cheats() == ["Unlimited supplies"]
 
 
 class TestNohurt:
@@ -466,7 +466,7 @@ class TestHealAll:
             ]
 
         before = frozen()
-        assert debug.heal_all(party) == "Everyone is revived, cured and healed."
+        assert debug.heal_all(party) == "Party healed"
         for pm in party.members:
             assert pm.status == Status.GOOD
             assert pm.hp == pm.max_hp
@@ -483,7 +483,7 @@ class TestBatchRefusesCheats:
             setattr(debug.CHEATS, f.name, False)
         debug.assert_no_cheats()  # clean: no error
         debug.CHEATS.supplies = True
-        with pytest.raises(RuntimeError, match="SUPPLIES"):
+        with pytest.raises(RuntimeError, match="Unlimited supplies"):
             run_seed(0, tmp_path, max_steps=1)
         assert not list(tmp_path.iterdir())  # no trace was written
 

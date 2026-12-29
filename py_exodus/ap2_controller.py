@@ -1,7 +1,7 @@
 """Autoplay 2.0 behind the game's own autoplay controls.
 
 The game window drives the old autoplay through its controller (F9, the
-speed keys [ and ], the panel's goal, the Autoplay screen's Watch actions).
+speed keys [ and ], the panel's goal, the roster's quick starts).
 This stands in for it with the player of Autoplay 2.0. Each time it is
 turned on it starts a fresh player. A walkthrough's has the full Book, so a
 game picked up anywhere (a loaded save, autoplay turned on mid-game) loses

@@ -120,12 +120,6 @@ class RosterScreen(BaseScreen):
 
         # No wrapping: the screen shows the newest message whole on one line.
         self.text_log = TextLog(max_lines=3)
-        if self.party_formed:
-            self.text_log.add_message(
-                "A party is in use: Journey Onward resumes it, [X] disperses it."
-            )
-        else:
-            self.text_log.add_message("Form a party of up to four, then Enter to embark.")
         if self._roster_note:
             self.text_log.add_message(self._roster_note)
 
@@ -167,7 +161,7 @@ class RosterScreen(BaseScreen):
 
         try:
             aside = set_aside(path)
-            self._roster_note = f"The roster could not be read! It is kept as {aside.name}."
+            self._roster_note = f"The roster could not be read! Kept as {aside.name}."
         except OSError:
             self._roster_note = "The roster could not be read!"
 
@@ -212,11 +206,6 @@ class RosterScreen(BaseScreen):
         # The creation steps take the arrows, Enter and Esc first; letters,
         # digits and the name still go to the step's prompt as before.
         if self._create_step is not None and self._handle_create_key(event):
-            return
-
-        # Before a new party starts, Left/Right choose who plays it.
-        if self.quick is not None and event.key in (pygame.K_LEFT, pygame.K_RIGHT):
-            self._other_autoplay(1 if event.key == pygame.K_RIGHT else -1)
             return
 
         # If text_log prompt is active (e.g. during character creation)
@@ -283,7 +272,7 @@ class RosterScreen(BaseScreen):
         message, when a party exists and so none can be formed or changed."""
         if not self.party_formed:
             return False
-        self.text_log.add_message("Party in use! Disperse it first with [X].")
+        self.text_log.add_message("Party in use! X disperses it.")
         return True  # silent: BOOT's one sound is the stat refusal's
 
     def _disperse_party(self) -> None:
@@ -297,12 +286,12 @@ class RosterScreen(BaseScreen):
         being chosen (members added, not yet embarked) is dispersed the same
         way: its members go back to the roster."""
         if not self.party.members:
-            self.text_log.add_message("No party to disperse.")
+            self.text_log.add_message("No party to disperse!")
             return
         members = [m.character for m in self.party.members]
         homeless = [c for c in members if not any(same_record(r, c) for r in self.roster)]
         if len(self.roster) + len(homeless) > ROSTER_SLOTS:
-            self.text_log.add_message("No room in the roster for that adventurer!")
+            self.text_log.add_message("The roster is full!")
             return
         for char in members:
             idx = next((i for i, r in enumerate(self.roster) if same_record(r, char)), None)
@@ -320,7 +309,7 @@ class RosterScreen(BaseScreen):
                 party_save_path().unlink(missing_ok=True)
             except OSError:
                 saved = False
-                self.text_log.add_message("The old party's save could not be removed!")
+                self.text_log.add_message("The old saved game could not be removed!")
         if saved:
             self.text_log.add_message("Party dispersed!")
 
@@ -329,11 +318,11 @@ class RosterScreen(BaseScreen):
         if self._refuse_party_in_use():
             return
         if not self.roster:
-            self.text_log.add_message("Roster is empty! Press [C] to create a character.")
+            self.text_log.add_message("The roster is empty! C creates a character.")
             return
 
         if len(self.party.members) >= 4:
-            self.text_log.add_message("Party is full! Max 4 members allowed.")
+            self.text_log.add_message("The party is full!")
             return
 
         char = self.roster[self.selected_roster_idx]
@@ -341,11 +330,11 @@ class RosterScreen(BaseScreen):
         # `sel[temp] == sel[i]`, UltimaNew.c:247-250); a same-named other
         # record may join (user ruling Q4).
         if any(same_record(m, char) for m in self.party.members):
-            self.text_log.add_message(f"{char.name} is already in the party!")
+            self.text_log.add_message(f"{char.name} is in the party already!")
             return
 
         self.party.add_member(char)
-        self.text_log.add_message(f"Added {char.name} to party! ({len(self.party.members)}/4)")
+        self.text_log.add_message(f"{char.name} joins the party.")
 
     def _remove_from_party(self) -> None:
         """Remove member from party, returning them to a roster slot.
@@ -358,12 +347,12 @@ class RosterScreen(BaseScreen):
         if self._refuse_party_in_use():
             return
         if not self.party.members:
-            self.text_log.add_message("Party has no members to remove.")
+            self.text_log.add_message("The party is empty!")
             return
 
         target_idx = self.selected_party_idx if self.focus_panel == "party" else len(self.party.members) - 1
         if not (0 <= target_idx < len(self.party.members)):
-            self.text_log.add_message("No member at selected slot.")
+            self.text_log.add_message("Nobody there!")
             return
 
         member = self.party.members[target_idx].character
@@ -373,7 +362,7 @@ class RosterScreen(BaseScreen):
             None,
         )
         if existing_slot is None and len(self.roster) >= ROSTER_SLOTS:
-            self.text_log.add_message("No room in the roster for that adventurer!")
+            self.text_log.add_message("The roster is full!")
             return  # silent: BOOT's one sound is the stat refusal's
 
         self.party.members.pop(target_idx)
@@ -385,7 +374,7 @@ class RosterScreen(BaseScreen):
             self.selected_roster_idx = len(self.roster) - 1
 
         self.text_log.add_message(
-            f"Removed {member.name} from party. ({len(self.party.members)}/4)"
+            f"{member.name} leaves the party."
         )
 
     def _write_party_saves(self) -> None:
@@ -414,7 +403,7 @@ class RosterScreen(BaseScreen):
             set_aside(party_save_path())
         except OSError:
             self.text_log.add_message(
-                f"The saved game can't be read or moved aside! Move {party_save_path().name} away first."
+                f"The saved game can't be read or moved! Move {party_save_path().name} yourself."
             )
             return False
         return True
@@ -427,7 +416,7 @@ class RosterScreen(BaseScreen):
             return
         try:
             self._write_party_saves()
-            self.text_log.add_message("Party and roster saved.")
+            self.text_log.add_message("Saved.")
         except Exception:
             self.text_log.add_message("Save failed!")
         # Back to the title either way.
@@ -446,7 +435,7 @@ class RosterScreen(BaseScreen):
         # TerminateCharacterDialog (UltimaNew.c:74-75): a record in the party
         # is never deletable; a same-named other record is (user ruling Q4).
         if any(same_record(m, char) for m in self.party.members):
-            self.text_log.add_message("That character is in a party!")
+            self.text_log.add_message(f"{char.name} is in the party!")
             return
 
         def _on_confirm(answer: str) -> None:
@@ -463,7 +452,7 @@ class RosterScreen(BaseScreen):
             # Kept at once, as LairWare's roster is (PutRoster): Esc used
             # to bring the adventurer back at the next visit.
             if self._save_roster_now():
-                self.text_log.add_message(f"Deleted {removed.name} from roster.")
+                self.text_log.add_message(f"{removed.name} deleted.")
 
         self.text_log.prompt("Delete? (Y/N):", _on_confirm, single_char=True, tag="delete:confirm")
 
@@ -524,7 +513,7 @@ class RosterScreen(BaseScreen):
         # A full roster says so before the five steps, not after them
         # (LairWare refuses before its dialog).
         if len(self.roster) >= ROSTER_SLOTS:
-            self.text_log.add_message("The roster is full (20 adventurers)!")
+            self.text_log.add_message("The roster is full!")
             return
         self._new_char_data = {}
         self._create_note = ""
@@ -713,7 +702,7 @@ class RosterScreen(BaseScreen):
         """Enter with nothing typed: the shared points, once none are left."""
         left = self.points_left()
         if left != 0:
-            self._note(f"{left} points left to share." if left > 0 else f"{-left} points too many.")
+            self._note(f"{left} points left." if left > 0 else f"{-left} points too many.")
             return
         self.text_log.handle_escape()  # the stat prompt is answered by the arrows
         self._assemble_character()
@@ -791,7 +780,7 @@ class RosterScreen(BaseScreen):
 
         self._end_creation()
         if len(self.roster) >= ROSTER_SLOTS:
-            self.text_log.add_message("The roster is full (20 adventurers)!")
+            self.text_log.add_message("The roster is full!")
             return
 
         # Starting record: health/food/gold = 150, plus the C64's starting
@@ -823,7 +812,7 @@ class RosterScreen(BaseScreen):
         self._follow_selection()
         # Kept at once (PutRoster): Esc used to lose the new adventurer.
         if self._save_roster_now():
-            self.text_log.add_message(f"Created {name} ({prof.name})! Added to roster.")
+            self.text_log.add_message(f"{name} joins the roster.")
 
     def _embark(self) -> None:
         """Form the chosen party and launch a new game on Sosaria.
@@ -836,12 +825,12 @@ class RosterScreen(BaseScreen):
         if self._refuse_party_in_use():
             return
         if not self.party.members:
-            self.text_log.add_message("Cannot embark! Form a party with at least 1 member.")
+            self.text_log.add_message("Cannot embark! The party is empty.")
             return
         if self.party.is_party_dead():
             # A party of the dead would end the game at its first step and
             # leave a dead party in use.
-            self.text_log.add_message("Cannot embark! Nobody in the party is alive.")
+            self.text_log.add_message("Cannot embark! The party is dead.")
             return
         if not self._party_save_is_free():
             return
@@ -889,37 +878,20 @@ class RosterScreen(BaseScreen):
         if not members:
             self._start_quick(whose)
             return
-        if not self.party_formed:
-            self.quick_note = "The party you were choosing goes back to the roster."
-        elif StartScreen.saved_journey(self.asset_mgr)[0] is not None:
-            self.quick_note = "Your game in progress ends, and its party goes back to the roster."
-        else:
-            self.quick_note = "Your party goes back to the roster."
+        self.quick_note = "The party goes back to the roster."
+        if self.party_formed and StartScreen.saved_journey(self.asset_mgr)[0] is not None:
+            self.quick_note = f"This ends your game. {self.quick_note}"
         self.quick = whose
 
         def _answer(answer: str = "") -> None:
             self.quick = None
             if answer.strip().upper() == "Y":
                 self._start_quick(whose)
-            else:
-                self.text_log.add_message("Nothing is changed.")
 
         self.text_log.prompt(
             f"Start the {PARTY_LABELS[whose]}? (Y/N):", _answer, single_char=True,
             on_cancel=_answer, tag="quick:confirm", echo=False,
         )
-
-    def _other_autoplay(self, step: int) -> None:
-        """The Autoplay Version setting, changed here for the game to come:
-        the Autoplay screen's row is the saved game's once it has one."""
-        from py_exodus import settings as cfg
-
-        if self.manager is None:
-            return
-        names = list(cfg.OPTION_BY_KEY["autoplay_version"].choices)
-        version = names[(names.index(self.manager.autoplay_version) + step) % len(names)]
-        self.manager.autoplay_version = version
-        cfg.keep_setting("autoplay_version", version, self.manager)
 
     def _start_quick(self, whose: str) -> None:
         import random
@@ -934,11 +906,11 @@ class RosterScreen(BaseScreen):
             self.text_log.add_message(str(exc))
             return
         except (SaveChecksumError, OSError, ValueError):
-            self.text_log.add_message("No party started: the roster or the saved game can't be read or written!")
+            self.text_log.add_message("The new party could not be saved!")
             return
         party, world_state, _unreadable = StartScreen.saved_journey(self.asset_mgr)
         if party is None:  # the save just written can't be read back
-            self.text_log.add_message("The new party could not be started!")
+            self.text_log.add_message("The new party could not be read!")
             return
         StartScreen.watch(self, party, world_state)
 

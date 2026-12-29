@@ -47,11 +47,10 @@ class StartScreen(BaseScreen):
 
         self.options = [
             ("Journey Onward", self._start_journey),
-            ("New Game / Roster", self._new_game),
+            ("Roster", self._new_game),
             ("Book of Lore", self._open_book),
             ("Return to the View", self._open_view),
             ("Settings", self._open_settings),
-            ("Autoplay", self._open_autoplay_settings),
             ("Quit", self._quit),
         ]
         #: Set when Quit was chosen (the game loop gets a QUIT event).
@@ -113,11 +112,8 @@ class StartScreen(BaseScreen):
         elif event.key in (pygame.K_5, pygame.K_o):  # Options
             self.selected_idx = 4
             self._open_settings()
-        elif event.key in (pygame.K_6, pygame.K_a):  # Autoplay
+        elif event.key in (pygame.K_6, pygame.K_q):
             self.selected_idx = 5
-            self._open_autoplay_settings()
-        elif event.key in (pygame.K_7, pygame.K_q):
-            self.selected_idx = 6
             self._quit()
 
     CREDITS = (
@@ -229,7 +225,7 @@ class StartScreen(BaseScreen):
         party, world_state, unreadable = self.saved_journey(self.asset_mgr)
         if party is None:
             self._new_game(
-                "The saved game could not be read. Form a party to start anew."
+                "The saved game could not be read!"
                 if unreadable else None
             )
             return
@@ -434,21 +430,6 @@ class StartScreen(BaseScreen):
         from py_exodus.screens.settings_screen import SettingsScreen
 
         screen = SettingsScreen(
-            asset_mgr=self.asset_mgr, audio=self.audio, return_screen=self,
-            manager=self.manager,
-        )
-        if self.manager is not None:
-            self.manager.push_screen(screen)
-        else:
-            self.next_screen = screen
-            self.is_finished = True
-
-    def _open_autoplay_settings(self) -> None:
-        """The Autoplay screen (its settings, and watching a party play),
-        over the main menu."""
-        from py_exodus.screens.autoplay_settings_screen import AutoplaySettingsScreen
-
-        screen = AutoplaySettingsScreen(
             asset_mgr=self.asset_mgr, audio=self.audio, return_screen=self,
             manager=self.manager,
         )

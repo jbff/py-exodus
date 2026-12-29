@@ -62,7 +62,7 @@ def test_a_save_that_cannot_be_moved_aside_is_never_written_over(
     sm.handle_event(pygame.event.Event(pygame.KEYDOWN, key=key))
     assert party_save_path().read_text(encoding="utf-8") == BROKEN
     assert sm.current_screen is scr and not scr.is_finished
-    assert any("can't be read or moved aside" in line for line in scr.text_log.history)
+    assert any("can't be read or moved" in line for line in scr.text_log.history)
 
 
 def test_a_new_party_to_watch_keeps_the_unreadable_save_too(monkeypatch, tmp_path):

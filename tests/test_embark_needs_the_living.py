@@ -20,5 +20,5 @@ def test_a_party_of_the_dead_cannot_embark(pygame_setup, asset_mgr, monkeypatch,
     assert len(scr.party.members) == 1
     scr.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_e))
     assert sm.current_screen is scr
-    assert any("Nobody in the party is alive" in msg for msg in scr.text_log.history)
+    assert any("The party is dead" in msg for msg in scr.text_log.history)
     assert not (tmp_path / "saves" / "party.json").exists()

@@ -35,11 +35,11 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Settings | Settings with the C64 original's look |
 |---|---|
-| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with Look and sound at C64 original, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
+| ![The Settings screen at its defaults](docs/screenshots/settings.png) | ![The Settings screen with Look and sound at C64, its five rows greyed out at their C64 values](docs/screenshots/settings_c64.png) |
 
-| The party and roster | A new adventurer |
+| The party and roster | A new character |
 |---|---|
-| ![THE PARTY: four party cards, the roster list and a character sheet](docs/screenshots/roster.png) | ![A NEW ADVENTURER: the step-by-step character creator](docs/screenshots/creation.png) |
+| ![The party: four party cards, the roster list and a character sheet](docs/screenshots/roster.png) | ![New character: the step-by-step character creator](docs/screenshots/creation.png) |
 
 | The notebook (`F5`): the quest | The notebook: every clue heard |
 |---|---|
@@ -113,9 +113,9 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 | `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
 | `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from). |
 
-For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound options (plus music and sound effects on or off, **Save at a death** and **Record Game Trace**, which records every game, your keys and autoplay's alike, one file per game in a `traces` folder beside the saves), and the **Autoplay** screen sets the **Autoplay Version**, **Stop Before Castle of Death** and the **Autoplay Mode**; all settings are kept for next time, and a flag on the command line wins for that run. The Autoplay screen also starts watching the current party in one press.
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound, **Save on death**, the **Quest tracker** and whether **Autoplay** plays as Walkthrough or Discovery (that one from the main menu only). Settings are kept for next time, and a flag on the command line wins for that run. The other autoplay flags and `--trace` are on the command line only.
 
-The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, and there you can also choose which autoplay plays; the old party goes back to the roster. It changes nothing if the roster has no room for four more.
+The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, and the old party goes back to the roster. It changes nothing if the roster has no room for four more. To watch the party you have, choose Journey Onward and press `F9`.
 
 ## Controls
 
@@ -129,9 +129,9 @@ The **Roster** starts a new party in one press, with autoplay on: `1` is the **O
 - **The strip under the quest tracker** keeps your latest clue and find on screen.
 - **The messages** show each command after a yellow prompt; a step repeated is counted on its line (`North x6`).
 - **The mini-map** beside the messages shows the map you are on, land, town, castle or dungeon level. It fills in as you explore, or all at once when you peer at a gem, and is remembered for your next visit.
-- **`F10`:** Settings, over the game: it waits, and goes on where it was. The cheats are there too (no fights, no damage, full MP, endless supplies, heal all). They last for this run only and are never saved.
+- **`F10`:** Settings, over the game: it waits, and goes on where it was. The cheats are there too (no fights, no damage, unlimited MP, unlimited supplies, heal party). They last for this run only and are never saved.
 
-**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save at a death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
+**Saving:** one save slot, saved automatically on entering a town, castle, dungeon or Ambrosia, and when a member dies (turn **Settings → Save on death** off to keep the last save instead); `Q` also saves on Sosaria. Saves live in `%APPDATA%\py-exodus` (Windows), `~/Library/Application Support/py-exodus` (macOS) or `~/.local/share/py-exodus` (Linux); set `PY_EXODUS_SAVE_DIR` to use another folder. Autoplay never saves on its own, so a watched run leaves your save alone; `Q` still saves if you press it, and a party autoplay forms for you is written to the roster.
 
 ## Autoplay
 
@@ -139,9 +139,9 @@ The **Roster** starts a new party in one press, with autoplay on: `1` is the **O
 
 **Full Autoplay** plays the whole game: it outfits the party and levels it up, takes the Mark of Kings and the other Marks, digs up the Exotics, captures a pirate's ship, sails through the whirlpool to Ambrosia for the Cards and stats, then passes the Great Earth Serpent and wins in the Castle of Death. It plays any party of races and classes, working from what each member can cast and do. The Autoplay box under the map shows its goal, what it is doing now, and its route.
 
-**Two versions.** **Autoplay 2.0**, the default, was written from scratch for 1.1. One half of it plans, with a single tree of quest goals; the other half looks at the game and presses the keys. It weighs each trip by what it costs and what it is worth: when to hunt, heal, shop, visit Lord British or raid a dungeon for gold. **Autoplay 1.0**, the one py-exodus 1.0 came with, can still be chosen on the Autoplay screen (**Autoplay Version**). A game stays with the autoplay that first plays it: the setting is then greyed out, until you start a new game.
+**Two versions.** **Autoplay 2.0**, the default, was written from scratch for 1.1. One half of it plans, with a single tree of quest goals; the other half looks at the game and presses the keys. It weighs each trip by what it costs and what it is worth: when to hunt, heal, shop, visit Lord British or raid a dungeon for gold. **Autoplay 1.0**, the one py-exodus 1.0 came with, is still there with `--autoplay-version 1.0`. A saved game stays with the autoplay that first played it.
 
-**Two modes.** **Walkthrough** (the default) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery` or the Autoplay screen) knows only what it has seen or been told, beyond what came in the original's box: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It explores by land and sea, talks its way through the towns, buys pub and oracle lines, tastes the fountains and touches the rods in dungeons it doesn't know, and acts only on the clues it has found. (2.0 also finds the moongates for itself; 1.0 knows them from the start. And where two choices are equally good, 2.0 lets the dice decide, so no two new games explore quite alike.) What it learns pops up over the map and goes into the notebook (**`F5`**), which is kept with the save. A Discovery game takes about twice as long as a Walkthrough.
+**Two modes.** **Walkthrough** (the default) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery`, or Settings) knows only what it has seen or been told, beyond what came in the original's box: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It explores by land and sea, talks its way through the towns, buys pub and oracle lines, tastes the fountains and touches the rods in dungeons it doesn't know, and acts only on the clues it has found. (2.0 also finds the moongates for itself; 1.0 knows them from the start. And where two choices are equally good, 2.0 lets the dice decide, so no two new games explore quite alike.) What it learns pops up over the map and goes into the notebook (**`F5`**), which is kept with the save. A Discovery game takes about twice as long as a Walkthrough.
 
 **Results**, games won of 100 with no cheats (December 2026). The two versions played different seeds, so a few games' difference means little:
 

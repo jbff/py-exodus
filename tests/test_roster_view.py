@@ -1,4 +1,4 @@
-"""The roster screen's new look (L&F item 8): THE PARTY and A NEW ADVENTURER.
+"""The roster screen's new look (L&F item 8): Party and New character.
 
 The keys and rules are the old ones; these tests pin the new list scrolling,
 the arrow-key creation steps, the stats rules and that nothing drawn spills
@@ -56,11 +56,11 @@ def test_scroll_offset_keeps_the_selection_in_view():
 
 def test_scroll_hints_name_the_rows_out_of_view():
     assert roster_view.scroll_hints(0, 7) == (None, None)
-    assert roster_view.scroll_hints(0, 11) == (None, "Row 11 below (Down)")
-    assert roster_view.scroll_hints(0, 20) == (None, "Rows 11-20 below (Down)")
-    assert roster_view.scroll_hints(3, 14) == ("Rows 1-3 above (Up)", "Row 14 below (Down)")
-    assert roster_view.scroll_hints(4, 14) == ("Rows 1-4 above (Up)", None)
-    assert roster_view.scroll_hints(1, 20) == ("Row 1 above (Up)", "Rows 12-20 below (Down)")
+    assert roster_view.scroll_hints(0, 11) == (None, "1 more below")
+    assert roster_view.scroll_hints(0, 20) == (None, "10 more below")
+    assert roster_view.scroll_hints(3, 14) == ("3 more above", "1 more below")
+    assert roster_view.scroll_hints(4, 14) == ("4 more above", None)
+    assert roster_view.scroll_hints(1, 20) == ("1 more above", "9 more below")
 
 
 def test_down_past_row_ten_scrolls_the_list(pygame_setup):
@@ -88,7 +88,7 @@ def test_scrolled_list_draws_rows_eleven_on(pygame_setup):
     drawn = [t for t, _, _ in cv.log]
     assert "HERO11" in drawn and "HERO13" in drawn
     assert "HERO1" not in drawn and "HERO14" not in drawn  # rows 1-3 and 14 out of view
-    assert "Rows 1-3 above (Up)" in drawn and "Row 14 below (Down)" in drawn
+    assert "3 more above" in drawn and "1 more below" in drawn
     _no_overflow(cv, surf)
 
 
@@ -346,7 +346,7 @@ def test_a_dead_character_is_tagged(pygame_setup):
 def test_the_titles(pygame_setup):
     scr = _screen(1)
     cv = roster_view.render_roster(pygame.Surface((960, 600)), scr)
-    assert cv.log[0][0] == "THE PARTY"
+    assert cv.log[0][0] == "Party"
     _key(scr, pygame.K_c)
     cv = roster_view.render_creation(pygame.Surface((960, 600)), scr)
-    assert cv.log[0][0] == "A NEW ADVENTURER"
+    assert cv.log[0][0] == "New character"

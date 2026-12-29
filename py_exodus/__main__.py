@@ -129,7 +129,7 @@ class GameApp:
             audio=self.audio,
         )
 
-        # --trace or Record Game Trace (user 2026-12-15): record the game,
+        # --trace (user 2026-12-15): record the game,
         # the player's keys and autoplay's alike, from the first action of
         # a game (a new one, Journey Onward, or turned on mid-game; a game
         # picked up mid-way opens with a "resumed" row). ``trace_dir``: the folder (None: the traces folder beside the
@@ -182,8 +182,8 @@ class GameApp:
         self._end_trace("QUIT")
 
     def start_full_autoplay(self) -> None:
-        """Full Autoplay on, as F9 turns it on (the Autoplay screen's Watch
-        actions)."""
+        """Full Autoplay on, as F9 turns it on (the roster's quick
+        starts)."""
         self._settle_autoplay()
         if not self.autoplay.enabled:
             self.autoplay.full_autoplay_key()
@@ -214,7 +214,7 @@ class GameApp:
         self.state_machine.autoplay_controller = new
 
     def _autoplay_changed(self) -> None:
-        """After F9, F8 or a Watch action: the state machine shows what
+        """After F9, F8 or a quick start: the state machine shows what
         the controller holds, and a game it now plays is its own. The trace
         notes each hand-over between the player and autoplay."""
         self._settle_autoplay()
@@ -225,7 +225,7 @@ class GameApp:
         self.state_machine.autoplay_one_goal = self.autoplay.one_goal_mode
 
     def set_trace(self, on: bool) -> None:
-        """Record Game Trace from now on, or stop (the trace so far is
+        """Record the game from now on, or stop (the trace so far is
         closed and kept). On, the trace file opens at the game's next
         action, the player's or autoplay's."""
         if not on:
@@ -387,8 +387,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         const="on",
         default=None,
         help="Record the game, your keys and autoplay's, to "
-        "traces/trace_<time>.jsonl.gz (Settings: Record Game Trace, which "
-        "writes beside the saves).",
+        "traces/trace_<time>.jsonl.gz.",
     )
     parser.add_argument(
         "--tiles",
@@ -445,8 +444,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         const="on",
         default=None,
         help="Autoplay stops at the Castle of Death's gate, so you play the final "
-        "fight and see the ending yourself (F9 resumes it). The Autoplay screen: "
-        "Stop Before Castle of Death.",
+        "fight and see the ending yourself (F9 resumes it).",
     )
     parser.add_argument(
         "--autoplay-mode",
@@ -455,8 +453,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Walkthrough: autoplay knows the whole game and goes the shortest "
         "way. Discovery: it knows only the map and the Book of Lore, talks to "
-        "everyone, buys the clues and acts only on what it has been told. The "
-        "Autoplay screen: Autoplay Mode.",
+        "everyone, buys the clues and acts only on what it has been told. "
+        "Settings: Autoplay.",
     )
     parser.add_argument(
         "--autoplay-version",
@@ -464,7 +462,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         choices=tuple(CONTROLLERS),
         default=None,
         help="Which autoplay plays: 2.0 (the default) or 1.0, the autoplay of "
-        "py-exodus 1.0. The Autoplay screen: Autoplay Version.",
+        "py-exodus 1.0. A saved game keeps the one that first played it.",
     )
     parser.add_argument(
         "--switch-autoplay",

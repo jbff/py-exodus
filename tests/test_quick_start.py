@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pygame
 import pytest
 
-from py_exodus import settings as cfg
 from py_exodus.__main__ import GameApp
 from py_exodus.autoplay.party_gen import STANDARD_PARTIES, generate_standard_party, install_new_party
 from py_exodus.constants import Status
@@ -70,7 +69,7 @@ def test_with_a_game_in_progress_it_asks_and_no_changes_nothing(pygame_setup):
     app, sm, scr = _roster()
     for key, text in ((pygame.K_n, "n"), (pygame.K_ESCAPE, "")):
         _press(sm, pygame.K_1, "1")
-        assert scr.quick == "2.0" and "game in progress ends" in scr.quick_note
+        assert scr.quick == "2.0" and "ends your game" in scr.quick_note
         _press(sm, key, text)
         assert scr.quick is None and sm.current_screen is scr
         assert _saved() == before and not app.autoplay.enabled
@@ -93,7 +92,7 @@ def test_a_party_still_being_chosen_goes_back_too(pygame_setup):
     app, sm, scr = _roster()
     _press(sm, pygame.K_a, "a")
     _press(sm, pygame.K_1, "1")
-    assert "were choosing" in scr.quick_note
+    assert scr.quick_note == "The party goes back to the roster."
     _press(sm, pygame.K_y, "y")
     assert isinstance(sm.current_screen, OverworldScreen)
     assert len(SaveSystem.load_roster(roster_save_path())) == 8
@@ -127,22 +126,8 @@ def test_a_full_roster_changes_nothing_and_says_so(pygame_setup):
     app, sm, scr = _roster()
     _press(sm, pygame.K_1, "1")
     assert sm.current_screen is scr and scr.quick is None and not app.autoplay.enabled
-    assert "room for 3 more" in " ".join(scr.text_log.history)
+    assert "Delete 1 from the roster" in " ".join(scr.text_log.history)
     assert roster_save_path().read_bytes() == before and not party_save_path().exists()
-
-
-def test_the_question_can_choose_the_other_autoplay(pygame_setup):
-    """The Autoplay screen's row is greyed by the old game's; this is for the new one."""
-    _old_party()
-    party = SaveSystem.load_game(party_save_path())
-    party.autoplay_version = "2.0"
-    SaveSystem.save_game(party, party_save_path())
-    app, sm, scr = _roster()
-    _press(sm, pygame.K_1, "1")
-    _press(sm, pygame.K_RIGHT)
-    assert sm.autoplay_version == "1.0" and cfg.load_saved() == {"autoplay_version": "1.0"}
-    _press(sm, pygame.K_y, "y")
-    assert sm.autoplay_for(sm.current_screen.party) == "1.0" and app.autoplay.enabled
 
 
 def test_a_digit_in_a_new_name_starts_nothing(pygame_setup):
@@ -165,7 +150,7 @@ def test_the_look_stays_inside_its_boxes(pygame_setup, monkeypatch, asking):
     page = made[0]
     said = " ".join(str(text) for text, _, _ in page.log)
     assert "Optimized Party" in said and "Standard Party" in said and "tournament" not in said
-    assert ("game in progress ends" in said) is asking
+    assert ("ends your game" in said) is asking
     for text, r, box in page.log:
         assert page.s.get_rect().contains(r), text
         assert box.left <= r.left and r.right <= box.right, text

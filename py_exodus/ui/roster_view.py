@@ -1,13 +1,13 @@
 """The roster screen's look (approved mockup "A", 2026-11-26).
 
-THE PARTY: up to four party cards along the top (a dashed "Open place"
-card for a free place), the roster as one list of 20 rows that scrolls with
+Party: up to four party cards along the top (a dashed "Empty" card for
+a free place), the roster as one list of 20 rows that scrolls with
 the selection, a detail card for the chosen character (sprite, stats as bars
 with the race maximum marked, readied and worn gear, Marks) and the real
 keys as chips along the bottom, the two quick starts on a row of their own.
 While a quick start asks first, its question takes the detail card's place.
 
-A NEW ADVENTURER: the five creation steps (name, sex, race, class, stats)
+New character: the five creation steps (name, sex, race, class, stats)
 beside a preview card that fills in as the choices are made.
 
 At 960x600 the full layout is drawn (any width of 640 or more is drawn at
@@ -44,10 +44,10 @@ BAR_BG = (40, 36, 30)
 BLOCK_OFF = (44, 40, 34)
 CHIP_INK = (20, 16, 10)
 
-TITLE_MAIN = "THE PARTY"
-SUBTITLE_MAIN = "Choose up to four to set out. The rest wait at the inn."
-SUBTITLE_IN_USE = "A party is in use. X disperses it; Esc goes back to resume it."
-TITLE_CREATE = "A NEW ADVENTURER"
+TITLE_MAIN = "Party"
+SUBTITLE_MAIN = "Choose up to four"
+SUBTITLE_IN_USE = "In use"
+TITLE_CREATE = "New character"
 
 # The roster screen's real keys (RosterScreen.handle_event), in chip order.
 ROSTER_KEYS = (
@@ -57,13 +57,13 @@ ROSTER_KEYS = (
     ("D", "delete"),
     ("X", "disperse"),
     ("P", "save"),
-    ("Tab", "party/roster"),
-    ("Enter", "set out"),
+    ("Tab", "switch"),
+    ("Enter", "embark"),
     ("Esc", "back"),
 )
 
 #: Before the quick starts' chips (``quick_starts``).
-QUICK_HEAD = "Start now, autoplay on:"
+QUICK_HEAD = "Autoplay"
 
 VISIBLE_ROWS = 10
 CREATION_STEPS = ("Name", "Sex", "Race", "Class", "Stats")
@@ -95,16 +95,9 @@ def scroll_offset(selected: int, offset: int, rows: int = VISIBLE_ROWS, total: i
 def scroll_hints(offset: int, count: int, rows: int = VISIBLE_ROWS) -> tuple[str | None, str | None]:
     """(above, below): a hint when characters lie above or below the rows
     shown, None when none do."""
-    above = None
-    if offset == 1:
-        above = "Row 1 above (Up)"
-    elif offset > 1:
-        above = f"Rows 1-{offset} above (Up)"
-    below = None
-    if count == offset + rows + 1:
-        below = f"Row {count} below (Down)"
-    elif count > offset + rows:
-        below = f"Rows {offset + rows + 1}-{count} below (Down)"
+    more = count - offset - rows
+    above = f"{offset} more above" if offset > 0 else None
+    below = f"{more} more below" if more > 0 else None
     return above, below
 
 
@@ -231,7 +224,7 @@ def _blit_sprite(s, asset_mgr, prof, size, x, y) -> None:
         s.blit(img, (x, y))
 
 
-# -- THE PARTY -------------------------------------------------------------
+# -- Party -------------------------------------------------------------
 
 
 def render_roster(surface: pygame.Surface, scr: Any, names: tuple[dict, dict] = ({}, {})) -> Canvas:
@@ -294,14 +287,12 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
             pygame.draw.rect(s, PANEL, r, border_radius=8)
             chosen = scr.focus_panel == "party" and scr.selected_party_idx == i
             _dashed_rect(s, r, GOLD if chosen else LINE)
-            cv.text("Open place", r.centerx, r.y + 30, 18, DIM, align="center", box=r.inflate(-8, 0))
-            hint = "Disperse to change" if scr.party_formed else "A adds the chosen one"
-            cv.text(hint, r.centerx, r.y + 54, 14, DIM, align="center", box=r.inflate(-8, 0))
+            cv.text("Empty", r.centerx, r.y + 36, 18, DIM, align="center", box=r.inflate(-8, 0))
 
     # The roster: one list of 20 rows, ten shown, scrolling with the selection.
     lx, ly = 32, 162
     count = len(scr.roster)
-    cv.text(f"ROSTER  {count}/20", lx, ly, 14, DIM)
+    cv.text(f"Roster  {count}/20", lx, ly, 14, DIM)
     offset = scr.roster_scroll_offset
     on_roster = scr.focus_panel == "roster"
     list_box = pygame.Rect(lx, ly + 24, 430, VISIBLE_ROWS * 34)
@@ -330,7 +321,7 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
             if tag and chip_x < rr.right - 30:
                 cv.chip(chip_x, y + 4, tag[0], True, tag[1], 13, h=22)
         else:
-            cv.text("·  empty", lx + 40, y + 6, 15, EMPTY_INK)
+            cv.text("empty", lx + 40, y + 6, 15, EMPTY_INK)
     above, below = scroll_hints(offset, count)
     if above:
         cv.text(above, lx + 260, ly, 13, FAINT)
@@ -344,16 +335,16 @@ def _render_roster_full(s: pygame.Surface, scr: Any, names: tuple[dict, dict]) -
     if scr.quick is not None:
         _quick_card(cv, scr, card)
     elif who is None:
-        msg = "No one here yet." if not scr.roster else "An open place."
+        msg = "The roster is empty" if not scr.roster else "Empty"
         cv.text(msg, card.centerx, card.y + 120, 22, DIM, align="center", box=card.inflate(-24, 0))
-        cv.text("C creates a new adventurer.", card.centerx, card.y + 156, 16, DIM,
+        cv.text("C creates a character", card.centerx, card.y + 156, 16, DIM,
                 align="center", box=card.inflate(-24, 0))
     else:
         _detail_card(cv, scr, who, card, names)
 
     # The newest message, or the question waiting for an answer.
     msg, asking = _message_line(scr)
-    if msg:
+    if msg and scr.quick is None:  # the card asks that one
         cv.text(msg, card.x + 4, card.bottom + 10, 15, GOLD if asking else DIM,
                 box=pygame.Rect(card.x, card.bottom + 6, card.width, 26))
 
@@ -382,9 +373,8 @@ def quick_starts() -> list[tuple[str, str, str]]:
 
 def _quick_card(cv: Canvas, scr: Any, card: pygame.Rect) -> None:
     """The question before a quick start takes a party's place: who sets
-    out, who plays them, and what becomes of the party there is."""
+    out, and what becomes of the party there is."""
     from py_exodus.autoplay.party_gen import PARTY_LABELS, party_classes
-    from py_exodus.settings import display_name
 
     inner = card.inflate(-36, 0)
     cv.text(f"Start the {PARTY_LABELS[scr.quick]}?", card.centerx, card.y + 16, 26, GOLD, align="center",
@@ -394,20 +384,12 @@ def _quick_card(cv: Canvas, scr: Any, card: pygame.Rect) -> None:
         place = pygame.Rect(inner.x + i * wide, card.y + 62, wide, 80)
         _blit_sprite(cv.s, scr.asset_mgr, Profession[name.upper()], 48, place.centerx - 24, place.y)
         cv.text(name, place.centerx, place.y + 54, 16, FG, align="center", box=place)
-    manager = scr.manager
-    version = getattr(manager, "autoplay_version", None)
-    if version is not None:
-        mode = "discovery" if getattr(manager.autoplay_controller, "discovery", False) else "walkthrough"
-        cv.text(f"<  {display_name('autoplay_version', version)}  >", card.centerx, card.y + 156, 20, GOLD,
-                align="center", box=inner)
-        cv.text(f"plays, in {display_name('autoplay_mode', mode)} mode. Left/Right: the other autoplay.",
-                card.centerx, card.y + 184, 15, DIM, align="center", box=inner)
-    cv.text(scr.quick_note, card.centerx, card.y + 224, 17, FG, align="center", box=inner)
-    x = card.x + 118
-    x += cv.chip(x, card.y + 266, "Y", box=card) + 8
-    x += cv.text("yes, set out", x, card.y + 268, 16, FG, box=card).width + 24
-    x += cv.chip(x, card.y + 266, "N", box=card) + 8
-    cv.text("no", x, card.y + 268, 16, FG, box=card)
+    cv.text(scr.quick_note, card.centerx, card.y + 176, 17, FG, align="center", box=inner)
+    x = card.centerx - 72
+    x += cv.chip(x, card.y + 236, "Y", box=card) + 8
+    x += cv.text("yes", x, card.y + 238, 16, FG, box=card).width + 32
+    x += cv.chip(x, card.y + 236, "N", box=card) + 8
+    cv.text("no", x, card.y + 238, 16, FG, box=card)
 
 
 def as_in_party(scr: Any, ch: Any) -> Any:
@@ -462,7 +444,7 @@ def _detail_card(cv: Canvas, scr: Any, ch: Any, card: pygame.Rect, names: tuple[
         fill = int(bw * min(v, 99) / 99)
         if fill > 0:
             pygame.draw.rect(s, BAR, (bx, y + 2, fill, 10), border_radius=3)
-        cv.text(f"race max {cap}", card.right - 16, y - 3, 13, DIM, align="right", box=card)
+        cv.text(f"max {cap}", card.right - 16, y - 3, 13, DIM, align="right", box=card)
     weapon_names, armor_names = names
     cv.text("Readied", dx + 18, dy + 262, 14, DIM, box=card)
     w1 = cv.chip(dx + 84, dy + 260, gear_name(ch.weapon, weapon_names), True, box=card)
@@ -484,7 +466,7 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
     w, h = s.get_size()
     cv.text(TITLE_MAIN, 4, 1, 13, GOLD, bold=True)
     count = len(scr.roster)
-    cv.text(f"ROSTER {count}/20", w - 4, 3, 9, DIM, align="right")
+    cv.text(f"Roster {count}/20", w - 4, 3, 9, DIM, align="right")
     # The party on one line.
     x = 4
     members = scr.party.members
@@ -528,7 +510,7 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
             for word, col in tags:
                 tx = cv.text(word, tx, y, 10, col, box=pygame.Rect(250, y, w - 254, rh)).right + 3
         else:
-            cv.text("·  empty", 26, y, 10, EMPTY_INK)
+            cv.text("empty", 26, y, 10, EMPTY_INK)
     above, below = scroll_hints(offset, count)
     hint = scr.quick_note if scr.quick is not None else "  ".join(t for t in (above, below) if t)
     y = top + VISIBLE_ROWS * rh + 1
@@ -539,23 +521,22 @@ def _render_roster_small(s: pygame.Surface, scr: Any) -> Canvas:
         cv.text(msg, 4, y + 11, 10, GOLD if asking else DIM, box=pygame.Rect(2, y + 10, w - 4, 12))
     keys1 = "A add  R remove  C create  D delete  X disperse  P save"
     keys2 = "  ".join(f"{k} {name.split()[0]}" for k, name, _ in quick_starts())
-    keys2 += "  Tab party/roster  Enter set out  Esc back"
+    keys2 += "  Tab switch  Enter embark  Esc back"
     cv.text(keys1, 4, h - 25, 10, CYAN, box=pygame.Rect(2, h - 26, w - 4, 12))
     cv.text(keys2, 4, h - 13, 10, CYAN, box=pygame.Rect(2, h - 14, w - 4, 12))
     return cv
 
 
-# -- A NEW ADVENTURER ------------------------------------------------------
+# -- New character ------------------------------------------------------
 
 
 def creation_hint(step: int) -> str:
     """The key line under the title for creation step ``step`` (0-4)."""
-    head = f"Step {step + 1} of 5"
     if step == 0:
-        return f"{head}  ·  Type a name  ·  Enter next  ·  Esc cancel"
+        return "Enter next  ·  Esc cancel"
     if step < 4:
-        return f"{head}  ·  Up/Down choose (or type the letter)  ·  Enter next  ·  Esc back"
-    return f"{head}  ·  Up/Down choose  ·  Left/Right adjust  ·  Enter accept  ·  Esc back"
+        return "Up/Down choose  ·  Enter next  ·  Esc back"
+    return "Up/Down choose  ·  Left/Right adjust  ·  Enter accept  ·  Esc back"
 
 
 def render_creation(surface: pygame.Surface, scr: Any, names: tuple[dict, dict] = ({}, {})) -> Canvas:
@@ -611,16 +592,16 @@ def _render_creation_full(s: pygame.Surface, scr: Any, view: dict, names: tuple[
     who = "  ·  ".join(p for p in (
         " ".join(p for p in (words(view["race"]) if view["race"] else "", words(prof) if prof else "") if p),
         sex_word(view["sex"]) if view["sex"] else "") if p)
-    cv.text(who or "Choices appear here", card.centerx, 290, 17, FG if who else DIM, align="center", box=inner)
+    cv.text(who, card.centerx, 290, 17, FG if who else DIM, align="center", box=inner)
     weapon_names, armor_names = names
-    lines = [("Starts with", "150 HP, food, gold"),
-             ("Owns", f"{gear_name(WeaponType.DAGGER, weapon_names)}, "
-                      f"{gear_name(ArmorType.CLOTH, armor_names)} (not readied)")]
+    lines = [("Starts with", "150 HP, food and gold"),
+             ("Carries", f"{gear_name(WeaponType.DAGGER, weapon_names)}, "
+                      f"{gear_name(ArmorType.CLOTH, armor_names)} ")]
     if prof is not None:
         bw, ba = best_gear(prof)
-        lines += [("Weapons to", gear_name(bw, weapon_names)), ("Armour to", gear_name(ba, armor_names))]
+        lines += [("Best weapon", gear_name(bw, weapon_names)), ("Best armour", gear_name(ba, armor_names))]
         pc = _preview_char(view)
-        lines.append(("MP now", str(pc.compute_max_mp())))
+        lines.append(("MP", str(pc.compute_max_mp())))
     for k, (a, b) in enumerate(lines):
         cv.text(a, 52, 330 + k * 32, 14, DIM, box=pygame.Rect(52, 0, 86, 600))
         cv.text(b, 140, 330 + k * 32, 15, FG, box=pygame.Rect(140, 0, card.right - 14 - 140, 600))
@@ -658,14 +639,14 @@ def _name_panel(cv: Canvas, scr: Any, panel: pygame.Rect) -> None:
     from py_exodus.screens.roster_screen import CREATION_MAX_NAME
 
     s = cv.s
-    cv.text(f"Type a name, up to {CREATION_MAX_NAME} letters", panel.x + 20, panel.y + 12, 17, FG, box=panel)
+    cv.text("Name", panel.x + 20, panel.y + 12, 17, FG, box=panel)
     field = pygame.Rect(panel.x + 20, panel.y + 60, panel.width - 40, 52)
     pygame.draw.rect(s, BG, field, border_radius=6)
     pygame.draw.rect(s, GOLD, field, 1, border_radius=6)
     buf = scr.text_log.input_buffer
     cv.text(buf.upper() + "_", field.x + 16, field.y + 10, 26, GOLD, bold=True, box=field.inflate(-24, 0))
     cv.text(f"{len(buf)}/{CREATION_MAX_NAME}", panel.right - 20, panel.y + 124, 14, DIM, align="right", box=panel)
-    cv.text("No name: the adventurer is called HERO and a number.", panel.x + 20, panel.y + 124, 14, DIM,
+    cv.text(f"Blank for HERO{len(scr.roster) + 1}", panel.x + 20, panel.y + 124, 14, DIM,
             box=pygame.Rect(panel.x + 20, panel.y, panel.width - 100, panel.height))
 
 
@@ -674,7 +655,7 @@ def _choice_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
     step = view["step"]
     opts = view["options"]
     cur = view["cursor"]
-    heads = {1: "Choose a sex", 2: "Choose a race (its maximum for each stat)", 3: "Choose a class"}
+    heads = {1: "Sex", 2: "Race and highest stats", 3: "Class"}
     cv.text(heads[step], panel.x + 20, panel.y + 12, 17, FG, box=panel)
     cols = 2 if len(opts) > 6 else 1
     per_col = (len(opts) + cols - 1) // cols
@@ -699,7 +680,7 @@ def _stats_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
     s = cv.s
     stats = view["stats"]
     left = view["left"]
-    cv.text("Share 50 points among the four (each 5-25)", panel.x + 20, panel.y + 12, 17, FG,
+    cv.text("50 points, 5 to 25 each", panel.x + 20, panel.y + 12, 17, FG,
             box=pygame.Rect(panel.x + 20, panel.y, panel.width - 140, 40))
     cv.text(f"{left} left", panel.right - 20, panel.y + 12, 18, GREEN if left == 0 else GOLD,
             align="right", box=panel)
@@ -719,7 +700,7 @@ def _stats_panel(cv: Canvas, view: dict, panel: pygame.Rect) -> None:
             pygame.draw.rect(s, col, (panel.x + 240 + b * 10, y + 6, 8, 12))
         tbox = pygame.Rect(panel.x + 496, y - 4, panel.right - 10 - (panel.x + 496), 40)
         cv.text(what, tbox.x, y + 2, 13, DIM, box=tbox)
-        cv.text(f"race max {cap}", tbox.x, y + 18, 12, FAINT, box=tbox)
+        cv.text(f"max {cap}", tbox.x, y + 18, 12, FAINT, box=tbox)
 
 
 def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
@@ -742,7 +723,7 @@ def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
     box = pygame.Rect(2, 76, w - 4, 98)
     y = box.y
     if step == 0:
-        cv.text("Type a name, Enter to go on:", 4, y, 10, FG, box=box)
+        cv.text("Name", 4, y, 10, FG, box=box)
         cv.text(scr.text_log.input_buffer.upper() + "_", 4, y + 14, 13, GOLD, bold=True, box=box)
     elif step in (1, 2, 3):
         opts = view["options"]
@@ -758,7 +739,7 @@ def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
             cv.text(text, cell.x + 2, cell.y, 10, GOLD if i == view["cursor"] else FG, box=cell)
     else:
         left = view["left"]
-        cv.text(f"Share 50 (each 5-25): {left} left", 4, y, 10, GREEN if left == 0 else GOLD, box=box)
+        cv.text(f"50 points, 5 to 25 each: {left} left", 4, y, 10, GREEN if left == 0 else GOLD, box=box)
         for k, (lab, v) in enumerate(zip(STAT_SHORT, view["stats"])):
             cell = pygame.Rect(box.x, y + 14 + k * 13, box.width, 12)
             if k == view["stat_sel"]:
@@ -767,7 +748,7 @@ def _render_creation_small(s: pygame.Surface, scr: Any, view: dict) -> Canvas:
             pygame.draw.rect(s, BAR, (90, cell.y + 3, 4 * v, 6))
     if view["note"]:
         cv.text(view["note"], 4, h - 25, 10, GOLD, box=pygame.Rect(2, h - 26, w - 4, 12))
-    keys = ("Type a name  Enter next  Esc cancel", "Up/Down choose  Enter next  Esc back",
+    keys = ("Enter next  Esc cancel", "Up/Down choose  Enter next  Esc back",
             "Up/Down choose  Left/Right adjust  Enter accept  Esc back")[0 if step == 0 else 2 if step == 4 else 1]
     cv.text(keys, 4, h - 13, 10, CYAN, box=pygame.Rect(2, h - 14, w - 4, 12))
     return cv
