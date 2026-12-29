@@ -14,6 +14,7 @@ import pygame
 
 from py_exodus.screens.base import BaseScreen
 from py_exodus.state_machine import MODIFIER_KEYS
+from py_exodus.ui import clue_marks
 from py_exodus.ui.text_log import (
     EGA_BLACK,
     EGA_BRIGHT_CYAN,
@@ -148,18 +149,24 @@ def topic_of(fact: str) -> str:
 
 
 # A page is a list of blocks; a block is (heading, [(kind, main, aside)]),
-# kind "fact", "place", "dim" or "line". Blocks are kept whole in a column
-# where they fit.
+# kind "fact", "place", "dim" or "line"; on the Quest page a fact with a box
+# (ui/clue_marks.py) is of the kind "open", "half" or "done", and "note" is a
+# line under one. Blocks are kept whole in a column where they fit.
 Block = tuple[str, list[tuple[str, str, str]]]
 
 
-def quest_blocks(nb: dict) -> list[Block]:
-    """What the party knows, by topic, each with its open questions."""
+def quest_blocks(nb: dict, marks: dict[str, clue_marks.Mark] | None = None) -> list[Block]:
+    """What the party knows, by topic, each with its open questions; and the
+    box of each fact that has one in ``marks``."""
     from py_exodus.autoplay import discovery
 
     by_topic: dict[str, list[tuple[str, str, str]]] = {}
     for (note, where), fact in zip(fact_lines(nb), nb.get("facts", ())):
-        by_topic.setdefault(topic_of(fact), []).append(("fact", cap(note), f"({nice(where)})" if where else ""))
+        mark = (marks or {}).get(fact)
+        lines = by_topic.setdefault(topic_of(fact), [])
+        lines.append((mark.state if mark else "fact", cap(note), f"({nice(where)})" if where else ""))
+        if mark and mark.note:
+            lines.append(("note", cap(mark.note), ""))
     sites = nb.get("dig_sites") or []
     if sites:
         by_topic.setdefault("Exotics and Dawn", []).append(
@@ -317,6 +324,38 @@ def summary_lines(nb: dict) -> list[str]:
     return out
 
 
+def _draw_tick(surface: pygame.Surface, rect: pygame.Rect) -> None:
+    """A tick that fills ``rect``: drawn, as the C64's letters have none."""
+    x, y, w, h = rect
+    points = [(x + w // 8, y + h // 2), (x + w * 3 // 8, y + h * 3 // 4), (x + w * 7 // 8, y + h // 6)]
+    pygame.draw.lines(surface, EGA_BRIGHT_GREEN, False, points, max(1, h // 5))
+
+
+def _draw_box(surface: pygame.Surface, rect: pygame.Rect, state: str) -> None:
+    """A clue's box: empty, with a bar across it, or ticked."""
+    pygame.draw.rect(surface, EGA_LIGHT_GRAY, rect, max(1, rect.h // 10))
+    if state == clue_marks.HALF:
+        bar = pygame.Rect(0, 0, rect.w // 2, max(1, rect.h // 5))
+        bar.center = rect.center
+        pygame.draw.rect(surface, EGA_YELLOW, bar)
+    elif state == clue_marks.DONE:
+        _draw_tick(surface, rect)
+
+
+def _draw_ticked(surface, font, text: str, colour, at: tuple[int, int], width: int) -> None:
+    """A line of text, with a tick drawn wherever ``text`` has one."""
+    x, y = at
+    size = max(5, font.get_ascent() * 3 // 4)
+    end = x + width
+    for i, part in enumerate(text.split(clue_marks.TICK)):
+        if i:
+            _draw_tick(surface, pygame.Rect(x + 1, y + (font.get_linesize() - size) // 2 + 1, size, size))
+            x += size
+        img = font.render(_fit(font, part, max(0, end - x)), True, colour)
+        surface.blit(img, (x, y))
+        x += img.get_width()
+
+
 class NotebookScreen(BaseScreen):
     """The notebook over the game, in pages: the quest by topic, places,
     dungeons, and the log of every clue heard. Left/Right (or 1-4) turn the
@@ -337,6 +376,15 @@ class NotebookScreen(BaseScreen):
         self.page = 0
         self.scroll = 0  # in column pairs
         self._backdrop: pygame.Surface | None = None
+        self._marks: dict[str, clue_marks.Mark] | None = None  # the game is paused: they stay as they are
+
+    def _blocks(self, nb: dict) -> list[Block]:
+        if self.page:
+            return PAGE_BLOCKS[self.page](nb)
+        if self._marks is None:
+            assets = getattr(self.manager, "asset_mgr", None) or getattr(self.return_screen, "asset_mgr", None)
+            self._marks = clue_marks.marks(self.party, nb, assets) if assets else {}
+        return quest_blocks(nb, self._marks)
 
     def handle_event(self, event: pygame.event.Event) -> None:
         if event.type != pygame.KEYDOWN or event.key in MODIFIER_KEYS:
@@ -416,22 +464,32 @@ class NotebookScreen(BaseScreen):
         xs = (_u(44, scale), _u(44, scale) + col_w + _u(20, scale))
         step = fs.get_linesize()
         rows = max(1, (bottom - top) // step)
-        cols = self.flow(PAGE_BLOCKS[self.page](nb), rows)
+        cols = self.flow(self._blocks(nb), rows)
         pairs = max(1, (len(cols) + 1) // 2)
         self.scroll = min(self.scroll, pairs - 1)
-        colours = {"fact": EGA_WHITE, "line": EGA_WHITE, "place": EGA_BRIGHT_GREEN, "dim": EGA_DARK_GRAY}
+        colours = {"fact": EGA_WHITE, "line": EGA_WHITE, "place": EGA_BRIGHT_GREEN, "dim": EGA_DARK_GRAY,
+                   clue_marks.OPEN: EGA_WHITE, clue_marks.HALF: EGA_WHITE, clue_marks.DONE: EGA_LIGHT_GRAY,
+                   "note": EGA_YELLOW}
+        # The Quest page's text stands clear of the boxes, with or without one.
+        box = max(5, fs.get_ascent() * 3 // 4)
+        indent = box + _u(9, scale) if self.page == 0 else 0
+        text_w = col_w - indent
         for x, col in zip(xs, cols[2 * self.scroll: 2 * self.scroll + 2]):
             y = top
             for kind, main, aside in col:
                 if kind == "head":
                     surface.blit(fb.render(_fit(fb, main, col_w), True, EGA_BRIGHT_CYAN), (x, y))
+                elif kind == "note":
+                    _draw_ticked(surface, fs, main, colours[kind], (x + indent, y), text_w)
                 elif kind != "gap":
-                    img = fs.render(_fit(fs, main, col_w * 2 // 3 if aside else col_w), True, colours[kind])
-                    surface.blit(img, (x, y))
+                    if kind in (clue_marks.OPEN, clue_marks.HALF, clue_marks.DONE):
+                        _draw_box(surface, pygame.Rect(x, y + (step - box) // 2 + _u(2, scale), box, box), kind)
+                    img = fs.render(_fit(fs, main, text_w * 2 // 3 if aside else text_w), True, colours[kind])
+                    surface.blit(img, (x + indent, y))
                     if aside:
                         surface.blit(
-                            fs.render(_fit(fs, aside, col_w - img.get_width() - _u(16, scale)), True, EGA_LIGHT_GRAY),
-                            (x + img.get_width() + _u(10, scale), y),
+                            fs.render(_fit(fs, aside, text_w - img.get_width() - _u(16, scale)), True, EGA_LIGHT_GRAY),
+                            (x + indent + img.get_width() + _u(10, scale), y),
                         )
                 y += step
 
