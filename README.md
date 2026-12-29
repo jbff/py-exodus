@@ -43,7 +43,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The notebook (`F5`): the quest | The notebook: every clue heard |
 |---|---|
-| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: forty-six clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
+| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard, and ticked once followed up](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: fifty-five clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
 
 | Ztats (`Z`) | Peer at a gem (`P`) |
 |---|---|
@@ -115,7 +115,7 @@ Without uv: `pip install pygame-ce sounddevice soundfile`, then `python3 -m py_e
 
 For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. The **Settings** screen, on the main menu or with `F10` in a game, sets the look and sound, **Save on Death**, the **Quest Tracker** and whether **Autoplay** plays as Walkthrough or Discovery (that one from the main menu only). Settings are kept for next time, and a flag on the command line wins for that run. The other autoplay flags and `--trace` are on the command line only.
 
-The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, and the old party goes back to the roster. It changes nothing if the roster has no room for four more. To watch the party you have, choose Journey Onward and press `F9`.
+The **Roster** starts a new party in one press, with autoplay on: `1` is the **Optimized Party** (two Thieves, a Barbarian and a Druid) and `2` the **Standard Party** (a Thief, a Fighter, a Cleric and a Wizard), each with random names. If you have a party it asks first, because this ends its game and sends it back to the roster. It changes nothing if the roster has no room for four more. To watch the party you have, choose Journey Onward and press `F9`.
 
 ## Controls
 
@@ -143,16 +143,19 @@ The **Roster** starts a new party in one press, with autoplay on: `1` is the **O
 
 **Two modes.** **Walkthrough** (the default) knows the whole game and goes the shortest way. **Discovery** (`--autoplay-mode discovery`, or Settings) knows only what it has seen or been told, beyond what came in the original's box: the Book of Lore and the cloth map, which shows the land but marks no town, castle or dungeon. It explores by land and sea, talks its way through the towns, buys pub and oracle lines, tastes the fountains and touches the rods in dungeons it doesn't know, and acts only on the clues it has found. (2.0 also finds the moongates for itself; 1.0 knows them from the start. And where two choices are equally good, 2.0 lets the dice decide, so no two new games explore quite alike.) What it learns pops up over the map and goes into the notebook (**`F5`**), which is kept with the save. A Discovery game takes about twice as long as a Walkthrough.
 
-**Results**, games won of 100 with no cheats (December 2026). The two versions played different seeds, so a few games' difference means little:
+**Results**, games won with no cheats (December 2026):
 
 | Party | 2.0 Walkthrough | 2.0 Discovery | 1.0 Walkthrough | 1.0 Discovery |
 |---|---|---|---|---|
-| Optimized Party: two Thieves, a Barbarian and a Druid | 97 | 100 | | |
-| Standard Party: a Thief, a Fighter, a Cleric and a Wizard | 97 | 95 | 98 | 98 |
-| Random, with a sensible mix of classes and good stats | 96 | 91 | 98 | 92 |
-| Fully random (any race, class and stats), with at least one member who can heal | 94 | 65 | 97 | 86 |
+| Optimized Party: two Thieves, a Barbarian and a Druid | 196 of 200 | 187 of 200 | | |
+| Standard Party: a Thief, a Fighter, a Cleric and a Wizard | 198 of 200 | 180 of 200 | 98 of 100 | 98 of 100 |
+| Random, with a sensible mix of classes and good stats | 199 of 200 | 169 of 200 | 98 of 100 | 92 of 100 |
 
-For a fully random party in Discovery, 1.0 is the safer pick. A won game of 2.0 with the Optimized Party typically takes about 40,000 turns, or 80,000 in Discovery. Most losses are weak young parties. The Optimized Party won a tournament of all 875 line-ups of four classes with a healer. Both versions were tuned with the Standard Party. `scripts/reset_new_game.py` writes the Optimized Party to the roster, or the Standard Party with `--autoplay-version 1.0`. A party with no healer has a much harder time.
+2.0 had never seen its seeds before. 1.0 played the seeds it was tuned on, so its numbers are a bit flattering. On 50 seeds new to both, 1.0 won 47 in Walkthrough and 43 in Discovery, and an earlier 2.0 won 48 and 41.
+
+Fully random parties (any race, class and stats, with at least one member who can heal) have only played an earlier 2.0. It won 94 of 100 in Walkthrough and 65 in Discovery. 1.0 won 97 and 86, so it is the safer pick for them in Discovery.
+
+With the Optimized Party, 2.0 typically wins in about 37,000 turns, or 76,000 in Discovery. Most lost games end early, with the party at level 5 or below. The Optimized Party won a tournament of all 875 line-ups of four classes with a healer. A party with no healer has a much harder time. `scripts/reset_new_game.py` writes the Optimized Party to the roster, or the Standard Party with `--autoplay-version 1.0`.
 
 **Headless batches** play many games without a window, and a seed replays the same game every time. For 2.0: `uv run python scripts/ap2_batch.py play --seeds 0-99 --workers 4 --out traces/batch` (`--discovery`, `--party randomish`). For 1.0: `uv run python -m py_exodus.autoplay.batch --seeds 0-99 --workers 4 --out-dir traces/batch`, with more kinds of party to choose from.
 
