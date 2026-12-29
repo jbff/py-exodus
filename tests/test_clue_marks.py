@@ -16,10 +16,10 @@ from py_exodus.screens.overworld import OverworldScreen
 from py_exodus.screens.town import TownScreen
 from py_exodus.state_machine import StateMachine
 from py_exodus.ui import clue_marks, notebook
-from py_exodus.ui.clue_marks import DONE, HALF, OPEN, Mark
+from py_exodus.ui.clue_marks import DAWN, DONE, HALF, OPEN, Mark
+from py_exodus.ui.clue_marks import DEVIL_GUARD as GUARD, MONTOR_EAST as EAST, MONTOR_WEST as WEST
 from py_exodus.world.loader import load_map
 
-EAST, WEST, GUARD, DAWN = 8, 9, 7, 11
 GATE = (1, 32)
 
 

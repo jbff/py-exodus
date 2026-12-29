@@ -22,7 +22,7 @@ OPEN, HALF, DONE = "open", "half", "done"
 TICK = "✓"
 
 DAWN, FIRE, EXODUS = (MAP_NAME_TO_ID[name] for name in ("DAWN", "FIRE", "EXODUS"))
-DEVIL_GUARD, MONTOR_EAST, MONTOR_WEST = 7, 8, 9
+DEVIL_GUARD, MONTOR_EAST, MONTOR_WEST = (MAP_NAME_TO_ID[name] for name in ("DEVIL", "MONTOR_E", "MONTOR_W"))
 #: The clues about a town: who is there is to be heard. Each town with the
 #: short name a note has for it, where the clue is about more than one.
 TOWNS: dict[str, dict[int, str]] = {
