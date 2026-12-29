@@ -17,6 +17,7 @@ from typing import Any
 
 from py_exodus.autoplay import discovery
 from py_exodus.autoplay import dungeon_knowledge as dk
+from py_exodus.autoplay import town_folk
 from py_exodus.world.dungeon import DungeonTile
 
 #: Where the Exotics lie (special_commands.do_dig), and what comes up.
@@ -60,8 +61,9 @@ class NoteTaker:
 
     def watch_map(self, screen: Any) -> None:
         """Remember what ``screen`` shows of a town, a castle or Ambrosia, and
-        any map a gem shows (map_memory.py). In every game, discovery
-        autoplay's too: it keeps the rest of its notebook itself."""
+        any map a gem shows (map_memory.py), and who is met and talked to in a
+        town (town_folk.py). In every game, discovery autoplay's too: it keeps
+        the rest of its notebook itself."""
         from py_exodus.autoplay import map_memory as mm
         from py_exodus.ui.renderer import occupied_cells
         from py_exodus.world.field_of_view import compute_fov
@@ -74,15 +76,20 @@ class NoteTaker:
         nb, mid = discovery.ensure_notebook(party), self._map_id(screen, party)
         if getattr(screen, "gem_view_active", False):
             mm.note_mapped(nb, mid)
-        if mid == mm.SOSARIA or mm.is_mapped(nb, mid):
-            return  # Sosaria's sight finds places too: _sosaria, or autoplay's own
+        if mid == mm.SOSARIA:
+            return  # its sight finds places too: _sosaria, or autoplay's own
         x, y = getattr(screen, "avatar_x", party.x), getattr(screen, "avatar_y", party.y)
-        at = (id(nb), mid, x, y, gmap.revision)
+        town = type(screen).__name__ == "TownScreen"
+        heard = tuple(screen.talked_to) if town else ()
+        at = (id(nb), mid, x, y, gmap.revision, heard, tuple((n.x, n.y) for n in gmap.npcs) if town else ())
         if at == self._mapped_at:
             return
         self._mapped_at = at
         occupied = occupied_cells(gmap, party, getattr(screen, "creatures", ()))
-        mm.note_seen(nb, mid, compute_fov(gmap, x, y, occupied=occupied))
+        seen = compute_fov(gmap, x, y, occupied=occupied)
+        if town:  # before the squares are noted: an older save's tell whom it had met
+            town_folk.note(party, nb, mid, gmap.npcs, seen, heard)
+        mm.note_seen(nb, mid, seen)
 
     @staticmethod
     def _map_id(screen: Any, party: Any) -> int:

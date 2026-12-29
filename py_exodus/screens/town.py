@@ -148,6 +148,9 @@ class TownScreen(BaseScreen):
         # Town-local creature objects (e.g. horses spawned by the horse
         # vendor); they are not saved.
         self.creatures: list[dict[str, Any]] = []
+        #: Who has been talked to on this visit, by MapNpc.number: for the
+        #: notebook's boxes alone (autoplay/town_folk.py).
+        self.talked_to: list[int] = []
         self._combat_npc: Any = None
 
         # LairWare Enter (UltimaMain.c:1435-1456): "Enter " (Messages 32)
@@ -967,6 +970,7 @@ class TownScreen(BaseScreen):
             return
 
         # Standard dialogue
+        self.talked_to.append(npc.number)
         conv = getattr(npc, "conversation", None)
         if conv:
             self.text_log.add_message(str(conv))

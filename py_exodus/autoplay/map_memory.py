@@ -8,7 +8,8 @@ Sosaria's tiles seen in ``seen``, a dungeon's cells and its levels peered in
 tiles seen, a 64x64 bit set as hex) for the towns, castles and Ambrosia, and
 ``mapped`` (ids of the maps shown whole).
 
-Only the mini-map reads ``tseen`` and ``mapped``. Discovery autoplay decides
+Only the mini-map and the notebook's boxes (ui/clue_marks.py) read ``tseen``
+and ``mapped``. Discovery autoplay decides
 by neither, so it plays the same with them or without.
 """
 from __future__ import annotations
