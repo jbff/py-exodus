@@ -18,6 +18,7 @@ from py_exodus.hands import talk_jobs
 from py_exodus.hands.answers import Done, Failed, Press
 from py_exodus.hands.chart import Chart
 from py_exodus.hands.eyes import look
+from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order
 from py_exodus.hands.town_jobs import ready
@@ -449,6 +450,9 @@ class Barred:
     def give(self, order):
         self.given.append(order)
 
+    def fights_on(self, sm):
+        return False
+
     def look(self, sm):
         return look(sm)
 
@@ -470,6 +474,29 @@ def test_the_player_and_the_hands_share_one_look_a_step(assets, monkeypatch):
     for n in range(1, 4):
         assert isinstance(player.step(sm), Press)
         assert len(looks) == n
+
+
+def test_a_fight_looked_at_when_something_is_new_is_the_same_fight(assets, monkeypatch):
+    """Nothing is missed in the frames that are not looked at: every frame has
+    the answer it had, and the party ends as it did."""
+
+    def played(watched):
+        with monkeypatch.context() as patch:
+            if watched:
+                patch.setattr(Hands, "fights_on", lambda self, sm: False)
+            looks, frames = [], []
+            patch.setattr("py_exodus.hands.hands.look", lambda *a: looks.append(a) or look(*a))
+            sm, party = opening(assets, 0)
+            player = Player(assets, everything())
+            for _ in range(6000):
+                answer = player.step(sm)
+                frames.append((str(answer), type(sm.current_screen).__name__, party.moves, tuple(m.hp for m in party.members)))
+                sm.update(1 / 60)
+            return frames, len(looks), player.book.to_dict()
+
+    (every, all_looks, book), (some, looks, same_book) = played(True), played(False)
+    assert some == every and same_book == book
+    assert any(screen == "CombatScreen" for _, screen, *_ in every) and looks < all_looks
 
 
 @pytest.mark.parametrize("why", ["in the way", "no headway", "shut"])

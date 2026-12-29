@@ -376,4 +376,4 @@ def test_the_pen_writes_nothing_into_a_full_book(assets):
 
 def test_the_pen_holds_nothing_that_is_saved():
     """It holds nothing that is saved."""
-    assert set(vars(Pen(Book(), Chart(), tree.load()))) == {"_book", "_chart", "_tree", "_mapped", "_below"}
+    assert set(vars(Pen(Book(), Chart(), tree.load()))) == {"_book", "_chart", "_tree", "_mapped", "_below", "_sent"}
