@@ -1646,6 +1646,23 @@ needs = ["near_death"]
 need = "hp"
 ways = ["end_shooting"]
 
+# A pirate or a dragon in sight that the party can get at. Whatever errand it is on, the party
+# goes and fights it, so that it is gone (the user, 2026-12-23): it is prey, not a hazard to go
+# round.
+#
+# It stands below the dangers above it here, and above poison, which is slow (the user,
+# 2026-12-29), hunger, wounds, the dead, the chest and the gate. Its "needs" keep it from a party
+# with someone near death or dead, or whom two shots could kill. A starving party goes for it too
+# (the user, 2026-12-27).
+[[emergencies]]
+id = "shooter"
+label = "to get rid of the shooter in sight"
+state = "Shooter in sight"
+short = "Shooter"
+signal = "shooter"
+needs = ["not_dying", "shot_proof", "alive"]
+ways = ["engage"]
+
 [[emergencies]]
 id = "poisoned"
 label = "to stop the poison"
@@ -1675,22 +1692,6 @@ off = "cured for the living"
 needs = ["held_in"]
 need = "cured"
 ways = ["cast_cure"]
-
-# A pirate or a dragon in sight that the party can get at. Whatever errand it is on, the party
-# goes and fights it, so that it is gone (the user, 2026-12-23): it is prey, not a hazard to go
-# round.
-#
-# It stands below the dangers above it here, and above hunger, wounds, the dead, the chest and the
-# gate. Its "needs" keep it from a party with someone near death, poisoned or dead, or whom two
-# shots could kill. A starving party goes for it too (the user, 2026-12-27).
-[[emergencies]]
-id = "shooter"
-label = "to get rid of the shooter in sight"
-state = "Shooter in sight"
-short = "Shooter"
-signal = "shooter"
-needs = ["not_dying", "shot_proof", "cured", "alive"]
-ways = ["engage"]
 
 [[emergencies]]
 id = "starving"

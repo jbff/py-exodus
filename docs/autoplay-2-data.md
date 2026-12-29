@@ -297,7 +297,7 @@ These are for finding out. Each is crossed off once it has no more to tell, and 
 
 ### Emergencies
 
-Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `hunted`, `unlit`, `under_fire`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `shooter`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
+Each is an entry that starts with `[[emergencies]]`. They are dangers and chances that interrupt the errand in hand. **The list runs from the highest to the lowest:** `hunted`, `unlit`, `under_fire`, `shooter`, `poisoned`, `poisoned_by_fountain`, `poisoned_held_in`, `starving`, `dying`, `dying_held_in`, `no_light`, `death`, `chest`, `gate`.
 
 The names ending in `held_in` are for a party in Dawn or the Castle of Death, which it can't just walk out of.
 

@@ -423,13 +423,14 @@ def test_emergencies_in_the_specs_order(t):
     2026-12-25), though it starves: starving begins a thousand steps before
     the food is gone, and the fight takes two or three (proposed, 2026-12-26;
     random-ish 39 walked fifteen squares to a grocer through nine volleys of a
-    dragon it could have fought). A chest in sight is opened last (round 4). A torch in hand
+    dragon it could have fought), and though it is poisoned: that is slow (the user,
+    2026-12-29). A chest in sight is opened last (round 4). A torch in hand
     is lit before any but a way out: it is one turn, and a party that left for
     food or a cure walked the whole way in the dark (the user, 2026-12-22). A town whose
     guards hunt the party is left before its food, wounds and poison are seen
     to: with guards about no healer or grocer there is reached."""
     assert [e.id for e in t.emergencies] == [
-        "hunted", "unlit", "under_fire", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "shooter", "starving",
+        "hunted", "unlit", "under_fire", "shooter", "poisoned", "poisoned_by_fountain", "poisoned_held_in", "starving",
         "dying", "dying_held_in", "no_light", "death", "chest", "gate",
     ]
     by_id = {e.id: e for e in t.emergencies}
@@ -443,7 +444,7 @@ def test_emergencies_in_the_specs_order(t):
     assert by_id["unlit"].signal == by_id["no_light"].signal == "dark"
     assert t.ways["light_torch"].needs == (Ask("torch"),) and not t.needs["torch"].ways  # no torch: only the way out
     assert (by_id["shooter"].signal, by_id["shooter"].ways, by_id["shooter"].needs) == (
-        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("cured"), Ask("alive")),
+        "shooter", ("engage",), (Ask("not_dying"), Ask("shot_proof"), Ask("alive")),
     )  # none of the dangers above it, also one nothing can be done about; and the hit points for two shots
     assert t.needs["shot_proof"].test == Test("hp", 2 * SURFACE_MOST + 1, "living") and not t.needs["shot_proof"].ways
     assert (by_id["under_fire"].signal, by_id["under_fire"].ways, by_id["under_fire"].needs) == (
@@ -881,7 +882,7 @@ def _set(*keys, value):
         (_set("emergencies", 0, "ways", value=["laeve"]), "hunted.*laeve"),
         (_set("emergencies", 0, "signal", value="hutned"), "hunted.*hutned"),
         (_set("emergencies", 0, "signal", value=None), "hunted"),
-        (_set("emergencies", 4, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
+        (_set("emergencies", 5, "best", value="grocer"), "poisoned_by_fountain.*grocer"),
         (_set("emergencies", 8, "need", value=None), "dying"),
         (_set("root", value="wni"), "wni"),
         (_set("ways", "talk_locked", "pack", value=["gold at least line"]), "talk_locked: only a pub or an oracle"),

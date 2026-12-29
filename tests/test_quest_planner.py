@@ -1577,6 +1577,30 @@ def test_a_starving_party_two_shots_cant_kill_goes_for_the_shooter_first(p, full
     assert (e.way, e.emergency) == ("engage", "shooter")
 
 
+@pytest.mark.parametrize("mp", (0, 50, None))
+def test_a_poisoned_party_goes_for_the_shooter_first_and_is_cured_after(p, full, mp):
+    """The user, 2026-12-29: "they need to eliminate a worse threat than the
+    slow poison". Waiting for the cure's magic, about to cast it or on the
+    way to a healer; but not with somebody near death, nor whom two shots could kill."""
+    calm = poisoned(sound(gold=600))
+    cures = dict(can_cure=True, mp=mp, max_mp=50, poisoned=False) if mp is not None else {}
+    calm = replace(calm, members=(*calm.members[:3], replace(calm.members[3], **cures)))
+    e = p.now(calm, full)
+    assert e.emergency == (None if mp == 0 else "poisoned"), e  # without the magic it goes on, till that is back
+    were = ways(p)
+    seen = replace(calm, signals=SHOOTER)
+    e = p.now(seen, full)
+    assert (e.way, e.emergency) == ("engage", "shooter") and ways(p) == [*were, "engage"]
+    p.over("done", calm, full, 5)
+    p.now(calm, full)
+    assert ways(p) == were
+    for hp, max_hp in ((TWO_SHOTS - 1, TWO_SHOTS), (TWO_SHOTS, 9 * TWO_SHOTS)):
+        weak = replace(seen, members=(replace(seen.members[0], hp=hp, max_hp=max_hp), *seen.members[1:]))
+        q = Planner(p.tree, p.costs)
+        q.now(weak, full)
+        assert "engage" not in ways(q)
+
+
 @pytest.mark.parametrize("poisoned, food", [((1, 2), 150), ((1, 2), 30), ((), 30)])
 def test_nor_is_it_engaged_in_one_the_party_can_do_nothing_about(p, full, poisoned, food):
     """Discovery seed 28: poisoned, two near death, no gold and no magic: it
