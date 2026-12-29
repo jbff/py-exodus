@@ -12,7 +12,7 @@ The values are not kept up to date here: the script reads them where they live
 
 **Where from:**
 *guess* (nobody measured it) ·
-*paper* (set on the game on paper, before the hands were built) ·
+*paper* (set on the game on paper, a simulation from before the hands were built, since removed) ·
 *old* (the old autoplay's number, or its recorded games) ·
 *measured* (Autoplay 2.0's own games or trials) ·
 *user* (J. B.'s ruling).
@@ -96,8 +96,6 @@ games were taken from those on 2026-12-27; `scripts/costs_games.py` lists them.
 | travel: level, only where the way below is not known | 20, guess | *play* |
 | travel: whirlpool | 400, measured: 47,918 searches; the user asked for the 85th to 90th percentile | new |
 | travel: fight_hp, by dungeon level | measured: 100 staged fights a level, at level 9; dungeon levels 6 to 8 from the tournament's games, 2026-12-27 | new |
-
-`paper` in the same file is read by the game on paper alone, and is left out.
 
 ## The planner (`py_exodus/quest/planner.py`) and the risk rule (`entities/risk.py`)
 
