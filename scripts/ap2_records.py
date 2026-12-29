@@ -32,16 +32,16 @@ class Deaths:
         self.party, self.player, self.causes, self.details = party, player, [], []
         self._hp_fight: list[int] = []  # each member's health, in 100, as the fight began
         self._alive, self._poisoned = [not m.is_disabled() for m in party.members], [False] * len(party.members)
-        self._fight: tuple[int, str] | None = None
+        self._fight: tuple[Any, str] | None = None  # the last fight, and its monsters
         self._fighting = False  # at the last look: a wipe ends the fight and the game at once
         self._place: Any = None  # the last screen with a log: a wipe leaves the game at once
         self._map: Any = None  # the last screen with a map
 
     def look(self, sm: Any) -> None:
         fight = next((s for s in reversed(sm.screen_stack) if isinstance(s, CombatScreen)), None)
-        if fight is not None and (self._fight is None or self._fight[0] != id(fight)):
+        if fight is not None and (self._fight is None or self._fight[0] is not fight):
             names = sorted({m.name.lower() for m in fight.arena.monsters}) or [str(fight.creature_tile)]
-            self._fight = id(fight), " and ".join(names)
+            self._fight = fight, " and ".join(names)
             self._hp_fight = [_pct(m) for m in self.party.members]
         for i, m in enumerate(self.party.members):
             alive = not m.is_disabled()
