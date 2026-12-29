@@ -105,7 +105,10 @@ class Player:
 
     def step(self, sm: Any) -> Answer:
         """One look and at most one key. ``Done`` once the quest is won,
-        ``Failed("over")`` once the game is."""
+        ``Failed("over")`` once the game is. A fight that goes on by itself
+        is looked at again when there is something new in it."""
+        if self.hands.fights_on(sm):
+            return Wait()
         sight = self.hands.look(sm)
         self.planner.tick(0, sight.turn - (sight.turn if self._turn is None else self._turn))
         self._turn = sight.turn

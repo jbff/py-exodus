@@ -8,7 +8,7 @@ from py_exodus.hands.answers import Answer, Do, Done, Failed, Press, Wait
 from py_exodus.hands import gates, pursuit, sea, talk_jobs
 from py_exodus.hands.chart import SOSARIA, Chart, Square
 from py_exodus.hands.command import Command
-from py_exodus.hands.eyes import Figure, Sight, look
+from py_exodus.hands.eyes import Figure, Sight, glimpse, look
 from py_exodus.hands.go import Go
 from py_exodus.hands.jobs import JOBS, count, not_taken, what_next
 from py_exodus.hands.keyboard import press
@@ -28,6 +28,7 @@ class Hands:
         self._end: Done | Failed = Done()  # of the last order
         #: The game's switches that were turned on: whose, which, and how each was found.
         self._found: list[tuple[Any, str, bool]] = []
+        self._fight: tuple[Any, ...] | None = None  # the fight it waits for, as it was at the last look
         # The part at work.
         self._command: Command | None = None
         self._doing: Do | None = None  # what the command is, until its last key
@@ -73,6 +74,11 @@ class Hands:
         """The picture as it is now, with what the log said since the last key."""
         return look(sm, self._heard, self._book.foes)
 
+    def fights_on(self, sm: Any) -> bool:
+        """The fight it waits for goes on by itself, with nothing new for it:
+        a look would find what the last one did, and the answer is ``Wait``."""
+        return self._fight is not None and glimpse(sm) == self._fight
+
     def step(self, sm: Any, sight: Sight | None = None) -> Answer:
         """One look and at most one key. Once the order has ended, its end.
         ``sight``: ``look``'s picture, if the caller had it already in this step."""
@@ -84,6 +90,7 @@ class Hands:
         if sight.place == "fight":
             self._turn_on(sm.current_screen, "auto_combat")
         answer = self._next(self._order, sight)
+        self._fight = glimpse(sm) if sight.place == "fight" and answer == Wait() else None
         if isinstance(answer, Press):
             self._heard, self._key = sight.heard, answer.key  # what the log says from here on is this key's
             press(sm, answer.key)
@@ -92,7 +99,7 @@ class Hands:
         return answer
 
     def _drop_parts(self) -> None:
-        self._command = self._doing = self._go = self._trip = None
+        self._command = self._doing = self._go = self._trip = self._fight = None
 
     def _turn_on(self, owner: Any, switch: str) -> None:
         if not any(o is owner and s == switch for o, s, _ in self._found):

@@ -247,6 +247,19 @@ def look(sm: Any, heard: int | None = None, foes: Callable[[int], Collection[int
     )
 
 
+def glimpse(sm: Any) -> tuple[Any, ...] | None:
+    """Of a fight, all that can change between two frames without a key and
+    that a player who lets it go on by itself would do something about: which
+    it is, whether it wants a key, the game's end and turn, the log's lines and
+    the switches that play it. None: there is no fight on the screen."""
+    fight = sm.current_screen
+    if _place(fight) != "fight":
+        return None
+    party, asks = fight.party, fight.waiting in ("question", "view")
+    over = bool(party.exodus_defeated or (party.members and party.is_party_dead()))
+    return fight, asks, over, party.moves, shared_history(party).total, sm.autoplay_enabled, fight.auto_combat
+
+
 def _working(party: Any) -> frozenset[str]:
     """The Marks that work for the party as it is: Force, for its fields, and
     Fire, for its lava, by the game's own rules; the Snake's when one of the
