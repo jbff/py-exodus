@@ -1871,14 +1871,20 @@ def test_where_the_party_was_told_to_go_comes_before_what_is_nearer(p, full, kin
 
 
 def test_who_is_too_young_for_the_locked_doors_finds_out_elsewhere_first(p, full):
-    """It is not raised to their level for somebody it was told of."""
+    """It is not raised to their level for somebody it was told of: till then
+    it finds out as if it had not been."""
     book, castle = told_of_the_castle(full, "locked")
-    yew = Spot(0, *YEW_GATE)
-    for level, first in ((MARK_LEVEL - 1, ("talk", yew)), (MARK_LEVEL, ("talk_locked", castle))):
-        v = grown(level=level, marks=(), gold=6 * BRIBE, at=yew)
+
+    def first(level):
+        v = grown(level=level, marks=(), gold=6 * BRIBE, at=Spot(0, *YEW_GATE))
         p._look(v, book)
         plan = p._choose(Ask("learn"), frozenset(), v.gold, None)
-        assert (plan.way, plan.spot) == first
+        return plan.way, plan.spot
+
+    told = {level: first(level) for level in (MARK_LEVEL - 1, MARK_LEVEL)}
+    book.cross_off("told", castle)
+    assert told[MARK_LEVEL - 1] == first(MARK_LEVEL - 1) != ("talk_locked", castle)
+    assert told[MARK_LEVEL] == ("talk_locked", castle) != first(MARK_LEVEL)
 
 
 @pytest.mark.parametrize("way, kind, crossed", [

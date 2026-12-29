@@ -168,7 +168,8 @@ def outcome(e: Errand, v: View, tree: Tree, costs: Costs) -> View:
         if e.need in ("armed", "armoured"):
             return everyone(v, **{e.need: True})
         if way.buys != "food":
-            return replace(v, **{e.need: getattr(v, e.need) + bought})
+            held = {"time_stops": "powders"}.get(e.need, e.need)  # as the view has them
+            return replace(v, **{held: getattr(v, held) + bought})
         living = [i for i, m in enumerate(v.members) if m.alive]
         food = shared_out([m.food for m in v.members], living, bought)
         return replace(v, members=tuple(replace(m, food=f) for m, f in zip(v.members, food)))
