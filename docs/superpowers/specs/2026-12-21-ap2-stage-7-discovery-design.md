@@ -167,8 +167,9 @@ answer" (user, 2026-12-08). The rule is the planner's own, unchanged:
    - **But where it was told to go comes first (user, 2026-12-28).** "SEEK THE JESTER IN
      CASTLE FIRE!" names somebody not yet heard, so until he is, finding out more begins
      in Lord British's castle: its streets, then its locked doors. That is no guess at
-     what he will say. Only what the way packs is got for it: a party below its level
-     finds out by the cheapest way, as above. The pen writes the castle as `told`, and
+     what he will say. It goes once it is able to and has the gold in hand, and hunts for
+     neither levels nor gold for it: till then it finds out by the cheapest way, as
+     above. The pen writes the castle as `told`, and
      crosses it off once he has spoken; the planner knows only the spot.
 4. A spot with no more to tell is crossed off. A spot with no known way there is
    closed. When no way to learn is open, the need is closed and the next need of the

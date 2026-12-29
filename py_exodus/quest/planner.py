@@ -487,20 +487,24 @@ class Planner:
         key = (ask if ask.need in self._sized else ask.need, gold, urgent, path if urgent else path and path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
-            for ways, most in ((self._told(ask), math.inf), (self.tree.needs[ask.need].ways, limit)):
-                for name in ways if found is None else ():
-                    best = found.cost if found else most
-                    found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
+            found = self._told(ask, path, gold, urgent)
+            for name in self.tree.needs[ask.need].ways if found is None else ():
+                best = found.cost if found else limit
+                found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
             self._memo[key] = (found, limit)
         return found if found and found.cost < limit else None
 
-    def _told(self, ask: Ask) -> list[str]:
-        """The ways to find something out where somebody is whom a clue told
-        the party to seek, once it lacks nothing for them but what they pack:
-        it is not raised to a level for one (design 4.5)."""
+    def _told(self, ask: Ask, path: frozenset[str], gold: int, urgent: Emergency | None) -> _Plan | None:
+        """The way to find something out where somebody is whom a clue told
+        the party to seek, once it lacks nothing for them and has the gold in
+        hand, for all it packs too: it is not raised to a level for one
+        (design 4.5), nor does it earn for one."""
         told = self._book.spots(TOLD) if ask.need == LEARN.need else ()
-        looks = ((name, self._look_at(self.tree.ways[name], ask.need)) for name in self.tree.needs[ask.need].ways if told)
-        return [name for name, look in looks if look and look.spot in told and not look.needs]
+        ways = [self.tree.ways[name] for name in self.tree.needs[ask.need].ways if told]
+        there = [way for way in ways if (look := self._look_at(way, ask.need)) and look.spot in told and not look.needs]
+        plans = filter(None, (self._plan(way, ask, path, gold, urgent) for way in there))
+        paid = [plan for plan in plans if not any(lack.need == GOLD for lack, _ in plan.shop)]
+        return min(paid, key=lambda plan: plan.cost, default=None)
 
     def _reachable(self, need: str) -> frozenset[str]:
         """Every way this need could come down to as things stand."""

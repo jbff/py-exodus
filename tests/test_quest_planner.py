@@ -1887,21 +1887,24 @@ def test_where_the_party_was_told_to_go_comes_before_what_is_nearer(p, full, kin
     assert e.need == "learn" and e.spot != castle
 
 
-def test_who_is_too_young_for_the_locked_doors_finds_out_elsewhere_first(p, full):
-    """It is not raised to their level for somebody it was told of: till then
-    it finds out as if it had not been."""
+@pytest.mark.parametrize("lacks", [{"level": MARK_LEVEL - 1}, {"gold": 6 * BRIBE - 1}, {"keys": 0}])
+def test_who_is_too_young_or_too_poor_for_the_locked_doors_finds_out_elsewhere_first(p, full, lacks):
+    """It is not raised to their level for somebody it was told of, and goes
+    on no hunt for the gold, of the bribes or of the keys: till then it finds
+    out as if it had not been."""
     book, castle = told_of_the_castle(full, "locked")
 
-    def first(level):
-        v = grown(level=level, marks=(), gold=6 * BRIBE, at=Spot(0, *YEW_GATE))
+    def first(ready):
+        ample = {"level": MARK_LEVEL, "gold": 6 * BRIBE}
+        v = grown(marks=(), at=Spot(0, *YEW_GATE), **(ample if ready else ample | lacks))
         p._look(v, book)
         plan = p._choose(Ask("learn"), frozenset(), v.gold, None)
         return plan.way, plan.spot
 
-    told = {level: first(level) for level in (MARK_LEVEL - 1, MARK_LEVEL)}
+    told = {ready: first(ready) for ready in (False, True)}
     book.cross_off("told", castle)
-    assert told[MARK_LEVEL - 1] == first(MARK_LEVEL - 1) != ("talk_locked", castle)
-    assert told[MARK_LEVEL] == ("talk_locked", castle) != first(MARK_LEVEL)
+    assert told[False] == first(False) != ("talk_locked", castle)
+    assert told[True] == ("talk_locked", castle) != first(True)
 
 
 @pytest.mark.parametrize("way, kind, crossed", [
