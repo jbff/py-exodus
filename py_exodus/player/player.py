@@ -113,7 +113,7 @@ class Player:
         asked = self._now and self._now.order  # the last key was its, and this look the answer
         if on_a_map:
             self.hands.note(sight)  # first: the planner is asked by what this look shows
-            self._ask(sm, sight)
+            self._ask(sm, sight, self._view(sm, sight))
         if asked is not None:
             self.pen.answered(sight, asked)
         over = Done() if sight.over and _party(sm).exodus_defeated else Failed("over")
@@ -177,8 +177,9 @@ class Player:
         return "Find out where" if self.book.knows(*way.knows) else "Find out how"
 
     # --- the errands and their orders ---
-    def _ask(self, sm: Any, sight: Sight) -> None:
-        errand = self.planner.now(self._view(sm, sight), self.book)
+    def _ask(self, sm: Any, sight: Sight, now: View) -> None:
+        """``now``: the party as ``sight`` shows it."""
+        errand = self.planner.now(now, self.book)
         if self._now and errand is self._now.errand:
             return
         for out in [o for o in self._outs if not any(o.errand is e for e in self.planner.errands)]:
@@ -190,9 +191,8 @@ class Player:
         out = next((o for o in self._outs if o.errand is errand), None)
         if out is None:
             way = self.planner.tree.ways[errand.way]
-            numbers = _numbers(self._view(sm, sight))
             order = order_for(errand, way, self.planner.tree, self.book)
-            out = _Out(errand, order, sight.turn, self.planner.why(), numbers)
+            out = _Out(errand, order, sight.turn, self.planner.why(), _numbers(now))
             self._outs.append(out)
         self._give(out)
 
@@ -217,7 +217,7 @@ class Player:
             out.keys = 0  # those are written down
             self._outs.append(out)
         if sight.place in MAPS:
-            self._ask(sm, sight)
+            self._ask(sm, sight, now)
 
     def _drop(self, out: _Out, result: str) -> None:
         e = out.errand
