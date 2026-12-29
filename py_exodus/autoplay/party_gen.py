@@ -310,12 +310,13 @@ def install_new_party(
     (one with no record takes a free slot) and ``party.json`` is replaced.
     The new characters take the lowest free slots and become the party
     Journey Onward starts. Raises :class:`RosterFull`, changing nothing,
-    when the roster can't hold them. Returns the roster file's path
+    when the roster can't hold them, and ``OSError``, likewise, when a party
+    save that can't be read can't be moved aside. Returns the roster file's path
     (``saves_dir``, else the save folder, which honours
     ``PY_EXODUS_SAVE_DIR``)."""
     from py_exodus.entities.party import Party
     from py_exodus.paths import save_dir
-    from py_exodus.save_system import SaveSystem
+    from py_exodus.save_system import SaveSystem, set_aside
     from py_exodus.screens.roster_screen import (
         ROSTER_SLOTS,
         number_roster,
@@ -330,11 +331,12 @@ def install_new_party(
     if roster_file.exists():
         roster = [c for c in SaveSystem.load_roster(roster_file) if c.name.strip()]
     members: list[Character] = []
+    unreadable = False
     if party_file.exists():
         try:
             members = [m.character for m in SaveSystem.load_game(party_file).members]
         except Exception:
-            members = []  # an unreadable party save holds nobody to keep
+            unreadable = True  # it holds nobody to keep, and is kept itself
     # Number the records as the roster screen does when it opens, so
     # the slots given out here stay.
     number_roster(roster, {c.roster_slot for c in members})
@@ -372,6 +374,8 @@ def install_new_party(
         roster.append(char)
 
     target_dir.mkdir(parents=True, exist_ok=True)
+    if unreadable:
+        set_aside(party_file)
     SaveSystem.save_roster(roster, roster_file)
     SaveSystem.save_game(Party(members=list(new_chars)), party_file)
     return roster_file

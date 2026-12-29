@@ -155,13 +155,10 @@ class RosterScreen(BaseScreen):
     def _set_aside_unreadable_roster(self, path: Path) -> None:
         """Keep an unreadable roster file under another name, so the next
         save can't write over the characters in it (user 2026-12-09)."""
-        aside = path.with_name("roster.unreadable.json")
-        n = 2
-        while aside.exists():
-            aside = path.with_name(f"roster.unreadable{n}.json")
-            n += 1
+        from py_exodus.save_system import set_aside
+
         try:
-            path.rename(aside)
+            aside = set_aside(path)
             self._roster_note = f"The roster could not be read! It is kept as {aside.name}."
         except OSError:
             self._roster_note = "The roster could not be read!"
@@ -383,33 +380,34 @@ class RosterScreen(BaseScreen):
         # A party in use is already saved, with its world; writing it again
         # from here would drop the world (user ruling Q2).
         if not self.party_formed:
-            self._set_aside_unreadable_party(party_save_path())
             SaveSystem.save_game(self.party, party_save_path())
         SaveSystem.save_roster(self.roster, roster_save_path())
 
-    def _set_aside_unreadable_party(self, path: Path) -> None:
-        """Keep a saved game that could not be read under another name
-        before a new party's save takes its place, as the roster's is."""
-        if not path.exists():
-            return
+    def _party_save_is_free(self) -> bool:
+        """Whether a new party's save can take its place: a saved game that
+        could not be read is kept under another name first, as the roster's
+        is. False, with the message, when it can't be moved: nothing may be
+        written, now or later in the new game, or it would be lost."""
+        from py_exodus.save_system import set_aside
         from py_exodus.screens.start import StartScreen
 
-        if not StartScreen.saved_journey(self.asset_mgr)[2]:
-            return
-        aside = path.with_name("party.unreadable.json")
-        n = 2
-        while aside.exists():
-            aside = path.with_name(f"party.unreadable{n}.json")
-            n += 1
+        if self.party_formed or not StartScreen.saved_journey(self.asset_mgr)[2]:
+            return True
         try:
-            path.rename(aside)
+            set_aside(party_save_path())
         except OSError:
-            pass
+            self.text_log.add_message(
+                f"The saved game can't be read or moved aside! Move {party_save_path().name} away first."
+            )
+            return False
+        return True
 
     def _save_party_formations(self) -> None:
         """Save the formed party and roster, then return to the title screen.
         Saving requires no embark, so a formed party survives quitting to the
         title."""
+        if not self._party_save_is_free():
+            return
         try:
             self._write_party_saves()
             self.text_log.add_message("Party and roster saved.")
@@ -827,6 +825,8 @@ class RosterScreen(BaseScreen):
             # A party of the dead would end the game at its first step and
             # leave a dead party in use.
             self.text_log.add_message("Cannot embark! Nobody in the party is alive.")
+            return
+        if not self._party_save_is_free():
             return
 
         # Save roster and party: embark persists before the overworld opens.

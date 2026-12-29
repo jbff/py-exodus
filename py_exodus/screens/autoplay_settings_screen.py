@@ -329,7 +329,7 @@ class AutoplaySettingsScreen(BaseScreen):
             # A roster file that cannot be read is left as it is (the
             # roster screen sets it aside); one that cannot be written too.
             self.status_message = f"No {kind_label} created."
-            self.status_detail = "The roster file could not be read or written."
+            self.status_detail = "The roster or the saved game could not be read or written."
             return []
         # Clear any stale in-memory party on the StartScreen so Roster / Journey
         # Onward reads the freshly written saves.

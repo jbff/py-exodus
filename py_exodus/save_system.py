@@ -80,6 +80,20 @@ def _write_json(path: Path, document: Any) -> None:
         tmp.unlink(missing_ok=True)
 
 
+def set_aside(path: Path) -> Path:
+    """Move a save that could not be read out of the way of the next one,
+    under a free name (party.unreadable.json, party.unreadable2.json...),
+    which is returned. ``OSError`` when it can't be moved: it is still in
+    its place then, and must not be written over."""
+    aside = path.with_name(f"{path.stem}.unreadable.json")
+    n = 2
+    while aside.exists():
+        aside = path.with_name(f"{path.stem}.unreadable{n}.json")
+        n += 1
+    path.rename(aside)
+    return aside
+
+
 def autosave_allowed(manager: Any) -> bool:
     """Whether LairWare's classic AutoSave may write the save now.
 
