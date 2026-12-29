@@ -171,6 +171,7 @@ class Trips:
         self._frontiers: tuple[int, dict] = (-1, {})
         self.closed: frozenset[Square] = frozenset()  # squares the hands take no way over (Hands.closed)
         self.shunned: frozenset[Square] = frozenset()  # and those they go round where there is a way (Hands.shunned)
+        self._cut: tuple[tuple, bool] = ((), False)  # whether it is cut off from the hunting grounds (``on_isle``): what for, and the answer
         self._plan: tuple[tuple, bool] = ((), False)  # the Castle's: what it was asked for, and whether it is known
 
     def toll(self, sight: Sight, way: str, spot: Spot | None) -> float:
@@ -264,12 +265,14 @@ class Trips:
     def on_isle(self, sight: Sight) -> bool:
         """No way by land or by the moongates to the hunting grounds, from
         where the party stands or the gate of the place it is in, but one by
-        ship. A ship may be lost; a gate can't be."""
+        ship. A ship may be lost; a gate can't be. The first half hangs on the
+        chart, the Book's spots and that place alone."""
         self._look_from(sight)
-        start, goals = self._start(sight), tuple((s.x, s.y) for s in self._book.spots(GROUND))
-        if not start or not gates.cut_off(self._chart, gates.sites(self._book, SOSARIA), start, self._book.grounds()):
-            return False
-        return self._walk(sight, goals) is not None
+        asked = self._start(sight), self._chart.changes, self._book.changes
+        if self._cut[0] != asked:
+            start, sites = asked[0], gates.sites(self._book, SOSARIA)
+            self._cut = asked, bool(start) and gates.cut_off(self._chart, sites, start, self._book.grounds())
+        return self._cut[1] and self._walk(sight, tuple((s.x, s.y) for s in self._book.spots(GROUND))) is not None
 
     def known(self, sight: Sight) -> frozenset[str]:
         """What the party has done that only the map in the head tells, for

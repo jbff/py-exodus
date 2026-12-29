@@ -418,7 +418,8 @@ class Planner:
         far = self._travel if way.gain_steps is None else lambda s, _: self._steps(way, s)  # the levels due pay for the whole visit
         free = [s for s in known if not self._is_aside(way, s) and far(s, way.spot) <= near]
         free = [s for s in free if self._risk(way, s) < math.inf]  # those it knows a way to
-        told = [s for s in free if s in self._book.spots(TOLD)]
+        heard = self._book.spots(TOLD)
+        told = [s for s in free if s in heard]
         if not self._is_aside(way, None) and (free or (not known and way.near is None)):
             look = self._look_for(way, known, free, self._nearest(way, told or free))
         self._looks[key] = look

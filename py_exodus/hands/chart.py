@@ -52,6 +52,7 @@ class Chart:
         #: it says of a square.
         self._tables: dict[int, dict[Hashable, tuple[dict[Square, Any], Callable[[Square], Any]]]] = {}
         self._round: dict[int, bool] = {}  # ``wraps``
+        self._gates: dict[Square, int] = {}  # ``_ways_in``
         #: How often a square has become known, or known as something else:
         #: a table made from the chart is stale once it has moved. A chart
         #: given its squares whole (``full``, ``from_dict``) begins at 0.
@@ -276,13 +277,17 @@ class Chart:
 
     def ways_in(self, map_id: int) -> tuple[Square, ...]:
         """The squares of Sosaria where the place is entered, if known."""
-        gates = self._assets.map_defs[SOSARIA].portals
-        return tuple((p.x, p.y) for p in gates if p.dest_map_id == map_id and self.tile(SOSARIA, p.x, p.y))
+        return tuple(at for at, to in self._ways_in().items() if to == map_id and self.tile(SOSARIA, *at))
 
     def leads_to(self, x: int, y: int) -> int | None:
         """The place entered from that square of Sosaria; None: none is."""
-        gates = self._assets.map_defs[SOSARIA].portals
-        return next((p.dest_map_id for p in gates if (p.x, p.y) == (x, y)), None)
+        return self._ways_in().get((x, y))
+
+    def _ways_in(self) -> dict[Square, int]:
+        """By square of Sosaria, the place entered there: the game's own data, which never changes."""
+        if not self._gates:
+            self._gates = {(p.x, p.y): p.dest_map_id for p in self._assets.map_defs[SOSARIA].portals}
+        return self._gates
 
     def ways_out(self, map_id: int) -> tuple[Square, ...]:
         """The squares a step onto which leaves a map: those the game's own

@@ -70,6 +70,7 @@ class Pen:
         self._book, self._chart, self._tree = book, chart, tree
         self._mapped: tuple = ()  # the map, the chart's and the Book's changes at the last writing of a map
         self._below = -1  # the levels' changes at the last writing from them
+        self._sent = -1  # the Book's changes before the last writing of where the clues send the party
 
     def answered(self, sight: Sight, asked: Order) -> None:
         """What is said in answer to ``asked``, whose key was the last: before
@@ -128,8 +129,12 @@ class Pen:
     def _told(self, turn: int) -> None:
         """Where the clues send the party (clues.SENDS), of the places it has
         seen, and so knows by name; no more once what it is to find out about
-        there is known, wherever that was."""
+        there is known, wherever that was. All of it is in the Book: with
+        nothing new there, there is nothing to write."""
         book = self._book
+        if book.changes == self._sent:
+            return
+        self._sent = book.changes
         for facts, name, kind in clues.SENDS:
             if not book.knows(*facts):
                 continue

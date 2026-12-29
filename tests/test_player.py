@@ -986,7 +986,7 @@ def test_a_step_out_of_the_fire_is_no_failure(assets, to, result):
     it was set aside, and with the pirate back in reach there was nothing to do."""
     sm, party = _shooter_by(assets, 3, (41, 44), ("pirate", 41, 41), 30, mp=0)
     player = Player(assets, everything())
-    player._ask(sm, look(sm))
+    player._ask(sm, look(sm), player._view(sm, look(sm)))
     assert player.planner.errands[-1].way == "end_shooting"
     party.x, party.y = to
     player._ended(Done(), sm)
@@ -1007,7 +1007,7 @@ def test_only_a_party_that_could_rest_gets_out_of_the_fire(assets, food, poison,
             m.character.status = Status.POISONED
     player = Player(assets, everything())
     assert "under_fire" in player._view(sm, look(sm)).signals
-    player._ask(sm, look(sm))
+    player._ask(sm, look(sm), player._view(sm, look(sm)))
     assert (player.planner.errands[-1].way == "end_shooting") == flees, player.planner.errands
 
 
