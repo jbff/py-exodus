@@ -119,8 +119,8 @@ def test_the_widest_content_stays_in_its_pane(tracker, autoplay):
 
 @pytest.mark.parametrize("autoplay", [True, False])
 @pytest.mark.parametrize("tracker", [True, False])
-def test_the_moons_box_says_which_key_lists_the_keys(monkeypatch, tracker, autoplay):
-    """User 2026-12-30: "All Keys" is always there, but for the one moment
+def test_the_moons_box_says_f1_is_help(monkeypatch, tracker, autoplay):
+    """User 2026-12-30: "F1 Help" is always there, but for the one moment
     when the torch and the stopped time need its row too."""
     seen = _texts(monkeypatch)
     panel, panes, party = pp.PartyPanel(), layout.panes(*SIZE), _party()
@@ -129,7 +129,7 @@ def test_the_moons_box_says_which_key_lists_the_keys(monkeypatch, tracker, autop
         party.torch_duration = torch
         panel.render_panes(pygame.Surface(SIZE), party, panes, tracker=tracker, autoplay=autoplay,
                            sky={**SKY, "time_stopped": stopped})
-        assert seen.count("All Keys") == there
+        assert seen.count("Help") == there
         assert ("Time Stopped" in seen) == stopped
 
 

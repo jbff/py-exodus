@@ -712,7 +712,7 @@ class PartyPanel:
 
     def _sky_box(self, s, rect, party, f_body, f_small, f_bold, line_h, sky):
         """Moons, wind and turn, then what is running out: the torch, and
-        stopped time. The last of the five rows says which key lists the keys
+        stopped time. The last of the five rows says which key opens the Book
         (user 2026-12-30), and gives way when all the rest are there."""
         pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
         fl = _Flow(s, rect.x + 7, rect.y + 5, rect.width - 14, min(line_h + 2, (rect.height - 10) // 5), 12)
@@ -736,7 +736,7 @@ class PartyPanel:
         last = rect.y + 5 + 4 * fl.line_h
         if fl.y < last:
             fl.end_at(last)
-            fl.key_hint(f_small, f_body, "F1", "All Keys")
+            fl.key_hint(f_small, f_body, "F1", "Help")
 
     @staticmethod
     def _map_heading(s, panes, f_body, location_text):
