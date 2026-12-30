@@ -17,8 +17,11 @@ Small things noted during development and left for now; some may already be moot
   - `Z` on Sosaria and in towns takes its turn when the stats are closed, not when they open.
   - The roster: a new adventurer never takes a slot a party member holds; a renumbered record never takes another's good slot; Disperse says when the roster or the old save could not be written; a created or deleted adventurer is saved at once; Journey Onward says when the save could not be read.
 
-## Autoplay
-- **Odd parties:** autoplay has one engine that works from what each member can cast and do (2026-12-07), so the class-keyed fallbacks are gone. What a party without the usual casters still lacks is in open-questions: resting indoors without a Sanctu caster (section 11) and a second caster's MP (section 16). Only the standard party is measured.
+## Autoplay 1.0
+
+What is open about Autoplay 2.0 is in [open-questions.md](open-questions.md).
+
+- **Odd parties:** Autoplay 1.0 has one engine that works from what each member can cast and do (2026-12-07), so the class-keyed fallbacks are gone. What a party without the usual casters still lacks is in open-questions: resting indoors without a Sanctu caster (section 11) and a second caster's MP (section 16). The random parties of the batches are measured too, but no single odd party is.
 - **A stuck pirate:** a pirate pinned somewhere the party can't reach may keep a capture hunt waiting on the coast. Not a bug (user, 2026-12-08): a pinned pirate stays pinned. One idea is filed as deferred in open-questions.
 - **Small edge cases:** joining gold just before a bribe costs a turn; the "not enough room" check reads 25 lines of message history; the Grey exit walk ignores the roaming thief's reach after a second pass.
 

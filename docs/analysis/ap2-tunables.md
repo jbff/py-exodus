@@ -1,6 +1,6 @@
 # Autoplay 2.0's settings, and what measures each
 
-Written on 2026-12-24, the numbers as they are in the code on 2026-12-28 (user: "build anything you need to to collect the data
+Written on 2026-12-24, the numbers as they are in version 1.1 (2026-12-30) (user: "build anything you need to to collect the data
 for tuning from real games"). Every number of Autoplay 2.0 that is a choice
 and not a rule of the game, where it came from, and what the games of a batch
 say about it. Nothing here is a proposal to change one.

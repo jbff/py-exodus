@@ -1,18 +1,24 @@
 # py-exodus: working rules
 
-## Keep the README in sync
+## Keep the README and the docs in sync
 
 Whenever a change makes anything in `README.md` out of date (features,
-controls, command-line flags, rules decisions, autoplay behaviour, batch
-results, branch or workflow), update `README.md` in the same commit, or in
-a follow-up commit pushed with it. Don't wait to be asked. Keep it an
-overview: short, no rule-by-rule detail, no test count, and never a
-`refs/` path or a local path. Call it "py-exodus", never "the port".
+controls, autoplay behaviour, batch results, branch or workflow), update
+`README.md` in the same commit, or in a follow-up commit pushed with it.
+Don't wait to be asked. Keep it an overview for players: short, no
+rule-by-rule detail, no test count, and never a `refs/` path or a local
+path. Call it "py-exodus", never "the port".
+
+The same goes for the pages that say how things are now:
+- `docs/tinkering.md`: command-line flags, tools, scripts, file formats
+- `docs/autoplay-2-data.md`: Autoplay 2.0's data files
+- `docs/rules-decisions.md`: which version's rule py-exodus follows
+- `assets/data/ultima3.txt`: the Book of Lore's key list
 
 ## Rules authority
 
-- The decisions in the README's "Rules decisions" table, and those
-  recorded in `docs/superpowers/plans/lw-parity-ledger.md`, stand.
+- The decisions in `docs/rules-decisions.md`, and those recorded in
+  `docs/superpowers/plans/lw-parity-ledger.md`, stand.
 - Race and class rules follow the 1983 Book of Lore over the 1983 code.
 - Otherwise the C64 original and LairWare's Mac port (`refs/ultima3`) are
   the references. Where they differ and nothing above settles it, don't

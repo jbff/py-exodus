@@ -42,7 +42,7 @@ Rules are ported from, and the tile sheets in
 `assets/graphics/lairware/` (with the intro's "by"), and the intro and
 View data in `assets/data/lairware_intro.json` are copied from (the intro
 data extracted by `scripts/extract_lairware_rsrc.py`), LairWare's Mac port
-of Ultima III (`refs/ultima3`).
+of Ultima III (https://github.com/beastie/ultima3).
 
 Copyright (c) 2025 Leon McNeill, MIT License; the full text is in
 `assets/graphics/lairware/LICENSE-LairWare.txt`.

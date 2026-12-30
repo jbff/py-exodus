@@ -5,6 +5,7 @@ py-exodus can play itself, thousands of games over, without a window. Everything
 This guide is for people who want to poke at the code. To play the game, see the [README](../README.md). To see the tools at work first, watch the [Tinker's Trailer](https://youtu.be/l9_E0DbpNhw) (4 minutes).
 
 - [Setting up](#setting-up)
+- [Command-line options](#command-line-options)
 - [Which autoplay a tool is for](#which-autoplay-a-tool-is-for)
 - [Play a hundred games](#play-a-hundred-games)
 - [Summarize a batch](#summarize-a-batch)
@@ -28,6 +29,30 @@ uv sync
 ```
 
 Run every command below from the repository's folder. Your own save is safe: batches, moments, tests and the examples use folders of their own. The exceptions are `scripts/reset_new_game.py` and the party generators' `--apply`, which are meant to change it.
+
+## Command-line options
+
+`uv run exodus` starts the game, and takes these:
+
+| Flag | Effect |
+|---|---|
+| `--autoplay` | Start in Full Autoplay. |
+| `--stop-before-exodus` | Autoplay stops at the Castle of Death's gate, so you play the final fight yourself. It stops there once in each game; `F9` then sends it in. |
+| `--autoplay-mode NAME` | `walkthrough` (default) or `discovery`. |
+| `--autoplay-version NAME` | `2.0` (default) or `1.0`, the autoplay of py-exodus 1.0. A saved game stays with the one that first played it. |
+| `--look NAME` | Look and sound: `pyexodus` (default), `c64` (the five below at the C64 original's) or `custom` (each as set on its own). |
+| `--c64` | Short for `--look c64`. |
+| `--tiles NAME` | Tile set: `ega` (default) or `c64`. |
+| `--music NAME` | Soundtrack: `midi` (default) or `sid` (the C64's). |
+| `--dungeon NAME` | Dungeon view: `stone` (default) or `c64` (the C64's wireframe). |
+| `--vignettes NAME` | Event pictures: `ours` (default) or `c64` (the C64's scenes). |
+| `--font NAME` | Message font: `barlow` (default) or `c64` (the C64's 8x8). |
+| `--trace` | Record the game, your keys and autoplay's, to `traces/` (in the folder you run from), or to `--trace-dir DIR`. |
+| `--switch-autoplay` | For testing: go on with a game the other autoplay has played. See [Step into a game](#step-into-a-game). |
+
+For the five from `--tiles` to `--font`, `NAME` may be `list` to print the choices. A flag wins over the game's Settings for that run and is not saved. `--stop-before-exodus`, `--autoplay-version` and `--trace` are on the command line only.
+
+The environment variable `PY_EXODUS_SAVE_DIR` moves your saves and settings to another folder.
 
 ## Which autoplay a tool is for
 
@@ -321,6 +346,8 @@ uv run python -m py_exodus.autoplay.batch --seeds 0-9 --party-file my_party.json
 
 `scripts/generate_truly_random_party.py` works the same way. With `--apply` instead of `--out`, either one puts the party in your own game, where both autoplays can play it.
 
+**How the two compare.** The README has the results of each with its own parties. On 50 seeds of the Standard Party that neither had seen, 1.0 won 47 in Walkthrough and 43 in Discovery, and a 2.0 from shortly before the release won 48 and 41. Fully random parties (any race, class and stats, with at least one member who can heal) have only played such an earlier 2.0. It won 94 of 100 in Walkthrough and 65 in Discovery. 1.0 won 97 and 86, so it is the safer pick for them in Discovery. With the Optimized Party, 2.0 typically wins in about 37,000 turns, or 76,000 in Discovery.
+
 ## Drive the game from Python
 
 `examples/headless.py` opens the real game with no window and no sound, for you to set up and play by key. Put your scripts beside it in `examples/`, so they can import it:
@@ -546,7 +573,6 @@ The save folder is `%APPDATA%\py-exodus` on Windows, `~/Library/Application Supp
 | `party.json` | The game in progress |
 | `roster.json` | The characters in the roster |
 | `settings.json` | Look, sound and autoplay settings |
-| `traces/` | Recorded games, if you turned recording on: see [Read one game](#read-one-game) |
 
 `party.json` and `roster.json` come in a wrapper:
 
@@ -622,10 +648,10 @@ Weapons: `DAGGER`, `MACE`, `SLING`, `AXE`, `BOW`, `SWORD`, `SWORD_2H`, `AXE_P2`,
 
 ### Settings
 
-`settings.json` is a flat list of names and values, with no checksum. A missing or unknown value falls back to its default. The choices are the ones in the game's Settings, and are listed in `py_exodus/settings.py`.
+`settings.json` is a flat list of names and values, with no checksum. A missing or unknown value falls back to its default. The choices are the ones in the game's Settings, and are listed in `py_exodus/settings.py`. What is on the command line only is never read from here.
 
 ```
-{"look": "pyexodus", "tiles": "ega", "music": "midi", "dungeon": "stone", "trace": "off", ...}
+{"look": "pyexodus", "tiles": "ega", "music": "midi", "dungeon": "stone", "death_save": "on", ...}
 ```
 
 ### Maps
@@ -819,4 +845,5 @@ The default music is the OGG files in `assets/sound/`, named for where they play
 | `py_exodus/autoplay/` | Autoplay 1.0, with its batch runner and moments; and the tracer, which records both |
 | `assets/` | Maps, monsters, text, tiles and sound |
 | `examples/` | The examples in this guide |
+| `docs/rules-decisions.md` | Which version's rule py-exodus follows where they disagree |
 | `docs/analysis/` | Rules research, known differences and open questions |
