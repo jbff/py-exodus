@@ -139,6 +139,15 @@ class Planner:
             else:
                 self._go_on()
 
+    def goal(self, view: View, book: Book) -> Need | None:
+        """The need of the quest that an errand would be sent out for now, with
+        none under way and no emergency. It sends none. None once the quest is won."""
+        self._look(view, book)
+        if not self._unmet(Ask(self.tree.root)):
+            return None
+        first = self._first()
+        return self.tree.needs[first[0].need if first else self.tree.root]
+
     def over(self, result: str, view: View, book: Book, keys: int, here: bool = False) -> None:
         """The errand being done has ended, ``keys`` after the last tick, and no turn (``here``: failed for where it stands)."""
         if result not in ("done", "failed"):
@@ -239,16 +248,19 @@ class Planner:
             else:
                 self._served.pop()
             return
-        for ask in filter(self._unmet, self._quest()):
-            plan = self._choose(ask, NO_PATH, self._purse(), None)
-            if plan:
-                self._send(ask, plan)
-                return
+        if first := self._first():
+            self._send(*first)
+            return
         way = self.tree.ways[LAST_RESORT]
         gate = Spot(SOSARIA, *self.costs.gate(self._view.at))  # on the spot, but never inside a town
         here = gate if gate in self._book.spots(TOWN) else self._view.at
         spot = self._nearest(way, (s for s in self._known(way) if not self._is_aside(way, s))) or here
         self.errands.append(Errand(way.id, self.tree.root, spot, self._steps(way, spot), out=True))
+
+    def _first(self) -> tuple[Ask, _Plan] | None:
+        """The first unmet need of the quest that has an open way, and that way."""
+        plans = ((ask, self._choose(ask, NO_PATH, self._purse(), None)) for ask in filter(self._unmet, self._quest()))
+        return next(((ask, plan) for ask, plan in plans if plan), None)
 
     def _quest(self) -> tuple[Ask, ...]:
         """What the end of the quest needs, in order; then what it asks the

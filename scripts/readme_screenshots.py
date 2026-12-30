@@ -111,6 +111,8 @@ def _play(seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
     look of Sosaria and the dungeon with each."""
     import watch_ap2
 
+    from py_exodus.next_goal import next_goal
+
     am = watch_ap2.load_assets()
     got: dict[str, pygame.Surface] = {}
 
@@ -119,7 +121,8 @@ def _play(seed: int, wants: dict[str, int]) -> dict[str, pygame.Surface]:
         shot = _moment(screen)
         if shot in wants and shot not in got and screen.party.moves >= wants[shot]:
             was = sm.autoplay_goal, sm.autoplay_enabled
-            sm.autoplay_goal, sm.autoplay_enabled = None, False  # the panel as a player sees it
+            screen.party.autoplay2 = player.known()  # what F8 would know
+            sm.autoplay_goal, sm.autoplay_enabled = next_goal(sm, screen.party, True), False  # the panel as a player sees it
             got[shot] = _shot(sm.render)
             with _C64Look(am, screen):
                 got[f"{shot}_c64"] = _shot(sm.render)

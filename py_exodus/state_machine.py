@@ -47,7 +47,8 @@ class StateMachine:
         self.autoplay_enabled = False
         self.autoplay_step_interval: float | None = None
         self.autoplay_one_goal: bool = False  # F8: autoplay until the goal changes
-        #: The panel's Goal line, in the words of whoever plays; None: the planner's goal.
+        #: The panel's Goal line, or its Next goal, in the words of whoever plays,
+        #: or would ("": none to show); None: the old autoplay's planner's goal.
         self.autoplay_goal: str | None = None
         self.autoplay_controller: Any = None
         self.auto_combat_enabled: bool = False

@@ -51,7 +51,12 @@ _SMALL_WORDS = frozenset({"of", "the", "and", "in", "to"})
 
 def nice(name: str) -> str:
     """A place name as the notebook writes it: "DARDIN'S PIT" -> "Dardin's Pit"."""
-    words = str(name).lower().split()
+    return titled(str(name).lower())
+
+
+def titled(text: str) -> str:
+    """In Title Case, words in capitals as they are: "the Mark of Kings" -> "The Mark of Kings"."""
+    words = text.split()
     return " ".join(
         w if (i and w in _SMALL_WORDS) else w[:1].upper() + w[1:] for i, w in enumerate(words)
     )

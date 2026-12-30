@@ -17,7 +17,8 @@ not in py_exodus/player: the player imports nothing of the old autoplay.
 
 F8 plays until the next goal: the need of the quest that all the errands
 under way are for, the panel's Goal line. An emergency met on the way (a
-wound healed, a chest opened) is no goal of its own.
+wound healed, a chest opened) is no goal of its own. While it is off the
+panel's "Next goal" is the one F8 would begin with (next_goal.py).
 
 The trace gets a row for each key, as the old autoplay's: ``goal`` is the
 need of the quest (or the emergency) the errands are for, ``why`` the ways
@@ -36,6 +37,7 @@ from py_exodus.assets import MAP_NAME_TO_ID
 from py_exodus.constants import SOSARIA
 from py_exodus.hands.answers import Failed, Press
 from py_exodus.hands.keyboard import key_code
+from py_exodus.next_goal import NextGoal
 from py_exodus.state_machine import MENUS
 
 
@@ -61,6 +63,7 @@ class Ap2Controller:
         self._stopped_before_exodus = False
         self._menus: Any = None  # the old autoplay, for the title and roster
         self._discovery = self._changed = False
+        self._next = NextGoal()
 
     @property
     def discovery(self) -> bool:
@@ -111,11 +114,16 @@ class Ap2Controller:
         if not self.enabled and self._player is not None:
             self._player.hands.stop(sm)  # the switches the hands turned on go back
             self._player = None
+            if self._party is not None:  # what it knew stays with the party, without the player
+                self._party.autoplay2 = self._party.autoplay2_knows()
         sm.autoplay_enabled = self.enabled
         sm.autoplay_step_interval = self.step_interval
         sm.autoplay_one_goal = self.one_goal_mode
         if not self.enabled:
-            sm.autoplay_goal = None
+            sm.autoplay_goal = self._next.look(dt, sm, self.discovery)
+            return False
+        if self._next.busy:  # a second at most
+            sm.autoplay_subgoal = None
             return False
         screen = sm.current_screen
         if getattr(screen, "victory_exit_pending", False):
@@ -171,10 +179,7 @@ class Ap2Controller:
         if party is not self._party:
             self._stopped_before_exodus = False  # a new game stops at the gate again
         known = party.autoplay2_knows() if self.discovery and party is not None else None
-        if known is None:
-            self._player = Player.new(sm.asset_mgr, discovery=self.discovery)
-        else:
-            self._player = Player.knowing(known, sm.asset_mgr)
+        self._player = Player.for_game(known, sm.asset_mgr, self.discovery)
         if self.discovery and party is not None:
             party.autoplay2 = self._player.known
         self._party, self._changed = party, False
@@ -247,4 +252,4 @@ class Ap2Controller:
         self.one_goal_mode, self.one_goal = False, None
         self._timer = 0.0
         sm.autoplay_enabled = sm.autoplay_one_goal = False
-        sm.autoplay_goal = None  # what it was doing is over: the panel's next goal is not this
+        sm.autoplay_goal = ""  # what it was doing is over: the panel's next goal is not this

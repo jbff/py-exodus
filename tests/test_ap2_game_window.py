@@ -5,6 +5,7 @@ import json
 import random
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -15,8 +16,11 @@ from py_exodus import __main__ as entry
 from py_exodus.autoplay.batch import build_party
 from py_exodus.autoplay.discovery import SOSARIA_SIZE, seen_count
 from py_exodus.ap2_controller import Ap2Controller
+from py_exodus.constants import ArmorType, Status, WeaponType
 from py_exodus.entities.party import Party
+from py_exodus.next_goal import asking
 from py_exodus.screens.overworld import OverworldScreen
+from py_exodus.ui.notebook import titled
 
 
 @pytest.fixture
@@ -114,7 +118,7 @@ def test_f9_plays_turns_and_shows_the_goal(app):
     assert sm.autoplay_goal  # the panel's goal is Autoplay 2.0's
     assert [r[0] for r in sm.autoplay_subgoal.rows][0] == "Goal"
     _key(a, pygame.K_F9)
-    assert not a.autoplay.enabled and not sm.autoplay_enabled and sm.autoplay_goal is None
+    assert not a.autoplay.enabled and not sm.autoplay_enabled and sm.autoplay_goal == ""
     moves = party.moves
     a.run(max_frames=60)
     assert party.moves == moves  # off: nothing plays
@@ -303,3 +307,109 @@ def test_a_recorded_game_is_the_same_game_and_reads_as_a_story(app, tmp_path):
         cwd=Path(__file__).resolve().parent.parent, capture_output=True, text=True, check=True,
     ).stdout
     assert step["goal"] in story and "the last goal: " in story
+
+
+# --- "Next goal", while autoplay is off -------------------------------------
+
+
+def _next_goal(a):
+    """What the panel is given once the game has stood still and the answer is there."""
+    a.run(max_frames=40)
+    a.autoplay._next._thread.join()
+    a.run(max_frames=1)
+    return a.state_machine.autoplay_goal
+
+
+def _with_everything(party):
+    """Every Mark, Card and Exotic, on everyone at the highest level: only the end is left."""
+    for m in party.members:
+        c = m.character
+        c.level, c.max_hp, c.hp, c.exp, c.food = 25, 2550, 2550, 2400, 9000
+        c.marks[:], c.cards[:] = [1] * 4, [1] * 4
+        c.strength = c.dexterity = c.intelligence = c.wisdom = 99
+        c.weapon, c.armor = WeaponType.EXOTIC, ArmorType.EXOTIC
+        c.weapons, c.armors, c.gold = {}, {}, 0
+
+
+def test_the_next_goal_is_the_one_f8_begins_with(app):
+    a = app()
+    _with_everything(_on_sosaria(a))
+    said = _next_goal(a)
+    assert said == "Way to the Castle of Death"
+    _key(a, pygame.K_F8, frames=30)
+    assert titled(a.autoplay._player.said()[0][1]) == said
+
+
+def test_asking_for_the_next_goal_changes_nothing(app):
+    """The same keys, the same dice and the same party as without."""
+    def game(ask):
+        a = app(discovery=True)
+        party = _on_sosaria(a, seed=3)
+        if ask:
+            dice, was = random.getstate(), party.to_dict()
+            said = asking(a.state_machine, party, True)()
+            assert said and random.getstate() == dice and party.to_dict() == was and party.autoplay2 is None
+        return _played(a, party, 900)
+
+    assert game(True) == game(False)
+
+
+def test_the_next_goal_names_nothing_discovery_has_not_heard_of(app):
+    a = app(discovery=True)
+    party = _on_sosaria(a)
+    _with_everything(party)
+    party.members[0].character.marks[:] = [0] * 4
+    unheard = _next_goal(a)
+    assert unheard == "Find Out More"
+    a.autoplay.discovery = False
+    a.run(max_frames=1)
+    assert a.state_machine.autoplay_goal == ""  # the other mode's words are gone at once
+    assert "Mark" in _next_goal(a)
+    a.autoplay.discovery = True
+    a.run(max_frames=1)
+    assert a.state_machine.autoplay_goal == ""
+
+
+def test_an_emergency_is_no_next_goal(app):
+    a = app()
+    party = _on_sosaria(a)
+    said = _next_goal(a)
+    party.members[0].status = Status.POISONED
+    party.moves += 1
+    assert _next_goal(a) == said
+
+
+def test_autoplay_waits_for_the_next_goal_to_be_worked_out(app):
+    a = app()
+    party = _on_sosaria(a)
+    a.autoplay.step_interval = a.autoplay.MIN_INTERVAL
+    let = threading.Event()
+    a.autoplay._next._thread = threading.Thread(target=let.wait, daemon=True)
+    a.autoplay._next._thread.start()
+    _key(a, pygame.K_F9, frames=30)
+    assert a.autoplay.enabled and a.autoplay._player is None and party.moves == 0
+    let.set()
+    a.autoplay._next._thread.join()
+    a.run(max_frames=60)
+    assert a.autoplay._player is not None
+
+
+def test_the_old_autoplays_next_goal_stays_its_own(app):
+    a = app()
+    party = _on_sosaria(a)
+    assert _next_goal(a)
+    party.autoplay_version = "1.0"
+    a.run(max_frames=5)
+    assert a.state_machine.autoplay_goal is None  # the panel asks its planner
+
+
+def test_the_next_goal_is_not_asked_for_while_the_party_walks_or_the_tracker_is_off(app):
+    a = app()
+    party = _on_sosaria(a)
+    for _ in range(10):
+        party.moves += 1
+        a.run(max_frames=20)
+    assert a.autoplay._next._thread is None
+    a.state_machine.quest_tracker = False
+    a.run(max_frames=60)
+    assert a.autoplay._next._thread is None

@@ -210,6 +210,7 @@ class GameApp:
             setattr(new, name, getattr(old, name))
         old.enabled = False
         old.update(0.0, self.state_machine)  # it lets go of the game's switches
+        self.state_machine.autoplay_goal = None  # and has no more say in the panel's next goal
         self._seated, self.autoplay = version, new
         self.state_machine.autoplay_controller = new
 

@@ -103,6 +103,12 @@ class Player:
             return cls(assets, fill.new(), Chart.blank(assets, Lots.thrown()))
         return cls(assets, fill.everything(), Chart.full(assets))
 
+    @classmethod
+    def for_game(cls, known: dict | None, assets: AssetManager, discovery: bool) -> Player:
+        """A fresh player for a game under way. ``known``: what the party's
+        discovery knows; None: there is none yet, or it is a walkthrough."""
+        return cls.new(assets, discovery=discovery) if known is None else cls.knowing(known, assets)
+
     def step(self, sm: Any) -> Answer:
         """One look and at most one key. ``Done`` once the quest is won,
         ``Failed("over")`` once the game is. A fight that goes on by itself
@@ -132,6 +138,14 @@ class Player:
         elif isinstance(answer, (Done, Failed)):
             self._ended(answer, sm)
         return answer
+
+    def goal(self, sm: Any, sight: Sight) -> str:
+        """What a fresh player would play for from here, emergencies aside, as
+        the Goal line of ``said`` has it; "" once the quest is won. It only
+        asks: no order is given and no key pressed."""
+        self.hands.note(sight)
+        need = self.planner.goal(self._view(sm, sight), self.book)
+        return _short(need if self._heard_of(need) else self._learn) if need else ""
 
     def why(self) -> str:
         """The goal, and the way as what is done now: for the window's title."""
