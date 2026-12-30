@@ -27,7 +27,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | Sosaria | A dungeon |
 |---|---|
-| ![Sosaria: the party's ship on a wooded coast, with a town and a second ship nearby; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![The Mines of Morinia, level 1: a ladder up and down, torchlit stone passages, and the mini-map of the level](docs/screenshots/dungeon.png) |
+| ![Sosaria: the party's ship on a wooded coast, with a town nearby; the party, the mini-map and the messages at the right, the quest tracker and the latest clue and find below](docs/screenshots/sosaria.png) | ![Perinian Depths, level 1: a room with a door, two chests and a fountain, and the mini-map of the level](docs/screenshots/dungeon.png) |
 
 | Sosaria, C64 original | A dungeon, C64 original |
 |---|---|
@@ -43,7 +43,7 @@ A Python 3 / Pygame-CE reimplementation of *Ultima III: Exodus* (1983), by Richa
 
 | The notebook (`F5`): the quest | The notebook: every clue heard |
 |---|---|
-| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard, and ticked once followed up](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: fifty-five clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
+| ![The notebook's Quest page: clues about the Snake, the Marks, the Exotics, Ambrosia and the Time Lord, each with where it was heard, and ticked once followed up](docs/screenshots/notebook_quest.png) | ![The notebook's Log page: fifty-seven clues, word for word, each with its town](docs/screenshots/notebook_log.png) |
 
 | Ztats (`Z`) | Peer at a gem (`P`) |
 |---|---|
