@@ -1,20 +1,19 @@
-# Desktop builds for a release tag: a Windows installer and portable zip,
-# macOS apps (Apple silicon and Intel) in .dmg images, and a Linux tarball.
-# They are attached to the tag's GitHub release; if none exists yet, a
-# draft pre-release is created for the maintainer to review and publish.
+# TEST BUILDS ONLY, for this branch; never merge it to master.
+# release.yml with the release step taken out: it makes no tag and no
+# release, and it can only read the repository. The files are kept as
+# downloads of the workflow run. Each packaged build is also opened on a
+# real screen, and a picture of it is kept.
 name: Release builds
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to build (for example v1.0.0-beta.2)"
+        description: "Commit to build"
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
@@ -49,7 +48,7 @@ jobs:
 
       - name: Linux audio library
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libportaudio2
+        run: sudo apt-get update && sudo apt-get install -y libportaudio2 xvfb imagemagick
 
       - name: Version
         run: |
@@ -119,29 +118,81 @@ jobs:
           name: py-exodus-${{ matrix.target }}
           path: out/*
           if-no-files-found: error
+          retention-days: 30
 
-  release:
-    needs: build
-    if: always() && !cancelled()
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ env.TAG }}
-
-      - uses: actions/download-artifact@v7
-        with:
-          path: out
-          merge-multiple: true
-
-      - name: Attach to the release
+      - name: Open the packaged build (Windows, installed by the installer)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        timeout-minutes: 5
         env:
-          GH_TOKEN: ${{ github.token }}
+          SDL_AUDIODRIVER: dummy
         run: |
-          ls -l out
-          if ! gh release view "$TAG" >/dev/null 2>&1; then
-            PRE=""; case "$TAG" in *-*) PRE="--prerelease";; esac
-            gh release create "$TAG" --draft $PRE --verify-tag \
-              --title "py-exodus ${TAG#v}" --notes "Desktop builds for $TAG."
-          fi
-          gh release upload "$TAG" out/* --clobber
+          $env:PY_EXODUS_SAVE_DIR = "$pwd\smoke\saves"
+          New-Item -ItemType Directory -Force shots, smoke\zip | Out-Null
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Try-Build($exe, $name) {
+            $p = Start-Process $exe -PassThru
+            Start-Sleep 20
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$pwd\shots\windows-$name.png")
+            $p.Refresh()
+            if ($p.HasExited) { throw "$name ended by itself, exit code $($p.ExitCode)" }
+            Write-Host "$name is running; window title: $($p.MainWindowTitle)"
+            Stop-Process -Id $p.Id
+          }
+          $setup = (Get-ChildItem out\*-windows-setup.exe).FullName
+          $i = Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER',"/DIR=$pwd\smoke\installed" -Wait -PassThru
+          if ($i.ExitCode -ne 0) { throw "installer exit code $($i.ExitCode)" }
+          Try-Build "$pwd\smoke\installed\py-exodus.exe" "installed"
+          Expand-Archive (Get-ChildItem out\*-portable.zip).FullName smoke\zip
+          Try-Build "$pwd\smoke\zip\py-exodus\py-exodus.exe" "portable"
+
+      - name: Open the packaged build (macOS, from the disk image)
+        if: runner.os == 'macOS'
+        timeout-minutes: 5
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p shots smoke/mnt
+          export PY_EXODUS_SAVE_DIR="$PWD/smoke/saves"
+          hdiutil attach out/*.dmg -mountpoint smoke/mnt -nobrowse
+          cp -R smoke/mnt/py-exodus.app smoke/
+          hdiutil detach smoke/mnt || true
+          smoke/py-exodus.app/Contents/MacOS/py-exodus > smoke/log 2>&1 &
+          PID=$!
+          sleep 20
+          screencapture -x "shots/${{ matrix.target }}.png" || echo "no picture"
+          cat smoke/log
+          kill -0 $PID
+          kill $PID
+
+      - name: Open the packaged build (Linux, from the tarball)
+        if: runner.os == 'Linux'
+        timeout-minutes: 5
+        env:
+          SDL_AUDIODRIVER: dummy
+        run: |
+          mkdir -p shots smoke
+          export PY_EXODUS_SAVE_DIR="$PWD/smoke/saves"
+          tar -C smoke -xzf out/*.tar.gz
+          Xvfb :99 -screen 0 1600x1200x24 &
+          export DISPLAY=:99
+          sleep 2
+          smoke/py-exodus/py-exodus > smoke/log 2>&1 &
+          PID=$!
+          sleep 20
+          import -window root shots/linux.png || echo "no picture"
+          cat smoke/log
+          kill -0 $PID
+          kill $PID
+
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: pictures-${{ matrix.target }}
+          path: shots/*
+          if-no-files-found: warn
+          retention-days: 30
+
