@@ -433,7 +433,7 @@ class PartyPanel:
                              panes.side, y, f_name, f_body, f_small, line_h) + self._px(6, 3)
         self._section(surface, panes.side, y, "PARTY", f_small, lambda fl: self._supplies(
             fl, party, f_body, f_bold, one_row=True), line_h)
-        self._sky_box(surface, panes.sky, party, f_body, f_bold, line_h, sky)
+        self._sky_box(surface, panes.sky, party, f_body, f_small, f_bold, line_h, sky)
         self._map_heading(surface, panes, f_body, location_text)
         if tracker:
             self._quest(self._headed(surface, panes.tracker, "QUEST", f_small, 3, gap=5), party, f_body, f_small)
@@ -710,9 +710,10 @@ class PartyPanel:
             if sky.get("time_stopped"):
                 fl.chip(f_body, "Time Stopped", GOLDEN)
 
-    def _sky_box(self, s, rect, party, f_body, f_bold, line_h, sky):
+    def _sky_box(self, s, rect, party, f_body, f_small, f_bold, line_h, sky):
         """Moons, wind and turn, then what is running out: the torch, and
-        stopped time."""
+        stopped time. The last of the five rows says which key lists the keys
+        (user 2026-12-30), and gives way when all the rest are there."""
         pygame.draw.rect(s, SECTION, rect, width=1, border_radius=2)
         fl = _Flow(s, rect.x + 7, rect.y + 5, rect.width - 14, min(line_h + 2, (rect.height - 10) // 5), 12)
         if sky is not None:
@@ -732,6 +733,10 @@ class PartyPanel:
         if sky is not None and sky.get("time_stopped"):
             fl.newline()
             fl.chip(f_body, "Time Stopped", GOLDEN)
+        last = rect.y + 5 + 4 * fl.line_h
+        if fl.y < last:
+            fl.end_at(last)
+            fl.key_hint(f_small, f_body, "F1", "All Keys")
 
     @staticmethod
     def _map_heading(s, panes, f_body, location_text):
