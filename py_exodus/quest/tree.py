@@ -145,6 +145,8 @@ class Way:
     #: the gold it brings (entities/risk.py), and whatever they cost when a
     #: danger needs that gold: a chance of death beats a sure one.
     risks: tuple[str, ...] = ()
+    #: The facts that, all known, send the party there: from then on it comes before the need's other ways, if it is open.
+    sent_by: tuple[str, ...] = ()
     short: str | None = None  # for the panel, where the label is too long
     shorts: dict[str, str] | None = None  # the same, for a need it has other words for
     ends_in_rest: bool = False  # as long as the rest it ends in, though it doesn't pack the food for all of it
@@ -402,7 +404,7 @@ _READ = {
     "pack": lambda v, bars: tuple(_ask(a, bars, WORDS) for a in v),
     "brings": lambda v, bars: {need: _number(n, bars) for need, n in v.items()},
     **dict.fromkeys(("piece", "near", "depth", "up_to", "stakes", "prey"), _number),
-    **dict.fromkeys(("ways", "knows", "risks", "yields", "heard"), lambda v, bars: tuple(v)),
+    **dict.fromkeys(("ways", "knows", "risks", "yields", "heard", "sent_by"), lambda v, bars: tuple(v)),
 }
 
 

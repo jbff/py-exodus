@@ -148,7 +148,7 @@ A name with a colon goes in quotes: `[needs."mark:fire"]`.
 | `heard` | Facts, any one of which tells the party there is such a thing. Until then the panel's goal is to find out more. Display only. |
 | `test` | When it is met: a [condition](#conditions) |
 | `sort` | `earned`: a state to reach. `packed`: supplies, gold or health to have in hand when a trip sets out. `learned`: something to find out, with no test. |
-| `ways` | The ways to meet it. Cost chooses among them; the order only settles a tie. With no ways, nothing is done about it: it just closes the ways that ask for it while it is unmet. |
+| `ways` | The ways to meet it. Cost chooses among them, but for one a clue sends the party to (`sent_by`); the order only settles a tie. With no ways, nothing is done about it: it just closes the ways that ask for it while it is unmet. |
 | `counted` | For a need met over several outings: the column of the cost table that says how much one outing brings |
 | `piece` | How much of that column makes one unit of the test |
 | `spare` | Percent to buy beyond the amount in the test |
@@ -191,6 +191,7 @@ yields = ["food", "rations"]
 | Field | Meaning |
 |---|---|
 | `knows` | Facts of [`clues.json`](#cluesjson) the party must have. Without them it goes to find out first, which matters in Discovery. |
+| `sent_by` | Facts of `clues.json` that send the party there. Once it knows them all, this way comes before the need's other ways, whatever it costs, as long as it is open: told where Dawn is, the party goes to Dawn before it finds out anything else. |
 | `needs` | What must be true, in order: a list of [conditions](#conditions). "at least asked" is as much as the way itself is asked for, and for the same members: Lord British is visited once the experience for the level somebody has to have is there. |
 | `pack` | What to have in hand, a list of conditions too. It is checked once, as the errand sets out. |
 

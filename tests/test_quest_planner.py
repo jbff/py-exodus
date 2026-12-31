@@ -31,7 +31,7 @@ from py_exodus.world.grounds import circuits
 from py_exodus.world.shots import SURFACE_HITS
 from tests.quest_helpers import (
     AMBROSIA_GOLD, ARMS, BRITAIN_GATE, BRITISH_GATE, DEPTHS_LEVEL, DEPTHS_TORCHES, FED, KEYS, STARVING, TORCHES, YEW_GATE,
-    capturing, discovery_book, eaten, everyone, nearest_ground, outcome, play, view,
+    capturing, discovery_book, eaten, everyone, gate, nearest_ground, outcome, play, view,
 )
 
 #: PERINIAN has rods of Kings on its first level; FIRE a rod of Fire, and a
@@ -208,6 +208,10 @@ def test_with_all_else_done_it_hunts_on_till_there_is_a_ship_to_dig_with(p, full
     assert play(p, v, full, 5, after=lambda v: everyone(v, ready_to_rise=False))[1] == ["hunt"] * 5
     p.errands.clear()
     assert p.now(replace(v, ship=True), full).way == "dig_weapon"
+
+
+#: Eight west and thirty-five south of Lord British's castle, as the jester says.
+DAWN_SPOT = Spot(0, *gate("DAWN"))
 
 
 def test_a_ship_without_the_clues_is_a_reason_to_ask(p, full):
@@ -1925,6 +1929,42 @@ def test_where_a_clue_sends_the_party_comes_before_what_is_nearer(p, kind, way):
         assert p._choose(Ask("learn"), frozenset(), v.gold, None)[:2] == other[:2]
 
 
+@pytest.mark.parametrize("marks, level, first", [
+    (("kings",), 14, "dawn_wizard"),  # with the gold for two bribes and the powders still to come
+    ((), 6, "dawn_wizard"),  # and with its gates still to be met
+])
+def test_told_where_dawn_is_the_party_goes_there_before_it_asks_on(p, full, marks, level, first):
+    """The user, 2026-12-30: it went on buying lines from the oracles to find
+    out about the Exotics, when the jester had told it where Dawn was."""
+    book = discovery_book()
+    book.facts |= {"exotics", "dawn", "mark_kings"}
+    book.add("oracle", full.spots("oracle")[0])
+    book.add("dawn", DAWN_SPOT)
+    v = grown(level=level, marks=marks, gold=400, ship=True)
+    p.now(v, book)
+    assert p.errands[0].way == "dig_weapon" and p.errands[1].way != "dawn_wizard"  # heard of, no more
+    p.errands.clear()
+    book.learn("dawn_where")
+    p.now(v, book)
+    assert [e.way for e in p.errands[:2]] == ["dig_weapon", first]
+    p.errands.clear()
+    book.cross_off("dawn", DAWN_SPOT)  # there is no more to hear there
+    p.now(v, book)
+    assert "dawn_wizard" not in ways(p) and p.errands[1].need == "learn"
+
+
+def test_with_no_way_to_dawn_the_party_finds_out_elsewhere(p, full):
+    """Set aside there, as after a failure, it is a way like the others."""
+    book = discovery_book()
+    book.facts |= {"exotics", "dawn", "dawn_where", "mark_kings"}
+    book.add("dawn", DAWN_SPOT)
+    v = grown(level=14, gold=3000, powders=3, ship=True)
+    assert p.now(v, book).way == "dawn_wizard"
+    p.over("failed", v, book, 100)
+    p.now(v, book)
+    assert "dawn_wizard" not in ways(p) and p.errands[1].need == "learn"
+
+
 @pytest.mark.parametrize("way, kind, crossed", [
     ("talk_locked", "locked", False), ("dawn_wizard", "dawn", True),
 ])  # fmt: skip
@@ -2597,8 +2637,8 @@ def test_a_way_closed_on_one_path_may_be_open_on_another(c):
 
 
 def _by_hand(p, v, book, ask, path, gold, seen):
-    """(cost, gold to spend, way) of the cheapest open way: the rule as it is
-    written, walking every path. ``seen`` spares it only the very same
+    """(cost, gold to spend, way) of the cheapest open way, but one a clue sends
+    the party to before all others: the rule as it is written, walking every path. ``seen`` spares it only the very same
     question, asked with the whole of the same path and the same gold."""
     key = (ask, path, gold)
     if key not in seen:
@@ -2669,10 +2709,11 @@ def _work_out(p, v, book, ask, path, gold, seen):
         cost = own + sum(f[0] for _, f in found)
         if cost == math.inf:
             continue  # a rest that never meets it (view.rest_turns)
-        if best is None or cost < best[0]:
+        unsent = not (way.sent_by and book.knows(*way.sent_by))
+        if best is None or (unsent, cost) < best[:2]:
             gates = sum(f[1] for a, f in found if a == Ask("learn") or a in needs)
-            best = (cost, total + gates, name)
-    return best
+            best = (unsent, cost, total + gates, name)
+    return best and best[1:]
 
 
 @pytest.mark.parametrize(

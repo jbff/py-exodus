@@ -492,7 +492,9 @@ class Planner:
         self, ask: Ask, path: frozenset[str], gold: int, urgent: Emergency | None, limit: float = math.inf
     ) -> _Plan | None:
         """The cheapest open way to meet ``ask``, if it costs less than
-        ``limit``; the first in the tree of those that cost the same.
+        ``limit``; the first in the tree of those that cost the same. But a
+        way a clue sends the party to (``sent_by``), when it is open, is
+        taken before the others, whatever they cost (the user, 2026-12-30).
 
         ``path`` is the ways already being looked at above this need, which
         are closed to it, so what is remembered must say what the path was.
@@ -504,9 +506,12 @@ class Planner:
         key = (ask if ask.need in self._sized else ask.need, gold, urgent, path if urgent else path and path & self._reachable(ask.need))
         found, tried = self._memo.get(key, (None, 0))
         if found is None and limit > tried:
-            for name in self.tree.needs[ask.need].ways:
+            ways = [self.tree.ways[name] for name in self.tree.needs[ask.need].ways]
+            sent = (self._plan(w, ask, path, gold, urgent) for w in ways if w.sent_by and self._book.knows(*w.sent_by))
+            found = next(filter(None, sent), None)
+            for way in ways if found is None else ():
                 best = found.cost if found else limit
-                found = self._plan(self.tree.ways[name], ask, path, gold, urgent, best) or found
+                found = self._plan(way, ask, path, gold, urgent, best) or found
             self._memo[key] = (found, limit)
         return found if found and found.cost < limit else None
 

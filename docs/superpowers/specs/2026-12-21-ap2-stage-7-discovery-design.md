@@ -175,6 +175,12 @@ answer" (user, 2026-12-08). The rule is the planner's own, unchanged:
      once what it seeks is known, there or elsewhere; the planner knows only the spot.
      Going there ahead of all other finding out was tried: into the depths far too early,
      24,000 turns more a game.
+   - **Dawn comes before all other finding out, once the jester has told where it is (user,
+     2026-12-30).** His line says to go there. By cost alone the party bought every line of
+     the oracles first, as each was cheaper than the trip to Dawn, and all of them together
+     dearer. The tree says so of that way (`sent_by`, the facts that send the party there);
+     its gates and its pack stay as they are, and while it is closed or set aside the party
+     finds out by cost, as before.
 4. A spot with no more to tell is crossed off. A spot with no known way there is
    closed. When no way to learn is open, the need is closed and the next need of the
    quest is taken. So a party never stands still for want of a clue.

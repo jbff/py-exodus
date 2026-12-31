@@ -796,12 +796,16 @@ yields = ["learn", "gold", "experience"]
 # Dawn's guards hunt the party after the fight with a wizard there. So it packs three stops of
 # time (the user, 2026-12-22): powders, and at most one casting of the spell by who has the magic
 # (entities/upkeep.time_stops). The two bribes are the last means.
+#
+# "sent_by" names the facts that send the party there: "west-8, south-35, and await Dawn". Once it
+# knows them all it goes there before it finds out anything else (the user, 2026-12-30).
 [ways.dawn_wizard]
 label = "Seeking Dawn's wizard"
 does = "dawn_wizard"
 cost = "dawn"
 spot = "dawn"
 knows = ["dawn"]
+sent_by = ["dawn_where"]
 needs = ["mark:kings", "level at least 12 for all but two"]
 pack = [
     "alive",

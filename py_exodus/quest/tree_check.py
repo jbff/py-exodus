@@ -100,7 +100,7 @@ def _check_way(tree: Tree, way: Way) -> None:
         _known(way.id, "spot kind", [way.spot], SPOT_KINDS)
     _known(way.id, "need", (*(way.where or ()), *(way.shorts or ())), way.yields)
     _known(way.id, "spot kind", (way.where or {}).values(), SPOT_KINDS)
-    _known(way.id, "fact", way.knows, FACTS)
+    _known(way.id, "fact", way.knows + way.sent_by, FACTS)
     _known(way.id, "need", way.yields, tree.needs)
     _known(way.id, "need", [way.takes] if way.takes else [], tree.needs)
     _check_asks(tree, way.id, way.needs + way.pack)
