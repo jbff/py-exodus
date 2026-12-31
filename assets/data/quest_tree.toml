@@ -800,7 +800,7 @@ yields = ["learn", "gold", "experience"]
 # "sent_by" names the facts that send the party there: "west-8, south-35, and await Dawn". Once it
 # knows them all it goes there before it finds out anything else (the user, 2026-12-30).
 [ways.dawn_wizard]
-label = "Seeking Dawn's wizard"
+label = "Visiting Dawn"
 does = "dawn_wizard"
 cost = "dawn"
 spot = "dawn"
