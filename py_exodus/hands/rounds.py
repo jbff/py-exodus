@@ -42,12 +42,12 @@ def showing(chart: Chart, map_id: int, stops: Iterable[Square], squares: Collect
 def plan(chart: Chart, map_id: int, here: Square, street: Collection[Square], squares: Collection[Square], seen: Collection[Square], taken: Collection[Square]) -> list[Square]:  # fmt: skip
     """The round from ``here`` over the ``street`` for the ``squares``: one
     of them that has been ``seen`` is stood on, any other only has to come in
-    sight, from where nobody stands (``taken``). Those with no way to them are
-    left out. What is as good as each other falls by the chart's lots."""
+    sight, from where nobody stands (``taken``) and a step does not lead out.
+    Those with no way to them are left out. What is as good as each other falls by the chart's lots."""
     ground = _bits(street) | _bit(here)
     steps = _steps(ground, here, ground)
     stand = [at for at in sorted(squares) if at in seen and at in steps]
-    free = {at: n for at, n in steps.items() if at not in taken}
+    free = {at: n for at, n in steps.items() if at not in taken and not chart.takes_away(map_id, *at)}
     views, unseen = _views(chart.land(map_id)), _bits(set(squares).difference(seen))
     stops = chart.lots.mixed([*stand, *_lookouts(views, unseen, stand, free, chart.lots.rank)])
     if not stops:

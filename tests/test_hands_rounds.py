@@ -2,7 +2,7 @@
 import pytest
 
 from py_exodus.assets import MAP_NAME_TO_ID
-from py_exodus.constants import SOSARIA
+from py_exodus.constants import SOSARIA, Transport
 from py_exodus.hands import rounds
 from py_exodus.hands.chart import Chart
 from tests.test_hands_go import assets  # noqa: F401
@@ -55,3 +55,15 @@ def test_the_first_round_begins_where_the_way_in_leads(assets, town):  # noqa: F
     steps = chart._steps(town, {here})
     assert steps[stops[0]] == min(steps[at] for at in stops)
     assert all(rounds.showing(chart, town, stops, {at}) for at in want)
+
+
+@pytest.mark.parametrize("town", (YEW, MAP_NAME_TO_ID["DAWN"]))
+def test_no_stop_is_on_the_edge_that_leads_out(assets, town):  # noqa: F811
+    """A step there ends the visit, and Dawn's gate may be shut by then
+    (Discovery seeds 7412, 7414 and 7418, 2026-12-31)."""
+    chart = Chart.full(assets)
+    street, away = set(chart.open_squares(town, Transport.FOOT)), chart.away_squares(town).keys()
+    for here in sorted(at for at in street if at[0] == 1 and at[1] % 4 == 0):
+        want = {at for at in street - away if at[0] <= 3 and abs(at[1] - here[1]) <= 6}
+        stops = rounds.plan(chart, town, here, street, want, (), ())
+        assert stops and not away & set(stops), here
