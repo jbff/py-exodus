@@ -196,8 +196,12 @@ def test_the_panel_has_goal_problem_need_and_now(assets, way, reasons, said):
      [("Goal", "Exotic weapons"), ("Need", "Find out where"), ("Now", "Talking to the townspeople")],
      "Exotic weapons. Now: talking to the townspeople"),
     # Told where Dawn is, it knows of nobody there (the user, 2026-12-30).
-    (("exotics", "dawn", "dawn_where"), "dawn_wizard", ["learn", "exotic:weapon"], "dig_weapon",
+    (("exotics", "dawn", "dawn_where"), "visit_dawn", ["learn", "exotic:weapon"], "dig_weapon",
      [("Goal", "Exotic weapons"), ("Need", "Find out how"), ("Now", "Visiting Dawn")], "Exotic weapons. Now: visiting dawn"),
+    # Nor, once it has seen him, anything but that.
+    (("exotics", "dawn", "dawn_where", "dig"), "dawn_wizard", ["learn", "exotic:weapon"], "dig_weapon",
+     [("Goal", "Exotic weapons"), ("Need", "Find out how"), ("Now", "Seeking Dawn's wizard")],
+     "Exotic weapons. Now: seeking dawn's wizard"),
     # What everybody knows of needs no clue.
     ((), "talk", ["learn", "outfitted:weapons"], "buy_weapons",
      [("Goal", "Weapons"), ("Need", "Find out where"), ("Now", "Talking to the townspeople")],

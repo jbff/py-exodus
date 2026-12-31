@@ -146,7 +146,7 @@ class Pen:
     # --- a job's notes -----------------------------------------------------------
 
     def _notes(self, order: Order, turn: int) -> None:
-        if order.does == "talk" and (heard := talk_jobs.heard(order)):
+        if order.does in ("talk", "visit_dawn") and (heard := talk_jobs.heard(order)):
             self._book.note_heard(self._chart.leads_to(order.spot.x, order.spot.y), heard)
         if order.memory.get("no_more") and order.shop:
             if order.shop in LINE_SELLERS:

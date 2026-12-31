@@ -225,6 +225,7 @@ What a way `does`. Most jobs need a `spot` of the right kind.
 | `talk` | Talks to everyone in a town who has not been heard |
 | `pub_line`, `oracle_line` | Buys the next lines of a pub, or of an oracle |
 | `pray` | Prays in the Circle of Light |
+| `visit_dawn` | Waits for Dawn to appear, goes in, and talks to everyone who can be reached, until it sees a wizard whom others wall in |
 | `dawn_wizard` | Hears the walled-in wizard at Dawn, and gets out |
 | `ready` | Puts the best gear it carries to use |
 | `share_food` | Shares the food out evenly |
@@ -268,7 +269,7 @@ What a `spot` can be. The party knows them all in Walkthrough; in Discovery it g
 | `circle` | The middle of the Circle of Light |
 | `in_circle` | One of those who stand round it |
 | `told` | A town or a dungeon where the clues send the party (`sends` in `clues.json`), until what it is to find out about there is known. Of several towns or dungeons, it goes to that one first. |
-| `dawn` | Dawn |
+| `dawn` | Dawn, until its first visit is over |
 | `ground` | A hunting circuit |
 | `coast` | A hunting circuit along the coast, for a pirate's ship |
 | `pirate` | A pirate who is always there, on a map where no others come |
@@ -290,6 +291,7 @@ These are for finding out. Each is crossed off once it has no more to tell, and 
 |---|---|
 | `untalked` | A town the party has not talked its way through |
 | `locked` | A town where those left to hear are behind locked doors |
+| `walled_in` | Dawn, once the party has seen the wizard there whom others wall in, until he is heard |
 | `unasked` | Lord British, until the party knows of the Mark of Kings |
 | `unseen`, `unseen_sea` | A part of Sosaria not looked over yet, on foot or by ship |
 | `unexplored`, `undelved` | A dungeon whose top is not all looked over, or whose depths are not |

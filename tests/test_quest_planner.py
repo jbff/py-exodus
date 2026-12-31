@@ -1929,28 +1929,32 @@ def test_where_a_clue_sends_the_party_comes_before_what_is_nearer(p, kind, way):
         assert p._choose(Ask("learn"), frozenset(), v.gold, None)[:2] == other[:2]
 
 
-@pytest.mark.parametrize("marks, level, first", [
-    (("kings",), 14, "dawn_wizard"),  # with the gold for two bribes and the powders still to come
-    ((), 6, "dawn_wizard"),  # and with its gates still to be met
-])
-def test_told_where_dawn_is_the_party_goes_there_before_it_asks_on(p, full, marks, level, first):
+@pytest.mark.parametrize("marks, level", [(("kings",), 14), ((), 3)])
+def test_told_where_dawn_is_the_party_goes_there_before_it_asks_on(p, full, marks, level):
     """The user, 2026-12-30: it went on buying lines from the oracles to find
-    out about the Exotics, when the jester had told it where Dawn was."""
+    out about the Exotics, when the jester had told it where Dawn was. And
+    2026-12-31: it knows of nobody there, so it goes as it is, at any level.
+    Only with the wizard seen there does it get ready for him."""
     book = discovery_book()
     book.facts |= {"exotics", "dawn", "mark_kings"}
     book.add("oracle", full.spots("oracle")[0])
     book.add("dawn", DAWN_SPOT)
     v = grown(level=level, marks=marks, gold=400, ship=True)
     p.now(v, book)
-    assert p.errands[0].way == "dig_weapon" and p.errands[1].way != "dawn_wizard"  # heard of, no more
+    assert p.errands[0].way == "dig_weapon" and p.errands[1].way != "visit_dawn"  # heard of, no more
     p.errands.clear()
     book.learn("dawn_where")
     p.now(v, book)
-    assert [e.way for e in p.errands[:2]] == ["dig_weapon", first]
+    assert ways(p) == ["dig_weapon", "visit_dawn"]
     p.errands.clear()
-    book.cross_off("dawn", DAWN_SPOT)  # there is no more to hear there
+    book.cross_off("dawn", DAWN_SPOT)
+    book.add("walled_in", DAWN_SPOT)
     p.now(v, book)
-    assert "dawn_wizard" not in ways(p) and p.errands[1].need == "learn"
+    assert ways(p)[:2] == ["dig_weapon", "dawn_wizard"] and len(p.errands) > 2  # the powders, or its gates first
+    p.errands.clear()
+    book.cross_off("walled_in", DAWN_SPOT)  # there is no more to hear there
+    p.now(v, book)
+    assert not {"visit_dawn", "dawn_wizard"} & set(ways(p)) and p.errands[1].need == "learn"
 
 
 def test_with_no_way_to_dawn_the_party_finds_out_elsewhere(p, full):
@@ -1959,14 +1963,14 @@ def test_with_no_way_to_dawn_the_party_finds_out_elsewhere(p, full):
     book.facts |= {"exotics", "dawn", "dawn_where", "mark_kings"}
     book.add("dawn", DAWN_SPOT)
     v = grown(level=14, gold=3000, powders=3, ship=True)
-    assert p.now(v, book).way == "dawn_wizard"
+    assert p.now(v, book).way == "visit_dawn"
     p.over("failed", v, book, 100)
     p.now(v, book)
-    assert "dawn_wizard" not in ways(p) and p.errands[1].need == "learn"
+    assert "visit_dawn" not in ways(p) and p.errands[1].need == "learn"
 
 
 @pytest.mark.parametrize("way, kind, crossed", [
-    ("talk_locked", "locked", False), ("dawn_wizard", "dawn", True),
+    ("talk_locked", "locked", False), ("dawn_wizard", "walled_in", True),
 ])  # fmt: skip
 def test_an_errand_interrupted_in_the_open_is_packed_again_from_another_map(p, full, way, kind, crossed):
     """One rule for every map, Sosaria too: from the healer's in a town it is
@@ -2671,6 +2675,8 @@ def _work_out(p, v, book, ask, path, gold, seen):
         needs = tuple(p.tree.rested(a, v, ask, way) for a in way.needs)  # a gate for as much as it is asked
         short = [a for a in needs + pack if a.need != "gold" and not measure(v, p.tree.test_of(a))]
         if (way.spot and not spots) or not book.knows(*way.knows):
+            if ask.need == "learn":
+                continue  # what it would have to learn first would do by itself
             short.insert(0, Ask("learn"))
         price = 0
         for a in pack:

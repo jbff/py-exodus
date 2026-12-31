@@ -233,6 +233,15 @@ class Learner:
             self.look(dungeon, place="other", said=said)
         self.look(SOSARIA, Order(way.does, LEARN.need, spot, shop=way.spot, memory=memory), place="other")
 
+    def _visit_dawn(self, way: Way, spot: Spot) -> None:
+        """Whoever can be got to says his line, and the wizard is seen whom others wall in."""
+        dawn = self.full.leads_to(spot.x, spot.y)
+        for n in load_map(dawn, self.assets).npcs:
+            if n.conversation and n.conversation != self.book.ISLES_SAID:
+                self.look(dawn, said=(n.conversation,))
+        memory = {"no_more": True, "found": [["walled_in", *spot]]}
+        self.look(dawn, Order(way.does, LEARN.need, spot, shop=way.spot, memory=memory))
+
     def _dawn_wizard(self, way: Way, spot: Spot) -> None:
         """One of those who wall the wizard in says his line before he is
         beaten, whichever teaches less; then the one behind (hands/dawn_jobs.py).

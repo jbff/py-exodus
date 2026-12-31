@@ -6,7 +6,8 @@ user's six rulings at its end. Read against the code at c8ffdd5a. Built since, a
 for two bribes, not 1,000 gold (user, 2026-12-22); the search for the whirlpool is
 priced from Autoplay 2.0's own games (`whirlpool` in the cost table); and a rod found
 to give a Mark is touched at once by all who lack it, not by one member (user,
-2026-12-26). The tree is `assets/data/quest_tree.toml` now, `quest_tree.json` below.
+2026-12-26); and Dawn is seen before the party gets ready for its wizard (user,
+2026-12-31). The tree is `assets/data/quest_tree.toml` now, `quest_tree.json` below.
 
 ## 1. Summary
 
@@ -179,8 +180,16 @@ answer" (user, 2026-12-08). The rule is the planner's own, unchanged:
      2026-12-30).** His line says to go there. By cost alone the party bought every line of
      the oracles first, as each was cheaper than the trip to Dawn, and all of them together
      dearer. The tree says so of that way (`sent_by`, the facts that send the party there);
-     its gates and its pack stay as they are, and while it is closed or set aside the party
-     finds out by cost, as before.
+     while it is closed or set aside the party finds out by cost, as before.
+   - **The first visit to Dawn is to a strange town (user, 2026-12-31).** Leveling up and
+     buying powders for a wizard nobody has told the party of "feels like cheating". So
+     Dawn is two places in the Book, as a town with locked doors is. `dawn` is written
+     from the jester's line, and its visit (`visit_dawn`) has no gates and packs only
+     food for the wait. It hears whoever can be got to, attacks nobody, and is over once
+     it has seen the wizard whom two others wall in: that is `walled_in`, found by
+     seeing him. Only from then on is there a way to him (`dawn_wizard`), with the gates
+     and the pack it had; it comes before other finding out too. A party that has all of
+     it in hand by then goes on to him without leaving.
 4. A spot with no more to tell is crossed off. A spot with no known way there is
    closed. When no way to learn is open, the need is closed and the next need of the
    quest is taken. So a party never stands still for want of a clue.
@@ -410,8 +419,9 @@ route or Go.
 - Town jobs: talk (everyone but guards), pub_line and oracle_line (as far as the
   reserved gold goes), pray, asking Lord British (`jobs.py:115`). The signal `shut_in`
   (gone since 2026-12-28: it never came up) and the way out of a prisoner's cell.
-- `dawn_wizard`: stand on Dawn's square, wait for the double new moon (a named goal),
-  enter; beat one of the two wizards who block, talk to the one behind; then out,
+- `visit_dawn`: stand on Dawn's square, wait for the double new moon (a named goal),
+  enter, and talk as in any town, till the walled-in wizard is seen (user, 2026-12-31).
+- `dawn_wizard`: enter in the same way, or go on from there; beat one of the two wizards who block, talk to the one behind; then out,
   with time stopped (ALTAIR, else a powder) when a guard comes near, and a bribe
   only as the last means (user, 2026-12-22). Talking to the castle's jester means a key and lava.
 - Below ground: the taster, the one touch, the gem on a level not mapped.

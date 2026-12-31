@@ -80,7 +80,7 @@ def test_a_crossing_off_survives_a_save():
 
 def test_every_kind_is_filled_but_those_for_finding_out(full):
     assert OPEN_KINDS == (
-        "untalked", "locked", "unasked", "unseen", "unseen_sea", "unexplored", "undelved", "isle", "unstepped",
+        "untalked", "locked", "walled_in", "unasked", "unseen", "unseen_sea", "unexplored", "undelved", "isle", "unstepped",
     )
     for kind in SPOT_KINDS:  # a shrine of the walkthrough is known which, and the circle where
         assert bool(full.spots(kind)) == (kind not in (*OPEN_KINDS, "shrine", "in_circle", "told")), kind

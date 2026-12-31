@@ -92,7 +92,8 @@ Talking to those behind a town's locked doors, all the visits it takes together.
 Turns and packed: measured in its own games. The rest: 20 trials for each line from level 5 on, and
 a guess below.""",
         "dawn": """\
-The trip to Dawn: the wait for the town to appear, the wizard, and the way out.
+A trip to Dawn, the first visit or the one for its wizard: the wait for the town to appear, and all
+that is done there.
 Turns and packed: measured in its own games. The rest: 10 trials for each line from level 10 on,
 and a guess below.""",
     },

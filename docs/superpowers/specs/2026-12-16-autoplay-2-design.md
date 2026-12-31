@@ -211,7 +211,8 @@ Starting values came from the old autoplay's numbers. The user expected this to 
 | Mark of Kings | gear from the shops, level 5 (all but one member) | everyone alive, 4 torches, 100 food each, HP to the `fit` line, full magic |
 | Other dungeon Marks | Mark of Kings, level 9 for all the living | everyone alive, 30 torches (20 to explore the depths), 100 food each, full HP, full magic |
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
-| Dawn's wizard (discovery) | Mark of Kings, level 12 (all but two) | everyone alive, three ways to stop time and gold for two bribes (user, 2026-12-22), food for the trip |
+| Dawn, the first visit (discovery; user, 2026-12-31) | nothing | food for the trip |
+| Dawn's wizard (discovery), once he has been seen | Mark of Kings, level 12 (all but two) | everyone alive, three ways to stop time and gold for two bribes (user, 2026-12-22), food for the trip |
 | Ambrosia, for stats | Mark of Kings, a ship, 450 max HP for the sea fights | everyone alive, HP to the `fit` line, food for the trip, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
 | Ambrosia, for Cards still missing | the same | the same without the gold |
 | Setting out for Exodus | level 25 **(user)**, the shrine stats bought, Marks, Cards, Exotics, a ship | everyone alive, 200 food each, full HP and MP **(user)** |

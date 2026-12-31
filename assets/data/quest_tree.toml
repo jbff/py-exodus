@@ -680,6 +680,7 @@ ways = [
     "explore_sea",
     "explore_dungeon",
     "explore_depths",
+    "visit_dawn",
     "dawn_wizard",
     "explore_gate",
     "dig_isle",
@@ -793,17 +794,30 @@ pack = [
 ]
 yields = ["learn", "gold", "experience"]
 
-# Dawn's guards hunt the party after the fight with a wizard there. So it packs three stops of
-# time (the user, 2026-12-22): powders, and at most one casting of the spell by who has the magic
-# (entities/upkeep.time_stops). The two bribes are the last means.
+# The first visit is to a strange town, and asks for nothing but the food for the wait at its gate:
+# the party knows of nobody there (the user, 2026-12-31).
 #
 # "sent_by" names the facts that send the party there: "west-8, south-35, and await Dawn". Once it
 # knows them all it goes there before it finds out anything else (the user, 2026-12-30).
-[ways.dawn_wizard]
+[ways.visit_dawn]
 label = "Visiting Dawn"
-does = "dawn_wizard"
+does = "visit_dawn"
 cost = "dawn"
 spot = "dawn"
+knows = ["dawn"]
+sent_by = ["dawn_where"]
+pack = ["food at least trip for the living"]
+yields = ["learn"]
+
+# Once the party has seen him, and that others wall him in ("walled_in"). It has to fight one of
+# them, and Dawn's guards hunt it after that. So it packs three stops of time (the user,
+# 2026-12-22): powders, and at most one casting of the spell by who has the magic
+# (entities/upkeep.time_stops). The two bribes are the last means.
+[ways.dawn_wizard]
+label = "Seeking Dawn's wizard"
+does = "dawn_wizard"
+cost = "dawn"
+spot = "walled_in"
 knows = ["dawn"]
 sent_by = ["dawn_where"]
 needs = ["mark:kings", "level at least 12 for all but two"]

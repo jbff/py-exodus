@@ -56,7 +56,7 @@ def play(assets):
 
 
 def dawn(**memory):
-    return Order("dawn_wizard", "learn", SPOT, shop="dawn", memory=memory)
+    return Order("dawn_wizard", "learn", SPOT, shop="walled_in", memory=memory)
 
 
 def given(play, order, chart=None):
@@ -232,6 +232,29 @@ def test_it_enters_on_the_double_new_moon(play):
     play.party.moon_phase = 0
     _, keys = run(play, given(play, dawn()), upto=1)
     assert keys == ["e"] and play.screen.map_id == DAWN
+
+
+# --- the first visit ---------------------------------------------------------------
+
+
+def test_the_first_visit_finds_the_walled_in_wizard_and_attacks_nobody(play, fights, talks):
+    """With nothing packed. All he is seen past are heard, and he is left for
+    another visit: what the party needs for him it learns only here."""
+    into(play, DAWN)
+    order = Order("visit_dawn", "learn", SPOT, shop="dawn")
+    end, keys = run(play, given(play, order), limit=4000)
+    assert end == Done() and not fights and "a" not in keys and play.screen.map_id == DAWN
+    assert order.memory["no_more"] and order.memory["found"] == [["walled_in", *SPOT]]
+    assert FLANKS <= {to for _, to, _ in talks} and WIZARD not in {to for _, to, _ in talks}
+    assert "dig" in heard(play) and "dig_isles" not in heard(play)
+
+
+def test_whoever_blocks_and_was_heard_then_is_not_asked_again(play, fights, talks):
+    screen, book = inside(play), Book()
+    pack(play)
+    book.note_heard(DAWN, [n.number for n in screen.game_map.npcs if (n.x, n.y) in FLANKS])
+    assert talked(play, dawn(), Chart.full(play.asset_mgr), book)[0] == Done()
+    assert [to for _, to, _ in talks] == [WIZARD] and "dig_isles" in heard(play)
 
 
 # --- the wizards -----------------------------------------------------------------

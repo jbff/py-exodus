@@ -71,7 +71,8 @@ def sent(assets, name, way, kind, level, food=500, phase=0, casters=True, discov
     [
         ("BRITISH", "talk_locked", "locked", {"dawn_where"}),
         ("MONTOR_W", "talk_locked", "locked", {"search", "shrines"}),
-        ("DAWN", "dawn_wizard", "dawn", {"dig", "dig_isles"}),
+        ("DAWN", "visit_dawn", "dawn", {"dig"}),
+        ("DAWN", "dawn_wizard", "walled_in", {"dig", "dig_isles"}),
     ],
 )
 def test_a_long_visit_is_one_errand_and_its_place_is_crossed_off(assets, name, way, kind, clues):
@@ -87,9 +88,9 @@ def test_a_long_visit_is_one_errand_and_its_place_is_crossed_off(assets, name, w
 def test_dawns_pack_has_food_for_the_longest_wait_at_its_gate(assets):
     """Both moons new are a turn past: nearly a whole round till the gate
     stands again, at Sosaria's rate of food. Nobody comes under the line."""
-    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "dawn", 12, food=None, phase=1)
+    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "walled_in", 12, food=None, phase=1)
     assert [(c.way, c.result) for c in player.choices] == [("dawn_wizard", "done")]
-    assert "dig_isles" in heard(game) and spot not in player.book.spots("dawn")
+    assert "dig_isles" in heard(game) and spot not in player.book.spots("walled_in")
     assert all(m.food >= player.planner.tree.starving for m in game.party.members)
 
 
@@ -97,7 +98,7 @@ def through_dawn(assets, **kw):
     """The visit to Dawn by a party that knows the towns, played to the end
     of the errand with whatever comes between, and nothing given to it. The
     game, the player, and what was done before it was out."""
-    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "dawn", 12, discovery=False, **kw)
+    game, player, errand, spot = sent(assets, "DAWN", "dawn_wizard", "walled_in", 12, discovery=False, **kw)
     assert "dig_isles" in heard(game) and game.screen.map_id == SOSARIA
     assert player.planner.errands[0] is errand  # called away before it could say it is done
     before, maps = [(c.way, c.result) for c in player.choices], []
@@ -107,7 +108,7 @@ def through_dawn(assets, **kw):
         now = getattr(game.screen, "map_id", None)
         if now is not None and maps[-1:] != [now]:
             maps.append(now)
-    assert DAWN not in maps and spot not in player.book.spots("dawn")
+    assert DAWN not in maps and spot not in player.book.spots("walled_in")
     return game, player, before
 
 

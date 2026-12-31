@@ -13,7 +13,7 @@ from py_exodus.hands.ambrosia_jobs import visit
 from py_exodus.hands.answers import Do, Done, Failed
 from py_exodus.hands.castle_jobs import explore_castle, insert_cards, set_out
 from py_exodus.hands.chart import Chart
-from py_exodus.hands.dawn_jobs import dawn_wizard
+from py_exodus.hands.dawn_jobs import dawn_wizard, visit_dawn
 from py_exodus.hands.dungeon_jobs import drink, explore_dungeon, ignite, leave, peer, raid, touch
 from py_exodus.hands.eyes import Sight
 from py_exodus.hands.field_jobs import cast, end_shooting, engage, go_home, hunt, open_cast, open_hand, rest, rest_here, rest_safe, step_out, step_through
@@ -119,5 +119,6 @@ JOBS: dict[str, Callable[[Order, Sight, Chart], Next]] = {
     "oracle_line": oracle_line,
     "pray": pray,
     "explore_castle": explore_castle,
+    "visit_dawn": visit_dawn,
     "dawn_wizard": dawn_wizard,
 }

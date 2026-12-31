@@ -123,7 +123,7 @@ def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     # More behind the doors: as the visit there sees it, wherever the ground goes on past what has been seen.
     beyond = set() if doors else _unseen(order, sight, chart, streets(chart, sight.map_id, here, True, shut), True) - street
     if not doors and (beyond or left):
-        _found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
+        found(memory, [LOCKED, SOSARIA, order.spot.x, order.spot.y, 0])
     memory["no_more"] = True
     return Done()
 
@@ -426,10 +426,18 @@ def in_the_circle(order: Order, sight: Sight) -> Square | None:
     return tuple(order.memory["to"]) if "to" in order.memory and said(sight, Book.CIRCLE_SAID) else None
 
 
-def _found(memory: dict, note: list) -> None:
-    found = memory.setdefault("found", [])
-    if note not in found:
-        found.append(note)
+def found(memory: dict, note: list) -> None:
+    """What a job found out by doing it, for the pen (order.py)."""
+    notes = memory.setdefault("found", [])
+    if note not in notes:
+        notes.append(note)
+
+
+def pass_over(memory: dict, who: int) -> None:
+    """There is no way to them: they are not talked to on this errand."""
+    passed = memory.setdefault("passed", [])
+    if _name(who) not in passed:
+        passed.append(_name(who))
 
 
 def pub_line(order: Order, sight: Sight, chart: Chart) -> Next:

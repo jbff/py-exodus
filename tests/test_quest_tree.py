@@ -131,6 +131,7 @@ FOR_CURE, FOR_STATS = (
         ("ambrosia_cards", AMBROSIA),
         ("ambrosia_cure", FOR_CURE),
         ("ambrosia_stats", FOR_STATS),
+        ("visit_dawn", (("dawn",), (), (TRIP_FOOD,))),
         ("dawn_wizard", (("dawn",), (Ask("mark:kings"), Ask("level", 12, "all_but_two")), (ALIVE, Ask("time_stops", 3), Ask("gold", 2 * BRIBE), TRIP_FOOD))),
         ("ask_lord_british", ((), (Ask("level", MARK_LEVEL, "any"), Ask("held_back")), ())),
         ("see_lord_british", ((), (Ask("level_earned", outing=tree.ASKED),), ())),
@@ -694,6 +695,7 @@ def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
     book = discovery_book()
     book.learn("dawn")
     book.add("dawn", Spot(0, 37, 53))
+    book.add("walled_in", Spot(0, 37, 53))
     stuck = replace(t, needs={**t.needs, "experience": replace(t.needs["experience"], ways=())})
 
     def open_ways(tr):
@@ -701,7 +703,7 @@ def test_learning_of_the_mark_of_kings_never_waits_on_experience(t):
 
     assert open_ways(t) - {"explore_depths"} == open_ways(stuck)  # those are for level 9
     assert {"talk", "explore", "ask_lord_british"} <= open_ways(t)
-    assert "dawn_wizard" not in open_ways(t)
+    assert "visit_dawn" in open_ways(t) and "dawn_wizard" not in open_ways(t)
 
 
 def test_asking_lord_british_only_teaches(t):
@@ -741,7 +743,7 @@ def test_every_way_to_learn_at_a_place_stops_when_there_is_no_more_to_learn(t):
     """``explore``, ``explore_dungeon`` and the rest are done at kinds of place
     that are crossed off. The others are crossed off as shops, or are Dawn."""
     ways = {w: t.ways[w].spot for w in t.needs["learn"].ways}
-    assert {w for w, spot in ways.items() if spot not in OPEN_KINDS} == {"pub_line", "oracle_line", "pray", "dawn_wizard"}
+    assert {w for w, spot in ways.items() if spot not in OPEN_KINDS} == {"pub_line", "oracle_line", "pray", "visit_dawn"}
     assert set(ways.values()) >= set(OPEN_KINDS)
 
 
@@ -963,7 +965,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert {w.id for w in t.ways.values() if STEPS_FOOD in w.pack} == {"hunt", "explore"}
-    trips = {"raid_short", "ambrosia_cards", "ambrosia_cure", "ambrosia_stats", "talk_locked", "dawn_wizard"}
+    trips = {"raid_short", "ambrosia_cards", "ambrosia_cure", "ambrosia_stats", "talk_locked", "visit_dawn", "dawn_wizard"}
     assert {w.id for w in t.ways.values() if TRIP_FOOD in w.pack} == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))

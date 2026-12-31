@@ -61,12 +61,13 @@ SPOT_KINDS = (
     "rod:kings", "rod:fire", "rod:force", "rod:snake",
     "shrine:love", "shrine:sol", "shrine:moons", "shrine:death", "shrine",
     *DIG_SITES, "serpent", "whirlpool", "pirate", *MOONGATES, "in_circle", TOLD,
-    "untalked", "locked", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", UNSTEPPED,
+    "untalked", "locked", "walled_in", "unasked", UNSEEN, UNSEEN_SEA, "unexplored", "undelved", "isle", UNSTEPPED,
 )  # fmt: skip
 #: Those where there is still something to find out, each crossed off when
 #: there is not; the walkthrough has none. ``untalked`` is a town the party
 #: knows and has not talked its way through, ``locked`` one where those left
-#: are behind locked doors, ``unasked`` Lord British until the Mark of Kings
+#: are behind locked doors, ``walled_in`` Dawn once a wizard was seen there
+#: whom others wall in, till he is heard, ``unasked`` Lord British until the Mark of Kings
 #: is known, whoever tells of it. ``unseen`` is a part of Sosaria not looked
 #: over yet, ``unseen_sea`` the same for what only a ship gets to.
 #: ``unexplored`` is a dungeon whose top levels (the tree's line

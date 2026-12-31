@@ -313,9 +313,10 @@ def test_dawn_without_gold(p, full, well):
     book = Book()
     book.learn("mark_kings")
     book.learn("dawn")
-    for kind in ("town", "lord_british", "dawn", "grocer", "healer", "guild", "pub", "oracle", "dungeon"):
+    for kind in ("town", "lord_british", "grocer", "healer", "guild", "pub", "oracle", "dungeon"):
         book.add(kind, full.spots(kind)[0])
     book.add("untalked", full.spots("town")[1])
+    book.add("walled_in", full.spots("dawn")[0])
     book.add("unseen", discovery_book().spots("unseen")[0])
     v = novice(12, torches=0, at=Spot(0, 37, 52))
 

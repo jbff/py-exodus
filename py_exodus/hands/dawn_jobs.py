@@ -1,6 +1,7 @@
 """Dawn (the stage 7 design, section 9): its gate, open only while both moons
-are new; the wizard who tells where the Exotics lie, walled in by two others;
-and the way out past the guards, who hunt the party after the fight.
+are new; the visit in which its people are heard; the wizard who tells where
+the Exotics lie, walled in by two others; and the way out past the guards,
+who hunt the party after the fight.
 
 The one fight it starts is with a wizard who blocks the way to the one behind
 him (the user, 2026-12-22). The guards are held off as in any town that has
@@ -19,10 +20,30 @@ from py_exodus.hands.go import KEYS
 from py_exodus.hands.order import Next, Order, Walk, attempt, onto
 from py_exodus.hands.pursuit import hold_off, out_of_town
 from py_exodus.hands.shops import join_gold
-from py_exodus.hands.talk_jobs import nearest, said, streets, to_see
+from py_exodus.hands.talk_jobs import found, nearest, pass_over, said, streets, talk, to_see
 from py_exodus.quest.book import Book
 
 WIZARD = "wizard"  # a wizard's tile
+#: The kind of spot that is Dawn once someone has been seen there whom others wall in.
+WALLED_IN = "walled_in"
+
+
+def visit_dawn(order: Order, sight: Sight, chart: Chart) -> Next:
+    """The people of Dawn are heard as in any town (talk_jobs.talk), till a
+    wizard is seen whom others wall in, and those in sight are heard. Nobody
+    is attacked. There is no way to him, so he is passed over, and Dawn is
+    ``found`` "walled_in": what is left to find out there is his to tell."""
+    if sight.map_id != chart.leads_to(order.spot.x, order.spot.y):
+        return _go_in(order, sight, chart)
+    memory = order.memory
+    if at := _walled_in(sight, chart):
+        pass_over(memory, next(f.who for f in sight.figures if (f.x, f.y) == at))
+        found(memory, [WALLED_IN, *order.spot])
+    part = talk(order, sight, chart)
+    if memory.get("found") and isinstance(part, Walk) and not part.skips:  # to nobody: only to see more
+        memory["no_more"] = True
+        return Done()
+    return part
 
 
 def dawn_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
@@ -78,7 +99,8 @@ def _to_the_wizard(order: Order, sight: Sight, chart: Chart) -> Next:
         return joining
     blocking = sorted(at for at in sides if taken[at] == WIZARD)
     if beside := next(filter(None, (_direction(sight, at) for at in blocking)), None):
-        if not memory.get("tries", {}).get("blocking"):
+        heard = next(f.who for f in sight.figures if KEYS.get((f.x - sight.x, f.y - sight.y)) == beside) in order.no_talk
+        if not heard and not memory.get("tries", {}).get("blocking"):
             return _talk(sight, beside, "blocking")
         return attempt(order, Do("a", (("attack:direction", beside),), "attack"))
     goals = chart.beside(sight.map_id, blocking, Transport(sight.craft)) - taken.keys()
