@@ -62,6 +62,11 @@ class NextGoal:
         what they have worked out of the maps."""
         return self._thread is not None and self._thread.is_alive()
 
+    def forget(self) -> None:
+        """Autoplay plays on from here: what was the next goal before it is not
+        the one after it. It asks anew when autoplay is off, turn or no turn."""
+        self.words, self._asked = "", None
+
     def look(self, dt: float, sm: Any, discovery: bool) -> str:
         """One frame of a game played by hand: the words to show."""
         from py_exodus.autoplay.controller import _safe_stop

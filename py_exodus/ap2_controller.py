@@ -125,6 +125,7 @@ class Ap2Controller:
         if self._next.busy:  # a second at most
             sm.autoplay_subgoal = None
             return False
+        self._next.forget()
         screen = sm.current_screen
         if getattr(screen, "victory_exit_pending", False):
             self._timer = 0.0

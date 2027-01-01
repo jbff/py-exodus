@@ -370,6 +370,17 @@ def test_the_next_goal_names_nothing_discovery_has_not_heard_of(app):
     assert a.state_machine.autoplay_goal == ""
 
 
+def test_when_autoplay_stops_the_goal_from_before_it_is_gone(app):
+    a = app()
+    _with_everything(_on_sosaria(a))
+    said = _next_goal(a)
+    assert said
+    _key(a, pygame.K_F8, frames=30)
+    _key(a, pygame.K_F8)
+    assert not a.autoplay.enabled and a.state_machine.autoplay_goal == ""
+    assert _next_goal(a) == said  # asked anew
+
+
 def test_an_emergency_is_no_next_goal(app):
     a = app()
     party = _on_sosaria(a)
