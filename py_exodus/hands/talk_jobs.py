@@ -43,7 +43,7 @@ _TALK = "talk "
 
 def talk(order: Order, sight: Sight, chart: Chart) -> Next:
     """Everyone in the town whose way in is ``order.spot`` is talked to
-    once, but the guards, the keepers and Lord British: the nearest in
+    once, Lord British too, but not the guards nor the keepers: the nearest in
     sight first; with none, the party goes on with its round of the town
     (``_go_on``); with all of it seen, the town has ``no_more``. Someone
     lost on the way fails it, "not there": another visit is due. So does a
@@ -224,7 +224,7 @@ def _over(order: Order, who: int) -> bool:
 
 
 def _townsfolk(f: Figure) -> bool:
-    return f.who >= 0 and not (f.name == GUARD or f.shop or f.lord_british or f.hostile)
+    return f.who >= 0 and not (f.name == GUARD or f.shop or f.hostile)
 
 
 def _folk(memory: dict, sight: Sight) -> dict[int, Figure]:

@@ -80,7 +80,7 @@ from the clue survey (`docs/analysis/2026-12-08-discovery-mode-clue-survey.md`).
 |---|---|---|
 | Towns, dungeons, the other castle | Their tiles in sight on Sosaria (`towne`, `dungeon`, `castle`) | Chart; spots `town`, `dungeon`, `castle`, and with them `untalked`, `unexplored`, `undelved` |
 | Shops and healers | Entering the town: all that can be walked to; the rest once a door is opened (user, 2026-12-16) | Chart; spots `grocer` ... `oracle` |
-| Lord British | Seen in his castle | spot `lord_british`, `unasked` |
+| Lord British, who raises levels | Talking to him, as to anybody in his castle: "EXPERIENCE MORE!" (user, 2027-01-01) | spot `lord_british`, `unasked` |
 | Past level 5: the Mark of Kings | Lord British's own line (`screens/town.py:65`) | fact `mark_kings` |
 | Marks come from rods in dungeons | Devil Guard (by moongate only); the oracle | facts `marks_dungeons`, `mark_names` |
 | Where a rod is | Lit, in sight; most are behind secret doors, which a gem shows | Levels |

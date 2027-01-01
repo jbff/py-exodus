@@ -187,7 +187,8 @@ class Learner:
             if n.tile_name in (GUARD, *MONSTERS) or n.vendor or street.isdisjoint((n.x + dx, n.y + dy) for dx, dy in BESIDE):
                 continue
             if n.tile_name == "lord_british":
-                self.look(town, figures=(Figure(n.tile_name, n.x, n.y, lord_british=True),))
+                order.memory["tries"] = {f"talk {n.number}": 1}
+                self.look(town, order, figures=(Figure(n.tile_name, n.x, n.y, lord_british=True, who=n.number),), said=(_LB_REFUSALS["experience"],))
                 continue
             order.memory["to"] = [n.x, n.y]
             self.look(town, order, said=(n.conversation or "",))

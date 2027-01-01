@@ -265,7 +265,7 @@ What a `spot` can be. The party knows them all in Walkthrough; in Discovery it g
 |---|---|
 | `grocer`, `healer`, `guild`, `weapons`, `armour`, `pub`, `oracle` | That shop. `weapons` and `armour` are the smiths. |
 | `town` | A town's gate |
-| `lord_british` | Beside Lord British |
+| `lord_british` | Beside Lord British, once he has been spoken to |
 | `circle` | The middle of the Circle of Light |
 | `in_circle` | One of those who stand round it |
 | `told` | A town or a dungeon where the clues send the party (`sends` in `clues.json`), until what it is to find out about there is known. Of several towns or dungeons, it goes to that one first. |

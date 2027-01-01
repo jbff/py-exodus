@@ -12,7 +12,7 @@ What it writes (the stage 7 design, section 4):
   heard and a dig site is still to find, each square of a land seen whole
   that holds no place (``isle``);
 - in a town of the Book, its shops that can be walked to, and Lord British
-  in sight (and ``unasked``);
+  once he has been talked to (and ``unasked``);
 - in such a town, by their number there: who has been talked to, and who
   has come at the party to fight; and when all who stand round the Circle
   of Light have said so (``in_circle``), its middle (``circle``);
@@ -263,7 +263,7 @@ class Pen:
                 kind = shops.KINDS.get(vendor)
                 if kind and not (kind in LINE_SELLERS and self._book.crossed(kind)):
                     self._book.add(kind, Spot(map_id, *stand), sight.turn)
-        for lb in (f for f in sight.figures if f.lord_british):
+        for lb in (f for f in sight.figures if f.lord_british and f.who in self._book.heard_in(map_id)):  # greeted: "EXPERIENCE MORE!"
             beside = (Spot(map_id, lb.x + dx, lb.y + dy) for dx, dy in _BESIDE_LB)
             spot = next((s for s in beside if self._chart.open_to(map_id, s.x, s.y, Transport.FOOT)), None)
             if spot and self._book.add("lord_british", spot, sight.turn) and not self._book.knows("mark_kings"):

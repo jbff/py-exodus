@@ -198,12 +198,16 @@ def test_dawns_shops_are_not_written(assets, play, full_book):
     assert not [s for kind in fill.SHOPS for s in book.spots(kind)]
 
 
-def test_lord_british_seen_is_on_the_full_books_square(assets, play, full, full_book):
+def test_lord_british_greeted_is_on_the_full_books_square(assets, play, full, full_book):
+    """In sight he is a stranger on a throne (the user, 2027-01-01)."""
     book = fill.new()
     book.add("town", CASTLE)
     lb = next(n for n in load_map(BRITISH, assets).npcs if n.tile_name == "lord_british")
-    sight = at(look(play.sm), BRITISH, figures=(Figure("lord_british", lb.x, lb.y, lord_british=True),))
-    pen(book, full).write(sight)
+    sight = at(look(play.sm), BRITISH, figures=(Figure("lord_british", lb.x, lb.y, lord_british=True, who=lb.number),))
+    writer = pen(book, full)
+    writer.write(sight)
+    assert not book.spots("lord_british") and not book.spots("unasked")
+    writer.write(sight, Order("talk", "learn", CASTLE, shop="untalked", memory={"tries": {f"talk {lb.number}": 1}}))
     assert book.spots("lord_british") == full_book.spots("lord_british") == book.spots("unasked")
 
 

@@ -90,10 +90,10 @@ def streets(assets, map_id):
 
 
 def townsfolk(npcs, street):
-    """Those who stand beside a street, but guards, keepers and Lord British."""
+    """Those who stand beside a street, but guards and keepers."""
     return {
         n.number for n in npcs
-        if n.tile_name not in ("guard", "lord_british") and n.vendor is None
+        if n.tile_name != "guard" and n.vendor is None
         and any((n.start_x + dx, n.start_y + dy) in street for dx, dy in BESIDE)
     }  # fmt: skip
 
@@ -152,8 +152,9 @@ def test_a_room_that_goes_on_past_the_square_seen_through_its_door_is_more(asset
     for x, y in ((27, 18), (46, 32)):
         assert full.locked(CASTLE, x + (1 if x < 32 else -1), y)
         chart._put(CASTLE, x, y, full.tile(CASTLE, x, y))
-    end, _, _ = talked(play, order, chart)
+    end, talks, _ = talked(play, order, chart)
     assert end == Done() and ["locked", SOSARIA, order.spot.x, order.spot.y, 0] in order.memory["found"]
+    assert [n.tile_name for n in talks if n].count("lord_british") == 1  # greeted, as anybody there (the user, 2027-01-01)
 
 
 def test_one_who_walked_off_is_heard_on_the_next_visit(assets):
