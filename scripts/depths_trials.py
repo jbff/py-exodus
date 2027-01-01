@@ -137,7 +137,7 @@ def play(rod: Rod, seed: int, assets: AssetManager, shown: watch_hands.Shown, di
         if spot.map_id != dungeon:
             book.cross_off(f"rod:{rod.mark}", spot)
     player = Player(assets, book)
-    player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t)
+    player.planner, player.trips = Planner(t, costs.load()), Trips(player.chart, t, book)
     x, y = player.chart.ways_in(dungeon)[0]
     if blank:
         player.chart.levels = Levels(assets)

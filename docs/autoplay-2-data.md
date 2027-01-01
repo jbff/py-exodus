@@ -83,13 +83,15 @@ The quest is the list of needs of one way, `enter_castle`. **The order of that l
 | 5 | `exotic:weapon`, `exotic:armour` | The Exotics. Passed over until the party has a ship. |
 | 6 | `level` | Level 5 for all but one |
 | 7 | `mark:kings` | The Mark of Kings |
-| 8 | `cure_learnt` | The first trip to Ambrosia, for the magic to cure poison |
-| 9 | `mark:fire`, `mark:force`, `mark:snake` | The other Marks |
-| 10 | `stats` | Better stats, at Ambrosia's shrines |
-| 11 | `top_level` | Level 25 |
-| 12 | `card:love`, `card:sol`, `card:moons`, `card:death` | The Cards |
-| 13 | `at_castle` | The voyage to the Castle of Death |
-| 14 | `castle_plan` | The plan of the castle |
+| 8 | `cure_shrine` | What the shrine does by which the cure comes, found out on a first trip to Ambrosia with whatever gold there is. Walkthrough knows it from the start. |
+| 9 | `cure_learnt` | The first trip there with gold saved up, for the magic to cure poison |
+| 10 | `mark:fire`, `mark:force`, `mark:snake` | The other Marks |
+| 11 | `shrines` | What the other shrines do, found out the same way |
+| 12 | `stats` | Better stats, at Ambrosia's shrines |
+| 13 | `top_level` | Level 25 |
+| 14 | `card:love`, `card:sol`, `card:moons`, `card:death` | The Cards |
+| 15 | `at_castle` | The voyage to the Castle of Death |
+| 16 | `castle_plan` | The plan of the castle |
 
 All the other needs in the file are there because some way or emergency asks for them.
 
@@ -250,7 +252,7 @@ What a way `does`. Most jobs need a `spot` of the right kind.
 | `go_home` | Goes back to the land of the hunting grounds |
 | `dig` | Digs up an Exotic at its site |
 | `dig_isle` | Digs once on a square of an isle that may hide an Exotic |
-| `ambrosia` | Goes to Ambrosia, for its shrines' stats or a Card |
+| `ambrosia` | Goes to Ambrosia, to try its shrines, or for their stats or a Card |
 | `set_out` | Goes to the Castle of Death, and in |
 | `explore_castle` | Looks round the castle until its plan is known |
 | `enter_castle` | Puts the Cards in the panels, and wins |
@@ -407,7 +409,7 @@ What the party has found out in a game is not in any of these. It is saved with 
 Some were measured in recorded games, some were carried over from Autoplay 1.0, some were chosen by the author, and some are plain guesses. [`docs/analysis/ap2-tunables.md`](analysis/ap2-tunables.md) says which is which, setting by setting, and what would measure it. A few to know about:
 
 - **Measured:** the `turns` with a `counted` of 10 or more, and `fight_hp`.
-- **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for the first trip to Ambrosia.
+- **Carried over:** `near_death`, `fit`, `depths_level`, `depths_torches`, and the 4,500 gold for the trip to Ambrosia for the cure.
 - **Guesses:** `starving`, `fed`, `top_levels`, `share_gain`, `taster_pct`, `sea` and `level`. These are good ones to try changing.
 
 The reasons for the design are in the [design document](superpowers/specs/2026-12-16-autoplay-2-design.md).

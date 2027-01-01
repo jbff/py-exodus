@@ -272,6 +272,14 @@ bands = ["1-4", "5-9", "10-17", "18-25"]
 "10-17" = { turns = 184, counted = 686,  packed = [0, 397], gold = -6507, food = -52, hp = -194, poisoned = 9, died = 0 }
 "18-25" = { turns = 172, counted = 3798, packed = [0, 516], gold = -6540, food = -63, hp = -272, poisoned = 0, died = 0 }
 
+# The first visit there by a party that has to find the shrines, and tries each of the four.
+# Turns and packed: a guess, from the first few games it was made in.
+[errands.shrines]
+"1-4"   = { turns = 1500, counted = 0, packed = [0, 3000] }  # turns: a guess
+"5-9"   = { turns = 1500, counted = 0, packed = [0, 3000] }  # turns: a guess
+"10-17" = { turns = 1500, counted = 0, packed = [0, 3000] }  # turns: a guess
+"18-25" = { turns = 1500, counted = 0, packed = [0, 3000] }  # turns: a guess
+
 # Sailing up to the Castle of Death, once by it.
 # Measured in its own games.
 [errands.set_out]

@@ -204,10 +204,12 @@ needs = [
     "exotic:armour",
     "level at least mark_level for all but one",
     "mark:kings",
+    "cure_shrine",
     "cure_learnt",
     "mark:fire",
     "mark:force",
     "mark:snake",
+    "shrines",
     "stats",
     "top_level",
     "card:love",
@@ -238,10 +240,12 @@ needs = [
     "exotic:weapon",
     "exotic:armour",
     "mark:kings",
+    "cure_shrine",
     "cure_learnt",
     "mark:fire",
     "mark:force",
     "mark:snake",
+    "shrines",
     "stats",
     "top_level",
     "card:love",
@@ -571,10 +575,43 @@ counted = "ship"
 piece = 1000
 ways = ["hunt"]
 
-# The first trip to Ambrosia is for the cure, right after the Mark of Kings, as early as the tree
-# lets it (the user, 2026-12-21). It buys the healer's stat first (entities/stat_targets,
-# BUYING_ORDER). It is met too when nobody in the party will ever cast the cure, whatever is
-# bought.
+# What the clues tell of is lost Ambrosia, past the whirlpool, and its shrines, to be searched. None
+# says that a shrine takes gold, or what for. So a party that doesn't know them goes there first with
+# whatever gold it has and tries each of the four; and it saves up for none that it hasn't tried (the
+# user, 2027-01-01). Poison on the way to the last of them sends a party without the cure home, so it
+# is enough for the cure to know the shrine, or the two, that it comes by. A walkthrough knows all
+# four from the start.
+[needs.cure_shrine]
+label = "what the shrine for the cure does"
+short = "Ambrosia"
+sort = "earned"
+test = "done:cure_shrine"
+ways = ["try_shrines"]
+heard = ["ambrosia"]
+
+[needs.shrines]
+label = "what Ambrosia's shrines do"
+short = "Ambrosia"
+sort = "earned"
+test = "done:shrines"
+ways = ["try_shrines"]
+heard = ["ambrosia"]
+
+# The keys are packed for the trip, though no clue says there are doors: a party without one can't get
+# home. It is the 8 of every trip there, 7 for the doors and one for the way home.
+[ways.try_shrines]
+label = "Seeking out Ambrosia's shrines"
+does = "ambrosia"
+cost = "shrines"
+spot = "whirlpool"
+knows = ["ambrosia", "whirlpool", "shrines", "search"]
+needs = ["mark:kings", "max_hp", "ship"]
+pack = ["alive", "keys", "hp at least fit for the living", "food at least trip for the living"]
+yields = ["cure_shrine", "shrines", "card:love", "card:sol", "card:moons", "card:death"]
+
+# The first trip with gold is for the cure, right after the Mark of Kings, as early as the tree lets
+# it (the user, 2026-12-21). It buys the healer's stat first (entities/stat_targets, BUYING_ORDER).
+# It is met too when nobody in the party will ever cast the cure, whatever is bought.
 [needs.cure_learnt]
 label = "the magic to cure poison"
 short = "ALCORT"
@@ -588,7 +625,7 @@ sort = "earned"
 test = "stats for everyone"
 ways = ["ambrosia_stats"]
 
-# The first trip goes with what the cure costs, and every later one with twice as much: a trip
+# That trip goes with what the cure costs, and every later one with twice as much: a trip
 # takes the same turns whatever the party gives there (the user, 2026-12-27).
 [ways.ambrosia_cure]
 label = "Giving gold at Ambrosia's shrines, for the cure"
@@ -596,7 +633,7 @@ does = "ambrosia"
 cost = "ambrosia"
 spot = "whirlpool"
 knows = ["ambrosia", "whirlpool", "shrines", "search"]
-needs = ["mark:kings", "max_hp", "ship"]
+needs = ["cure_shrine", "mark:kings", "max_hp", "ship"]
 pack = [
     "alive",
     "gold at least 4500",
@@ -612,7 +649,7 @@ does = "ambrosia"
 cost = "ambrosia"
 spot = "whirlpool"
 knows = ["ambrosia", "whirlpool", "shrines", "search"]
-needs = ["mark:kings", "max_hp", "ship"]
+needs = ["shrines", "mark:kings", "max_hp", "ship"]
 pack = [
     "alive",
     "gold at least 9000",

@@ -132,7 +132,7 @@ An errand ends when its need is met, when its one outing is over, when it fails,
 
 **When no way is known,** finding one out is the errand. That is all curiosity is.
 
-**Ambrosia (user, 2026-12-16).** The Cards are not what the first trips are for. At every shrine the party visits for stats it also searches for that shrine's Card; only near the end is there a trip for Cards alone, to the shrines never visited. In discovery the party finds the shrines by exploring: a shrine seen is written down as a shrine, and which one it is only once visited. It never knows them on arrival. (Peering at a gem is the fallback if exploring is too slow or deadly: it would show where the four are, not which is which.) The way out is across water: a frigate taken there, and a key for the water door. So the party always keeps one key back. Counted on the game's map, the way out included: Strength 1 key, Dexterity 1, Wisdom 3, Intelligence 4, all four 5. The trip packs 8, since doors opened in error cost keys too and keys left over serve the next trip.
+**Ambrosia (user, 2026-12-16).** The Cards are not what the first trips are for. At every shrine the party visits for stats it also searches for that shrine's Card; only near the end is there a trip for Cards alone, to the shrines never visited. In discovery the party finds the shrines by exploring: a shrine seen is written down as a shrine, and which one it is only once visited. It never knows them on arrival, nor that they take gold: a first trip goes to try all four with what gold there is, and the party saves up for none it has not tried (user, 2027-01-01). (Peering at a gem is the fallback if exploring is too slow or deadly: it would show where the four are, not which is which.) The way out is across water: a frigate taken there, and a key for the water door. So the party always keeps one key back. Counted on the game's map, the way out included: Strength 1 key, Dexterity 1, Wisdom 3, Intelligence 4, all four 5. The trip packs 8, since doors opened in error cost keys too and keys left over serve the next trip.
 
 **When a game is saved,** its errands are saved with it. Loaded inside Ambrosia with half the gold spent, a party that chose afresh would find itself short and leave. Loaded into another version, an errand the tree no longer has is dropped, with all that was sent out for it.
 
@@ -213,7 +213,8 @@ Starting values came from the old autoplay's numbers. The user expected this to 
 | Digging up the Exotics | a ship, as soon as there is one; in discovery the clues too (user, 2026-12-21) | everyone alive, food |
 | Dawn, the first visit (discovery; user, 2026-12-31) | nothing | food for the trip |
 | Dawn's wizard (discovery), once he has been seen | Mark of Kings, level 12 (all but two) | everyone alive, three ways to stop time and gold for two bribes (user, 2026-12-22), food for the trip |
-| Ambrosia, for stats | Mark of Kings, a ship, 450 max HP for the sea fights | everyone alive, HP to the `fit` line, food for the trip, 9,000 gold (the first trip, for the cure, 4,500), 8 keys |
+| Ambrosia, for stats | Mark of Kings, a ship, 450 max HP for the sea fights | everyone alive, HP to the `fit` line, food for the trip, 9,000 gold (the trip for the cure, 4,500), 8 keys |
+| Ambrosia's shrines, not known yet (Discovery) | the same | the same without the gold |
 | Ambrosia, for Cards still missing | the same | the same without the gold |
 | Setting out for Exodus | level 25 **(user)**, the shrine stats bought, Marks, Cards, Exotics, a ship | everyone alive, 200 food each, full HP and MP **(user)** |
 | Entering the castle | all of the quest, and the castle's plan known | nothing: HP and MP are asked for at setting out, as a rest inside loses HP (stage 6) |

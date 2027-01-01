@@ -49,7 +49,7 @@ The values are not kept up to date here: the script reads them where they live
 | level for Dawn | 12 | old | the same; few games try it at another level, so *play* | new |
 | `mark_level` for the short raid, Kings, locked doors | 5 | the game's own level, used as a gate: guess | the same | new |
 | `max_hp` for Ambrosia | 450 | old (its sea-fight rule worked out) | HP and deaths on the trips; then *play* | new |
-| gold for a trip for stats | 9,000; the first, for the cure, 4,500 | the user, 2026-12-27: fewer and richer trips; the 4,500 old | gold spent and points bought a visit; keys a trip; then *play*, for fewer and richer trips | part |
+| gold for a trip for stats | 9,000; for the cure, 4,500 | the user, 2026-12-27: fewer and richer trips; the 4,500 old | gold spent and points bought a visit; keys a trip; then *play*, for fewer and richer trips | part |
 | `keys` for Ambrosia, and behind locked doors | 8 | counted on the map (7 and one home) | keys used a trip | new |
 | food for the rods, digging, the sea and a full raid | 100 | old | food eaten, and left at the end | new |
 | food to explore a dungeon | 100, and what the gremlins known on the way take | old; the gremlins' part is the game's rule | the same | new |
@@ -82,6 +82,7 @@ games were taken from those on 2026-12-27; `scripts/costs_games.py` lists them.
 | fountain | turns: measured in 600 of its own games, 2026-12-26; what it brings: 134 errands, one band | new |
 | town, talk, sell | turns: measured in 600 of its own games, 2026-12-26, but sell to level 4 in the tournament's; what they do to the party: old, sell a guess | new |
 | ambrosia, explore, explore_dungeon | turns: measured in 600 of its own games, 2026-12-26, but explore from level 10 in the tournament's; what they do to the party: old | new |
+| shrines | the first trip there, in Discovery: a guess, 2027-01-01 | new |
 | explore_depths | turns: 1,128, measured: the median of 1,587 dungeons in the discovery games won of 300, all the visits to one together, 2026-12-26; what it does to the party: a guess, the old autoplay's trips to the rods | new |
 | talk_locked, dawn | turns: measured in 600 of its own games, 2026-12-26; talk_locked was off in the tournament's too, and keeps its price, as an errand's time limit is four times that and a whole round of the cells needs it; what they do to the party: 20 and 10 trials a band | new |
 | `packed`, what the food of a long visit is packed for | measured in the same games: the turns on Sosaria and off it of a visit at the 90th percentile of what it ate | new |

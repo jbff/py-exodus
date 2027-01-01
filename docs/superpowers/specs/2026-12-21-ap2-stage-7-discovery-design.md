@@ -354,8 +354,14 @@ cost table's 900 steps for the search stand (`quest/costs.py:118-119`).
 **Ambrosia.** Nothing is known on arrival (user, 2026-12-16). The visit goes to a
 shrine it knows and wants; else to the nearest shrine seen and not yet entered; else
 it looks round. At a shrine not yet known, one member searches and one enters with an
-offering of nothing: the Card found and the welcome say which shrine it is
-(`special_commands.py:204-222`, `world/shrine.py:26-27`). Gold is given only then, and
+offering of one point's gold, or of nothing if nobody has it: the Card found, the
+welcome and what the gold does say which shrine it is
+(`special_commands.py:204-222`, `world/shrine.py:26-27`). No clue speaks of gold there.
+So the first trip, `try_shrines`, goes with what gold there is and tries all four, and
+no gold is saved up for a shrine not tried yet (user, 2027-01-01): before the trip for
+the cure those it comes by must be known, before the trips for stats all four. (All four
+before the cure was tried first: in one game of 20 poison on the way to the last sent
+the party home 36 times.) It is given
 only where the points are wanted: the trip for the cure buys the cure first, as
 `Member.cure` says today (`entities/stat_targets.cure_points`). The way home is
 Ambrosia's whirlpool once its tile has been seen; until then leaving means looking
@@ -517,7 +523,7 @@ asked of the first game. It must show:
 - starving on a far pocket with a gate standing open beside it;
 - a gem peered on a level whose plan is known, or a visit below without the gems it
   packed for;
-- gold given at a shrine before it is known which shrine it is;
+- more than one point's gold given at a shrine before it is known which shrine it is;
 - a Card put into a panel out of the Time Lord's order;
 - walking back and forth between two frontier squares;
 - leaving Ambrosia or the Castle for something the trip was packed for.

@@ -67,6 +67,7 @@ from itertools import pairwise
 from typing import NamedTuple
 
 from py_exodus.entities import risk
+from py_exodus.entities.character import CARD_SLOTS
 from py_exodus.entities.upkeep import rations_eaten
 from py_exodus.hands import below, castle_jobs, gates, look_round, route, sea
 from py_exodus.hands.chart import SOSARIA, Chart, Square
@@ -84,6 +85,7 @@ from py_exodus.quest.view import AMBROSIA, Spot
 from py_exodus.world import moons
 from py_exodus.world.dungeon import ENTRY_FACING, ENTRY_SQUARE, GREMLINS_TAKE, fight_odds
 from py_exodus.world.map import DungeonTile
+from py_exodus.world.shrine import SHRINE_STATS, shrine_stat
 
 NO_WAY = math.inf
 RAID = "raid"  # the visit that is for the chests (hands/dungeon_jobs.VISITS)
@@ -278,11 +280,16 @@ class Trips:
         """What the party has done that only the map in the head tells, for
         the view's ``done``: ``castle_plan``, the machine and a way to each
         of its panels that is left (hands/castle_jobs.plan_known), worked
-        out once for the chart as it is."""
+        out once for the chart as it is; ``shrines``, when the Book has
+        which of Ambrosia's is which, and so what each does; and
+        ``cure_shrine``, when it has those the cure is to come by."""
         asked = self._chart.changes, sight.marks, sight.keys
         if self._plan[0] != asked:
             self._plan = asked, castle_jobs.plan_known(self._chart, sight.marks, asked[2])
-        return frozenset(("castle_plan",)) if self._plan[1] else frozenset()
+        sold = {shrine_stat(spot.x) for card in CARD_SLOTS for spot in self._book.spots(f"shrine:{card}")}
+        cure = {stat for m in sight.living.values() for stat in m.cure}
+        so = {"castle_plan": self._plan[1], "shrines": sold == set(SHRINE_STATS), "cure_shrine": cure <= sold}
+        return frozenset(name for name, done in so.items() if done)
 
     def fed_for_gate(self, sight: Sight) -> bool:
         """Food for a step through a moongate and the way home after it

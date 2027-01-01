@@ -17,7 +17,10 @@ from py_exodus.hands.hands import Hands
 from py_exodus.hands.jobs import JOBS
 from py_exodus.hands.order import Order, Walk
 from py_exodus.hands.sea_jobs import to_the_whirlpool
+from py_exodus.player.trips import Trips
 from py_exodus.quest.book import Book
+from py_exodus.quest.tree import load
+from py_exodus.quest.view import Spot
 from py_exodus.screens.overworld import AMBROSIA_LANDING
 from py_exodus.special_commands import CARD_SQUARES
 from py_exodus.world.shrine import POINT, shrine_stat
@@ -302,14 +305,27 @@ def test_a_shrine_not_known_is_searched_and_entered_with_nothing(play, full):
     assert found(order) == [["shrine:love", AMBROSIA, *SHRINES["love"], 0]]
 
 
-def test_no_gold_before_it_is_known_which_shrine_it_is(play, full):
-    bought_out(play, "strength")
-    purses(play, 1000, 1000, 1000, 1000)
+def test_the_first_trip_gives_one_points_gold_at_each_shrine(play, full):
+    """What it does is learnt by the giving, by who has the most gold, and
+    no more is given (the user, 2027-01-01)."""
+    purses(play, 1000, 3000)
+    before = sum(stat(play, "strength")) + sum(stat(play, "wisdom"))
     put(play, SHRINES["love"])
-    order = Order("ambrosia", "stats", None)
+    stood, note = visited(play)
+    order = Order("ambrosia", "shrines", None)
+    end, keys = visit(play, full, order=order, before=note)
+    assert end == Done() and keys[: len(searches(1)) + 3] == [*searches(1), "e", "2", "1"]
+    assert stood == ["love", "death"] and play.party.gold == 3800  # on foot there is no way to the others
+    assert sum(stat(play, "strength")) + sum(stat(play, "wisdom")) == before + 2
+
+
+@pytest.mark.parametrize("gold", (0, 99))
+def test_with_no_gold_the_first_trip_still_learns_which_is_which(play, full, gold):
+    purses(play, *[gold] * 4)
+    order = Order("ambrosia", "shrines", None)
     end, keys = visit(play, full, order=order)
-    assert end == Done() and keys[:12] == [*searches(1), "e", "1", "0"] and play.party.gold < 4000
-    assert found(order) == [["shrine:love", AMBROSIA, *SHRINES["love"], 0]]
+    assert end == Done() and play.party.gold == gold * 4 and "0" in keys
+    assert [kind for kind, *_ in found(order)] == ["shrine:love", "shrine:death"]
 
 
 def test_the_card_and_the_welcome_name_the_shrine(play, full):
@@ -375,25 +391,33 @@ def test_a_known_shrine_is_not_entered_for_nothing(play, full):
     assert end == Done() and keys == searches(1, 2, 3, 4) and found(order) == []
 
 
+def test_the_shrines_of_the_cure_are_known_before_all_four_are(play, full):
+    """A Ranger comes to it by two stats, so by two shrines."""
+    healer(play, Profession.RANGER, Race.HUMAN, intelligence=10, wisdom=20)
+    book, sight = Book(), look(play.sm)
+    trips = Trips(full, load(), book)
+    for card, met in (("love", set()), ("death", set()), ("moons", {"cure_shrine"}), ("sol", {"cure_shrine", "shrines"})):
+        book.add(f"shrine:{card}", Spot(AMBROSIA, *SHRINES[card]))
+        assert trips.known(sight) & {"cure_shrine", "shrines"} == met
+
+
 def test_the_visit_looks_round_with_no_shrine_in_the_chart(play, assets):
-    purses(play, 1000)
     blank = Chart.blank(assets)
     blank.enter(AMBROSIA)
     sight = look(play.sm)
     blank.note(sight)
-    walk = JOBS["ambrosia"](Order("ambrosia", "stats", None), sight, blank)
+    walk = JOBS["ambrosia"](Order("ambrosia", "shrines", None), sight, blank)
     assert isinstance(walk, Walk) and walk.trip.startswith("look") and all(blank.tile(AMBROSIA, *at) for at in walk.goals)
 
 
 def test_a_shrine_seen_is_gone_to(play, assets):
     """The nearest seen, not yet entered: Love's, as soon as it is in sight."""
-    purses(play, 1000)
     blank = Chart.blank(assets)
     blank.enter(AMBROSIA)
     put(play, beside(Chart.full(assets), "love"))
     sight = look(play.sm)
     blank.note(sight)
-    walk = JOBS["ambrosia"](Order("ambrosia", "stats", None), sight, blank)
+    walk = JOBS["ambrosia"](Order("ambrosia", "shrines", None), sight, blank)
     assert walk.goals == (SHRINES["love"],)
 
 
@@ -497,7 +521,7 @@ def test_with_no_way_to_the_cures_shrine_it_buys_as_on_any_trip(play, full):
 
 def test_what_it_remembers_can_be_saved(play, full):
     purses(play, 9999)
-    order = Order("ambrosia", "stats", None)
+    order = Order("ambrosia", "shrines", None)
     hands = Hands(full, Book())
     hands.give(order)
     assert run(play, hands, upto=3)[0] is None

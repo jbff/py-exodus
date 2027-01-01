@@ -97,7 +97,7 @@ def view(*, levels=None, dead=(), food=None, hp=None, mp=None, max_mp=None, **kw
         for i in range(4)
     )
     kw.setdefault("at", Spot(0, 42, 20))
-    kw.setdefault("done", frozenset({"cure_learnt", "castle_plan"}))  # the Castle's plan
+    kw.setdefault("done", frozenset({"cure_learnt", "castle_plan", "shrines", "cure_shrine"}))  # the Castle's plan
     return View(members=members, **kw)
 
 

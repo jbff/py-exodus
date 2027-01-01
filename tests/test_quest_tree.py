@@ -74,10 +74,12 @@ def test_the_quest_goes_in_this_order(t):
         Ask("exotic:armour"),
         Ask("level", MARK_LEVEL, "all_but_one"),
         Ask("mark:kings"),
+        Ask("cure_shrine"),
         Ask("cure_learnt"),
         Ask("mark:fire"),
         Ask("mark:force"),
         Ask("mark:snake"),
+        Ask("shrines"),
         Ask("stats"),
         Ask("top_level"),
         Ask("card:love"),
@@ -113,7 +115,7 @@ AMBROSIA = (
     (ALIVE, Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD),
 )
 FOR_CURE, FOR_STATS = (
-    (*AMBROSIA[:2], (ALIVE, Ask("gold", gold), Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD)) for gold in (4500, 9000)
+    (AMBROSIA[0], (Ask(known), *AMBROSIA[1]), (ALIVE, Ask("gold", gold), Ask("keys"), Ask("hp", T.fit, "living"), TRIP_FOOD)) for known, gold in (("cure_shrine", 4500), ("shrines", 9000))
 )
 
 
@@ -129,6 +131,7 @@ FOR_CURE, FOR_STATS = (
         ("dig_weapon", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("dig_armour", (("exotics", "dig", "dig_isles"), (Ask("ship_at_hand"),), (ALIVE, Ask("food")))),
         ("ambrosia_cards", AMBROSIA),
+        ("try_shrines", AMBROSIA),  # no gold: the party has heard of none (the user, 2027-01-01)
         ("ambrosia_cure", FOR_CURE),
         ("ambrosia_stats", FOR_STATS),
         ("visit_dawn", (("dawn",), (), (TRIP_FOOD,))),
@@ -226,7 +229,7 @@ def test_whoever_can_cure_can_heal_for_less():
 
 def test_every_dungeon_and_sea_errand_wants_everyone_alive(t):
     for w in (
-        "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig_weapon", "dig_armour", "ambrosia_cards",
+        "raid", "raid_short", "touch_kings", "touch_fire", "touch_force", "touch_snake", "dig_weapon", "dig_armour", "ambrosia_cards", "try_shrines",
         "ambrosia_cure", "ambrosia_stats", "explore_dungeon", "explore_depths", "explore_sea", "set_out", "dawn_wizard",
     ):
         assert ALIVE in t.ways[w].pack, w
@@ -965,7 +968,7 @@ def test_food_for_the_trip_is_a_packs_bar(t, slip):
     still hunts for the grocer's bill while its food lasts. It is no gate,
     and no shop errand packs it (the user, 2026-12-19)."""
     assert {w.id for w in t.ways.values() if STEPS_FOOD in w.pack} == {"hunt", "explore"}
-    trips = {"raid_short", "ambrosia_cards", "ambrosia_cure", "ambrosia_stats", "talk_locked", "visit_dawn", "dawn_wizard"}
+    trips = {"raid_short", "ambrosia_cards", "try_shrines", "ambrosia_cure", "ambrosia_stats", "talk_locked", "visit_dawn", "dawn_wizard"}
     assert {w.id for w in t.ways.values() if TRIP_FOOD in w.pack} == trips
     assert t.packed(STEPS_FOOD, 5, 48, view()) == replace(STEPS_FOOD, at_least=t.starving + 6)
     hungry = view(food=(150, 150, 150, t.starving - 1))
@@ -1043,10 +1046,11 @@ def test_a_ship_comes_from_a_hunt_alone(t):
 
 def test_the_quest_goes_to_ambrosia_for_the_cure_first(t):
     """The user, 2026-12-21: as early as the tree lets it, which is with the
-    Mark of Kings."""
+    Mark of Kings; and first to try the shrines, if it doesn't know those the cure comes by."""
     for way in ("enter_castle", "set_out"):
         needs = [a.need for a in t.ways[way].needs]
-        assert needs.index("cure_learnt") == needs.index("mark:kings") + 1 == needs.index("mark:fire") - 1
+        at = needs.index("mark:kings")
+        assert needs[at : at + 4] == ["mark:kings", "cure_shrine", "cure_learnt", "mark:fire"]
 
 
 # --- the starving line and the spare ----------------------------------------------------

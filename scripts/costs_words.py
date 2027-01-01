@@ -147,6 +147,9 @@ Measured in its own games.""",
         "ambrosia": """\
 A visit to Ambrosia, for the stats or for the Cards. The gold is what it gives at the shrines.
 Turns and packed: measured in its own games. The rest: Autoplay 1.0's visits.""",
+        "shrines": """\
+The first visit there by a party that has to find the shrines, and tries each of the four.
+Turns and packed: a guess, from the first few games it was made in.""",
         "set_out": """\
 Sailing up to the Castle of Death, once by it.
 Measured in its own games.""",

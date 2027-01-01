@@ -504,6 +504,21 @@ def test_the_first_trip_to_ambrosia_is_for_the_stats(p, full):
     assert v.gold == AMBROSIA_GOLD - 40 * 100 and v.cards == {"love"} and not any(m.stats_short for m in v.members)
 
 
+def test_shrines_not_known_are_tried_before_any_gold_is_saved_for_them(p, full):
+    """With no gold, and before the cure (the user, 2027-01-01)."""
+    v = seafarer(gold=0, keys=8, food=(400,) * 4)
+    e = p.now(replace(v, done=v.done - {"shrines", "cure_shrine", "cure_learnt"}), full)
+    assert (e.way, e.need, e.out, e.reserved) == ("try_shrines", "cure_shrine", True, 0)
+
+
+@pytest.mark.parametrize("unknown", ((), ("shrines",)))
+def test_the_shrine_of_the_cure_once_known_is_saved_up_for(p, full, unknown):
+    """As in every walkthrough; and though another is still to be tried."""
+    v = seafarer(gold=0, keys=8, food=(400,) * 4)
+    e = p.now(replace(v, done=v.done - {"cure_learnt", *unknown}), full)
+    assert (p.errands[0].way, e.need) == ("ambrosia_cure", "gold")
+
+
 def test_the_last_cards_need_no_gold(p, full):
     v = replace(everyone(seafarer(gold=0), level=TOP_LEVEL, stats_short=0), cards=frozenset({"love", "moons"}))
     e = p.now(v, full)
